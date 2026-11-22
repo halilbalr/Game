@@ -39,6 +39,8 @@ var ambience: Array[StringName] = []
 ## Outfits of everyone who will appear, sculpted behind the loading screen.
 var outfits: Array[String] = []
 var _scene: bool = false
+## Bars, grade and the story's own camera (see Cinema).
+var cinema: Cinema
 var _skipping: bool = false
 var _pause: PauseMenu
 var _started_ms: int = 0
@@ -67,6 +69,8 @@ func _ready() -> void:
 	player.configure(hero, roles.get(hero, {}))
 	add_child(player)
 	battle.player = player
+	cinema = Cinema.new()
+	add_child(cinema)
 	hud = Hud.new()
 	add_child(hud)
 	hud.bind(player, battle)
@@ -217,12 +221,14 @@ func wait(seconds: float) -> void:
 func scene_begin() -> void:
 	_scene = true
 	_skipping = false
+	cinema.bars(true)
 
 
 ## Closes the scene opened by [method scene_begin].
 func scene_end() -> void:
 	_scene = false
 	_skipping = false
+	cinema.bars(false)
 
 
 ## True while a press of Skip would do something.
@@ -237,6 +243,7 @@ func skip() -> void:
 	_skipping = true
 	Sfx.hush_voice()
 	hud.hush()
+	cinema.cut()
 	_wake.emit()
 
 
@@ -248,15 +255,58 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Shows the mission's title and introduction, read aloud, for at least
 ## [param seconds]; then clears it. Call inside a scene to make it skippable.
-func card(seconds: float) -> void:
+## With [param crane] the view comes down from high in the sky, over the
+## place, into the hero's own eyes as the card ends.
+func card(seconds: float, crane: bool = false) -> void:
 	if autoplay:
 		return
 	cinematic = true
 	var spoken: float = Sfx.speak(id, "text_intro") if not _skipping else 0.0
 	hud.show_card(text("title"), text("intro"))
-	await wait(maxf(seconds, spoken + 1.2))
+	var hold := maxf(seconds, spoken + 1.2)
+	if crane and not _skipping:
+		# The eye the crane comes down into: the player cannot turn it meanwhile.
+		player.control_enabled = false
+		var eye := player.camera.global_transform
+		var ahead := -eye.basis.z
+		ahead.y = 0.0
+		ahead = ahead.normalized()
+		var high := eye.origin - ahead * 70.0 + Vector3(0, 48.0, 0)
+		await cinema.shot(high, eye.origin + ahead * 60.0, eye.origin, eye.origin + ahead * 20.0, hold, 38.0, null,
+			player.camera.fov)
+		player.control_enabled = true
+	else:
+		await wait(hold)
 	await hud.hide_card(0.3 if _skipping else 1.2)
 	cinematic = false
+
+
+## Starts a shot (see [method shot]) and goes on at once, so that lines can
+## be spoken over it; [method cut] ends it.
+func roll(from: Vector3, look_from: Vector3, to: Vector3, look_to: Vector3, seconds: float, fov: float = 45.0,
+		frame: Node3D = null) -> void:
+	shot(from, look_from, to, look_to, seconds, fov, frame)
+
+
+## Cuts back from a shot to the player's own view.
+func cut() -> void:
+	cinema.cut()
+
+
+## Holds the screen with a shot of the story's own camera (see
+## [method Cinema.shot]), the player's view given back after. Inside a
+## scene, Skip cuts it short; self-playing, it is passed over.
+func shot(from: Vector3, look_from: Vector3, to: Vector3, look_to: Vector3, seconds: float, fov: float = 45.0,
+		frame: Node3D = null, fov_to: float = -1.0) -> void:
+	if autoplay or _skipping or ended:
+		return
+	var was := cinematic
+	var could := player.control_enabled
+	cinematic = true
+	player.control_enabled = false
+	await cinema.shot(from, look_from, to, look_to, seconds, fov, frame, fov_to)
+	player.control_enabled = could
+	cinematic = was
 
 
 ## Shows a line of speech and waits while it is read. [param voice] names

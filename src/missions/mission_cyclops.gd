@@ -126,7 +126,7 @@ func run() -> void:
 	scene_begin()
 	await wait(0.5)
 	hud.fade(0.0, 2.0 if not autoplay else 0.1)
-	await card(9.0)
+	await card(9.0, true)
 	scene_end()
 	objective("land", Vector3(BEACH.x, 0.0, BEACH.y + 18.0))
 	hud.toast(text("hint_sail"), 9.0)
@@ -143,7 +143,14 @@ func run() -> void:
 			{"leader": player, "invulnerable": true, "engage_range": 0.0}, true):
 		men.append(s)
 	hud.fade(0.0, 0.8 if not autoplay else 0.05)
+	# From the bay: the black ship drawn up, the men on the sand, and the cave
+	# high above them in the hill.
+	scene_begin()
+	roll(Vector3(BEACH.x + 46.0, 7.0, BEACH.y + 62.0), Vector3(CAVE.x, CAVE_FLOOR + 4.0, CAVE.y),
+		Vector3(BEACH.x + 22.0, 4.0, BEACH.y + 30.0), Vector3(CAVE.x - 6.0, CAVE_FLOOR + 6.0, CAVE.y), 9.0, 42.0)
 	await speak("arrive")
+	cut()
+	scene_end()
 	objective("cave", _cave_point(Vector3(0, 0, Cave.R + 6.0)))
 	mark("ashore")
 	await reach(_cave_point(Vector3(0, 0, Cave.R + 6.0)), 6.0)
@@ -172,8 +179,13 @@ func run() -> void:
 	hud.fade(0.0, 1.0 if not autoplay else 0.05)
 	mark("polyphemus")
 	scene_begin()
+	# From the floor of the cave, low beside the fire: the giant over it, as
+	# tall as a wooded peak.
+	roll(_cave_point(Vector3(3.4, 0.35, 0.8)), giant.head_position(), _cave_point(Vector3(2.4, 0.55, 3.2)),
+		giant.head_position() + Vector3(0, -0.6, 0), 14.0, 52.0)
 	await speak("return")
 	await speak("poly_1")
+	cut()
 	await speak("odysseus_1")
 	await speak("poly_2")
 	scene_end()
@@ -239,14 +251,17 @@ func run() -> void:
 		hud.set_objective("")
 		# The bowl held up to him while he drinks.
 		player.set_action(&"bowl")
+		Sfx.play(&"pour", -6.0)
 		mark("bowl")
 		scene_begin()
 		match i:
 			0:
 				await speak("wine_1")
+				Sfx.play_at(&"gulp", giant.head_position(), 2.0)
 				await speak("poly_wine")
 			1:
 				await speak("wine_2")
+				Sfx.play_at(&"gulp", giant.head_position(), 2.0)
 				await speak("poly_wine")
 			2:
 				await speak("name")
@@ -269,7 +284,7 @@ func run() -> void:
 	await used(eye)
 	eye.queue_free()
 	giant.blind()
-	Sfx.play(&"fire", 0.0)
+	Sfx.play(&"hiss", 0.0)
 	Sfx.play(&"roar", 0.0)
 	_shake(1.0)
 	giant.stance = &"cheer"
@@ -306,7 +321,19 @@ func run() -> void:
 	player.set_action(&"cling")
 	player.stoop = true
 	mark("under_ram")
-	await wait(2.0)
+	# The ram walks out to the door with him beneath it, past the giant's
+	# groping hands.
+	player.move_enabled = false
+	var from := ram.global_position
+	var door := _cave_point(Vector3(0.6, 0.0, Cave.R - 1.0))
+	var walk := 0.0
+	while walk < 1.0 and not autoplay:
+		walk = minf(walk + get_process_delta_time() / 5.0, 1.0)
+		ram.global_position = from.lerp(door, walk)
+		player.global_position = ram.global_position + Vector3(0.0, 0.1, 0.0)
+		ram.look_at(door + (door - from), Vector3.UP)
+		await get_tree().process_frame
+	player.move_enabled = true
 	await hud.fade(1.0, 1.0 if not autoplay else 0.05)
 	player.set_action(&"")
 	player.stoop = false
@@ -342,7 +369,15 @@ func run() -> void:
 	hud.toast(text("hint_dodge"), 8.0)
 	mark("escape")
 	await sail_to(out, 30.0)
+	# Over the giant's shoulder on the headland: the ship small on the water below.
+	scene_begin()
+	var g := giant.global_position
+	var to_ship := (ship.global_position - g).normalized()
+	roll(g + Vector3(0, 9.0, 0) - to_ship * 6.0 + to_ship.cross(Vector3.UP) * 3.0, ship.global_position,
+		g + Vector3(0, 7.5, 0) - to_ship * 3.0 + to_ship.cross(Vector3.UP) * 4.0, ship.global_position, 7.0, 40.0)
 	await speak("taunt")
+	cut()
+	scene_end()
 	await _throw_rock(1.0)
 	await speak("crew_1")
 	var home := Vector3(GOAT_ISLAND.x + 60.0, 0.0, GOAT_ISLAND.y - 110.0)

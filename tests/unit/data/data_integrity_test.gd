@@ -95,7 +95,8 @@ func test_every_effect_the_scripts_play_has_its_files() -> void:
 	if not index is Dictionary:
 		return
 	var named := {}
-	var call := RegEx.create_from_string("Sfx\\.play(?:_at)?\\(&\"([a-z_]+)\"")
+	# Played directly, or as the beats of the hands' work (Viewmodel._every).
+	var call := RegEx.create_from_string("(?:Sfx\\.play(?:_at)?\\(|_every\\([^,]+, )&\"([a-z_]+)\"")
 	for path: String in _scripts("res://src"):
 		for m: RegExMatch in call.search_all(FileAccess.get_file_as_string(path)):
 			named[m.get_string(1)] = path

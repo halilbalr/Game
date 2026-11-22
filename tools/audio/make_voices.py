@@ -33,24 +33,26 @@ OUT = ROOT / "assets" / "audio" / "voice"
 RATE = 24000
 LANG = "en-gb"
 
-# Speaker -> (voice, speed, pitch, effect). Pitch below 1 deepens the voice:
-# the line is spoken faster by that factor and then slowed back down.
+# Speaker -> (voice, speed, pitch, effect). Mortals keep the model's own
+# pitch: shifting it (speeding the line up, then slowing it back down)
+# moves the formants with it, and the voice stops sounding like a person.
+# Only the gods and the giants, who should not sound like men, are shifted.
 CAST = {
-    "": ("bm_fable", 0.92, 0.97, "narrator"),
-    "Menelaus": ("bm_lewis", 0.98, 0.95, "dry"),
-    "Diomedes": ("bm_daniel", 1.0, 0.97, "dry"),
+    "": ("bm_fable", 0.9, 1.0, "narrator"),
+    "Menelaus": ("bm_lewis", 0.95, 1.0, "dry"),
+    "Diomedes": ("bm_daniel", 0.97, 1.0, "dry"),
     "Helen": ("bf_isabella", 0.9, 1.0, "outside"),
-    "Sinon": ("am_echo", 1.0, 1.0, "outside"),
+    "Sinon": ("am_echo", 0.98, 1.0, "outside"),
     "Athena": ("bf_alice", 0.86, 0.98, "god"),
-    "Agamemnon": ("am_fenrir", 0.98, 0.93, "field"),
-    "Deiphobus": ("am_eric", 0.95, 0.95, "dry"),
-    "Andromache": ("bf_emma", 0.93, 1.0, "dry"),
-    "Hector": ("bm_george", 0.95, 0.94, "dry"),
-    "Paris": ("am_michael", 0.98, 1.0, "dry"),
-    "Trojan": ("am_liam", 1.08, 0.98, "field"),
-    "Patroclus": ("am_adam", 0.98, 0.98, "dry"),
+    "Agamemnon": ("am_fenrir", 0.95, 1.0, "field"),
+    "Deiphobus": ("am_eric", 0.94, 1.0, "dry"),
+    "Andromache": ("bf_emma", 0.92, 1.0, "dry"),
+    "Hector": ("bm_george", 0.93, 1.0, "dry"),
+    "Paris": ("am_michael", 0.96, 1.0, "dry"),
+    "Trojan": ("am_liam", 1.04, 1.0, "field"),
+    "Patroclus": ("am_adam", 0.96, 1.0, "dry"),
     "Apollo": ("am_onyx", 0.84, 0.88, "god"),
-    "Companion": ("am_liam", 1.02, 0.98, "dry"),
+    "Companion": ("am_liam", 1.0, 1.0, "dry"),
     "Polyphemus": ("am_onyx", 0.86, 0.74, "giant"),
     "Cyclops": ("am_fenrir", 0.9, 0.78, "field"),
     # Two voices in one: the Sirens sing together ("our two voices").
@@ -167,16 +169,44 @@ def level(x: np.ndarray, target_db: float = -19.0) -> np.ndarray:
     return np.tanh(x * 1.1) / 1.1
 
 
+def warm(x: np.ndarray) -> np.ndarray:
+    """A voice close to the ear: a little more chest, a little less hiss
+    (the model's sibilants are sharper than a mouth's)."""
+    b, a = signal.butter(2, [120.0 / (RATE / 2), 320.0 / (RATE / 2)], "band")
+    x = x + signal.lfilter(b, a, x) * 0.35
+    b, a = signal.butter(2, [5200.0 / (RATE / 2), 9500.0 / (RATE / 2)], "band")
+    return x - signal.lfilter(b, a, x) * 0.4
+
+
+def breath(rng: np.random.Generator, strength: float = 1.0) -> np.ndarray:
+    """A soft intake of breath through the mouth before a sentence: noise
+    shaped like air over the tongue, rising and falling in a quarter second."""
+    n = int(rng.uniform(0.22, 0.34) * RATE)
+    t = np.linspace(0.0, 1.0, n)
+    air = rng.standard_normal(n)
+    b, a = signal.butter(2, [rng.uniform(500.0, 800.0) / (RATE / 2), rng.uniform(2400.0, 3400.0) / (RATE / 2)], "band")
+    air = signal.lfilter(b, a, air)
+    env = np.sin(np.pi * t ** 0.7) ** 2
+    return air / max(np.abs(air).max(), 1e-9) * env * 0.035 * strength
+
+
+# Pauses after a sentence, by how it ends (seconds, low and high).
+PAUSE = {".": (0.3, 0.46), "!": (0.26, 0.4), "?": (0.34, 0.5), "…": (0.5, 0.7)}
+
+
 def render(kokoro, speaker: str, text: str, seed: int) -> np.ndarray:
     voice, speed, pitch, kind = CAST.get(speaker, CAST[""])
-    parts = []
-    for sentence in re.split(r"(?<=[.!?])[\"']?\s+", text.strip()):
-        if not re.search(r"\w", sentence):
-            continue
+    rng = np.random.default_rng(seed)
+    sentences = [s for s in re.split(r"(?<=[.!?…])[\"']?\s+", text.strip()) if re.search(r"\w", s)]
+    # People breathe in before they speak, and between sentences.
+    parts = [breath(rng, 0.7), np.zeros(int(0.05 * RATE))] if kind != "sirens" else []
+    for i, sentence in enumerate(sentences):
         ph = phonemes(kokoro, sentence)
+        # No two sentences at quite the same pace; the last of a speech slows.
+        pace = speed * rng.uniform(0.97, 1.03) * (0.97 if i == len(sentences) - 1 and i > 0 else 1.0)
         takes = []
         for k, one in enumerate(voice.split("+")):
-            samples, rate = kokoro.create(ph, voice=one, speed=speed / pitch * (1.0 + 0.015 * k), is_phonemes=True)
+            samples, rate = kokoro.create(ph, voice=one, speed=pace / pitch * (1.0 + 0.015 * k), is_phonemes=True)
             assert rate == RATE
             takes.append(trim(np.asarray(samples, dtype=np.float64)))
         x = np.zeros(max(t.size for t in takes) + int(0.018 * RATE) * (len(takes) - 1))
@@ -186,9 +216,20 @@ def render(kokoro, speaker: str, text: str, seed: int) -> np.ndarray:
             x[start:start + t.size] += t / len(takes) ** 0.5
         if pitch != 1.0:
             x = signal.resample(x, int(round(x.size / pitch)))
-        parts.append(x)
-        parts.append(np.zeros(int(0.30 * RATE)))
-    x = np.concatenate(parts[:-1])
+        parts.append(x * 10 ** (rng.uniform(-1.0, 1.0) / 20.0))
+        if i < len(sentences) - 1:
+            lo, hi = PAUSE.get(sentence.rstrip("\"' ")[-1:], (0.28, 0.4))
+            gap = rng.uniform(lo, hi)
+            if kind != "sirens" and gap > 0.33:
+                b = breath(rng, rng.uniform(0.5, 1.0))
+                parts.append(np.zeros(int((gap - b.size / RATE) * 0.55 * RATE)))
+                parts.append(b)
+                parts.append(np.zeros(int((gap - b.size / RATE) * 0.45 * RATE)))
+            else:
+                parts.append(np.zeros(int(gap * RATE)))
+    x = np.concatenate(parts)
+    if kind not in ("god", "giant", "sirens"):
+        x = warm(x)
     x = effect(level(x), kind, seed)
     fade = int(0.01 * RATE)
     x[:fade] *= np.linspace(0.0, 1.0, fade)

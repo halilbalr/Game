@@ -96,6 +96,7 @@ var _dead: bool = false
 var _shake: float = 0.0
 var _long_spear: bool = false
 var _focus_wait: int = 0
+var _body_pose := Vector3.ZERO
 var _grace: float = 0.0
 var _capture_check: float = 0.0
 var _look_guard: float = 0.0
@@ -146,6 +147,7 @@ func configure(id: String, data: Dictionary) -> void:
 	var outfit_id := str(data.get("outfit", id))
 	var look := Humanoid.resolve_look(outfit_id, Data.characters.get("outfits", {}).get(outfit_id, {}), 0)
 	viewmodel.setup(look)
+	viewmodel.beat.connect(_on_work_beat)
 	viewmodel.set_weapon(current_weapon(), _long_spear)
 
 
@@ -833,6 +835,19 @@ func _process(delta: float) -> void:
 	else:
 		viewmodel.act(action, action_anchor)
 		viewmodel.progress = 0.0
+	# At work on something, the eyes settle on it.
+	if focus != null and focus.action != &"" and hold_progress > 0.0 and control_enabled:
+		var to := focus.focus_point() - eye_position()
+		var yaw := atan2(-to.x, -to.z)
+		if riding:
+			yaw -= get_parent_node_3d().global_rotation.y
+		var k := 1.0 - exp(-2.5 * delta)
+		rotation.y = lerp_angle(rotation.y, yaw, k)
+		_pitch = lerpf(_pitch, clampf(atan2(to.y, Vector2(to.x, to.z).length()), -1.4, 1.4), k)
+		_head.rotation.x = _pitch
+	# At the tiller the drive is the turn asked of it.
+	if action == &"helm":
+		action_drive = Input.get_axis(&"move_left", &"move_right")
 	viewmodel.drive = action_drive
 	viewmodel.update(delta, move_speed() if is_on_floor() else 0.0, _look_delta, crouching)
 	_look_delta = Vector2.ZERO
@@ -856,6 +871,18 @@ func _process(delta: float) -> void:
 		_step_from = global_position
 	var lag := step * (1.0 - Engine.get_physics_interpolation_fraction())
 	camera.position = _head.global_basis.inverse() * lag + Vector3(0.0, bob, 0.0)
+	# The body in the work: a jolt with each blow, a lean into the stake.
+	_body_pose = _body_pose.lerp(Vector3(viewmodel.body_pitch, viewmodel.body_roll, viewmodel.body_push), 1.0 - exp(-14.0 * delta))
+	camera.rotation.x += _body_pose.x
+	camera.rotation.z += _body_pose.y
+	camera.position += Vector3(0.0, -_body_pose.z * 0.4, -_body_pose.z)
+
+
+## The sound of the hands at work, and the jar of a blow through the body.
+func _on_work_beat(kind: StringName) -> void:
+	Sfx.play(kind, -6.0 if kind == &"chop" else -9.0)
+	if kind == &"chop":
+		_shake = maxf(_shake, 0.25)
 
 
 func _can_stand() -> bool:

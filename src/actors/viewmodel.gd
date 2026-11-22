@@ -38,8 +38,23 @@ var charge: float = 0.0
 var _charge_k: float = 0.0
 var _bash: float = 0.0
 
-## What the hands are doing (see [method act]); empty for the weapon and shield.
+## A moment in the work that is heard and felt: a blow of the blade, a
+## squeeze of the wax, the hot point hissing, the rope creaking. Kinds are
+## sound names (see Sfx).
+signal beat(kind: StringName)
+
+## What the hands are asked to do (see [method act]); empty for the weapon
+## and shield. They finish lowering what they hold before they take it up.
 var action: StringName = &""
+## The body in the work, for the camera: a nod (radians, down is negative),
+## a lean to the side (radians), and a push forward (metres).
+var body_pitch: float = 0.0
+var body_roll: float = 0.0
+var body_push: float = 0.0
+var _shown: StringName = &""
+var _raise: float = 1.0
+var _kick: float = 0.0
+var _beat_n: int = 0
 ## 0 to 1: how far along a held action is (the hold to use).
 var progress: float = 0.0
 ## The strength of the action: -1 to 1 on the tiller (the turn), 0 to 1
@@ -116,18 +131,32 @@ func setup(look: Dictionary) -> void:
 ## &"helm" (on the tiller at [param anchor], a node with children "GripL"
 ## and "GripR"), &"bound", &"wax", &"chop", &"fire", &"bowl", &"stake", &"cling".
 func act(kind: StringName, anchor: Node3D = null) -> void:
-	if kind == action and anchor == _anchor:
-		return
-	if kind != action:
-		_act_t = 0.0
 	action = kind
 	_anchor = anchor
+
+
+## Takes up what the hands now hold: the props for [param kind] shown, the
+## rest put away.
+func _take_up(kind: StringName) -> void:
+	_shown = kind
+	_act_t = 0.0
+	_beat_n = 0
 	for k: StringName in _props:
 		(_props[k] as Node3D).visible = false
 	if kind in [&"fire", &"stake"]:
 		_prop(&"stake").visible = true
 	elif kind in [&"bowl", &"wax", &"bound", &"cling"]:
 		_prop(kind).visible = true
+
+
+## Emits [signal beat] once each time [param period] seconds of the work pass.
+func _every(period: float, kind: StringName) -> bool:
+	var n := int(_act_t / period)
+	if n > _beat_n:
+		_beat_n = n
+		beat.emit(kind)
+		return true
+	return false
 
 
 func _prop(kind: StringName) -> Node3D:
@@ -215,7 +244,7 @@ func _act_pose(delta: float) -> void:
 	var roll_l := 0.0
 	var roll_r := 0.0
 	var shown := true
-	match action:
+	match _shown:
 		&"helm":
 			# Both hands on the tiller bar, wherever it is in view.
 			shown = _anchor != null and _anchor.is_inside_tree()
@@ -225,6 +254,8 @@ func _act_pose(delta: float) -> void:
 				shown = hl.z < -0.05 and hl.length() < 1.5 and hr.length() < 1.5
 			roll_l = 1.2
 			roll_r = -1.2
+			# Leaning on the tiller as she answers it.
+			body_roll = -drive * 0.025
 		&"bound":
 			# Lashed at his sides; against the song he strains at the ropes.
 			var pull := drive * (0.06 + 0.03 * sin(t * 23.0))
@@ -233,6 +264,12 @@ func _act_pose(delta: float) -> void:
 			el = Vector3(-0.36, -0.62, 0.05)
 			er = Vector3(0.36, -0.62, 0.05)
 			(_props[&"bound"] as Node3D).position = Vector3(0, pull, -pull * 0.45)
+			# Straining at the ropes: the whole body jerks against them.
+			body_roll = drive * 0.018 * sin(t * 11.0)
+			body_pitch = drive * 0.02 * sin(t * 7.0)
+			body_push = drive * 0.05 * (0.5 + 0.5 * sin(t * 3.0))
+			if drive > 0.45:
+				_every(0.9, &"rope")
 		&"wax":
 			# Kneading the wax warm in the sun.
 			var k := sin(t * 5.0) * 0.025
@@ -243,6 +280,8 @@ func _act_pose(delta: float) -> void:
 			wax.rotation = Vector3(0.3, t * 1.4, 0.2 * sin(t * 5.0))
 			roll_l = 1.4
 			roll_r = -1.4
+			_every(0.63, &"knead")
+			body_pitch = -0.03
 		&"fire":
 			# The point held down in the embers, turned and turned.
 			var stake: Node3D = _props[&"stake"]
@@ -250,6 +289,11 @@ func _act_pose(delta: float) -> void:
 			stake.rotation = Vector3(-0.3, -0.04, t * 2.2)
 			hl = stake.position + stake.basis * Vector3(0, 0, -0.02)
 			hr = stake.position + stake.basis * Vector3(0, 0, 0.26)
+			if progress > 0.0:
+				# Bent over the embers, turning the point in them.
+				body_pitch = -0.05
+				body_push = 0.06
+				_every(1.1, &"sizzle")
 		&"stake":
 			# Driven in with the whole weight, and twisted like a shipwright's drill.
 			var stake: Node3D = _props[&"stake"]
@@ -258,6 +302,12 @@ func _act_pose(delta: float) -> void:
 			stake.rotation = Vector3(0.04, -0.04, t * 6.0)
 			hl = stake.position + stake.basis * Vector3(0, 0, 0.0)
 			hr = stake.position + stake.basis * Vector3(0, 0, 0.27)
+			if progress > 0.0:
+				# The whole weight behind it, leaning in, twisting.
+				body_push = 0.16 * sin(minf(progress, 1.0) * PI * 0.5)
+				body_roll = 0.025 * sin(t * 6.0) * minf(progress * 2.0, 1.0)
+				body_pitch = -0.02
+				_every(0.5, &"sizzle")
 		&"bowl":
 			# The bowl lifted up to the giant's mouth.
 			var lift := minf(t / 0.8, 1.0)
@@ -273,6 +323,9 @@ func _act_pose(delta: float) -> void:
 		&"cling":
 			# Fists in the fleece of the ram's belly.
 			var sway := sin(t * 3.0) * 0.02
+			# Carried along under the ram's belly, step by step.
+			body_roll = sin(t * 3.0) * 0.035
+			body_pitch = sin(t * 6.0) * 0.015
 			hl = Vector3(-0.17, 0.3 + sway, -0.45)
 			hr = Vector3(0.17, 0.3 - sway, -0.5)
 			el = Vector3(-0.3, -0.05, 0.05)
@@ -339,14 +392,28 @@ func _ease(t: float) -> float:
 
 ## Advances the animation. [param move_speed] in m/s, [param look_delta] in radians this frame.
 func update(delta: float, move_speed: float, look_delta: Vector2, crouched: bool) -> void:
+	# A change of work: what is held goes down out of sight, then the new
+	# thing comes up into it.
+	if action != _shown:
+		_raise = maxf(_raise - delta * 4.5, 0.0)
+		if _raise <= 0.0:
+			_take_up(action)
+	else:
+		_raise = minf(_raise + delta * 3.2, 1.0)
+	var low := Vector3(0.0, -0.42, 0.08) * (1.0 - _raise * _raise * (3.0 - 2.0 * _raise))
+	_kick = maxf(_kick - delta * 7.0, 0.0)
+	body_pitch = 0.0
+	body_roll = 0.0
+	body_push = 0.0
 	# Doing something with both hands: the weapon and shield are put by.
-	var acting := action != &"" and action != &"chop"
+	var acting := _shown != &"" and _shown != &"chop"
 	_act_root.visible = acting
 	_right.visible = not acting
 	if _has_shield:
-		_left.visible = action == &""
+		_left.visible = _shown == &""
 	if acting:
 		_act_pose(delta)
+		_act_root.position = low
 		return
 	_bob += delta * (2.0 + move_speed * 1.7)
 	var bob_amt := clampf(move_speed / 6.0, 0.0, 1.0)
@@ -411,12 +478,19 @@ func update(delta: float, move_speed: float, look_delta: Vector2, crouched: bool
 			if _hide_weapon_until_recover:
 				_weapon.visible = weapon_id != ""
 				_hide_weapon_until_recover = false
-	if action == &"chop":
-		# Hacking a fathom's length from the club: the blade raised and brought down, again and again.
+	if _shown == &"chop":
+		# Hacking a fathom's length from the club: the blade drawn up slowly
+		# and brought down hard, again and again; each blow jars the arm.
 		_act_t += delta
-		var k := 0.5 - 0.5 * cos(_act_t * 7.0)
-		pos = Vector3(0.22, -0.12, -0.5).lerp(Vector3(0.12, -0.42, -0.62), k)
-		rot = Vector3(1.6, 0.2, -0.3).lerp(Vector3(-0.4, 0.3, -0.1), k)
+		var ph := fposmod(_act_t * 1.25, 1.0)
+		var k := smoothstep(0.0, 0.62, ph) if ph < 0.62 else 1.0 - pow((ph - 0.62) / 0.38, 3.0)
+		pos = Vector3(0.12, -0.42, -0.62).lerp(Vector3(0.24, -0.08, -0.46), k)
+		rot = Vector3(-0.4, 0.3, -0.1).lerp(Vector3(1.7, 0.2, -0.3), k)
+		if _every(0.8, &"chop"):
+			_kick = 1.0
+		body_pitch = -0.045 * _kick + 0.02 * k
+		body_push = 0.04 * k
+	pos += low
 	_right.position = pos + bob + Vector3(_sway.x, _sway.y - _flinch * 0.05, _flinch * 0.06)
 	_right.rotation = rot + Vector3(_sway.y * 0.6, _sway.x * 0.8, 0.0)
 

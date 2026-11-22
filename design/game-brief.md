@@ -74,6 +74,11 @@ sea. They share one sailing system (`src/sea/`).
   of water land on the view (`LensWater`).
 - **Music.** A breathy wooden flute over drones and frame drums, original,
   in the manner of a modern film score for the Odyssey.
+- **Film framing.** Story scenes close to a 2.39:1 letterbox under a light
+  grain and vignette (`Cinema`); set shots from the story's own camera mark
+  the turns of an episode, and Skip cuts them short. Doing things has weight:
+  hands lower and rise between tasks, blows jar the view, the body leans and
+  strains, each task has its sound.
 
 ## The city
 

@@ -232,7 +232,10 @@ and Apollo speak from a long way off; Helen and Sinon are heard through the
 planks of the horse. Subtitles stay on.
 
 **The voices are synthetic.** They were generated ahead of time with the
-Kokoro text-to-speech model and are not recordings of actors. The Greek names
+Kokoro text-to-speech model and are not recordings of actors. To sound
+less like a machine reading, each speaker keeps the model's natural pitch,
+breathes before a sentence, pauses as the punctuation asks, and never says
+two sentences at quite the same pace. The Greek names
 were given their traditional English pronunciations by hand. They have not
 been checked by ear: this project was built on a machine with no speakers.
 
@@ -256,8 +259,11 @@ Every sound has several versions, so no two blows sound alike. The cries and
 the shouts of the watch are synthetic voices, driven hard. Everything is tuned
 to come through a phone's own speaker.
 
-Scenes can be skipped: **Enter**, the right stick, or the SKIP button on a
-touch screen. A skip jumps to the next moment you have to do something.
+Story scenes are framed like film: the picture closes to a wide letterbox,
+and some are shot from the story's own camera (the voyage opens on a crane
+down from the sky into Odysseus' eyes; the giant is seen from the floor of
+his cave). Scenes can be skipped: **Enter**, the right stick, or the SKIP
+button on a touch screen. A skip jumps to the next moment you have to do something.
 
 To regenerate the audio (`pip install kokoro-onnx numpy scipy`, ffmpeg, and
 the Kokoro model files):

@@ -584,6 +584,87 @@ def roar(i: int) -> np.ndarray:
     return finish(room(x, 2.2, 0.35, 1800.0), -1.0)
 
 
+def chop() -> np.ndarray:
+    """A bronze blade biting into green olive wood: the knock of the blow,
+    the wood's own short ring, and a splinter of crackle."""
+    n = n_(0.7)
+    x = np.zeros(n)
+    place(x, thump(0.25, rng.uniform(180.0, 230.0), 110.0, 0.012, 0.05), 0.0, 1.0)
+    place(x, modes(0.5, [rng.uniform(420, 520), rng.uniform(900, 1100), rng.uniform(1600, 1900)], [1.0, 0.5, 0.25],
+                   [0.06, 0.04, 0.025]), 0.0, 0.35)
+    place(x, crackle(0.12, 900.0, 1500.0, 7000.0, env(n_(0.12), 0.001, 0.03)), 0.005, 0.8)
+    place(x, bronze(0.4, rng.uniform(2400, 2700), 0.06, 0.6), 0.0, 0.08)
+    return finish(room(x, 0.6, 0.18, 3000.0), -2.0)
+
+
+def sizzle() -> np.ndarray:
+    """Hot wood in the embers: a hiss that rises and falls, popping."""
+    n = n_(1.1)
+    t = t_(n)
+    hiss = bp(noise(n), 2500.0, 9000.0) * np.sin(np.pi * t / 1.1) ** 0.8 * (0.7 + 0.3 * np.sin(TAU * 7.0 * t))
+    x = hiss * 0.5 + crackle(1.1, 40.0, 1200.0, 8000.0, np.sin(np.pi * t / 1.1)) * 1.4
+    return finish(room(x, 0.5, 0.15, 3500.0), -6.0)
+
+
+def hiss() -> np.ndarray:
+    """The stake in the eye: 'as when a smith dips a great axe in cold water
+    and it hisses loud': a burst of steam and seething, dying away."""
+    n = n_(2.6)
+    t = t_(n)
+    steam = bp(noise(n), 1800.0, 11000.0) * np.exp(-t / 0.9) * np.clip(t / 0.04, 0, 1)
+    seethe = crackle(2.6, 260.0, 900.0, 6000.0, np.exp(-t / 0.7)) * 1.5
+    x = steam + seethe + lp(noise(n), 400.0) * np.exp(-t / 0.5) * 0.6
+    return finish(room(x, 1.6, 0.3, 2500.0), -1.0)
+
+
+def knead() -> np.ndarray:
+    """Wax worked soft between the palms: a damp squeeze and a little smack."""
+    n = n_(0.35)
+    t = t_(n)
+    squish = bp(noise(n), 300.0, 2400.0) * np.sin(np.pi * np.clip(t / 0.28, 0, 1)) ** 2
+    place(squish, lp(noise(n_(0.03)), 3000.0) * env(n_(0.03), 0.001, 0.008), rng.uniform(0.18, 0.25), 0.8)
+    return finish(room(squish, 0.2, 0.05), -10.0)
+
+
+def rope() -> np.ndarray:
+    """A hemp rope hauled tight: fibres rasping on fibres, the creak of the knot."""
+    n = n_(0.8)
+    x = np.zeros(n)
+    rasp = bp(noise(n_(0.5)), 600.0, 4000.0) * env(n_(0.5), 0.05, 0.2)
+    rasp *= 1.0 + 0.8 * np.sin(TAU * rng.uniform(28.0, 40.0) * t_(n_(0.5)))
+    place(x, rasp, 0.0, 0.6)
+    place(x, creak(0.45, rng.uniform(140.0, 200.0), rng.uniform(90.0, 130.0), 0.6), 0.2, 0.8)
+    return finish(room(x, 0.4, 0.1), -4.0)
+
+
+def pour() -> np.ndarray:
+    """Dark wine poured into the wooden bowl: a gurgle filling up."""
+    n = n_(2.0)
+    t = t_(n)
+    x = np.zeros(n)
+    fill = np.clip(t / 2.0, 0.0, 1.0)
+    at = 0.0
+    while at < 1.9:
+        m = n_(rng.uniform(0.03, 0.07))
+        tt = t_(m)
+        f = rng.uniform(500.0, 900.0) * (1.0 + 0.8 * fill[min(n_(at), n - 1)])
+        blob = np.sin(TAU * np.cumsum(f * (1.0 + 2.0 * tt / tt[-1])) / SR) * np.sin(np.pi * tt / tt[-1])
+        place(x, blob, at, rng.uniform(0.2, 0.5))
+        at += rng.uniform(0.02, 0.06)
+    x += bp(noise(n), 800.0, 5000.0) * 0.08 * np.sin(np.pi * t / 2.0)
+    return finish(room(x, 0.3, 0.1), -8.0)
+
+
+def gulp(i: int = 0) -> np.ndarray:
+    """A giant swallowing: a deep wet knock in a huge throat."""
+    n = n_(0.9)
+    x = np.zeros(n)
+    for k in range(2):
+        place(x, thump(0.3, rng.uniform(90.0, 120.0), 45.0, 0.04, 0.09), k * 0.32, 1.0)
+        place(x, wet(0.25, 700.0, 200.0, 0.06), k * 0.32 + 0.02, 0.5)
+    return finish(room(lp(x, 1800.0), 1.2, 0.3, 1500.0), -3.0)
+
+
 # --- voices ------------------------------------------------------------------------
 
 def kokoro():
@@ -1019,8 +1100,10 @@ EFFECTS = {
     "pickup": (pickup, 1), "objective": (objective, 1), "horn": (horn, 1), "alarm": (alarm, 1), "bar": (bar, 1),
     "gate": (gate, 1), "knock": (knock, 1), "hatch": (hatch, 1), "fire": (fire_burst, 2), "thunder": (thunder, 2),
     "helmet": (helmet, 1), "splash": (splash, 3), "roar": (roar, 3),
+    "chop": (chop, 4), "sizzle": (sizzle, 3), "hiss": (hiss, 1), "knead": (knead, 3), "rope": (rope, 3),
+    "pour": (pour, 1), "gulp": (gulp, 2),
 }
-VOICED = {"grunt", "hurt", "death", "shout", "effort", "roar"}
+VOICED = {"grunt", "hurt", "death", "shout", "effort", "roar", "gulp"}
 AMBIENCE = ["night", "day", "feast", "battle", "battle_far", "sack", "sea", "cave", "strait"]
 SEEDED = {"sea", "cave", "strait"}
 

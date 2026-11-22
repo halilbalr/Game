@@ -130,7 +130,7 @@ func run() -> void:
 	scene_begin()
 	await wait(0.5)
 	hud.fade(0.0, 2.0 if not autoplay else 0.1)
-	await card(9.0)
+	await card(9.0, true)
 	scene_end()
 	objective("sirens", Vector3(0.0, 0.0, 160.0))
 	mark("sailing")
@@ -172,7 +172,7 @@ func run() -> void:
 		for i in 5:
 			await wait(0.9)
 			ship.show_bonds(i + 1)
-			Sfx.play(&"pickup", -12.0)
+			Sfx.play(&"rope", -6.0)
 	tie.call()
 	mark("tying")
 	await speak("wax")
@@ -183,7 +183,13 @@ func run() -> void:
 	ship.man_station(binders[0], 1)
 	ship.man_station(binders[1], Ship.OARS_A_SIDE + 1)
 	hud.fade(0.0, 0.5 if not autoplay else 0.05)
+	# Far out on the still water: the ship crawling past, and the Sirens'
+	# meadow green in the sun, the heaps of bones unseen on it.
+	var at := ship.global_position
+	var isle := Vector3(SIRENS.x, 6.0, SIRENS.y)
+	roll(at + Vector3(90.0, 14.0, 40.0), (at + isle) * 0.5, at + Vector3(70.0, 8.0, -10.0), isle, 11.0, 34.0)
 	await speak("calm")
+	cut()
 	scene_end()
 
 	# The song.
@@ -225,7 +231,14 @@ func run() -> void:
 	Sfx.music(&"odyssey")
 	Sfx.ambience(&"strait")
 	scene_begin()
+	# The strait from high above: the cliff on the right, Charybdis on the
+	# left, the narrow way between that the ship must take.
+	mark("strait_view")
+	var ahead := ship.global_position
+	roll(ahead + Vector3(-40.0, 140.0, 60.0), Vector3(WHIRL.x + 120.0, 0.0, WHIRL.y), ahead + Vector3(10.0, 90.0, -120.0),
+		Vector3(WHIRL.x + 140.0, 0.0, WHIRL.y), 10.0, 42.0)
 	await speak("strait_warn")
+	cut()
 	scene_end()
 	objective("strait", Vector3(20.0, 0.0, -760.0))
 	hud.toast(text("hint_strait"), 9.0)

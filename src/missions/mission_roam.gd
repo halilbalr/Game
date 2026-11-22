@@ -57,7 +57,7 @@ func run() -> void:
 		await wait(0.4)
 		hud.fade(0.0, 2.0)
 		scene_begin()
-		await card(5.0)
+		await card(5.0, true)
 		scene_end()
 	hud.set_objective(text("hint", "Walk where you will"))
 	# Name each place as the walker comes to it.
