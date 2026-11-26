@@ -69,6 +69,8 @@ func _ready() -> void:
 	player.configure(hero, roles.get(hero, {}))
 	add_child(player)
 	battle.player = player
+	# Faces near enough turn to watch the hero.
+	Humanoid.watched = player.camera
 	cinema = Cinema.new()
 	add_child(cinema)
 	hud = Hud.new()
@@ -321,6 +323,7 @@ func say(speaker: String, line: String, seconds: float = 0.0, voice: String = ""
 		seconds = spoken + 0.4
 	elif seconds <= 0.0:
 		seconds = maxf(2.4, 1.3 + line.split(" ").size() * 0.34)
+	Humanoid.speak_as(speaker, seconds - 0.4 if spoken > 0.0 else seconds)
 	hud.say(speaker, line, seconds)
 	await wait(seconds + 0.25)
 

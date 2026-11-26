@@ -273,10 +273,10 @@ func _act_pose(delta: float) -> void:
 		&"wax":
 			# Kneading the wax warm in the sun.
 			var k := sin(t * 5.0) * 0.025
-			hl = Vector3(-0.07 + k, -0.3, -0.38)
-			hr = Vector3(0.07 + k, -0.3 - k, -0.38)
+			hl = Vector3(-0.07 + k, -0.24, -0.38)
+			hr = Vector3(0.07 + k, -0.24 - k, -0.38)
 			var wax: Node3D = _props[&"wax"]
-			wax.position = Vector3(k, -0.31, -0.39)
+			wax.position = Vector3(k, -0.25, -0.39)
 			wax.rotation = Vector3(0.3, t * 1.4, 0.2 * sin(t * 5.0))
 			roll_l = 1.4
 			roll_r = -1.4

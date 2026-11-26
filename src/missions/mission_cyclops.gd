@@ -269,6 +269,7 @@ func run() -> void:
 		scene_end()
 		player.set_action(&"")
 	giant.stance = &"lie"
+	giant.sleeping = true
 	giant.global_position = _cave_point(cave.bed)
 	scene_begin()
 	await speak("sleep")
@@ -283,6 +284,7 @@ func run() -> void:
 	eye.action = &"stake"
 	await used(eye)
 	eye.queue_free()
+	giant.sleeping = false
 	giant.blind()
 	Sfx.play(&"hiss", 0.0)
 	Sfx.play(&"roar", 0.0)

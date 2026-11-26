@@ -106,6 +106,24 @@ var _death_t: float = 0.0
 var _death_forward: bool = false
 var _death_seed: float = 0.0
 var _lod_slot: int = 0
+var _lids: MeshInstance3D
+var _mouth: MeshInstance3D
+var _blink_in: float = 0.0
+var _talk_until: float = 0.0
+var _look := Vector2.ZERO
+var _seed: float = 0.0
+
+## Every figure in the scene, for the voices to find their speaker.
+static var everyone: Array[Humanoid] = []
+## What a figure near enough turns its head to watch (the player's eye).
+static var watched: Node3D
+## False for a figure that should not turn to the hero: an enemy, whose
+## eyes are his own business (see Soldier), or a sleeper.
+var watching: bool = true
+## Asleep: the eyes stay shut.
+var sleeping: bool = false
+## Stances in which a figure is free to turn its head to look at someone.
+const LOOKING := [&"idle", &"sentry", &"sit", &"hold_child", &"pray", &"row", &"tie", &"cheer"]
 
 
 static func _pick(options: Variant, variant: int) -> Variant:
@@ -157,6 +175,8 @@ static func resolve_look(outfit_id: String, outfit: Dictionary, variant: int) ->
 ## on these share that part's mesh, so a rank of men costs a few builds.
 const PART_INPUTS := {
 	"head": ["id", "face", "skin", "hair", "crest", "helmet", "beard", "female", "long_hair", "blind"],
+	"lids": ["id", "face", "skin", "hair", "female"],
+	"mouth": [],
 	"torso": ["tunic", "skin", "kilt", "armor", "cloak", "female"],
 	"pelvis": ["kilt", "robe", "armor"],
 	"arm_u": ["skin", "robe", "kilt", "tunic"],
@@ -224,6 +244,13 @@ func setup(outfit_id: String, outfit: Dictionary, variant: int, weapon: String =
 	_head = _joint(_spine, Vector3(0, 0.575, 0))
 	_head_mesh = _part(_head, _cached(look, "head", FigureMesh.head.bind(look, Mats.all())), Vector3.ZERO)
 	_head_mesh.scale = Vector3.ONE * 1.1
+	# Shut eyelids for a blink, and the open mouth of speech: hidden until wanted.
+	_lids = _part(_head_mesh, _cached(look, "lids", FigureMesh.lids.bind(look, Mats.all())), Vector3.ZERO, false)
+	_lids.visible = false
+	_mouth = _part(_head_mesh, _cached(look, "mouth", FigureMesh.mouth.bind(look, Mats.all())), FigureMesh.mouth_point(look), false)
+	_mouth.visible = false
+	_seed = variant * 2.17 + 0.5
+	_blink_in = 1.0 + fposmod(_seed, 4.0)
 	var arm_u := _cached(look, "arm_u", FigureMesh.arm.bind(look, true, Mats.all()))
 	var arm_f := _cached(look, "arm_f", FigureMesh.arm.bind(look, false, Mats.all()))
 	_arm_l = _joint(_spine, Vector3(-0.205, 0.43, 0))
@@ -257,9 +284,42 @@ func setup(outfit_id: String, outfit: Dictionary, variant: int, weapon: String =
 	_apply(_cur)
 
 
+func _enter_tree() -> void:
+	everyone.append(self)
+
+
+func _exit_tree() -> void:
+	everyone.erase(self)
+
+
+## Moves the mouth of whoever is speaking a line, for [param seconds]: the
+## figure whose outfit has the speaker's name (Polyphemus, Andromache), or
+## for a nameless speaker (a companion) the nearest of his kind.
+static func speak_as(speaker: String, seconds: float) -> void:
+	var who := speaker.to_lower()
+	var kinds := {"companion": ["achaean", "oarsman"], "trojan": ["trojan", "trojan_watch"], "cyclops": ["polyphemus"]}
+	var best: Humanoid = null
+	var best_d := INF
+	for h in everyone:
+		if not is_instance_valid(h) or h._dying:
+			continue
+		var id := str(h.look.get("id", ""))
+		if id == who:
+			best = h
+			break
+		if kinds.has(who) and id in kinds[who] and watched != null:
+			var dist := h.global_position.distance_to(watched.global_position)
+			if dist < best_d and dist < 25.0:
+				best_d = dist
+				best = h
+	if best != null:
+		best._talk_until = Time.get_ticks_msec() * 0.001 + seconds
+
+
 ## Puts out the Cyclops's eye.
 func blind() -> void:
 	look["blind"] = true
+	_lids.visible = false
 	_head_mesh.mesh = _cached(look, "head", FigureMesh.head.bind(look, Mats.all()))
 
 
@@ -454,17 +514,36 @@ func _apply_locomotion(p: Pose, delta: float) -> void:
 	p.shin_l -= (0.12 + 1.0 * maxf(0.0, c)) * swing
 	p.shin_r -= (0.12 + 1.0 * maxf(0.0, -c)) * swing
 	p.body_y -= 0.035 * swing * absf(s)
-	p.spine.y += 0.1 * swing * s
+	# The hips swing with the leading leg and the shoulders against them;
+	# the weight rolls over onto each foot in turn; the head stays level.
+	p.body_rot.y += 0.08 * swing * s
+	p.spine.y -= 0.15 * swing * s
+	p.body_rot.z += 0.03 * swing * s
+	p.head.y += 0.07 * swing * s
+	p.head.z -= 0.025 * swing * s
 	p.spine.x -= 0.12 * amp
 	if stance == &"idle" or stance == &"cheer":
 		p.arm_l.x -= s * swing * 0.7
 		p.arm_r.x += s * swing * 0.7
 		p.fore_l += 0.3 * amp
 		p.fore_r += 0.3 * amp
-	# A little breathing so a still figure is not a statue.
-	var breath := sin(Time.get_ticks_msec() * 0.0016 + _phase)
-	p.spine.x += 0.012 * breath
-	p.arm_r.z += 0.01 * breath
+	elif not blocking and _attack_t < 0.0:
+		# Arms that carry spear and shield still swing a little as he walks.
+		p.arm_l.x -= s * swing * 0.22
+		p.arm_r.x += s * swing * 0.18
+	var now := Time.get_ticks_msec() * 0.001
+	# Breathing: the chest rises and the shoulders with it.
+	var breath := sin(now * 1.6 + _seed)
+	p.spine.x += 0.014 * breath
+	p.arm_l.z -= 0.012 * breath
+	p.arm_r.z += 0.012 * breath
+	p.head.x -= 0.008 * breath
+	if speed <= 0.15:
+		# Standing: the weight drifts from foot to foot, the gaze wanders.
+		p.body_rot.z += 0.014 * sin(now * 0.55 + _seed)
+		p.spine.z -= 0.01 * sin(now * 0.55 + _seed)
+		p.head.y += 0.06 * sin(now * 0.21 + _seed * 3.0)
+		p.head.x += 0.025 * sin(now * 0.33 + _seed)
 
 
 func _ease(t: float) -> float:
@@ -580,6 +659,8 @@ func _process(delta: float) -> void:
 		row_phase += delta * 3.4
 	var target := _stance_pose()
 	if _dying:
+		_lids.visible = not look.get("blind", false)
+		_mouth.visible = false
 		_death_pose(target, delta)
 		_cur.blend(target, 1.0 - exp(-22.0 * delta))
 		_apply(_cur)
@@ -599,6 +680,40 @@ func _process(delta: float) -> void:
 	if _attack_t >= 0.0:
 		_apply_attack(target, delta)
 	_apply(_cur)
+	_face_life(delta)
+
+
+## What keeps a face alive: the eyes blink, the mouth moves while its owner
+## speaks, and the head turns to look at someone close.
+func _face_life(delta: float) -> void:
+	var now := Time.get_ticks_msec() * 0.001
+	if sleeping:
+		_lids.visible = not look.get("blind", false)
+		_mouth.visible = false
+		return
+	_blink_in -= delta
+	if _blink_in < 0.0 and not look.get("blind", false):
+		_lids.visible = true
+		if _blink_in < -0.12:
+			_lids.visible = false
+			# Every two to six seconds; now and then twice in quick succession.
+			_blink_in = 2.0 + 4.0 * Sculpt.noise(now, _seed) if Sculpt.noise(now * 3.0, _seed) > 0.15 else 0.25
+	var talking := now < _talk_until
+	_mouth.visible = talking
+	if talking:
+		# Syllables: the jaw opens and closes three or four times a second, never evenly.
+		var open := absf(sin(now * 10.5 + _seed)) * (0.55 + 0.45 * sin(now * 3.1 + _seed * 2.0))
+		_mouth.scale = Vector3(1.0, 0.25 + 1.1 * open, 1.0)
+	var want := Vector2.ZERO
+	if watching and watched != null and is_instance_valid(watched) and stance in LOOKING and _attack_t < 0.0:
+		var to := global_transform.basis.inverse() * (watched.global_position - _head.global_position)
+		var flat := Vector2(to.x, to.z).length()
+		var yaw := atan2(-to.x, -to.z)
+		if flat < 9.0 * maxf(scale.x, 1.0) and absf(yaw) < 1.9:
+			want = Vector2(clampf(yaw, -1.0, 1.0), clampf(atan2(to.y, flat), -0.45, 0.45))
+	_look = _look.lerp(want, 1.0 - exp(-3.5 * delta))
+	_head.rotation.y += _look.x
+	_head.rotation.x += _look.y
 
 
 func _apply(p: Pose) -> void:

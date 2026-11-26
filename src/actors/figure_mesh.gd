@@ -8,7 +8,7 @@ extends RefCounted
 ## resolved look (see [method Humanoid.resolve_look]). Front is -Z.
 
 const HEAD_C := Vector3(0.0, 0.125, -0.004)
-const HEAD_R := Vector3(0.084, 0.116, 0.097)
+const HEAD_R := Vector3(0.087, 0.116, 0.097)
 ## Share of the way from chin to crown at seven even steps up the grid: the
 ## middle rows crowd into the face.
 static var _face_rows := PackedVector2Array([Vector2(0, 0.0), Vector2(0, 0.25), Vector2(0, 0.36), Vector2(0, 0.45),
@@ -38,7 +38,7 @@ static func face(look: Dictionary) -> Dictionary:
 		"brow": (0.45 if female else 1.0) * (0.8 + 0.4 * Sculpt.noise(v, 3.0)),
 		"cheek": 0.8 + 0.5 * Sculpt.noise(v, 4.0),
 		"chin": (0.7 if female else 1.0) * (0.85 + 0.35 * Sculpt.noise(v, 5.0)),
-		"lips": 1.3 if female else 0.9,
+		"lips": 1.45 if female else 1.15,
 		"female": female,
 		"cyclops": bool(look.get("cyclops", false)),
 	}
@@ -50,22 +50,34 @@ static func head_point(d: Vector3, f: Dictionary) -> Vector3:
 	var base := d * HEAD_R
 	var low := clampf(-d.y, 0.0, 1.0)
 	# The jaw narrows toward the chin and the back of the neck tucks in.
-	base.x *= 1.0 - 0.2 * smoothstep(0.3, 1.0, low) / float(f["jaw"])
+	base.x *= 1.0 - (0.2 if f["female"] else 0.13) * smoothstep(0.3, 1.0, low) / float(f["jaw"])
 	if d.z > 0.0:
 		base.z *= 1.0 - 0.3 * smoothstep(0.2, 1.0, low)
 	var front := smoothstep(0.0, 0.5, -d.z)
 	var s := 1.0
 	s += 0.07 * float(f["chin"]) * Sculpt.bump(d, _dir(0.0, -0.78, -0.62), 0.42)
+	if not f["female"]:
+		# A man's chin is squarer: two swells either side of the middle.
+		s += 0.025 * float(f["chin"]) * (Sculpt.bump(d, _dir(0.24, -0.82, -0.52), 0.16) + Sculpt.bump(d, _dir(-0.24, -0.82, -0.52), 0.16))
 	# The corners of the jaw.
-	s += 0.07 * float(f["jaw"]) * (Sculpt.bump(d, _dir(0.74, -0.56, -0.3), 0.3) + Sculpt.bump(d, _dir(-0.74, -0.56, -0.3), 0.3))
+	s += 0.09 * float(f["jaw"]) * (Sculpt.bump(d, _dir(0.78, -0.55, -0.12), 0.24) + Sculpt.bump(d, _dir(-0.78, -0.55, -0.12), 0.24))
 	s += 0.06 * Sculpt.bump(d, _dir(0.0, 0.25, 0.97), 0.6)
-	s += 0.05 * float(f["brow"]) * (Sculpt.bump(d, _dir(0.27, 0.27, -0.92), 0.2) + Sculpt.bump(d, _dir(-0.27, 0.27, -0.92), 0.2))
+	s += 0.065 * float(f["brow"]) * (Sculpt.bump(d, _dir(0.27, 0.27, -0.92), 0.2) + Sculpt.bump(d, _dir(-0.27, 0.27, -0.92), 0.2))
 	if f.get("cyclops", false):
 		# One great eye in the middle of the brow (Odyssey 9).
 		s -= 0.13 * Sculpt.bump(d, _dir(0.0, 0.2, -0.98), 0.2)
 	else:
-		s -= 0.085 * (Sculpt.bump(d, _dir(0.35, 0.13, -0.93), 0.15) + Sculpt.bump(d, _dir(-0.35, 0.13, -0.93), 0.15))
-	s += 0.045 * float(f["cheek"]) * (Sculpt.bump(d, _dir(0.62, -0.08, -0.78), 0.24) + Sculpt.bump(d, _dir(-0.62, -0.08, -0.78), 0.24))
+		s -= 0.1 * (Sculpt.bump(d, _dir(0.35, 0.13, -0.93), 0.15) + Sculpt.bump(d, _dir(-0.35, 0.13, -0.93), 0.15))
+	s += 0.068 * float(f["cheek"]) * (Sculpt.bump(d, _dir(0.6, -0.02, -0.8), 0.2) + Sculpt.bump(d, _dir(-0.6, -0.02, -0.8), 0.2))
+	for sx: float in [-1.0, 1.0]:
+		# The cheekbone's arch running back to the ear, and the hollow under it.
+		s += 0.025 * Sculpt.bump(d, _dir(sx * 0.86, 0.02, -0.42), 0.2)
+		s -= 0.042 * Sculpt.bump(d, _dir(sx * 0.6, -0.34, -0.72), 0.17) / float(f["cheek"])
+		# The temples, flat above the arch.
+		s -= 0.028 * Sculpt.bump(d, _dir(sx * 0.82, 0.38, -0.38), 0.22)
+	# A flatter, broader forehead than an egg's; the crease above the chin.
+	s += 0.025 * Sculpt.bump(d, _dir(0.0, 0.5, -0.86), 0.35)
+	s -= 0.014 * Sculpt.bump(d, _dir(0.0, -0.58, -0.81), 0.09)
 	# A slight swell where the nose and mouth sit; they are sculpted apart
 	# (see _nose and _lips), finer than this surface could hold them.
 	s += 0.03 * exp(-pow(d.x / 0.22, 2.0)) * exp(-pow((d.y + 0.2) / 0.3, 2.0)) * front
@@ -94,6 +106,20 @@ static func _skin_tone(d: Vector3, skin: Color, f: Dictionary) -> Color:
 	c = c.lerp(skin * Color(0.4, 0.24, 0.22), mouth * 0.85)
 	# Under the jaw sits in its own shade.
 	c = c.darkened(0.22 * smoothstep(0.7, 1.0, -d.y))
+	if d.z < 0.0:
+		# The folds from the wings of the nose to the corners of the mouth.
+		var p := Vector2(absf(d.x), d.y)
+		var a := Vector2(0.19, -0.2)
+		var b := Vector2(0.27, -0.4)
+		var k := clampf((p - a).dot(b - a) / (b - a).length_squared(), 0.0, 1.0)
+		var fold := exp(-pow(p.distance_to(a.lerp(b, k)) / 0.025, 2.0))
+		c = c.lerp(skin * Color(0.72, 0.58, 0.55), fold * (0.3 if f["female"] else 0.42))
+		# A little shadow under the eyes.
+		var under := Sculpt.bump(d, _dir(0.33, -0.02, -0.94), 0.09) + Sculpt.bump(d, _dir(-0.33, -0.02, -0.94), 0.09)
+		c = c.lerp(skin * Color(0.8, 0.68, 0.68), clampf(under, 0.0, 1.0) * 0.3)
+		# A man's shaved jaw shows the beard under the skin.
+		if not f["female"]:
+			c = c.lerp(c * Color(0.78, 0.76, 0.78), _beard(d) * 0.45)
 	return c
 
 
@@ -104,18 +130,24 @@ static func _scalp(d: Vector3, long_hair: bool) -> float:
 	var line := lerpf(0.5, -0.92 if long_hair else -0.5, smoothstep(0.22, 0.78, back))
 	# Clear of the ears' front edge, and a temple's recess.
 	line += 0.1 * Sculpt.bump(d, _dir(0.75, 0.3, -0.6), 0.2) + 0.1 * Sculpt.bump(d, _dir(-0.75, 0.3, -0.6), 0.2)
+	# Locks falling unevenly over the brow, not a fringe cut straight.
+	var round := atan2(d.x, -d.z)
+	line += (0.035 * sin(round * 5.0 + 0.7) + 0.012 * sin(round * 11.0)) * (1.0 - smoothstep(0.2, 0.7, back))
 	return smoothstep(line, line + 0.14, d.y)
 
 
 static func _beard(d: Vector3) -> float:
 	if d.z > 0.35:
 		return 0.0
-	var jaw := smoothstep(-0.12, -0.34, d.y) * smoothstep(0.35, 0.1, d.z)
-	var moustache := exp(-pow((d.y + 0.27) / 0.05, 2.0)) * exp(-pow(d.x / 0.3, 2.0))
-	var mouth := exp(-pow((d.y + 0.36) / 0.04, 2.0)) * exp(-pow(d.x / 0.15, 2.0))
-	# Bare cheeks high on the face.
-	var cheek := smoothstep(-0.2, -0.45, d.y) + smoothstep(0.45, 0.8, absf(d.x))
-	return clampf(maxf(jaw * clampf(cheek, 0.0, 1.0), moustache) - mouth * 0.9, 0.0, 1.0)
+	var ax := absf(d.x)
+	# The top of the beard: under the nose for the moustache, falling to the
+	# cheeks either side, then rising again into the sideburns by the ears.
+	var top := -0.27 + 0.1 * smoothstep(0.12, 0.3, ax) - 0.04 * smoothstep(0.3, 0.5, ax) + 0.28 * smoothstep(0.55, 0.9, ax)
+	top += 0.015 * sin(ax * 40.0)
+	var grow := smoothstep(top + 0.035, top - 0.035, d.y)
+	# The lips stay bare.
+	var mouth := exp(-pow((d.y + 0.375) / 0.035, 2.0)) * exp(-pow(d.x / 0.16, 2.0))
+	return clampf(grow - mouth * 1.2, 0.0, 1.0)
 
 
 static func _streak(col: Color, a: float, b: float, amount: float = 0.3) -> Color:
@@ -157,20 +189,37 @@ static func _crest(gb: GeoBuilder, path: PackedVector2Array, height: float, col:
 ## nostrils, then tucks back under.
 static func _nose(gb: GeoBuilder, skin: Color, f: Dictionary) -> void:
 	var size := float(f["nose"])
+	# The bridge, narrow between the eyes, running down to a rounded tip that
+	# tucks under toward the lip. Its section is fuller than half an ellipse,
+	# so the sides are rounded, not flat like a wedge.
+	var shape := func(t: float) -> Vector2:
+		var tip := exp(-pow((t - 0.86) / 0.09, 2.0))
+		var w := (0.0052 + 0.0045 * pow(t, 1.5) + 0.0042 * tip) * size
+		var h := (0.0035 + 0.0205 * pow(t, 1.1) + 0.0042 * tip) * size * (1.0 - smoothstep(0.92, 1.0, t))
+		return Vector2(w, h)
 	var pos := func(u: float, v: float) -> Vector3:
-		var root := head_point(_dir(0.0, lerpf(0.2, -0.17, minf(v, 0.86) / 0.86), -1.0), f)
-		var t := minf(v / 0.86, 1.0)
-		var under := smoothstep(0.86, 1.0, v)
-		var w := lerpf(0.0075, 0.0185, pow(t, 1.6)) * size
-		var h := lerpf(0.004, 0.027, pow(t, 1.35)) * size * (1.0 - under)
+		var t := v
+		var root := head_point(_dir(0.0, lerpf(0.2, -0.19, t), -1.0), f)
+		var wh: Vector2 = shape.call(t)
 		var a := PI * u
-		# Nostril wings: the sides flare out near the base.
-		var wing := 0.004 * size * pow(t, 5.0) * pow(sin(a), 0.5)
-		return root + Vector3(-cos(a) * (w + wing), -0.006 * under, -sin(a) * h + 0.002)
-	var tone := func(u: float, v: float) -> Color:
-		var c := skin.lerp(skin * Color(1.05, 0.84, 0.8), 0.35 * v)
-		return c.darkened(0.5) if v > 0.9 and absf(u - 0.5) > 0.12 and absf(u - 0.5) < 0.4 else c
-	Sculpt.grid(gb, &"skin", 8, 9, pos, tone, false, HEAD_C)
+		return root + Vector3(-cos(a) * wh.x, -0.004 * smoothstep(0.9, 1.0, t), -pow(sin(a), 0.6) * wh.y + 0.0015)
+	var tone := func(_u: float, v: float) -> Color:
+		return skin.lerp(skin * Color(1.06, 0.86, 0.82), 0.4 * smoothstep(0.6, 0.9, v))
+	Sculpt.grid(gb, &"skin", 12, 12, pos, tone, false, HEAD_C)
+	# The wings of the nostrils either side of the tip, and the nostrils under it.
+	var base := head_point(_dir(0.0, -0.155, -1.0), f)
+	var tip: Vector2 = shape.call(0.88)
+	for sx: float in [-1.0, 1.0]:
+		var wing_at := base + Vector3(sx * tip.x * 0.92, -0.002, -tip.y * 0.3)
+		var wing := func(u: float, v: float) -> Vector3:
+			var th := PI * v
+			return wing_at + Vector3(sin(th) * cos(u * TAU) * 0.0052, -cos(th) * 0.0048, sin(th) * sin(u * TAU) * 0.0066) * size
+		Sculpt.grid(gb, &"skin", 8, 5, wing, skin * Color(1.03, 0.86, 0.83), true, null)
+		var hole_at := base + Vector3(sx * tip.x * 0.42, -0.0075, -tip.y * 0.55)
+		var hole := func(u: float, v: float) -> Vector3:
+			var th := PI * v
+			return hole_at + Vector3(sin(th) * cos(u * TAU) * 0.0026, -cos(th) * 0.001, sin(th) * sin(u * TAU) * 0.0036) * size
+		Sculpt.grid(gb, &"skin", 6, 3, hole, skin * Color(0.35, 0.22, 0.2), true, null)
 
 
 ## Lips: two soft rolls over the mouth's shadow.
@@ -179,24 +228,29 @@ static func _lips(gb: GeoBuilder, skin: Color, f: Dictionary) -> void:
 	var red := skin * (Color(0.9, 0.56, 0.52) if f["female"] else Color(0.84, 0.66, 0.6))
 	for upper: bool in [true, false]:
 		var pos := func(u: float, v: float) -> Vector3:
-			var x := lerpf(-0.23, 0.23, u)
+			var x := lerpf(-0.25, 0.25, u)
 			var edge := sin(PI * u)
 			var mid := -0.37 + (0.012 if upper else -0.012) * edge
-			var y := mid + (v - 0.5) * 0.042 * full * edge * (1.0 if upper else 1.25)
+			var y := mid + (v - 0.5) * 0.054 * full * edge * (1.0 if upper else 1.3)
 			# The upper lip dips in the middle; the corners turn down a touch.
 			if upper:
 				y -= 0.008 * exp(-pow((u - 0.5) / 0.08, 2.0)) * v
 			var d := _dir(x, y - 0.012 * (1.0 - edge), -0.93)
-			return head_point(d, f) + d * (0.0005 + 0.0038 * full * sin(PI * v) * edge)
+			return head_point(d, f) + d * (0.0005 + 0.0048 * full * sin(PI * v) * edge)
 		Sculpt.grid(gb, &"skin", 8, 3, pos, red, false, HEAD_C)
+
+
+## Centre of the eyeball on side [param sx] (0 for the Cyclops's one eye).
+static func _eye_centre(f: Dictionary, sx: float) -> Vector3:
+	var socket := head_point(_dir(0.0, 0.2, -0.98) if sx == 0.0 else _dir(sx * 0.35, 0.13, -0.93), f)
+	return socket + Vector3(-sx * 0.001, -0.001, 0.0075)
 
 
 static func _eye(gb: GeoBuilder, look: Dictionary, f: Dictionary, sx: float) -> void:
 	var skin: Color = look["skin"]
 	var hair: Color = look["hair"]
 	var cyclops := sx == 0.0
-	var socket := head_point(_dir(0.0, 0.2, -0.98) if cyclops else _dir(sx * 0.35, 0.13, -0.93), f)
-	var eye := socket + Vector3(-sx * 0.001, -0.001, 0.0075)
+	var eye := _eye_centre(f, sx)
 	var big := 1.9 if cyclops else 1.0
 	if look.get("blind", false):
 		big = 0.0
@@ -207,7 +261,7 @@ static func _eye(gb: GeoBuilder, look: Dictionary, f: Dictionary, sx: float) -> 
 	var ball_col := func(_u: float, v: float) -> Color:
 		if v < 0.1:
 			return Color(0.02, 0.02, 0.02)
-		return iris if v < 0.24 else Color(0.9, 0.87, 0.82)
+		return iris if v < 0.27 else Color(0.86, 0.82, 0.77)
 	if big > 0.0:
 		Sculpt.grid(gb, &"eye", 10, 8, ball, ball_col, true, null)
 	else:
@@ -218,26 +272,83 @@ static func _eye(gb: GeoBuilder, look: Dictionary, f: Dictionary, sx: float) -> 
 		Sculpt.grid(gb, &"skin", 8, 6, wound, Color(0.35, 0.05, 0.04), true, null)
 	var lid := func(u: float, v: float) -> Vector3:
 		var a := lerpf(0.15, PI - 0.15, u)
-		var e := lerpf(0.3, 1.32, v)
+		var e := lerpf(0.3, 1.14, v)
 		return eye + Vector3(cos(a) * sin(e), cos(e), -sin(a) * sin(e)).normalized() * 0.0138
-	Sculpt.grid(gb, &"skin", 6, 3, lid, skin.darkened(0.1), false, HEAD_C)
+	# The lashes darken the lid's edge; a crease sits in shadow above it.
+	var lid_col := func(_u: float, v: float) -> Color:
+		# v runs from above the lid (0) down to its edge over the eye (1).
+		if v > 0.84:
+			return hair.darkened(0.45)
+		if v > 0.12 and v < 0.3:
+			return skin * Color(0.66, 0.54, 0.52)
+		return skin.darkened(0.06)
+	Sculpt.grid(gb, &"skin", 8, 6, lid, lid_col, false, HEAD_C)
 	var lower := func(u: float, v: float) -> Vector3:
 		var a := lerpf(0.15, PI - 0.15, u)
 		var e := lerpf(PI - 0.35, PI - 1.0, v)
 		return eye + Vector3(cos(a) * sin(e), cos(e), -sin(a) * sin(e)).normalized() * 0.0136
 	Sculpt.grid(gb, &"skin", 6, 2, lower, skin.darkened(0.05), false, HEAD_C)
 	var brow := func(u: float, v: float) -> Vector3:
-		var y := 0.245 + 0.03 * sin(PI * u) - 0.02 * u + (v - 0.5) * 0.045
+		# Thick at the inner end, tapering to the outer.
+		var y := 0.245 + 0.03 * sin(PI * u) - 0.02 * u + (v - 0.5) * 0.032 * (1.15 - 0.6 * u)
 		var d := _dir((lerpf(-0.36, 0.36, u) if cyclops else sx * lerpf(0.13, 0.5, u)), y + (0.06 if cyclops else 0.0), -0.93)
 		return head_point(d, f) + d * (0.0015 + 0.0025 * sin(PI * v))
-	Sculpt.grid(gb, &"hair", 5, 2, brow, hair.darkened(0.25), false, HEAD_C)
+	Sculpt.grid(gb, &"hair", 6, 2, brow, hair.darkened(0.12), false, HEAD_C)
 	if cyclops:
 		return
 	var at := head_point(_dir(sx * 0.99, 0.02, 0.12), f) + Vector3(sx * 0.004, 0.0, 0.0)
 	var ear := func(u: float, v: float) -> Vector3:
 		var th := PI * v
-		return at + Vector3(sin(th) * cos(u * TAU) * 0.008, -cos(th) * 0.027, sin(th) * sin(u * TAU) * 0.015)
-	Sculpt.grid(gb, &"skin", 6, 4, ear, skin * Color(1.0, 0.86, 0.82), true, null)
+		# Broader above than at the lobe, standing a little off the head.
+		var r := 0.017 * (1.0 + 0.25 * smoothstep(0.5, 1.0, v))
+		return at + Vector3(sin(th) * cos(u * TAU) * 0.0085 + sx * 0.003 * sin(th), -cos(th) * 0.031, sin(th) * sin(u * TAU) * r)
+	var ear_col := func(u: float, v: float) -> Color:
+		# The bowl of the ear in shadow, the rim catching the light.
+		var bowl := cos(u * TAU) * sx > 0.3 and v > 0.25 and v < 0.8
+		return skin * (Color(0.66, 0.5, 0.47) if bowl else Color(1.0, 0.86, 0.82))
+	Sculpt.grid(gb, &"skin", 8, 6, ear, ear_col, true, null)
+
+
+## The eyelids shut, drawn over the eyes for a blink (in the head's space).
+static func lids(look: Dictionary, mats: Dictionary) -> ArrayMesh:
+	var gb := _gb()
+	var f := face(look)
+	var skin: Color = look["skin"]
+	var hair: Color = look["hair"]
+	for sx: float in ([0.0] if f.get("cyclops", false) else [-1.0, 1.0]):
+		var eye := _eye_centre(f, sx)
+		var r := 0.0141 * (1.9 if sx == 0.0 else 1.0)
+		var lid := func(u: float, v: float) -> Vector3:
+			var a := lerpf(0.12, PI - 0.12, u)
+			var e := lerpf(0.25, PI - 0.4, v)
+			return eye + Vector3(cos(a) * sin(e), cos(e), -sin(a) * sin(e)).normalized() * r
+		var col := func(_u: float, v: float) -> Color:
+			# The lashes meet a little below the middle.
+			return hair.darkened(0.4) if absf(v - 0.58) < 0.06 else skin.darkened(0.08)
+		Sculpt.grid(gb, &"skin", 8, 6, lid, col, false, eye + Vector3(0, 0, 0.02))
+	return gb.build_mesh(mats)
+
+
+## The mouth open in speech: the dark of it between the lips, with a line of
+## upper teeth. Scaled in height to open and shut it (see Humanoid).
+## Built round its own middle, so that scaling it opens and shuts it in
+## place; set it at [method mouth_point].
+static func mouth(look: Dictionary, mats: Dictionary) -> ArrayMesh:
+	var gb := _gb()
+	var inside := func(u: float, v: float) -> Vector3:
+		var th := PI * v
+		return Vector3(sin(th) * cos(u * TAU) * 0.017, -cos(th) * 0.0075, sin(th) * sin(u * TAU) * 0.003)
+	var dark := func(_u: float, v: float) -> Color:
+		return Color(0.82, 0.78, 0.7) if v > 0.8 else Color(0.12, 0.04, 0.04)
+	Sculpt.grid(gb, &"tint", 12, 6, inside, dark, true, null)
+	return gb.build_mesh(mats)
+
+
+## Where the mouth sits on the face, just in front of the lips (head space).
+static func mouth_point(look: Dictionary) -> Vector3:
+	var f := face(look)
+	var d := _dir(0.0, -0.37, -0.93)
+	return head_point(d, f) + d * (0.0045 * float(f["lips"]))
 
 
 static func _ring(gb: GeoBuilder, mat: StringName, r: float, y: float, h: float, col: Color = Color.WHITE, squash: float = 1.2, segs: int = 20) -> void:
@@ -273,7 +384,10 @@ static func head(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 	var hair_pos := func(u: float, v: float) -> Vector3:
 		var d := head_dir(u, v, true)
 		var m := _scalp(d, long_hair)
-		var thick := 0.011 + 0.008 * Sculpt.noise(floorf(u * 40.0), floorf(v * 9.0))
+		# Locks of hair: thickness wanders smoothly round the head, not in steps.
+		var thick := 0.013 + 0.007 * (0.5 + 0.5 * sin(u * TAU * 11.0 + v * 7.0)) * (0.6 + 0.4 * sin(u * TAU * 3.0 + 1.3))
+		# More on the crown than at the temples.
+		thick += 0.007 * smoothstep(0.2, 0.9, d.y)
 		if long_hair and d.y < 0.0:
 			thick += 0.02 * smoothstep(0.0, -0.6, d.y)
 		if covered and d.y > -0.2:
@@ -281,19 +395,23 @@ static func head(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 		return head_point(d, f) + d * lerpf(-0.02, thick, smoothstep(0.0, 0.3, m))
 	var hair_col := func(u: float, _v: float) -> Color:
 		return _streak(hair, u * 60.0, 2.0)
-	Sculpt.grid(gb, &"hair", Sculpt._n(24), Sculpt._n(16), hair_pos, hair_col, true, null)
+	Sculpt.grid(gb, &"hair", Sculpt._n(36), Sculpt._n(22), hair_pos, hair_col, true, null)
 	if look["beard"]:
 		var beard_pos := func(u: float, v: float) -> Vector3:
-			# Only the lower face: above the nostrils a coarse shell would
-			# cut across the hollows of the eyes.
-			var d := head_dir(u * 0.56 - 0.28, 0.02 + v * 0.48)
-			var m := _beard(d) * smoothstep(-0.16, -0.24, d.y)
-			var q := head_point(d, f) + d * lerpf(-0.02, 0.008 + 0.012 * smoothstep(-0.4, -0.9, d.y), smoothstep(0.0, 0.3, m))
-			q.y -= 0.03 * m * smoothstep(-0.55, -0.95, d.y)
+			var d := head_dir(u * 0.62 - 0.31, 0.02 + v * 0.52)
+			var m := _beard(d)
+			# Close on the cheeks, full and curling at the chin.
+			var full := 0.005 + 0.017 * smoothstep(-0.35, -0.92, d.y)
+			full += 0.0035 * sin(u * 70.0) * sin(v * 28.0 + u * 9.0)
+			var q := head_point(d, f) + d * lerpf(-0.02, full, smoothstep(0.0, 0.35, m))
+			# It hangs: the chin's beard drops a little below the jaw.
+			q.y -= 0.028 * m * smoothstep(-0.55, -0.95, d.y)
 			return q
-		var beard_col := func(u: float, _v: float) -> Color:
-			return _streak(hair.darkened(0.08), u * 44.0, 5.0)
-		Sculpt.grid(gb, &"hair", Sculpt._n(18), Sculpt._n(10), beard_pos, beard_col, false, HEAD_C)
+		# Black hair still shows grey and brown where the light runs along it.
+		var tone := hair.lightened(0.14) if hair.get_luminance() < 0.12 else hair
+		var beard_col := func(u: float, v: float) -> Color:
+			return _streak(tone, u * 64.0, v * 6.0, 0.45).darkened(0.25 * (1.0 - v))
+		Sculpt.grid(gb, &"hair", Sculpt._n(28), Sculpt._n(16), beard_pos, beard_col, false, HEAD_C)
 
 	var dome := PackedVector2Array([Vector2(0.097, 0.15), Vector2(0.1, 0.185), Vector2(0.09, 0.225), Vector2(0.055, 0.262), Vector2(0.0, 0.278)])
 	match helmet:
@@ -322,7 +440,8 @@ static func head(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 			for sx: float in [-1.0, 1.0]:
 				_cheek_piece(gb, &"bronze", Color.WHITE, sx)
 			var nasal := func(u: float, v: float) -> Vector3:
-				return _helm((u - 0.5) * 0.16, 0.158 - v * 0.075, 0.006)
+				# Standing clear of the nose all the way down.
+				return _helm((u - 0.5) * 0.16, 0.158 - v * 0.075, 0.006 + v * 0.02)
 			Sculpt.grid(gb, &"bronze", 2, 3, nasal, Color.WHITE, false, HEAD_C)
 			var nape := func(u: float, v: float) -> Vector3:
 				return _helm(PI + (u - 0.5) * 2.6, 0.155 - v * 0.12, 0.004 + v * 0.014)
@@ -578,23 +697,72 @@ static func forearm(gb: GeoBuilder, look: Dictionary) -> void:
 			[-0.16, 0.044, 0.042, 0.044, 0, 0, 2], [-0.15, 0.041, 0.039, 0.041, 0, 0, 2]], 10, LEATHER_DARK, 1)
 
 
-## A hand closed round a shaft that runs along Z through [param at].
+## A hand closed round a shaft that runs along Z through [param at]: the
+## back of the hand and its knuckles on top (toward the wrist, +Y) and to
+## the outside (+X), four fingers wrapped round under the shaft with their
+## tips pressed into the palm, and the thumb laid over the first finger.
+## Index finger at -Z, little finger at +Z.
 static func hand(gb: GeoBuilder, skin: Color, at: Vector3) -> void:
-	var fist := func(u: float, v: float) -> Vector3:
+	var shaft := 0.017
+	var knuckle := skin * Color(0.92, 0.82, 0.78)
+	# The palm and the back of the hand: a broad, slightly cupped block.
+	var palm := func(u: float, v: float) -> Vector3:
 		var th := PI * v
-		return at + Vector3(sin(th) * cos(u * TAU) * 0.035, sin(th) * sin(u * TAU) * 0.04, -cos(th) * 0.047)
-	# The fingers lie side by side along the shaft: mark the gaps between
-	# them on the outer half of the fist.
-	var fingers := func(u: float, v: float) -> Color:
-		var z := -cos(PI * v) * 0.047
-		var outer := cos(u * TAU) < 0.2 and sin(u * TAU) < 0.6
-		var gap := absf(fposmod(z / 0.0225 + 0.5, 1.0) - 0.5) < 0.1 and absf(z) < 0.04
-		return skin.darkened(0.4) if outer and gap else skin
-	Sculpt.grid(gb, &"skin", 10, 8, fist, fingers, true, null)
+		var q := Vector3(sin(th) * cos(u * TAU) * 0.03, -cos(th) * 0.027, sin(th) * sin(u * TAU) * 0.045)
+		# Flatter across the back, fuller at the heel of the hand.
+		q.x *= 1.0 - 0.25 * smoothstep(0.0, 0.03, q.x)
+		return at + Vector3(0.004, 0.03, 0.002) + q
+	var palm_col := func(u: float, v: float) -> Color:
+		# The tendons and knuckle ridge on the back of the hand.
+		var back := cos(u * TAU) > 0.5
+		return skin.darkened(0.06) if back and v < 0.35 else skin
+	Sculpt.grid(gb, &"skin", 12, 8, palm, palm_col, true, null)
+	# Fingers: each wrapped round the shaft from its knuckle on the back of
+	# the hand to its tip in the palm, thicker at the joints.
+	var widths := [0.0092, 0.0096, 0.009, 0.0078]
+	var sweeps := [4.05, 4.25, 4.05, 3.7]
+	for k in 4:
+		var r: float = widths[k]
+		var sweep: float = sweeps[k]
+		var z := -0.03 + k * 0.02
+		var ring := shaft + r
+		var start := 0.42
+		var finger := func(u: float, v: float) -> Vector3:
+			var th := start - sweep * v
+			var radial := Vector3(cos(th), sin(th), 0.0)
+			var joints := 0.13 * (exp(-pow(v / 0.08, 2.0)) + exp(-pow((v - 0.46) / 0.07, 2.0)) + exp(-pow((v - 0.76) / 0.06, 2.0)))
+			var rr := r * (1.0 - 0.28 * v + joints)
+			return at + radial * ring + (radial * cos(u * TAU) + Vector3(0, 0, 1) * sin(u * TAU)) * rr + Vector3(0, 0, z)
+		var finger_col := func(u: float, v: float) -> Color:
+			var outer := cos(u * TAU) > 0.3
+			if outer and (absf(v - 0.46) < 0.035 or absf(v - 0.76) < 0.03):
+				return knuckle
+			# The nail, pale on the last joint.
+			if outer and v > 0.86:
+				return skin.lightened(0.18)
+			return skin
+		Sculpt.grid(gb, &"skin", 8, 12, finger, finger_col, true, null)
+		var tip_th := start - sweep
+		var tip_at := at + Vector3(cos(tip_th), sin(tip_th), 0.0) * ring + Vector3(0, 0, z)
+		var tip := func(u: float, v: float) -> Vector3:
+			var th := PI * v
+			return tip_at + Vector3(sin(th) * cos(u * TAU), -cos(th), sin(th) * sin(u * TAU)) * r * 0.74
+		Sculpt.grid(gb, &"skin", 6, 4, tip, skin, true, null)
+	# The thumb: from the heel of the hand down over the first finger.
+	var base := at + Vector3(-0.018, 0.034, -0.036)
+	var end := at + Vector3(-0.03, -0.004, -0.014)
 	var thumb := func(u: float, v: float) -> Vector3:
+		var c := base.lerp(end, v) + Vector3(-0.006 * sin(PI * v), 0.0, -0.004 * sin(PI * v))
+		var dir := (end - base).normalized()
+		var side := dir.cross(Vector3(0, 0, 1)).normalized()
+		var up := side.cross(dir)
+		var rr := 0.0115 * (1.0 - 0.25 * v + 0.12 * exp(-pow((v - 0.55) / 0.08, 2.0)))
+		return c + (side * cos(u * TAU) + up * sin(u * TAU)) * rr
+	Sculpt.grid(gb, &"skin", 8, 8, thumb, skin, true, null)
+	var thumb_tip := func(u: float, v: float) -> Vector3:
 		var th := PI * v
-		return at + Vector3(-0.012, 0.03, -0.022) + Vector3(sin(th) * cos(u * TAU) * 0.012, sin(th) * sin(u * TAU) * 0.011, -cos(th) * 0.03)
-	Sculpt.grid(gb, &"skin", 6, 4, thumb, skin, true, null)
+		return end + Vector3(sin(th) * cos(u * TAU), -cos(th), sin(th) * sin(u * TAU)) * 0.0088
+	Sculpt.grid(gb, &"skin", 6, 4, thumb_tip, skin.lightened(0.05), true, null)
 
 
 ## Thigh, or shin with foot, sandal and greave.

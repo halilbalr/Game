@@ -1,6 +1,6 @@
 extends Node3D
 ## Debug stage: a line-up of every outfit in a few poses, for screenshots.
-## Launched with `-- --scene=figures`.
+## Launched with `-- --scene=figures` (add `--talk` to set every mouth moving).
 
 
 func _ready() -> void:
@@ -39,3 +39,6 @@ func _ready() -> void:
 			h.speed = 4.0
 		if i == 13:
 			h.lie_dead(true)
+		if Game.args.has("talk"):
+			# Harness: every figure speaking, to see the mouths move.
+			h.set("_talk_until", 1e9)

@@ -300,9 +300,11 @@ model itself is not part of this repository.
 
 ## Known limits
 
-- People are sculpted and animated in code: faces with eyes, nose, lips,
-  brows and beards, helmets with crests and cheek pieces, shaped armour.
-  They are stylised, not photographic.
+- People are sculpted and animated in code: faces with eyes that blink,
+  noses with nostrils, lips that move when their owner speaks, curling
+  beards, hands with jointed fingers; heads that turn to watch you,
+  breathing, a walk with swinging hips and arms. They are stylised, not
+  photographic.
 - Voices, music and effects are synthetic and have not been heard by the
   person who built them.
 - No saving inside a mission. Each takes ten to fifteen minutes.
@@ -313,7 +315,7 @@ model itself is not part of this repository.
 
 ```
 godot --headless --path . --import                              # once after cloning
-godot --headless --path . -s res://tests/run_tests.gd           # 99 tests
+godot --headless --path . -s res://tests/run_tests.gd           # 102 tests
 godot --headless --path . --fixed-fps 60 -- --mission=horse --autoplay   # script plays itself; exit 0 on completion
 godot --headless --path . --fixed-fps 60 -- --mission=gate --autoplay
 godot --headless --path . --fixed-fps 60 -- --mission=cyclops --bot --god      # the voyage: the bot rows, climbs and uses

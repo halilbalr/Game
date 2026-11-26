@@ -48,7 +48,7 @@ void fragment() {
 	if (kind < 10) {
 		m_weave = 0.0; m_dapple = 0.0; m_sheen = 0.0; m_strands = 0.0;
 		if (kind == 9) { m_rough = 0.58; m_grain = 0.07; m_size = 90.0; m_sheen = 0.22; }       // skin
-		else if (kind == 8) { m_rough = 0.5; m_grain = 0.1; m_size = 60.0; m_strands = 0.5; m_sheen = 0.12; } // hair
+		else if (kind == 8) { m_rough = 0.72; m_grain = 0.12; m_size = 60.0; m_strands = 0.85; m_sheen = 0.1; } // hair
 		else if (kind == 7) { m_rough = 0.92; m_grain = 0.1; m_size = 25.0; m_weave = 900.0; }  // wool, linen
 		else if (kind == 6) { m_rough = 0.62; m_grain = 0.2; m_size = 40.0; }                    // leather
 		else if (kind == 5) { m_rough = 0.7; m_grain = 0.14; m_size = 30.0; m_dapple = 1.0; }    // ox-hide
@@ -57,6 +57,11 @@ void fragment() {
 		else { m_rough = 0.8; m_grain = 0.08; m_size = 60.0; }
 	}
 	vec3 col = pow(COLOR.rgb, vec3(2.2));
+	if (kind == 9) {
+		// Living skin is never one colour: a blush here, a sallow patch there.
+		float blot = n3(lp * 14.0 + 5.0);
+		col *= mix(vec3(0.97, 1.0, 1.0), vec3(1.05, 0.95, 0.94), blot);
+	}
 	float n = n3(lp * m_size) * 0.65 + n3(lp * m_size * 2.7) * 0.35;
 	col *= 1.0 + m_grain * (n - 0.5) * 2.0;
 	if (m_dapple > 0.0) {

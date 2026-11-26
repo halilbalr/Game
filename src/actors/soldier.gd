@@ -122,6 +122,11 @@ func configure(id: String, data: Dictionary, variant: int) -> void:
 		throws_left = 1
 
 
+func _friendly() -> bool:
+	var p: Node = battle.player if battle != null else null
+	return p == null or side == p.get("side")
+
+
 ## Applies spawn options (see [method Battlefield.spawn]).
 func apply_options(opts: Dictionary) -> void:
 	if opts.has("name"):
@@ -131,6 +136,10 @@ func apply_options(opts: Dictionary) -> void:
 		figure.stance = idle_stance
 	aware = opts.get("aware", true)
 	asleep = opts.get("asleep", false)
+	# Only friends and townsfolk turn their heads to watch the hero go by;
+	# an enemy's gaze would tell the player what his senses do not.
+	figure.watching = not asleep and _friendly()
+	figure.sleeping = asleep
 	hold = opts.get("hold", false)
 	invulnerable = opts.get("invulnerable", false)
 	if opts.has("health"):
@@ -265,6 +274,7 @@ func alert(source: Node3D) -> void:
 		return
 	aware = true
 	asleep = false
+	figure.sleeping = false
 	detection = 1.0
 	hold = false
 	figure.stance = &"guard"

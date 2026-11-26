@@ -167,6 +167,12 @@ separately sculpted nose and lips, eyeballs with irises and lids, ears),
 hair that grows from a hairline, and beards. Helmets sit on the brow with
 cheek pieces, nasal and neck guard: boar's tusk rows, bronze with a
 horsehair crest, the pointed Anatolian helmet with its plume, leather caps.
+Hands close round the grip with four jointed fingers and a thumb. Faces
+live: eyes blink (shut in sleep and death), the speaker's mouth moves
+through his line, friends and townsfolk turn their heads to watch the hero
+(enemies do not, so their gaze never tells the player more than their
+senses), and figures breathe, shift their weight and walk with swinging
+hips and arms.
 Armour follows the finds: the Dendra-style bronze corslet with shoulder
 pieces and collar, quilted linen, studded leather, scale. Shields are
 dappled ox-hide with stitching, rim, rivets and boss.
@@ -312,7 +318,7 @@ thing to do. Title cards are narrated and are scenes too.
 
 | Check | How | State |
 |---|---|---|
-| Rules and formulas (combat moves included), touch controls (two-thumb look, tap and hold Strike), phone button layout, every sound the scripts ask for exists, aim assist, the sea surface, islands and cave doorway, oars through the rowers' hands | 99 tests, `tests/run_tests.gd` | Pass |
+| Rules and formulas (combat moves included), touch controls (two-thumb look, tap and hold Strike), phone button layout, every sound the scripts ask for exists, aim assist, the sea surface, islands and cave doorway, oars through the rowers' hands | 102 tests, `tests/run_tests.gd` | Pass |
 | Missions in mobile and phone mode | `--mission=<id> --bot --god --mobile --phone` | Pass |
 | Android package is complete | Debug APK built and signed; a mission finished from its contents on the Linux engine | Pass |
 | The app builds on a real phone or tablet | — | Not verified |
