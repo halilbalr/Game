@@ -235,7 +235,8 @@ planks of the horse. Subtitles stay on.
 Kokoro text-to-speech model and are not recordings of actors. To sound
 less like a machine reading, each speaker keeps the model's natural pitch,
 breathes before a sentence, pauses as the punctuation asks, and never says
-two sentences at quite the same pace. The Greek names
+two sentences at quite the same pace; a cry is spoken a little faster and
+louder, a question a little slower. The Greek names
 were given their traditional English pronunciations by hand. They have not
 been checked by ear: this project was built on a machine with no speakers.
 
@@ -262,7 +263,12 @@ to come through a phone's own speaker.
 Story scenes are framed like film: the picture closes to a wide letterbox,
 and some are shot from the story's own camera (the voyage opens on a crane
 down from the sky into Odysseus' eyes; the giant is seen from the floor of
-his cave). Scenes can be skipped: **Enter**, the right stick, or the SKIP
+his cave). When someone else speaks, the camera cuts to a close-up of the
+speaker, softly lit, drawing in on the face over the line, and back to your
+own eyes when Odysseus or Hector answers. The speaker's lips follow the
+recorded voice, syllable by syllable; he leans in, nods on the stresses and
+talks with his hands, and the people standing by turn to look at him.
+Scenes can be skipped: **Enter**, the right stick, or the SKIP
 button on a touch screen. A skip jumps to the next moment you have to do something.
 
 To regenerate the audio (`pip install kokoro-onnx numpy scipy`, ffmpeg, and
@@ -304,7 +310,10 @@ model itself is not part of this repository.
   noses with nostrils, lips that move when their owner speaks, curling
   beards, hands with jointed fingers; heads that turn to watch you,
   breathing, a walk with swinging hips and arms. They are stylised, not
-  photographic.
+  photographic: light falls on them in two broad, softly stepped tones with
+  a clean highlight and a rim of light on the edge, the colours a little
+  richer and heads and hands drawn a touch larger than life, in the manner
+  of a modern stylised action game, over the same realistic world.
 - Voices, music and effects are synthetic and have not been heard by the
   person who built them.
 - No saving inside a mission. Each takes ten to fifteen minutes.

@@ -41,6 +41,9 @@ var _music_now: AudioStreamPlayer
 var _ambience_now: AudioStreamPlayer
 var _speech: AudioStreamPlayer
 var _voice_until: float = 0.0
+var _lips: String = ""
+var _lip_rate: int = 30
+var _lip_cache: Dictionary = {}
 var _want_ambience: StringName = &""
 var _want_music: StringName = &""
 var _playing_ambience: StringName = &""
@@ -216,11 +219,46 @@ func speak(group: String, key: String) -> float:
 	_speech.stream = stream
 	_speech.play()
 	_voice_until = Time.get_ticks_msec() * 0.001 + stream.get_length()
+	_lips = str(_lip_tracks(group).get(key, ""))
 	return stream.get_length()
+
+
+## How open the speaker's mouth should be now, 0 to 1, read from the lip
+## track of the line playing (see tools/audio/make_voices.py); 0 when no one
+## speaks.
+func voice_level() -> float:
+	if _lips == "" or not _speech.playing:
+		return 0.0
+	return lip_level(_lips, _lip_rate, _speech.get_playback_position() + AudioServer.get_time_since_last_mix())
+
+
+## How open the mouth is, 0 to 1, [param seconds] into a lip track (one digit
+## 0-9 per 1/[param rate] s, as tools/audio/make_voices.py writes them).
+static func lip_level(track: String, rate: int, seconds: float) -> float:
+	var at := seconds * float(rate)
+	var i := int(at)
+	if at < 0.0 or i >= track.length() - 1:
+		return 0.0
+	var a := float(track.unicode_at(i) - 48)
+	var b := float(track.unicode_at(i + 1) - 48)
+	# The lowest steps are breath and room: the lips stay shut on them.
+	return clampf((lerpf(a, b, at - i) - 2.0) / 7.0, 0.0, 1.0)
+
+
+## The lip tracks of one mission's voices, keyed by line (see [method lip_level]).
+func _lip_tracks(group: String) -> Dictionary:
+	if not _lip_cache.has(group):
+		var path := "%s%s/lips.json" % [VOICE_DIR, group]
+		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+		_lip_cache[group] = data if data is Dictionary else {}
+	var tracks: Dictionary = _lip_cache[group]
+	_lip_rate = int(tracks.get("rate", 30))
+	return tracks
 
 
 ## Cuts off whoever is speaking.
 func hush_voice() -> void:
+	_lips = ""
 	_speech.stop()
 	_forget(_speech.stream)
 	_speech.stream = null

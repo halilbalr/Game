@@ -52,6 +52,27 @@ func test_a_friend_turns_his_head_to_the_hero_and_an_enemy_does_not() -> void:
 	eye.queue_free()
 
 
+func test_a_listener_turns_to_the_one_speaking_before_the_hero() -> void:
+	# Arrange: the hero off to the listener's left, Andromache to his right.
+	var eye := Node3D.new()
+	tree.root.add_child(eye)
+	eye.global_position = Vector3(-3.0, 1.7, -2.0)
+	Humanoid.watched = eye
+	var listener := _figure("townsman", Vector3(0, 0, 0))
+	var andromache := _figure("andromache", Vector3(3.0, 0, -2.0))
+	# Act
+	Humanoid.speak_as("Andromache", 3.0)
+	await _settle(40)
+	# Assert: toward +X, where she stands, is negative yaw.
+	var turned := (listener.get("_look") as Vector2).x
+	check(turned < -0.3, "the listener looks at her, not at the hero (%.2f)" % turned)
+	Humanoid.speaker = null
+	Humanoid.watched = null
+	listener.queue_free()
+	andromache.queue_free()
+	eye.queue_free()
+
+
 func test_a_sleeper_keeps_his_eyes_shut() -> void:
 	var sleeper := _figure("achaean", Vector3(0, 0, 0))
 	sleeper.sleeping = true

@@ -388,6 +388,8 @@ func _draw_bars() -> void:
 		var d := _objective.position + Vector2(-20.0, _objective.size.y * 0.5 + 2.0)
 		_bars.draw_colored_polygon(PackedVector2Array([d + Vector2(0, -9), d + Vector2(8, 0), d + Vector2(0, 9), d + Vector2(-8, 0)]), Ui.GOLD)
 	var hidden := not player.control_enabled and not player.is_alive()
+	# A film shot is not the hero's eye: no aim point or gauges over a face.
+	hidden = hidden or get_viewport().get_camera_3d() != player.camera
 	if not hidden:
 		# Health and stamina: bottom left, or under the objective where thumbs do not cover them.
 		var x := 48.0

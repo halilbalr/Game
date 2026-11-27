@@ -827,6 +827,9 @@ func set_action(kind: StringName, anchor: Node3D = null) -> void:
 
 
 func _process(delta: float) -> void:
+	# The hands and the shield belong to the hero's own eye: a film camera
+	# set behind him must not catch them floating in the air.
+	viewmodel.visible = get_viewport().get_camera_3d() == camera
 	viewmodel.lowered = not combat_enabled
 	# Holding Use on something shows the hands at it; else the standing action.
 	if focus != null and focus.action != &"" and hold_progress > 0.0:

@@ -184,6 +184,16 @@ between figures whose looks agree on what that part depends on. A mission
 sculpts its whole cast behind its loading screen (about 2.5 s), so nothing
 is built mid-fight.
 
+**The look: stylised realism.** The world stays realistic; the people are
+drawn the way a modern stylised action game draws them, without copying
+any one game. `figure.gdshader` lights them in two broad tones with a soft
+step between and a little wrap into the shade, a clean soft-edged highlight
+on smooth things, a rim of light on the silhouette, and colour 16 % richer
+with less fine mottling (`stylize`, 0 for plain physically based light).
+Cloth lets light through from behind (`translucent`). Heads (1.15) and
+hands (1.12) are drawn a touch larger than life, the eyes a little larger
+in the head. The grade adds a little contrast and saturation.
+
 ## The lived-in city
 
 `src/world/clutter.gd` scatters grass, scrub and stones over the plain;
@@ -313,6 +323,24 @@ A mission script brackets each stretch of story with `scene_begin()` and
 button) ends every line, wait and title card until the scene closes. Anything
 the player must do stays outside a scene, so a skip always lands on the next
 thing to do. Title cards are narrated and are scenes too.
+
+**Dialogue camera.** Inside a scene, a line spoken by a figure within 22 m
+(scaled for a giant) and not under a scripted shot is filmed as a close-up
+(`Mission._frame_speaker`): from 1.45 to 1.0 head-lengths out along the line
+the speaker looks down toward the hero, a little to one side, FOV 36, with a
+soft lamp beside the lens. A giant bending to the hero is shot low from
+beside the hero, looking up. The camera is never put behind a wall (a ray
+from the face, both sides tried). The close-up holds until the next speaker;
+the hero answering cuts back to his own eyes; the scene's end cuts too. The
+hero's hands, shield and the HUD are hidden whenever the view is not his own.
+
+**Acting a line.** `make_voices.py` writes a lip track beside each mission's
+voices (`lips.json`: 30 steps a second, the voice's loudness under 3 kHz),
+and the speaker's mouth opens with it (`Sfx.lip_level`). He leans in and
+nods on the loud syllables and gestures with one hand or both, after his
+stance; figures standing near turn their heads to whoever is speaking
+before they look at the hero. Lines ending in "!" are spoken 5 % faster and
+1.5 dB louder, questions 3 % slower.
 
 ## Verification
 

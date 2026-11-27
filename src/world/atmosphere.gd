@@ -160,8 +160,10 @@ func _apply_quality(quality: int) -> void:
 	env.volumetric_fog_anisotropy = 0.55
 	env.volumetric_fog_ambient_inject = 0.4
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.06
-	env.adjustment_saturation = 1.05
+	# A clear, sunlit palette: richer colour and a little more snap than life,
+	# the shapes still lit as real light would light them.
+	env.adjustment_contrast = 1.1
+	env.adjustment_saturation = 1.08 if _compat else 1.2
 	sun.directional_shadow_max_distance = [120.0, 220.0, 320.0][clampi(quality, 0, 2)]
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if quality == 0 \
 		else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS

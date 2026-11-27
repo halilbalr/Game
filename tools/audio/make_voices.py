@@ -4,7 +4,8 @@
     python3 tools/audio/make_voices.py [--model DIR] [--only horse/helen_1 | --mission cyclops]
 
 Reads assets/data/missions/*.json and writes
-assets/audio/voice/<mission>/<key>.ogg for each entry of "lines", and
+assets/audio/voice/<mission>/<key>.ogg for each entry of "lines" (with its
+lip track in assets/audio/voice/<mission>/lips.json), and
 assets/audio/voice/<mission>/text_<key>.ogg for the narrated texts (intro,
 ending, defeats). The game looks files up by those names; a line with no file
 is simply shown without a voice.
@@ -204,6 +205,17 @@ def render(kokoro, speaker: str, text: str, seed: int) -> np.ndarray:
         ph = phonemes(kokoro, sentence)
         # No two sentences at quite the same pace; the last of a speech slows.
         pace = speed * rng.uniform(0.97, 1.03) * (0.97 if i == len(sentences) - 1 and i > 0 else 1.0)
+        # A cry comes quicker and louder, a question more slowly; a long
+        # sentence is run through a little faster than a short one.
+        end = sentence.rstrip("\"' ")[-1:]
+        lift = 0.0
+        if end == "!":
+            pace *= 1.05
+            lift = 1.5
+        elif end == "?":
+            pace *= 0.97
+        if len(sentence.split()) > 18:
+            pace *= 1.02
         takes = []
         for k, one in enumerate(voice.split("+")):
             samples, rate = kokoro.create(ph, voice=one, speed=pace / pitch * (1.0 + 0.015 * k), is_phonemes=True)
@@ -216,7 +228,7 @@ def render(kokoro, speaker: str, text: str, seed: int) -> np.ndarray:
             x[start:start + t.size] += t / len(takes) ** 0.5
         if pitch != 1.0:
             x = signal.resample(x, int(round(x.size / pitch)))
-        parts.append(x * 10 ** (rng.uniform(-1.0, 1.0) / 20.0))
+        parts.append(x * 10 ** ((rng.uniform(-1.0, 1.0) + lift) / 20.0))
         if i < len(sentences) - 1:
             lo, hi = PAUSE.get(sentence.rstrip("\"' ")[-1:], (0.28, 0.4))
             gap = rng.uniform(lo, hi)
@@ -230,11 +242,33 @@ def render(kokoro, speaker: str, text: str, seed: int) -> np.ndarray:
     x = np.concatenate(parts)
     if kind not in ("god", "giant", "sirens"):
         x = warm(x)
-    x = effect(level(x), kind, seed)
+    x = level(x)
+    lips = lip_track(x)
+    x = effect(x, kind, seed)
     fade = int(0.01 * RATE)
     x[:fade] *= np.linspace(0.0, 1.0, fade)
     x[-fade:] *= np.linspace(1.0, 0.0, fade)
-    return np.clip(x, -1.0, 1.0)
+    return np.clip(x, -1.0, 1.0), lips
+
+
+# Frames a second of the lip track (see lip_track).
+LIP_RATE = 30
+
+
+def lip_track(x: np.ndarray) -> str:
+    """How wide the mouth is, frame by frame, read from the dry voice before
+    any reverb: one digit 0-9 for each 1/30 s. The game opens a speaker's
+    mouth by it, so the lips move with the syllables actually heard."""
+    hop = RATE // LIP_RATE
+    n = x.size // hop
+    frames = x[: n * hop].reshape(n, hop)
+    # Voiced sound: energy below 3 kHz, where vowels are; hiss barely opens the mouth.
+    b, a = signal.butter(2, 3000.0 / (RATE / 2), "low")
+    low = signal.lfilter(b, a, x)[: n * hop].reshape(n, hop)
+    rms = np.sqrt(np.mean(low * low, axis=1))
+    top = np.percentile(rms[rms > 1e-4], 95) if np.any(rms > 1e-4) else 1.0
+    level_ = np.clip(rms / max(top, 1e-6), 0.0, 1.0) ** 0.7
+    return "".join(str(int(round(v * 9))) for v in level_)
 
 
 def write_ogg(path: Path, x: np.ndarray) -> None:
@@ -269,6 +303,7 @@ def main() -> None:
                 jobs.append((mission, "text_" + key, "", body.split("\n\n")[0]))
 
     total = 0.0
+    tracks: dict = {}
     for i, (mission, key, speaker, text) in enumerate(jobs):
         if opts.only and opts.only != f"{mission}/{key}":
             continue
@@ -276,10 +311,17 @@ def main() -> None:
             continue
         if speaker not in CAST:
             print(f"no voice cast for '{speaker}', using the narrator", file=sys.stderr)
-        x = render(kokoro, speaker, text, seed=1000 + i)
+        x, lips = render(kokoro, speaker, text, seed=1000 + i)
         write_ogg(OUT / mission / f"{key}.ogg", x)
+        tracks.setdefault(mission, {})[key] = lips
         total += x.size / RATE
         print(f"{mission}/{key:<18} {x.size / RATE:5.1f} s  {speaker or 'narrator'}")
+    # Lip tracks beside the voices: assets/audio/voice/<mission>/lips.json.
+    for mission, keys in tracks.items():
+        path = OUT / mission / "lips.json"
+        old = json.loads(path.read_text()) if path.exists() else {}
+        old.update(keys)
+        path.write_text(json.dumps({"rate": LIP_RATE, **{k: v for k, v in sorted(old.items()) if k != "rate"}}, indent=0) + "\n")
     print(f"{total:.0f} s of speech")
 
 

@@ -257,7 +257,7 @@ static func _eye(gb: GeoBuilder, look: Dictionary, f: Dictionary, sx: float) -> 
 	var iris := Color(0.16, 0.10, 0.06) if int(look.get("face", 0)) != 3 else Color(0.24, 0.26, 0.2)
 	var ball := func(u: float, v: float) -> Vector3:
 		var th := PI * v
-		return eye + Vector3(sin(th) * cos(u * TAU), sin(th) * sin(u * TAU), -cos(th)) * 0.0125 * big
+		return eye + Vector3(sin(th) * cos(u * TAU), sin(th) * sin(u * TAU), -cos(th)) * 0.0134 * big
 	var ball_col := func(_u: float, v: float) -> Color:
 		if v < 0.1:
 			return Color(0.02, 0.02, 0.02)
@@ -273,7 +273,7 @@ static func _eye(gb: GeoBuilder, look: Dictionary, f: Dictionary, sx: float) -> 
 	var lid := func(u: float, v: float) -> Vector3:
 		var a := lerpf(0.15, PI - 0.15, u)
 		var e := lerpf(0.3, 1.14, v)
-		return eye + Vector3(cos(a) * sin(e), cos(e), -sin(a) * sin(e)).normalized() * 0.0138
+		return eye + Vector3(cos(a) * sin(e), cos(e), -sin(a) * sin(e)).normalized() * 0.0147
 	# The lashes darken the lid's edge; a crease sits in shadow above it.
 	var lid_col := func(_u: float, v: float) -> Color:
 		# v runs from above the lid (0) down to its edge over the eye (1).
@@ -286,7 +286,7 @@ static func _eye(gb: GeoBuilder, look: Dictionary, f: Dictionary, sx: float) -> 
 	var lower := func(u: float, v: float) -> Vector3:
 		var a := lerpf(0.15, PI - 0.15, u)
 		var e := lerpf(PI - 0.35, PI - 1.0, v)
-		return eye + Vector3(cos(a) * sin(e), cos(e), -sin(a) * sin(e)).normalized() * 0.0136
+		return eye + Vector3(cos(a) * sin(e), cos(e), -sin(a) * sin(e)).normalized() * 0.0145
 	Sculpt.grid(gb, &"skin", 6, 2, lower, skin.darkened(0.05), false, HEAD_C)
 	var brow := func(u: float, v: float) -> Vector3:
 		# Thick at the inner end, tapering to the outer.
@@ -317,7 +317,7 @@ static func lids(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 	var hair: Color = look["hair"]
 	for sx: float in ([0.0] if f.get("cyclops", false) else [-1.0, 1.0]):
 		var eye := _eye_centre(f, sx)
-		var r := 0.0141 * (1.9 if sx == 0.0 else 1.0)
+		var r := 0.015 * (1.9 if sx == 0.0 else 1.0)
 		var lid := func(u: float, v: float) -> Vector3:
 			var a := lerpf(0.12, PI - 0.12, u)
 			var e := lerpf(0.25, PI - 0.4, v)
@@ -703,6 +703,10 @@ static func forearm(gb: GeoBuilder, look: Dictionary) -> void:
 ## tips pressed into the palm, and the thumb laid over the first finger.
 ## Index finger at -Z, little finger at +Z.
 static func hand(gb: GeoBuilder, skin: Color, at: Vector3) -> void:
+	# Drawn a little large about the grip, as hands are in a heroic style,
+	# so that they read at a glance.
+	var big := func(q: Vector3) -> Vector3:
+		return at + (q - at) * 1.12
 	var shaft := 0.017
 	var knuckle := skin * Color(0.92, 0.82, 0.78)
 	# The palm and the back of the hand: a broad, slightly cupped block.
@@ -711,7 +715,7 @@ static func hand(gb: GeoBuilder, skin: Color, at: Vector3) -> void:
 		var q := Vector3(sin(th) * cos(u * TAU) * 0.03, -cos(th) * 0.027, sin(th) * sin(u * TAU) * 0.045)
 		# Flatter across the back, fuller at the heel of the hand.
 		q.x *= 1.0 - 0.25 * smoothstep(0.0, 0.03, q.x)
-		return at + Vector3(0.004, 0.03, 0.002) + q
+		return big.call(at + Vector3(0.004, 0.03, 0.002) + q)
 	var palm_col := func(u: float, v: float) -> Color:
 		# The tendons and knuckle ridge on the back of the hand.
 		var back := cos(u * TAU) > 0.5
@@ -732,7 +736,7 @@ static func hand(gb: GeoBuilder, skin: Color, at: Vector3) -> void:
 			var radial := Vector3(cos(th), sin(th), 0.0)
 			var joints := 0.13 * (exp(-pow(v / 0.08, 2.0)) + exp(-pow((v - 0.46) / 0.07, 2.0)) + exp(-pow((v - 0.76) / 0.06, 2.0)))
 			var rr := r * (1.0 - 0.28 * v + joints)
-			return at + radial * ring + (radial * cos(u * TAU) + Vector3(0, 0, 1) * sin(u * TAU)) * rr + Vector3(0, 0, z)
+			return big.call(at + radial * ring + (radial * cos(u * TAU) + Vector3(0, 0, 1) * sin(u * TAU)) * rr + Vector3(0, 0, z))
 		var finger_col := func(u: float, v: float) -> Color:
 			var outer := cos(u * TAU) > 0.3
 			if outer and (absf(v - 0.46) < 0.035 or absf(v - 0.76) < 0.03):
@@ -746,7 +750,7 @@ static func hand(gb: GeoBuilder, skin: Color, at: Vector3) -> void:
 		var tip_at := at + Vector3(cos(tip_th), sin(tip_th), 0.0) * ring + Vector3(0, 0, z)
 		var tip := func(u: float, v: float) -> Vector3:
 			var th := PI * v
-			return tip_at + Vector3(sin(th) * cos(u * TAU), -cos(th), sin(th) * sin(u * TAU)) * r * 0.74
+			return big.call(tip_at + Vector3(sin(th) * cos(u * TAU), -cos(th), sin(th) * sin(u * TAU)) * r * 0.74)
 		Sculpt.grid(gb, &"skin", 6, 4, tip, skin, true, null)
 	# The thumb: from the heel of the hand down over the first finger.
 	var base := at + Vector3(-0.018, 0.034, -0.036)
@@ -757,11 +761,11 @@ static func hand(gb: GeoBuilder, skin: Color, at: Vector3) -> void:
 		var side := dir.cross(Vector3(0, 0, 1)).normalized()
 		var up := side.cross(dir)
 		var rr := 0.0115 * (1.0 - 0.25 * v + 0.12 * exp(-pow((v - 0.55) / 0.08, 2.0)))
-		return c + (side * cos(u * TAU) + up * sin(u * TAU)) * rr
+		return big.call(c + (side * cos(u * TAU) + up * sin(u * TAU)) * rr)
 	Sculpt.grid(gb, &"skin", 8, 8, thumb, skin, true, null)
 	var thumb_tip := func(u: float, v: float) -> Vector3:
 		var th := PI * v
-		return end + Vector3(sin(th) * cos(u * TAU), -cos(th), sin(th) * sin(u * TAU)) * 0.0088
+		return big.call(end + Vector3(sin(th) * cos(u * TAU), -cos(th), sin(th) * sin(u * TAU)) * 0.0088)
 	Sculpt.grid(gb, &"skin", 6, 4, thumb_tip, skin.lightened(0.05), true, null)
 
 

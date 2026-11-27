@@ -13,8 +13,15 @@ uniform float sheen = 0.0;       // rim light, for skin and hair
 uniform float strands = 0.0;     // streaks along the part's height, for hair
 // 1 on desktops; 0 on phones, where the fine weave is dropped.
 uniform float detail_scale = 1.0;
+// The stylised look: light falls in two broad, softly stepped tones with a
+// clean highlight and a rim, colours a little richer and surfaces cleaner;
+// 0 is plain physically based light.
+uniform float stylize = 1.0;
+// Light let through from behind (one thickness of cloth: a sail, a cloak).
+uniform float translucent = 0.0;
 
 varying vec3 lp;
+varying float v_sheen;
 
 float h3(vec3 p) {
 	p = fract(p * 0.1031);
@@ -57,6 +64,7 @@ void fragment() {
 		else { m_rough = 0.8; m_grain = 0.08; m_size = 60.0; }
 	}
 	vec3 col = pow(COLOR.rgb, vec3(2.2));
+	m_grain *= 1.0 - 0.4 * stylize;
 	if (kind == 9) {
 		// Living skin is never one colour: a blush here, a sallow patch there.
 		float blot = n3(lp * 14.0 + 5.0);
@@ -81,9 +89,34 @@ void fragment() {
 		vec3 w = sin(lp * m_weave);
 		col *= 1.0 + 0.13 * (w.x * w.y + w.y * w.z) * fade;
 	}
+	// Richer colour, as a painter would lay it.
+	float luma = dot(col, vec3(0.299, 0.587, 0.114));
+	col = mix(vec3(luma), col, 1.0 + 0.16 * stylize);
 	ALBEDO = col;
 	ROUGHNESS = m_rough;
+	v_sheen = m_sheen;
 	SPECULAR = 0.35;
 	RIM = m_sheen;
 	RIM_TINT = 0.6;
+}
+
+
+void light() {
+	float ndl = dot(NORMAL, LIGHT);
+	// Two broad tones with a soft step between, and a little light wrapping
+	// round into the shade so it never goes dead.
+	float band = smoothstep(-0.04, 0.22, ndl);
+	float wrap = clamp((ndl + 0.45) / 1.45, 0.0, 1.0);
+	float d = mix(max(ndl, 0.0), band * 0.78 + wrap * 0.22, stylize);
+	DIFFUSE_LIGHT += d * ATTENUATION * LIGHT_COLOR / PI;
+	// The highlight: a soft-edged spot on smooth things, none on rough.
+	vec3 h = normalize(LIGHT + VIEW);
+	float shine = pow(max(dot(NORMAL, h), 0.0), mix(80.0, 8.0, ROUGHNESS));
+	float spot = mix(shine, smoothstep(0.3, 0.8, shine), stylize);
+	SPECULAR_LIGHT += spot * (1.0 - ROUGHNESS) * 0.22 * ATTENUATION * LIGHT_COLOR / PI;
+	// The rim: an edge of light on the silhouette where the light reaches it.
+	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	DIFFUSE_LIGHT += edge * (0.12 * stylize + v_sheen) * smoothstep(-0.3, 0.3, ndl) * ATTENUATION * LIGHT_COLOR / PI;
+	// Light through cloth from behind.
+	DIFFUSE_LIGHT += ALBEDO * translucent * clamp(-ndl, 0.0, 1.0) * ATTENUATION * LIGHT_COLOR / PI;
 }

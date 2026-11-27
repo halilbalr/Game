@@ -231,6 +231,9 @@ func scene_end() -> void:
 	_scene = false
 	_skipping = false
 	cinema.bars(false)
+	if cinema.auto:
+		cinema.cut()
+		cinematic = false
 
 
 ## True while a press of Skip would do something.
@@ -323,9 +326,60 @@ func say(speaker: String, line: String, seconds: float = 0.0, voice: String = ""
 		seconds = spoken + 0.4
 	elif seconds <= 0.0:
 		seconds = maxf(2.4, 1.3 + line.split(" ").size() * 0.34)
-	Humanoid.speak_as(speaker, seconds - 0.4 if spoken > 0.0 else seconds)
+	var who := Humanoid.speak_as(speaker, seconds - 0.4 if spoken > 0.0 else seconds, spoken > 0.0)
+	_frame_speaker(who, speaker, seconds)
 	hud.say(speaker, line, seconds)
 	await wait(seconds + 0.25)
+
+
+## In a scene, a line spoken by someone the player can see is shot as a
+## close-up of the speaker, slowly drawing in on his face over the line,
+## from a little to one side of where he looks; the hero speaking (who has
+## no body to film) takes the view back to his own eyes. The camera is never
+## put where a wall stands between it and the face.
+func _frame_speaker(who: Humanoid, speaker: String, seconds: float) -> void:
+	if not _scene or autoplay or _skipping or (cinema.is_rolling() and not cinema.auto):
+		return
+	if who == null:
+		if speaker.to_lower() == hero:
+			if cinema.auto:
+				cinema.cut()
+				cinematic = false
+		return
+	var s := maxf(who.scale.x * (who.get_parent_node_3d().scale.x if who.get_parent_node_3d() != null else 1.0), 0.5)
+	var head := who.head_position()
+	if head.distance_to(player.global_position) > 22.0 * s:
+		return
+	var ahead := -who.global_basis.z
+	ahead.y = 0.0
+	ahead = ahead.normalized() if ahead.length() > 0.01 else Vector3.FORWARD
+	# Speaking to the hero, he is filmed along his gaze down (or up) to him:
+	# a giant from below, as the hero sees him.
+	var eye := player.camera.global_position
+	var to_eye := (eye - head).normalized()
+	var flat := Vector3(to_eye.x, 0.0, to_eye.z).normalized()
+	var up := clampf(to_eye.y, -0.6, 0.6)
+	if flat.dot(ahead) > 0.35:
+		ahead = flat
+	else:
+		up = 0.0
+	var space := get_world_3d().direct_space_state
+	for side: float in [1.0, -1.0]:
+		var aside := ahead.cross(Vector3.UP) * side
+		var from := head + (ahead * 1.45 + aside * 0.5 + Vector3(0, up * 1.45 - 0.04, 0)) * s
+		var to := head + (ahead * 1.0 + aside * 0.34 + Vector3(0, up * 1.0 - 0.02, 0)) * s
+		if s > 1.6 and up < -0.2:
+			# A giant bending to the hero at his feet: low, from beside the
+			# hero, looking up into the face, drawing a step nearer.
+			from = eye + aside * 1.6 + Vector3(0, -0.35, 0)
+			to = eye.lerp(head, 0.18) + aside * 1.3 + Vector3(0, -0.2, 0)
+		var q := PhysicsRayQueryParameters3D.create(head + ahead * 0.25 * s, from, 1)
+		q.exclude = [player.get_rid()]
+		if space.intersect_ray(q).is_empty():
+			cinematic = true
+			cinema.shot(from, head - Vector3(0, 0.06, 0) * s, to, head - Vector3(0, 0.04, 0) * s, maxf(seconds, 2.0), 36.0,
+				null, -1.0, true)
+			return
 
 
 ## Speaks a line from the mission data: "lines": {"key": ["Speaker", "Text"]}.

@@ -111,12 +111,17 @@ var _mouth: MeshInstance3D
 var _blink_in: float = 0.0
 var _talk_until: float = 0.0
 var _look := Vector2.ZERO
+var _talk_k: float = 0.0
 var _seed: float = 0.0
 
 ## Every figure in the scene, for the voices to find their speaker.
 static var everyone: Array[Humanoid] = []
 ## What a figure near enough turns its head to watch (the player's eye).
 static var watched: Node3D
+## Who is speaking now, if anyone: listeners turn to him, and his mouth
+## follows the voice that is playing (see Sfx.voice_level).
+static var speaker: Humanoid
+static var _speaker_voiced: bool = false
 ## False for a figure that should not turn to the hero: an enemy, whose
 ## eyes are his own business (see Soldier), or a sleeper.
 var watching: bool = true
@@ -243,7 +248,8 @@ func setup(outfit_id: String, outfit: Dictionary, variant: int, weapon: String =
 	_part(_spine, _cached(look, "torso", FigureMesh.torso.bind(look, Mats.all())), Vector3.ZERO)
 	_head = _joint(_spine, Vector3(0, 0.575, 0))
 	_head_mesh = _part(_head, _cached(look, "head", FigureMesh.head.bind(look, Mats.all())), Vector3.ZERO)
-	_head_mesh.scale = Vector3.ONE * 1.1
+	# A touch larger than life, as a heroic figure is drawn, so faces read at a distance.
+	_head_mesh.scale = Vector3.ONE * 1.15
 	# Shut eyelids for a blink, and the open mouth of speech: hidden until wanted.
 	_lids = _part(_head_mesh, _cached(look, "lids", FigureMesh.lids.bind(look, Mats.all())), Vector3.ZERO, false)
 	_lids.visible = false
@@ -294,9 +300,20 @@ func _exit_tree() -> void:
 
 ## Moves the mouth of whoever is speaking a line, for [param seconds]: the
 ## figure whose outfit has the speaker's name (Polyphemus, Andromache), or
-## for a nameless speaker (a companion) the nearest of his kind.
-static func speak_as(speaker: String, seconds: float) -> void:
-	var who := speaker.to_lower()
+## for a nameless speaker (a companion) the nearest of his kind. With
+## [param voiced] his lips follow the recording. Returns him, or null.
+static func speak_as(who_speaks: String, seconds: float, voiced: bool = false) -> Humanoid:
+	var best := find_speaker(who_speaks)
+	speaker = best
+	_speaker_voiced = voiced
+	if best != null:
+		best._talk_until = Time.get_ticks_msec() * 0.001 + seconds
+	return best
+
+
+## The figure who speaks for [param who_speaks], or null (the hero, the narrator).
+static func find_speaker(who_speaks: String) -> Humanoid:
+	var who := who_speaks.to_lower()
 	var kinds := {"companion": ["achaean", "oarsman"], "trojan": ["trojan", "trojan_watch"], "cyclops": ["polyphemus"]}
 	var best: Humanoid = null
 	var best_d := INF
@@ -312,8 +329,7 @@ static func speak_as(speaker: String, seconds: float) -> void:
 			if dist < best_d and dist < 25.0:
 				best_d = dist
 				best = h
-	if best != null:
-		best._talk_until = Time.get_ticks_msec() * 0.001 + seconds
+	return best
 
 
 ## Puts out the Cyclops's eye.
@@ -670,6 +686,7 @@ func _process(delta: float) -> void:
 			set_process(false)
 		return
 	_apply_locomotion(target, delta)
+	_apply_talk(target, delta)
 	if _flinch > 0.0:
 		_flinch = maxf(_flinch - delta * 3.2, 0.0)
 		target.spine.x += 0.35 * _flinch
@@ -681,6 +698,33 @@ func _process(delta: float) -> void:
 		_apply_attack(target, delta)
 	_apply(_cur)
 	_face_life(delta)
+
+
+## Acting a line: the speaker leans in, nods on the stresses and his hands
+## move with what he says; a man holding a child or an oar keeps his hands
+## where they are.
+func _apply_talk(p: Pose, delta: float) -> void:
+	var now := Time.get_ticks_msec() * 0.001
+	var talking := now < _talk_until and not _dying
+	_talk_k = move_toward(_talk_k, 1.0 if talking else 0.0, delta * 2.5)
+	if _talk_k <= 0.0:
+		return
+	var level := Sfx.voice_level() if speaker == self and _speaker_voiced else 0.5 + 0.5 * sin(now * 4.0 + _seed)
+	var k := _talk_k
+	p.spine.x -= 0.05 * k
+	p.head.x -= (0.03 + 0.05 * level) * k
+	p.head.y += 0.06 * sin(now * 0.7 + _seed) * k
+	if stance in [&"idle", &"sit", &"pray", &"cheer", &"sentry"]:
+		# The right hand opens out on the stresses; the left joins it now and then.
+		var beat := 0.5 + 0.5 * sin(now * 1.1 + _seed)
+		p.arm_r.x += (0.35 + 0.35 * beat + 0.25 * level) * k
+		p.arm_r.z += 0.18 * k
+		p.fore_r += (0.75 + 0.35 * level) * k
+		var join := maxf(0.0, sin(now * 0.6 + _seed * 1.7))
+		p.arm_l.x += (0.2 + 0.3 * join) * k
+		p.arm_l.z -= 0.12 * join * k
+		p.fore_l += 0.6 * join * k
+		p.body_rot.y += 0.05 * sin(now * 0.45 + _seed) * k
 
 
 ## What keeps a face alive: the eyes blink, the mouth moves while its owner
@@ -701,12 +745,22 @@ func _face_life(delta: float) -> void:
 	var talking := now < _talk_until
 	_mouth.visible = talking
 	if talking:
-		# Syllables: the jaw opens and closes three or four times a second, never evenly.
-		var open := absf(sin(now * 10.5 + _seed)) * (0.55 + 0.45 * sin(now * 3.1 + _seed * 2.0))
-		_mouth.scale = Vector3(1.0, 0.25 + 1.1 * open, 1.0)
+		var open := 0.0
+		if speaker == self and _speaker_voiced:
+			# The lips move with the syllables of the voice actually playing.
+			open = Sfx.voice_level()
+		else:
+			# No recording: syllables three or four a second, never evenly.
+			open = absf(sin(now * 10.5 + _seed)) * (0.55 + 0.45 * sin(now * 3.1 + _seed * 2.0))
+		_mouth.scale = Vector3(1.0, 0.15 + 1.2 * open, 1.0)
 	var want := Vector2.ZERO
-	if watching and watched != null and is_instance_valid(watched) and stance in LOOKING and _attack_t < 0.0:
-		var to := global_transform.basis.inverse() * (watched.global_position - _head.global_position)
+	# Someone else speaking close by draws the eyes before the hero does.
+	var target: Node3D = watched
+	if speaker != null and speaker != self and is_instance_valid(speaker) and now < speaker._talk_until \
+			and speaker.global_position.distance_to(global_position) < 9.0 * maxf(speaker.scale.x, 1.0):
+		target = speaker._head
+	if watching and target != null and is_instance_valid(target) and stance in LOOKING and _attack_t < 0.0:
+		var to := global_transform.basis.inverse() * (target.global_position - _head.global_position)
 		var flat := Vector2(to.x, to.z).length()
 		var yaw := atan2(-to.x, -to.z)
 		if flat < 9.0 * maxf(scale.x, 1.0) and absf(yaw) < 1.9:
