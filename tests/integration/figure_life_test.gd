@@ -23,10 +23,14 @@ func test_the_named_speaker_moves_his_mouth_and_no_one_else() -> void:
 	var other := _figure("townsman", Vector3(2, 0, -3))
 	# Act
 	Humanoid.speak_as("Andromache", 2.0)
-	await _settle(2)
-	# Assert
-	check((andromache.get("_mouth") as Node3D).visible, "Andromache's mouth moves while she speaks")
-	check(not (other.get("_mouth") as Node3D).visible, "the townsman's does not")
+	var widest := 0.0
+	for i in 40:
+		await _settle(1)
+		widest = maxf(widest, float(andromache.get("_jaw")))
+	# Assert: her jaw drops on the syllables, his stays shut.
+	check(widest > 0.2, "Andromache's jaw moves while she speaks (%.2f)" % widest)
+	near(float(other.get("_jaw")), 0.0, 0.001, "the townsman's does not")
+	check((andromache.get("_jaw_mats") as Array).size() > 0, "her head wears the speaking materials")
 	andromache.queue_free()
 	other.queue_free()
 

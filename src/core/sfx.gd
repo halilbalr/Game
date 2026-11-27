@@ -41,7 +41,10 @@ var _music_now: AudioStreamPlayer
 var _ambience_now: AudioStreamPlayer
 var _speech: AudioStreamPlayer
 var _voice_until: float = 0.0
+## The lip track of the line playing: how open the mouth is and how wide,
+## one digit a frame each (see tools/audio/make_voices.py).
 var _lips: String = ""
+var _lips_wide: String = ""
 var _lip_rate: int = 30
 var _lip_cache: Dictionary = {}
 var _want_ambience: StringName = &""
@@ -206,11 +209,11 @@ func preload_loops(music_ids: Array, ambience_ids: Array) -> void:
 				_loops.erase(path)
 
 
-## Speaks a recorded line: assets/audio/voice/<group>/<key>.ogg. Returns its
+## Speaks a recorded line: assets/audio/voice/<group>/<key>.wav. Returns its
 ## length in seconds, or 0 when there is no such file.
 ## [codeblock]var seconds := Sfx.speak("horse", "helen_1")[/codeblock]
 func speak(group: String, key: String) -> float:
-	var path := "%s%s/%s.ogg" % [VOICE_DIR, group, key]
+	var path := "%s%s/%s.wav" % [VOICE_DIR, group, key]
 	if not ResourceLoader.exists(path):
 		return 0.0
 	var stream := load(path) as AudioStream
@@ -219,7 +222,9 @@ func speak(group: String, key: String) -> float:
 	_speech.stream = stream
 	_speech.play()
 	_voice_until = Time.get_ticks_msec() * 0.001 + stream.get_length()
-	_lips = str(_lip_tracks(group).get(key, ""))
+	var track := str(_lip_tracks(group).get(key, "")).split("|")
+	_lips = track[0]
+	_lips_wide = track[1] if track.size() > 1 else ""
 	return stream.get_length()
 
 
@@ -230,6 +235,23 @@ func voice_level() -> float:
 	if _lips == "" or not _speech.playing:
 		return 0.0
 	return lip_level(_lips, _lip_rate, _speech.get_playback_position() + AudioServer.get_time_since_last_mix())
+
+
+## How wide the speaker's mouth is drawn, 0 rounded ("oo") to 1 drawn back
+## ("ee"); 0.5 at rest or when no one speaks.
+func voice_shape() -> float:
+	if _lips_wide == "" or not _speech.playing:
+		return 0.5
+	return lip_shape(_lips_wide, _lip_rate, _speech.get_playback_position() + AudioServer.get_time_since_last_mix())
+
+
+## The width channel of a lip track (see [method voice_shape]) at [param seconds].
+static func lip_shape(track: String, rate: int, seconds: float) -> float:
+	var at := seconds * float(rate)
+	var i := int(at)
+	if at < 0.0 or i >= track.length() - 1:
+		return 0.5
+	return lerpf(float(track.unicode_at(i) - 48), float(track.unicode_at(i + 1) - 48), at - i) / 9.0
 
 
 ## How open the mouth is, 0 to 1, [param seconds] into a lip track (one digit
@@ -259,6 +281,7 @@ func _lip_tracks(group: String) -> Dictionary:
 ## Cuts off whoever is speaking.
 func hush_voice() -> void:
 	_lips = ""
+	_lips_wide = ""
 	_speech.stop()
 	_forget(_speech.stream)
 	_speech.stream = null

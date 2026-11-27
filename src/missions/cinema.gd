@@ -16,6 +16,8 @@ signal shot_done
 
 ## Width to height of the picture between the bars.
 const SCOPE := 2.39
+## Seconds for a dialogue close-up to cover most (63 %) of its drift in.
+const CLOSE_UP_DRIFT := 4.0
 
 var camera: Camera3D
 var _layer: CanvasLayer
@@ -34,6 +36,11 @@ var _t: float = 0.0
 ## A soft lamp carried beside the lens for close-ups, as a film crew lights
 ## a face: it lifts the shadow side without casting shadows of its own.
 var _face_light: OmniLight3D
+## Frames left of lighting the hero's view with the face lamp at the start,
+## under the black of the opening fade: the browser renderer builds its
+## shaders for a lamp the first time one lights a thing, and that stall
+## belongs behind the loading, not on the first close-up.
+var _warm_frames: int = 4
 
 
 func _ready() -> void:
@@ -115,12 +122,17 @@ func cut() -> void:
 
 func _place(k: float) -> void:
 	var e := k * k * (3.0 - 2.0 * k)
+	if auto:
+		# A close-up drifts in without ever stopping: however many lines the
+		# speaker says, the camera keeps one unbroken, slowing movement.
+		e = 1.0 - exp(-float(_shot["t"]) / CLOSE_UP_DRIFT)
 	var frame: Node3D = _shot["frame"]
 	var xf := frame.global_transform if frame != null and is_instance_valid(frame) else Transform3D.IDENTITY
 	var pos := xf * (_shot["from"] as Vector3).lerp(_shot["to"], e)
 	var look := xf * (_shot["look_from"] as Vector3).lerp(_shot["look_to"], e)
 	# A hand on the camera: never quite still.
-	pos += Vector3(sin(_t * 0.9) * 0.05, sin(_t * 1.3 + 1.0) * 0.04, cos(_t * 0.7) * 0.05)
+	var hand := 0.35 if auto else 1.0
+	pos += Vector3(sin(_t * 0.9) * 0.05, sin(_t * 1.3 + 1.0) * 0.04, cos(_t * 0.7) * 0.05) * hand
 	camera.global_position = pos
 	if not pos.is_equal_approx(look):
 		var up := Vector3.UP if absf((look - pos).normalized().dot(Vector3.UP)) < 0.98 else Vector3.FORWARD
@@ -140,6 +152,12 @@ func _process(delta: float) -> void:
 	_bottom.position = Vector2(0.0, size.y - h)
 	_bottom.size = Vector2(size.x, h)
 	_film_mat.set_shader_parameter("aspect", size.x / maxf(size.y, 1.0))
+	if _warm_frames > 0 and _shot.is_empty():
+		_warm_frames -= 1
+		var eye := get_viewport().get_camera_3d()
+		if eye != null and eye != camera:
+			camera.global_transform = eye.global_transform
+		_face_light.visible = _warm_frames > 0
 	if not _shot.is_empty():
 		_shot["t"] = float(_shot["t"]) + delta
 		var k := clampf(float(_shot["t"]) / float(_shot["dur"]), 0.0, 1.0)

@@ -113,6 +113,15 @@ var _talk_until: float = 0.0
 var _look := Vector2.ZERO
 var _talk_k: float = 0.0
 var _seed: float = 0.0
+## Speech on the face: how far the jaw is dropped (0-1) and how the lips are
+## drawn (0 rounded, 1 wide), eased toward the voice's lip track.
+var _jaw: float = 0.0
+var _jaw_wide: float = 0.5
+## While speaking, the head wears copies of its materials that carry the jaw
+## (figure.gdshader); they are taken off again when the mouth is shut.
+var _jaw_mats: Array[ShaderMaterial] = []
+var _jaw_mesh: Mesh
+var _mouth_rest := Vector3.ZERO
 
 ## Every figure in the scene, for the voices to find their speaker.
 static var everyone: Array[Humanoid] = []
@@ -253,7 +262,8 @@ func setup(outfit_id: String, outfit: Dictionary, variant: int, weapon: String =
 	# Shut eyelids for a blink, and the open mouth of speech: hidden until wanted.
 	_lids = _part(_head_mesh, _cached(look, "lids", FigureMesh.lids.bind(look, Mats.all())), Vector3.ZERO, false)
 	_lids.visible = false
-	_mouth = _part(_head_mesh, _cached(look, "mouth", FigureMesh.mouth.bind(look, Mats.all())), FigureMesh.mouth_point(look), false)
+	_mouth_rest = FigureMesh.mouth_point(look)
+	_mouth = _part(_head_mesh, _cached(look, "mouth", FigureMesh.mouth.bind(look, Mats.all())), _mouth_rest, false)
 	_mouth.visible = false
 	_seed = variant * 2.17 + 0.5
 	_blink_in = 1.0 + fposmod(_seed, 4.0)
@@ -676,7 +686,7 @@ func _process(delta: float) -> void:
 	var target := _stance_pose()
 	if _dying:
 		_lids.visible = not look.get("blind", false)
-		_mouth.visible = false
+		_shut_mouth()
 		_death_pose(target, delta)
 		_cur.blend(target, 1.0 - exp(-22.0 * delta))
 		_apply(_cur)
@@ -727,13 +737,54 @@ func _apply_talk(p: Pose, delta: float) -> void:
 		p.body_rot.y += 0.05 * sin(now * 0.45 + _seed) * k
 
 
+## Sets the jaw and lips of a speaking face (see figure.gdshader) and the
+## inside of the mouth behind them, opened as far as the lips part.
+func _shape_mouth() -> void:
+	if _jaw_mesh != _head_mesh.mesh:
+		_shut_mouth()
+	if _jaw_mats.is_empty():
+		_jaw_mesh = _head_mesh.mesh
+		var base := FigureMesh.mouth_base(look)
+		for i in _head_mesh.mesh.get_surface_count():
+			var m := _head_mesh.mesh.surface_get_material(i) as ShaderMaterial
+			if m == null or m.shader == null or not str(m.shader.resource_path).ends_with("figure.gdshader"):
+				_jaw_mats.append(null)
+				continue
+			var own := m.duplicate() as ShaderMaterial
+			own.set_shader_parameter("mouth_at", base)
+			_head_mesh.set_surface_override_material(i, own)
+			_jaw_mats.append(own)
+	for m in _jaw_mats:
+		if m != null:
+			m.set_shader_parameter("jaw_open", _jaw)
+			m.set_shader_parameter("jaw_wide", _jaw_wide)
+	# The lips part by about 10 mm at a full opening (JAW_SWING in the shader);
+	# the dark of the mouth and the teeth fill the gap.
+	var gap := 0.0097 * _jaw
+	_mouth.visible = _jaw > 0.02
+	_mouth.scale = Vector3(1.0 + 0.4 * (_jaw_wide - 0.5), (gap + 0.0015) / 0.015, 1.0)
+	_mouth.position = _mouth_rest + Vector3(0.0, -gap * 0.5, 0.0)
+
+
+## Closes the mouth and gives the head back its shared materials.
+func _shut_mouth() -> void:
+	_jaw = 0.0
+	_jaw_wide = 0.5
+	_mouth.visible = false
+	for i in _jaw_mats.size():
+		if i < _head_mesh.get_surface_override_material_count():
+			_head_mesh.set_surface_override_material(i, null)
+	_jaw_mats.clear()
+	_jaw_mesh = null
+
+
 ## What keeps a face alive: the eyes blink, the mouth moves while its owner
 ## speaks, and the head turns to look at someone close.
 func _face_life(delta: float) -> void:
 	var now := Time.get_ticks_msec() * 0.001
 	if sleeping:
 		_lids.visible = not look.get("blind", false)
-		_mouth.visible = false
+		_shut_mouth()
 		return
 	_blink_in -= delta
 	if _blink_in < 0.0 and not look.get("blind", false):
@@ -743,16 +794,24 @@ func _face_life(delta: float) -> void:
 			# Every two to six seconds; now and then twice in quick succession.
 			_blink_in = 2.0 + 4.0 * Sculpt.noise(now, _seed) if Sculpt.noise(now * 3.0, _seed) > 0.15 else 0.25
 	var talking := now < _talk_until
-	_mouth.visible = talking
+	var open := 0.0
+	var wide := 0.5
 	if talking:
-		var open := 0.0
 		if speaker == self and _speaker_voiced:
-			# The lips move with the syllables of the voice actually playing.
+			# The jaw and lips follow the voice actually playing.
 			open = Sfx.voice_level()
+			wide = Sfx.voice_shape()
 		else:
 			# No recording: syllables three or four a second, never evenly.
 			open = absf(sin(now * 10.5 + _seed)) * (0.55 + 0.45 * sin(now * 3.1 + _seed * 2.0))
-		_mouth.scale = Vector3(1.0, 0.15 + 1.2 * open, 1.0)
+			wide = 0.5 + 0.3 * sin(now * 5.3 + _seed)
+	# A mouth opens faster than it closes, and never jumps.
+	_jaw = lerpf(_jaw, open, 1.0 - exp(-(32.0 if open > _jaw else 17.0) * delta))
+	_jaw_wide = lerpf(_jaw_wide, wide, 1.0 - exp(-20.0 * delta))
+	if talking or _jaw > 0.01:
+		_shape_mouth()
+	elif not _jaw_mats.is_empty():
+		_shut_mouth()
 	var want := Vector2.ZERO
 	# Someone else speaking close by draws the eyes before the hero does.
 	var target: Node3D = watched

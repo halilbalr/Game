@@ -39,6 +39,11 @@ var ambience: Array[StringName] = []
 ## Outfits of everyone who will appear, sculpted behind the loading screen.
 var outfits: Array[String] = []
 var _scene: bool = false
+## True while a dialogue close-up put up by [method _frame_speaker] holds the
+## controls back; however the shot ends, the scene's end clears it.
+var _framed: bool = false
+## Whom the close-up rolling shows; his next line keeps the same shot.
+var _framed_who: Humanoid
 ## Bars, grade and the story's own camera (see Cinema).
 var cinema: Cinema
 var _skipping: bool = false
@@ -233,6 +238,8 @@ func scene_end() -> void:
 	cinema.bars(false)
 	if cinema.auto:
 		cinema.cut()
+	if _framed:
+		_framed = false
 		cinematic = false
 
 
@@ -344,7 +351,12 @@ func _frame_speaker(who: Humanoid, speaker: String, seconds: float) -> void:
 		if speaker.to_lower() == hero:
 			if cinema.auto:
 				cinema.cut()
+			if _framed:
+				_framed = false
 				cinematic = false
+		return
+	if cinema.auto and who == _framed_who:
+		# The same speaker goes on: no cut, the camera keeps drifting in.
 		return
 	var s := maxf(who.scale.x * (who.get_parent_node_3d().scale.x if who.get_parent_node_3d() != null else 1.0), 0.5)
 	var head := who.head_position()
@@ -376,14 +388,21 @@ func _frame_speaker(who: Humanoid, speaker: String, seconds: float) -> void:
 		var q := PhysicsRayQueryParameters3D.create(head + ahead * 0.25 * s, from, 1)
 		q.exclude = [player.get_rid()]
 		if space.intersect_ray(q).is_empty():
-			cinematic = true
-			cinema.shot(from, head - Vector3(0, 0.06, 0) * s, to, head - Vector3(0, 0.04, 0) * s, maxf(seconds, 2.0), 36.0,
-				null, -1.0, true)
+			_start_close_up(from, head - Vector3(0, 0.06, 0) * s, to, head - Vector3(0, 0.04, 0) * s, seconds)
+			_framed_who = who
 			return
 
 
+## Puts up a dialogue close-up (see [method _frame_speaker]); the scene's end
+## takes it down again.
+func _start_close_up(from: Vector3, look_from: Vector3, to: Vector3, look_to: Vector3, seconds: float) -> void:
+	cinematic = true
+	_framed = true
+	cinema.shot(from, look_from, to, look_to, maxf(seconds, 2.0), 36.0, null, -1.0, true)
+
+
 ## Speaks a line from the mission data: "lines": {"key": ["Speaker", "Text"]}.
-## The voice is assets/audio/voice/<mission>/<key>.ogg when it exists.
+## The voice is assets/audio/voice/<mission>/<key>.wav when it exists.
 func speak(key: String) -> void:
 	var lines: Dictionary = data.get("lines", {})
 	if not lines.has(key):

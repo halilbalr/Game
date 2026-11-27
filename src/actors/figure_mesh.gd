@@ -33,7 +33,7 @@ static func face(look: Dictionary) -> Dictionary:
 	var v := float(int(look.get("face", 0)) * 7 + str(look.get("id", "")).hash() % 97)
 	var female: bool = look.get("female", false)
 	return {
-		"nose": (0.82 if female else 1.0) * (0.86 + 0.3 * Sculpt.noise(v, 1.0)),
+		"nose": (0.9 if female else 1.12) * (0.86 + 0.3 * Sculpt.noise(v, 1.0)),
 		"jaw": (0.8 if female else 1.0) * (0.9 + 0.22 * Sculpt.noise(v, 2.0)),
 		"brow": (0.45 if female else 1.0) * (0.8 + 0.4 * Sculpt.noise(v, 3.0)),
 		"cheek": 0.8 + 0.5 * Sculpt.noise(v, 4.0),
@@ -49,6 +49,9 @@ static func face(look: Dictionary) -> Dictionary:
 static func head_point(d: Vector3, f: Dictionary) -> Vector3:
 	var base := d * HEAD_R
 	var low := clampf(-d.y, 0.0, 1.0)
+	# The face in thirds, brow to nose to chin: the chin sits higher than an
+	# egg's bottom would put it.
+	base.y *= 1.0 - 0.1 * smoothstep(0.4, 1.0, low)
 	# The jaw narrows toward the chin and the back of the neck tucks in.
 	base.x *= 1.0 - (0.2 if f["female"] else 0.13) * smoothstep(0.3, 1.0, low) / float(f["jaw"])
 	if d.z > 0.0:
@@ -67,7 +70,7 @@ static func head_point(d: Vector3, f: Dictionary) -> Vector3:
 		# One great eye in the middle of the brow (Odyssey 9).
 		s -= 0.13 * Sculpt.bump(d, _dir(0.0, 0.2, -0.98), 0.2)
 	else:
-		s -= 0.1 * (Sculpt.bump(d, _dir(0.35, 0.13, -0.93), 0.15) + Sculpt.bump(d, _dir(-0.35, 0.13, -0.93), 0.15))
+		s -= 0.11 * (Sculpt.bump(d, _dir(0.35, 0.13, -0.93), 0.165) + Sculpt.bump(d, _dir(-0.35, 0.13, -0.93), 0.165))
 	s += 0.068 * float(f["cheek"]) * (Sculpt.bump(d, _dir(0.6, -0.02, -0.8), 0.2) + Sculpt.bump(d, _dir(-0.6, -0.02, -0.8), 0.2))
 	for sx: float in [-1.0, 1.0]:
 		# The cheekbone's arch running back to the ear, and the hollow under it.
@@ -78,6 +81,12 @@ static func head_point(d: Vector3, f: Dictionary) -> Vector3:
 	# A flatter, broader forehead than an egg's; the crease above the chin.
 	s += 0.025 * Sculpt.bump(d, _dir(0.0, 0.5, -0.86), 0.35)
 	s -= 0.014 * Sculpt.bump(d, _dir(0.0, -0.58, -0.81), 0.09)
+	# The groove from under the nose to the upper lip, and its two ridges.
+	s -= 0.008 * exp(-pow(d.x / 0.025, 2.0)) * exp(-pow((d.y + 0.29) / 0.035, 2.0)) * front
+	s += 0.005 * (exp(-pow((d.x - 0.04) / 0.018, 2.0)) + exp(-pow((d.x + 0.04) / 0.018, 2.0))) * exp(-pow((d.y + 0.29) / 0.035, 2.0)) * front
+	# Soft fullness below the eyes, over the cheekbone, as in a living face.
+	for sx2: float in [-1.0, 1.0]:
+		s += 0.012 * Sculpt.bump(d, _dir(sx2 * 0.36, -0.06, -0.93), 0.09)
 	# A slight swell where the nose and mouth sit; they are sculpted apart
 	# (see _nose and _lips), finer than this surface could hold them.
 	s += 0.03 * exp(-pow(d.x / 0.22, 2.0)) * exp(-pow((d.y + 0.2) / 0.3, 2.0)) * front
@@ -100,10 +109,20 @@ static func _skin_tone(d: Vector3, skin: Color, f: Dictionary) -> Color:
 	var flush := Sculpt.bump(d, _dir(0.55, -0.12, -0.8), 0.3) + Sculpt.bump(d, _dir(-0.55, -0.12, -0.8), 0.3)
 	c = c.lerp(skin * Color(1.05, 0.86, 0.82), clampf(flush, 0.0, 1.0) * 0.3)
 	var socket := Sculpt.bump(d, _dir(0.35, 0.13, -0.93), 0.13) + Sculpt.bump(d, _dir(-0.35, 0.13, -0.93), 0.13)
-	c = c.lerp(skin * Color(0.62, 0.52, 0.5), clampf(socket, 0.0, 1.0) * 0.55)
+	c = c.lerp(skin * Color(0.74, 0.6, 0.58), clampf(socket, 0.0, 1.0) * 0.45)
 	# The mouth's shadow, behind the lips.
 	var mouth := exp(-pow((d.y + 0.37) / 0.05, 2.0)) * exp(-pow(d.x / 0.17, 2.0)) * (1.0 if d.z < 0.0 else 0.0)
 	c = c.lerp(skin * Color(0.4, 0.24, 0.22), mouth * 0.85)
+	# The planes of the face, as a painter models them: the sides of the face
+	# turn away into a cooler shade below the cheekbone and along the jaw, and
+	# the top of the cheekbone and the bridge of the nose catch the light.
+	if d.z < 0.0:
+		var side := smoothstep(0.42, 0.75, absf(d.x)) * smoothstep(0.2, -0.3, d.y) * smoothstep(-0.95, -0.55, d.y)
+		c = c.lerp(skin * Color(0.8, 0.7, 0.7), side * 0.35)
+		var bone := Sculpt.bump(d, _dir(0.52, 0.0, -0.85), 0.12) + Sculpt.bump(d, _dir(-0.52, 0.0, -0.85), 0.12)
+		c = c.lerp(skin.lightened(0.1), clampf(bone, 0.0, 1.0) * 0.35)
+		var temple := Sculpt.bump(d, _dir(0.7, 0.35, -0.62), 0.16) + Sculpt.bump(d, _dir(-0.7, 0.35, -0.62), 0.16)
+		c = c.lerp(skin * Color(0.85, 0.78, 0.78), clampf(temple, 0.0, 1.0) * 0.3)
 	# Under the jaw sits in its own shade.
 	c = c.darkened(0.22 * smoothstep(0.7, 1.0, -d.y))
 	if d.z < 0.0:
@@ -114,6 +133,14 @@ static func _skin_tone(d: Vector3, skin: Color, f: Dictionary) -> Color:
 		var k := clampf((p - a).dot(b - a) / (b - a).length_squared(), 0.0, 1.0)
 		var fold := exp(-pow(p.distance_to(a.lerp(b, k)) / 0.025, 2.0))
 		c = c.lerp(skin * Color(0.72, 0.58, 0.55), fold * (0.3 if f["female"] else 0.42))
+		# The lids and the inner corners of the eyes a little warmer.
+		var lidwarm := Sculpt.bump(d, _dir(0.3, 0.2, -0.93), 0.08) + Sculpt.bump(d, _dir(-0.3, 0.2, -0.93), 0.08)
+		c = c.lerp(skin * Color(1.0, 0.82, 0.8), clampf(lidwarm, 0.0, 1.0) * 0.25)
+		# The nose's tip and wings carry more blood than the cheeks.
+		var nose := exp(-pow(d.x / 0.12, 2.0)) * exp(-pow((d.y + 0.17) / 0.07, 2.0))
+		c = c.lerp(skin * Color(1.04, 0.84, 0.8), nose * 0.3)
+		# The chin catches a little light and colour.
+		c = c.lerp(skin * Color(1.03, 0.9, 0.87), Sculpt.bump(d, _dir(0.0, -0.75, -0.66), 0.14) * 0.2)
 		# A little shadow under the eyes.
 		var under := Sculpt.bump(d, _dir(0.33, -0.02, -0.94), 0.09) + Sculpt.bump(d, _dir(-0.33, -0.02, -0.94), 0.09)
 		c = c.lerp(skin * Color(0.8, 0.68, 0.68), clampf(under, 0.0, 1.0) * 0.3)
@@ -225,10 +252,20 @@ static func _nose(gb: GeoBuilder, skin: Color, f: Dictionary) -> void:
 ## Lips: two soft rolls over the mouth's shadow.
 static func _lips(gb: GeoBuilder, skin: Color, f: Dictionary) -> void:
 	var full := float(f["lips"])
-	var red := skin * (Color(0.9, 0.56, 0.52) if f["female"] else Color(0.84, 0.66, 0.6))
+	var red := skin * (Color(0.9, 0.56, 0.52) if f["female"] else Color(0.8, 0.58, 0.53))
 	for upper: bool in [true, false]:
+		# The lower lip fuller and catching more light; the border where lip
+		# meets skin a shade darker; the line between them darkest.
+		var tone := func(_u: float, v: float) -> Color:
+			var c: Color = red.lightened(0.06) if not upper else red.darkened(0.04)
+			var meet := v < 0.25 if upper else v > 0.75
+			if meet:
+				return c.darkened(0.35)
+			if (v > 0.85) if upper else (v < 0.15):
+				return c.lerp(skin, 0.4)
+			return c
 		var pos := func(u: float, v: float) -> Vector3:
-			var x := lerpf(-0.25, 0.25, u)
+			var x := lerpf(-0.3, 0.3, u)
 			var edge := sin(PI * u)
 			var mid := -0.37 + (0.012 if upper else -0.012) * edge
 			var y := mid + (v - 0.5) * 0.054 * full * edge * (1.0 if upper else 1.3)
@@ -236,14 +273,14 @@ static func _lips(gb: GeoBuilder, skin: Color, f: Dictionary) -> void:
 			if upper:
 				y -= 0.008 * exp(-pow((u - 0.5) / 0.08, 2.0)) * v
 			var d := _dir(x, y - 0.012 * (1.0 - edge), -0.93)
-			return head_point(d, f) + d * (0.0005 + 0.0048 * full * sin(PI * v) * edge)
-		Sculpt.grid(gb, &"skin", 8, 3, pos, red, false, HEAD_C)
+			return head_point(d, f) + d * (0.0005 + 0.0054 * full * sin(PI * v) * edge)
+		Sculpt.grid(gb, &"skin", 12, 5, pos, tone, false, HEAD_C)
 
 
 ## Centre of the eyeball on side [param sx] (0 for the Cyclops's one eye).
 static func _eye_centre(f: Dictionary, sx: float) -> Vector3:
 	var socket := head_point(_dir(0.0, 0.2, -0.98) if sx == 0.0 else _dir(sx * 0.35, 0.13, -0.93), f)
-	return socket + Vector3(-sx * 0.001, -0.001, 0.0075)
+	return socket + Vector3(-sx * 0.001, -0.001, 0.0062)
 
 
 static func _eye(gb: GeoBuilder, look: Dictionary, f: Dictionary, sx: float) -> void:
@@ -251,17 +288,33 @@ static func _eye(gb: GeoBuilder, look: Dictionary, f: Dictionary, sx: float) -> 
 	var hair: Color = look["hair"]
 	var cyclops := sx == 0.0
 	var eye := _eye_centre(f, sx)
-	var big := 1.9 if cyclops else 1.0
+	var big := 1.9 if cyclops else 1.13
 	if look.get("blind", false):
 		big = 0.0
-	var iris := Color(0.16, 0.10, 0.06) if int(look.get("face", 0)) != 3 else Color(0.24, 0.26, 0.2)
+	# Brown for most, as round the Aegean; hazel, grey-green or amber for some.
+	var irises := [Color(0.2, 0.11, 0.05), Color(0.26, 0.16, 0.07), Color(0.14, 0.08, 0.04), Color(0.24, 0.24, 0.15), Color(0.3, 0.19, 0.08)]
+	var iris: Color = irises[(int(look.get("face", 0)) + str(look.get("id", "")).length()) % irises.size()]
+	if int(look.get("face", 0)) == 3:
+		iris = Color(0.22, 0.26, 0.19)
 	var ball := func(u: float, v: float) -> Vector3:
 		var th := PI * v
 		return eye + Vector3(sin(th) * cos(u * TAU), sin(th) * sin(u * TAU), -cos(th)) * 0.0134 * big
-	var ball_col := func(_u: float, v: float) -> Color:
-		if v < 0.1:
-			return Color(0.02, 0.02, 0.02)
-		return iris if v < 0.27 else Color(0.86, 0.82, 0.77)
+	var ball_col := func(u: float, v: float) -> Color:
+		# A catchlight: the sky in the wet of the eye, up and to one side.
+		var glint := Vector2(cos(u * TAU), sin(u * TAU)) * v
+		if glint.distance_to(Vector2(-0.13, 0.13)) < 0.05:
+			return Color(1.0, 1.0, 0.97)
+		if v < 0.09:
+			return Color(0.015, 0.012, 0.012)
+		if v < 0.26:
+			# Fibres running out from the pupil, a little lighter near it, and
+			# a dark ring at the iris's edge.
+			var inner := 1.0 - (v - 0.09) / 0.17
+			var fibre := 0.88 + 0.24 * absf(sin(u * TAU * 13.0)) * inner
+			var ring := smoothstep(0.21, 0.26, v)
+			return (iris.lightened(0.1 * inner) * fibre).lerp(iris.darkened(0.65), ring)
+		# The white: warmer and darker toward the corners.
+		return Color(0.9, 0.87, 0.82).lerp(Color(0.78, 0.66, 0.62), smoothstep(0.45, 0.85, v) * 0.6)
 	if big > 0.0:
 		Sculpt.grid(gb, &"eye", 10, 8, ball, ball_col, true, null)
 	else:
@@ -273,7 +326,7 @@ static func _eye(gb: GeoBuilder, look: Dictionary, f: Dictionary, sx: float) -> 
 	var lid := func(u: float, v: float) -> Vector3:
 		var a := lerpf(0.15, PI - 0.15, u)
 		var e := lerpf(0.3, 1.14, v)
-		return eye + Vector3(cos(a) * sin(e), cos(e), -sin(a) * sin(e)).normalized() * 0.0147
+		return eye + Vector3(cos(a) * sin(e), cos(e), -sin(a) * sin(e)).normalized() * 0.0166
 	# The lashes darken the lid's edge; a crease sits in shadow above it.
 	var lid_col := func(_u: float, v: float) -> Color:
 		# v runs from above the lid (0) down to its edge over the eye (1).
@@ -286,14 +339,30 @@ static func _eye(gb: GeoBuilder, look: Dictionary, f: Dictionary, sx: float) -> 
 	var lower := func(u: float, v: float) -> Vector3:
 		var a := lerpf(0.15, PI - 0.15, u)
 		var e := lerpf(PI - 0.35, PI - 1.0, v)
-		return eye + Vector3(cos(a) * sin(e), cos(e), -sin(a) * sin(e)).normalized() * 0.0145
+		return eye + Vector3(cos(a) * sin(e), cos(e), -sin(a) * sin(e)).normalized() * 0.0164
 	Sculpt.grid(gb, &"skin", 6, 2, lower, skin.darkened(0.05), false, HEAD_C)
+	var thick := 0.034 if f["female"] else 0.05
 	var brow := func(u: float, v: float) -> Vector3:
-		# Thick at the inner end, tapering to the outer.
-		var y := 0.245 + 0.03 * sin(PI * u) - 0.02 * u + (v - 0.5) * 0.032 * (1.15 - 0.6 * u)
-		var d := _dir((lerpf(-0.36, 0.36, u) if cyclops else sx * lerpf(0.13, 0.5, u)), y + (0.06 if cyclops else 0.0), -0.93)
-		return head_point(d, f) + d * (0.0015 + 0.0025 * sin(PI * v))
-	Sculpt.grid(gb, &"hair", 6, 2, brow, hair.darkened(0.12), false, HEAD_C)
+		# Thick at the inner end, arching and tapering to the outer.
+		var y := 0.24 + 0.045 * sin(PI * pow(u, 0.8)) - 0.025 * u + (v - 0.5) * thick * (1.2 - 0.7 * u)
+		var d := _dir((lerpf(-0.36, 0.36, u) if cyclops else sx * lerpf(0.12, 0.52, u)), y + (0.06 if cyclops else 0.0), -0.93)
+		return head_point(d, f) + d * (0.0012 + 0.0032 * sin(PI * v) * (1.0 - 0.5 * u))
+	var brow_col := func(u: float, v: float) -> Color:
+		# Hairs lying outward, the skin showing between them at the edges.
+		var hairs := 0.75 + 0.25 * sin(u * 90.0 + v * 7.0)
+		return hair.darkened(0.12).lerp(skin * Color(0.8, 0.7, 0.66), (1.0 - sin(PI * v)) * 0.45) * hairs
+	Sculpt.grid(gb, &"hair", 12, 4, brow, brow_col, false, HEAD_C)
+	if not cyclops and big > 0.0:
+		# Lashes along the upper lid's edge, curling out and up; longer on women.
+		var reach := 0.0042 if f["female"] else 0.003
+		var lash := func(u: float, v: float) -> Vector3:
+			var a := lerpf(0.25, PI - 0.25, u)
+			var e := 1.12
+			var edge := eye + Vector3(cos(a) * sin(e), cos(e), -sin(a) * sin(e)).normalized() * 0.0166
+			var out := (edge - eye).normalized()
+			var k := reach * v * (0.6 + 0.4 * sin(PI * u))
+			return edge + out * k + Vector3(0.0, k * 0.9, 0.0)
+		Sculpt.grid(gb, &"hair", 10, 2, lash, hair.darkened(0.55), false, eye + Vector3(0.0, -0.012, 0.012))
 	if cyclops:
 		return
 	var at := head_point(_dir(sx * 0.99, 0.02, 0.12), f) + Vector3(sx * 0.004, 0.0, 0.0)
@@ -317,7 +386,7 @@ static func lids(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 	var hair: Color = look["hair"]
 	for sx: float in ([0.0] if f.get("cyclops", false) else [-1.0, 1.0]):
 		var eye := _eye_centre(f, sx)
-		var r := 0.015 * (1.9 if sx == 0.0 else 1.0)
+		var r := 0.0169 * (1.68 if sx == 0.0 else 1.0)
 		var lid := func(u: float, v: float) -> Vector3:
 			var a := lerpf(0.12, PI - 0.12, u)
 			var e := lerpf(0.25, PI - 0.4, v)
@@ -329,26 +398,40 @@ static func lids(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 	return gb.build_mesh(mats)
 
 
-## The mouth open in speech: the dark of it between the lips, with a line of
-## upper teeth. Scaled in height to open and shut it (see Humanoid).
-## Built round its own middle, so that scaling it opens and shuts it in
-## place; set it at [method mouth_point].
+## The inside of the mouth seen when the lips part in speech: the dark of
+## it, the upper teeth along the top and the lower along the bottom. Built
+## round its own middle, so that scaling it opens and shuts it in place; it
+## sits at [method mouth_point], behind the lips, and is shown only while
+## its owner speaks (see Humanoid).
 static func mouth(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 	var gb := _gb()
 	var inside := func(u: float, v: float) -> Vector3:
 		var th := PI * v
-		return Vector3(sin(th) * cos(u * TAU) * 0.017, -cos(th) * 0.0075, sin(th) * sin(u * TAU) * 0.003)
-	var dark := func(_u: float, v: float) -> Color:
-		return Color(0.82, 0.78, 0.7) if v > 0.8 else Color(0.12, 0.04, 0.04)
-	Sculpt.grid(gb, &"tint", 12, 6, inside, dark, true, null)
+		return Vector3(sin(th) * cos(u * TAU) * 0.0185, -cos(th) * 0.0075, sin(th) * sin(u * TAU) * 0.0025)
+	var dark := func(u: float, v: float) -> Color:
+		# Teeth stand in a row, a little apart, not as one white band.
+		var gap := absf(fposmod(cos(u * TAU) * 7.0, 1.0) - 0.5) > 0.44
+		if v > 0.78:
+			return Color(0.78, 0.74, 0.66) if not gap else Color(0.5, 0.44, 0.4)
+		if v < 0.17:
+			return Color(0.7, 0.66, 0.6) if not gap else Color(0.45, 0.4, 0.36)
+		# The tongue lies low in the dark.
+		return Color(0.42, 0.14, 0.13) if v < 0.38 else Color(0.1, 0.03, 0.03)
+	Sculpt.grid(gb, &"tint", 14, 8, inside, dark, true, null)
 	return gb.build_mesh(mats)
 
 
-## Where the mouth sits on the face, just in front of the lips (head space).
+## Where the lips meet on the bare face (head space): the middle of the jaw's
+## movement in figure.gdshader.
+static func mouth_base(look: Dictionary) -> Vector3:
+	return head_point(_dir(0.0, -0.37, -0.93), face(look))
+
+
+## Where the inside of the mouth sits: on the face where the lips meet, just
+## behind their rolls (head space).
 static func mouth_point(look: Dictionary) -> Vector3:
-	var f := face(look)
 	var d := _dir(0.0, -0.37, -0.93)
-	return head_point(d, f) + d * (0.0045 * float(f["lips"]))
+	return mouth_base(look) + d * 0.0008
 
 
 static func _ring(gb: GeoBuilder, mat: StringName, r: float, y: float, h: float, col: Color = Color.WHITE, squash: float = 1.2, segs: int = 20) -> void:
@@ -371,7 +454,8 @@ static func head(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 		return head_point(head_dir(u, v), f)
 	var face_col := func(u: float, v: float) -> Color:
 		return _skin_tone(head_dir(u, v), skin, f)
-	Sculpt.grid(gb, &"skin", Sculpt._n(34), Sculpt._n(28), face_pos, face_col, true, null)
+	# Fine enough for the planes of a face in a close-up; further LODs thin it.
+	Sculpt.grid(gb, &"skin", Sculpt._n(50), Sculpt._n(40), face_pos, face_col, true, null)
 	if f.get("cyclops", false):
 		_eye(gb, look, f, 0.0)
 	else:
@@ -513,8 +597,8 @@ static func _trunk(grow: float, female: bool) -> Array:
 		[0.38, 0.188 + grow, 0.124 * chest + grow, 0.106 + grow, 0.0, 0.0, 2.5],
 		[0.455, 0.18 + grow, 0.1 + grow, 0.1 + grow, 0.0, 0.006, 2.5],
 		[0.5, 0.105 + grow, 0.072 + grow, 0.084 + grow, 0.0, 0.01, 2.2],
-		[0.53, 0.056 + grow * 0.4, 0.052 + grow * 0.4, 0.056 + grow * 0.4, 0.0, 0.006, 2.0],
-		[0.61, 0.05, 0.05, 0.052, 0.0, 0.0, 2.0],
+		[0.53, 0.064 + grow * 0.4, 0.06 + grow * 0.4, 0.064 + grow * 0.4, 0.0, 0.006, 2.0],
+		[0.61, 0.058, 0.057, 0.059, 0.0, 0.0, 2.0],
 	]
 
 
@@ -545,8 +629,12 @@ static func torso(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 			return trim
 		return tunic.darkened(0.07 * absf(sin(u * TAU * 9.0)) * smoothstep(0.3, 0.0, y))
 	Sculpt.loft(gb, &"wool", Transform3D.IDENTITY, rings.slice(0, 8), 22, cloth)
-	Sculpt.loft(gb, &"skin", Transform3D.IDENTITY, [[0.5, 0.062, 0.058, 0.062, 0.0, 0.008, 2.0], [0.535, 0.058, 0.054, 0.058, 0.0, 0.006, 2.0],
-		[0.61, 0.051, 0.051, 0.053, 0.0, 0.0, 2.0]], 12, skin.darkened(0.05), 2)
+	# The neck: as thick as a man's under a head drawn a touch large, a
+	# little slimmer on a woman.
+	var nk := 0.93 if female else 1.0
+	Sculpt.loft(gb, &"skin", Transform3D.IDENTITY, [[0.5, 0.072 * nk, 0.066 * nk, 0.07 * nk, 0.0, 0.008, 2.0],
+		[0.535, 0.066 * nk, 0.061 * nk, 0.065 * nk, 0.0, 0.006, 2.0],
+		[0.61, 0.059 * nk, 0.058 * nk, 0.06 * nk, 0.0, 0.0, 2.0]], 14, skin.darkened(0.05), 2)
 	var armor: String = look["armor"]
 	var shell := _trunk(0.011, female).slice(1, 7)
 	match armor:

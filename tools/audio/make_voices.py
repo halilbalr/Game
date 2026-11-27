@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Renders every spoken line of the missions to OGG files.
+"""Renders every spoken line of the missions to WAV files.
 
     python3 tools/audio/make_voices.py [--model DIR] [--only horse/helen_1 | --mission cyclops]
 
 Reads assets/data/missions/*.json and writes
-assets/audio/voice/<mission>/<key>.ogg for each entry of "lines" (with its
+assets/audio/voice/<mission>/<key>.wav for each entry of "lines" (with its
 lip track in assets/audio/voice/<mission>/lips.json), and
-assets/audio/voice/<mission>/text_<key>.ogg for the narrated texts (intro,
+assets/audio/voice/<mission>/text_<key>.wav for the narrated texts (intro,
 ending, defeats). The game looks files up by those names; a line with no file
 is simply shown without a voice.
 
@@ -15,13 +15,12 @@ kokoro-onnx. Nothing here is a recording of a person. The model is not part of
 the repository; fetch kokoro-v1.0.onnx and voices-v1.0.bin from the
 kokoro-onnx releases and point --model at the directory that holds them.
 
-Needs: pip install kokoro-onnx numpy scipy; ffmpeg with libvorbis.
+Needs: pip install kokoro-onnx numpy scipy.
 """
 
 import argparse
 import json
 import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -40,6 +39,8 @@ LANG = "en-gb"
 # Only the gods and the giants, who should not sound like men, are shifted.
 CAST = {
     "": ("bm_fable", 0.9, 1.0, "narrator"),
+    # Odysseus: a voice of his own, blended from two (see render).
+    "Odysseus": ("bm_daniel*bm_lewis", 0.94, 0.97, "dry"),
     "Menelaus": ("bm_lewis", 0.95, 1.0, "dry"),
     "Diomedes": ("bm_daniel", 0.97, 1.0, "dry"),
     "Helen": ("bf_isabella", 0.9, 1.0, "outside"),
@@ -218,7 +219,11 @@ def render(kokoro, speaker: str, text: str, seed: int) -> np.ndarray:
             pace *= 1.02
         takes = []
         for k, one in enumerate(voice.split("+")):
-            samples, rate = kokoro.create(ph, voice=one, speed=pace / pitch * (1.0 + 0.015 * k), is_phonemes=True)
+            # "a*b": one voice between two, its style the mean of theirs.
+            style = one
+            if "*" in one:
+                style = np.mean([kokoro.get_voice_style(v) for v in one.split("*")], axis=0).astype(np.float32)
+            samples, rate = kokoro.create(ph, voice=style, speed=pace / pitch * (1.0 + 0.015 * k), is_phonemes=True)
             assert rate == RATE
             takes.append(trim(np.asarray(samples, dtype=np.float64)))
         x = np.zeros(max(t.size for t in takes) + int(0.018 * RATE) * (len(takes) - 1))
@@ -253,32 +258,73 @@ def render(kokoro, speaker: str, text: str, seed: int) -> np.ndarray:
 
 # Frames a second of the lip track (see lip_track).
 LIP_RATE = 30
+# The lips move a little before the sound they make is heard.
+LIP_LEAD = 2
+
+
+def _band(x: np.ndarray, lo: float, hi: float) -> np.ndarray:
+    b, a = signal.butter(2, [lo / (RATE / 2), hi / (RATE / 2)], "band")
+    return signal.lfilter(b, a, x)
 
 
 def lip_track(x: np.ndarray) -> str:
-    """How wide the mouth is, frame by frame, read from the dry voice before
-    any reverb: one digit 0-9 for each 1/30 s. The game opens a speaker's
-    mouth by it, so the lips move with the syllables actually heard."""
+    """How the mouth moves, frame by frame, read from the dry voice before any
+    reverb: for each 1/30 s, how open it is (0-9) and how wide (0 rounded as
+    for "oo", 9 drawn back as for "ee"). Written as the open digits, a bar,
+    and the wide digits. The game shapes the speaker's lips by it.
+
+    Open follows the voiced energy (200-3000 Hz). Wide follows where that
+    energy sits: front vowels carry it high (a second formant near 2 kHz),
+    rounded back vowels low (near 800 Hz). A hum with nothing above it is
+    m, b or p: the lips shut on it. A hiss with no voice under it (s, f, sh)
+    leaves the teeth just parted."""
     hop = RATE // LIP_RATE
     n = x.size // hop
-    frames = x[: n * hop].reshape(n, hop)
-    # Voiced sound: energy below 3 kHz, where vowels are; hiss barely opens the mouth.
-    b, a = signal.butter(2, 3000.0 / (RATE / 2), "low")
-    low = signal.lfilter(b, a, x)[: n * hop].reshape(n, hop)
-    rms = np.sqrt(np.mean(low * low, axis=1))
-    top = np.percentile(rms[rms > 1e-4], 95) if np.any(rms > 1e-4) else 1.0
-    level_ = np.clip(rms / max(top, 1e-6), 0.0, 1.0) ** 0.7
-    return "".join(str(int(round(v * 9))) for v in level_)
+
+    def rms(y: np.ndarray) -> np.ndarray:
+        y = y[: n * hop].reshape(n, hop)
+        return np.sqrt(np.mean(y * y, axis=1))
+
+    voiced = rms(_band(x, 200.0, 3000.0))
+    low = rms(_band(x, 250.0, 900.0))
+    high = rms(_band(x, 1500.0, 3200.0))
+    hum = rms(_band(x, 90.0, 400.0))
+    hiss = rms(_band(x, 4500.0, 9000.0))
+    top = np.percentile(voiced[voiced > 1e-4], 95) if np.any(voiced > 1e-4) else 1.0
+    open_ = np.clip(voiced / max(top, 1e-6), 0.0, 1.0) ** 0.7
+    # Lips closed on a nasal or a stop: plenty of hum, little above it.
+    shut = (hum > 0.5 * voiced) & (voiced < 0.45 * top) & (high < 0.25 * low + 1e-6)
+    open_[shut] *= 0.15
+    # A hiss without voice: teeth together, lips a little apart and drawn back.
+    sibilant = (hiss > 1.5 * voiced) & (hiss > 0.05 * top)
+    open_[sibilant] = np.minimum(np.maximum(open_[sibilant], 0.2), 0.3)
+    ratio = np.log((high + 1e-6) / (low + 1e-6))
+    speaking = voiced > 0.15 * top
+    if np.any(speaking):
+        lo, hi = np.percentile(ratio[speaking], [8, 92])
+    else:
+        lo, hi = -1.0, 1.0
+    wide = np.clip((ratio - lo) / max(hi - lo, 1e-6), 0.0, 1.0)
+    wide[sibilant] = 0.85
+    # At rest the mouth is neither drawn back nor rounded.
+    wide = np.where(speaking | sibilant, wide, 0.5)
+    # A little smoothing (a mouth cannot jump in 1/30 s), and the lead.
+    kernel = np.array([0.25, 0.5, 0.25])
+    open_ = np.convolve(open_, kernel, "same")
+    wide = np.convolve(wide, kernel, "same")
+    open_ = np.concatenate([open_[LIP_LEAD:], np.zeros(LIP_LEAD)])
+    wide = np.concatenate([wide[LIP_LEAD:], np.full(LIP_LEAD, 0.5)])
+    digits = lambda v: "".join(str(int(round(float(c) * 9))) for c in np.clip(v, 0.0, 1.0))
+    return digits(open_) + "|" + digits(wide)
 
 
-def write_ogg(path: Path, x: np.ndarray) -> None:
+def write_wav(path: Path, x: np.ndarray) -> None:
+    """16-bit mono WAV; Godot imports it QOA-compressed (see the .import
+    beside it), which starts playing at once, also in a browser, where an
+    Ogg would first be decoded whole on the main thread."""
+    from scipy.io import wavfile
     path.parent.mkdir(parents=True, exist_ok=True)
-    pcm = (x * 32767.0).astype("<i2").tobytes()
-    subprocess.run(
-        ["ffmpeg", "-loglevel", "error", "-y", "-f", "s16le", "-ar", str(RATE), "-ac", "1", "-i", "-",
-         "-c:a", "libvorbis", "-q:a", "3", "-map_metadata", "-1", "-fflags", "+bitexact",
-         "-flags:a", "+bitexact", str(path)],
-        input=pcm, check=True)
+    wavfile.write(str(path), RATE, (x * 32767.0).astype("<i2"))
 
 
 def main() -> None:
@@ -312,7 +358,7 @@ def main() -> None:
         if speaker not in CAST:
             print(f"no voice cast for '{speaker}', using the narrator", file=sys.stderr)
         x, lips = render(kokoro, speaker, text, seed=1000 + i)
-        write_ogg(OUT / mission / f"{key}.ogg", x)
+        write_wav(OUT / mission / f"{key}.wav", x)
         tracks.setdefault(mission, {})[key] = lips
         total += x.size / RATE
         print(f"{mission}/{key:<18} {x.size / RATE:5.1f} s  {speaker or 'narrator'}")

@@ -20,8 +20,18 @@ uniform float stylize = 1.0;
 // Light let through from behind (one thickness of cloth: a sail, a cloak).
 uniform float translucent = 0.0;
 
+// Speech: the jaw drops and the lips part, draw back or round. Only the
+// speaker's head gets these (a copy of its materials, see Humanoid); 0 and
+// 0.5 leave a figure as sculpted. Positions are in the head's own space.
+uniform float jaw_open = 0.0;   // 0 shut, 1 as wide as speech opens it
+uniform float jaw_wide = 0.5;   // 0 rounded ("oo"), 1 drawn back ("ee")
+uniform vec3 mouth_at = vec3(0.0, 0.082, -0.094); // where the lips meet
+uniform vec3 jaw_hinge = vec3(0.0, 0.112, 0.004); // the jaw's joint, before the ears
+const float JAW_SWING = 0.09;   // radians at jaw_open = 1 (about 10 mm at the lips)
+
 varying vec3 lp;
 varying float v_sheen;
+varying float v_skin;
 
 float h3(vec3 p) {
 	p = fract(p * 0.1031);
@@ -39,6 +49,28 @@ float n3(vec3 p) {
 
 void vertex() {
 	lp = VERTEX;
+	if (jaw_open > 0.0005 || abs(jaw_wide - 0.5) > 0.01) {
+		vec3 r = VERTEX - mouth_at;
+		// The lips: drawn back for "ee", pushed out and narrowed for "oo".
+		float lips = exp(-(r.x * r.x) / 0.0009 - (r.y * r.y) / 0.00025) * smoothstep(0.05, 0.0, r.z);
+		float spread = (jaw_wide - 0.5) * 2.0;
+		VERTEX.x += r.x * 0.22 * spread * lips;
+		VERTEX.z += (0.0018 * max(-spread, 0.0) - 0.0012 * max(spread, 0.0)) * lips * -1.0;
+		// The upper lip lifts a little off the teeth.
+		VERTEX.y += 0.0012 * jaw_open * lips * smoothstep(-0.0005, 0.0015, r.y);
+		// Below the line where the lips meet, the face swings down and back
+		// on the jaw: a clean parting at the mouth, a soft stretch across the
+		// cheeks, nothing behind the joint.
+		float band = mix(0.0006, 0.012, smoothstep(0.018, 0.045, abs(r.x)));
+		float below = smoothstep(band, -band, r.y);
+		float w = below * smoothstep(0.03, -0.01, VERTEX.z - jaw_hinge.z);
+		float a = -JAW_SWING * jaw_open * w;
+		vec3 h = VERTEX - jaw_hinge;
+		float c = cos(a);
+		float sn = sin(a);
+		VERTEX = jaw_hinge + vec3(h.x, h.y * c - h.z * sn, h.y * sn + h.z * c);
+		NORMAL = normalize(vec3(NORMAL.x, NORMAL.y * c - NORMAL.z * sn, NORMAL.y * sn + NORMAL.z * c));
+	}
 }
 
 void fragment() {
@@ -95,6 +127,7 @@ void fragment() {
 	ALBEDO = col;
 	ROUGHNESS = m_rough;
 	v_sheen = m_sheen;
+	v_skin = kind == 9 ? 1.0 : 0.0;
 	SPECULAR = 0.35;
 	RIM = m_sheen;
 	RIM_TINT = 0.6;
@@ -117,6 +150,10 @@ void light() {
 	// The rim: an edge of light on the silhouette where the light reaches it.
 	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	DIFFUSE_LIGHT += edge * (0.12 * stylize + v_sheen) * smoothstep(-0.3, 0.3, ndl) * ATTENUATION * LIGHT_COLOR / PI;
+	// Skin: light scattered under the surface comes out warm and red where
+	// the light gives way to shade, as on a living face, never grey.
+	float scatter = v_skin * smoothstep(-0.3, 0.05, ndl) * (1.0 - smoothstep(0.05, 0.4, ndl));
+	DIFFUSE_LIGHT += vec3(0.55, 0.16, 0.07) * scatter * 0.6 * ATTENUATION * LIGHT_COLOR / PI;
 	// Light through cloth from behind.
 	DIFFUSE_LIGHT += ALBEDO * translucent * clamp(-ndl, 0.0, 1.0) * ATTENUATION * LIGHT_COLOR / PI;
 }

@@ -193,6 +193,14 @@ with less fine mottling (`stylize`, 0 for plain physically based light).
 Cloth lets light through from behind (`translucent`). Heads (1.15) and
 hands (1.12) are drawn a touch larger than life, the eyes a little larger
 in the head. The grade adds a little contrast and saturation.
+Faces are modelled for close-ups. The face grid is 50 x 40. The eyes are
+larger, with an iris of fibres, a dark rim, a pupil and a catchlight, and
+lashes on the upper lid. Brows are arched and full, with hairs. Lips are
+wider and fuller, with a border and a line where they meet, and there is a
+philtrum. The face falls in thirds (the chin raised 10 % from an egg's
+bottom). Planes are painted: light on the cheekbones, cooler shade along the
+jaw and temples, warmer lids, nose and chin. Skin glows warm where light
+turns to shade, as light scattered under the skin does.
 
 ## The lived-in city
 
@@ -332,11 +340,23 @@ soft lamp beside the lens. A giant bending to the hero is shot low from
 beside the hero, looking up. The camera is never put behind a wall (a ray
 from the face, both sides tried). The close-up holds until the next speaker;
 the hero answering cuts back to his own eyes; the scene's end cuts too. The
-hero's hands, shield and the HUD are hidden whenever the view is not his own.
+same speaker going on keeps the same shot: it drifts in without stopping
+(1 - e^(-t / 4 s) of the way), so there is no cut or jump between his
+sentences. The hero's hands, shield and the HUD are hidden whenever the view
+is not his own. However a close-up ends (the next speaker, Skip, a scripted
+shot), the scene's end gives the controls back (`Mission._framed`).
 
 **Acting a line.** `make_voices.py` writes a lip track beside each mission's
-voices (`lips.json`: 30 steps a second, the voice's loudness under 3 kHz),
-and the speaker's mouth opens with it (`Sfx.lip_level`). He leans in and
+voices (`lips.json`, 30 steps a second, two channels "open|wide"). Open is
+the voiced energy (200-3000 Hz); wide is where it sits, the ratio of
+1.5-3.2 kHz to 250-900 Hz (high for "ee", low for "oo"). A hum with nothing
+above it closes the lips (m, b, p); a hiss with no voice leaves the teeth
+just parted. The track leads the sound by two frames. In the game
+(`Sfx.lip_level`, `Sfx.lip_shape`) the speaker's head wears its own copy of
+its materials, and `figure.gdshader` swings the face below the lips down
+on the jaw (up to 0.09 rad, about 10 mm at the lips). It also draws the lips
+back or pushes them out, and the dark of the mouth with upper and lower
+teeth fills the gap. He leans in and
 nods on the loud syllables and gestures with one hand or both, after his
 stance; figures standing near turn their heads to whoever is speaking
 before they look at the hero. Lines ending in "!" are spoken 5 % faster and

@@ -226,8 +226,9 @@ never seen. Scylla is shown only as far as Homer shows her.
 
 ## Voices and music
 
-Every line is spoken, and the introductions and endings are narrated. Hector,
-Andromache, Menelaus, Helen and the rest each have their own voice; Athena
+Every line is spoken, and the introductions and endings are narrated.
+Odysseus, Hector, Andromache, Menelaus, Helen and the rest each have their
+own voice; Athena
 and Apollo speak from a long way off; Helen and Sinon are heard through the
 planks of the horse. Subtitles stay on.
 
@@ -265,14 +266,18 @@ and some are shot from the story's own camera (the voyage opens on a crane
 down from the sky into Odysseus' eyes; the giant is seen from the floor of
 his cave). When someone else speaks, the camera cuts to a close-up of the
 speaker, softly lit, drawing in on the face over the line, and back to your
-own eyes when Odysseus or Hector answers. The speaker's lips follow the
-recorded voice, syllable by syllable; he leans in, nods on the stresses and
+own eyes when Odysseus or Hector answers. While the same person goes on,
+the camera stays on them without a cut. The speaker's jaw and lips follow
+the recorded voice, syllable by syllable: opening on the vowels, drawn back
+for "ee" and rounded for "oo", closed on m, b and p, teeth showing; he leans in, nods on the stresses and
 talks with his hands, and the people standing by turn to look at him.
 Scenes can be skipped: **Enter**, the right stick, or the SKIP
 button on a touch screen. A skip jumps to the next moment you have to do something.
 
-To regenerate the audio (`pip install kokoro-onnx numpy scipy`, ffmpeg, and
-the Kokoro model files):
+To regenerate the audio (`pip install kokoro-onnx numpy scipy`, ffmpeg for
+the effects and music, and the Kokoro model files). Voices are written as
+WAV, which Godot compresses with QOA: in a browser it starts at once, where
+an Ogg would first be decoded whole.
 
 ```
 python3 tools/audio/make_voices.py --model /path/to/kokoro
