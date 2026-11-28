@@ -285,7 +285,12 @@ own eyes when Odysseus or Hector answers. While the same person goes on,
 the camera stays on them without a cut. The speaker's jaw and lips follow
 the recorded voice, syllable by syllable: opening on the vowels, drawn back
 for "ee" and rounded for "oo", closed on m, b and p, teeth showing; he leans in, nods on the stresses and
-talks with his hands, and the people standing by turn to look at him.
+talks with his hands, and the people standing by turn to look at him. Faces
+carry the feeling of the line. Andromache's inner brows rise and her mouth
+turns down in grief, Deiphobus knits his brows in anger, Polyphemus smiles
+over the wine, the eyes go wide in fear. A brow lifts on a stressed word,
+the eyes blink at a pause and dart about, and the listeners' faces answer
+the speaker's. Men grimace as they strike and show pain when hit.
 Scenes can be skipped: **Enter**, the right stick, or the SKIP
 button on a touch screen. A skip jumps to the next moment you have to do something.
 
@@ -326,9 +331,11 @@ model itself is not part of this repository.
 
 ## Known limits
 
-- People are sculpted and animated in code: faces with eyes that blink,
+- People are sculpted and animated in code: faces with eyes that blink
+  and dart, brows and mouths that show what is felt,
   noses with nostrils, lips that move when their owner speaks, curling
-  beards, hands with jointed fingers; heads that turn to watch you,
+  beards, hands with jointed fingers that close round the hilt and turn
+  with the blade through every blow; heads that turn to watch you,
   breathing, a walk with swinging hips and arms. They are stylised, not
   photographic: light falls on them in two broad, softly stepped tones with
   a clean highlight and a rim of light on the edge, the colours a little

@@ -29,6 +29,34 @@ uniform vec3 mouth_at = vec3(0.0, 0.082, -0.094); // where the lips meet
 uniform vec3 jaw_hinge = vec3(0.0, 0.112, 0.004); // the jaw's joint, before the ears
 const float JAW_SWING = 0.09;   // radians at jaw_open = 1 (about 10 mm at the lips)
 
+// Expression (see FaceExpression): like the jaw, only on a face that shows
+// one. Marks are on the face's right (+x) side and mirrored to the left.
+uniform float brow_raise = 0.0; // -1 lowered, 1 raised
+uniform float brow_inner = 0.0; // -1 inner ends down (anger), 1 up (sorrow, fear)
+uniform float brow_knit = 0.0;  // 0 to 1: drawn together
+uniform float smile = 0.0;      // -1 corners down, 1 up and back
+uniform float lid_open = 0.0;   // -1 narrowed, 1 wide
+uniform vec2 gaze = vec2(0.0);  // the eyes turned: yaw (+ to the face's left), pitch (+ up), radians
+uniform vec3 eye_at = vec3(0.0285, 0.1386, -0.0854);     // centre of the eyeball
+uniform vec3 brow_in = vec3(0.0113, 0.1553, -0.1022);    // inner end of the brow
+uniform vec3 brow_out = vec3(0.0418, 0.1481, -0.0874);   // outer end
+uniform vec3 corner_at = vec3(0.0258, 0.0825, -0.0933);  // corner of the mouth
+uniform vec3 cheek_at = vec3(0.0441, 0.1015, -0.0876);   // top of the cheek
+const float BROW_LIFT = 0.0045;  // metres at brow_raise = 1
+const float BROW_TILT = 0.006;   // inner end, metres at brow_inner = 1
+const float BROW_PULL = 0.004;   // inward, metres at brow_knit = 1
+const float LID_SWING = 0.3;     // upper lid, radians at lid_open = 1
+const float CORNER_LIFT = 0.0035; // metres at smile = 1
+const float CORNER_DROP = 0.0028; // metres at smile = -1
+const float CHEEK_LIFT = 0.0022;  // metres at smile = 1
+
+// [p] turned by [a] radians about the x axis through [c]: + brings the
+// front (-z) up.
+vec3 turn_x(vec3 p, vec3 c, float a) {
+	vec3 h = p - c;
+	return c + vec3(h.x, h.y * cos(a) - h.z * sin(a), h.y * sin(a) + h.z * cos(a));
+}
+
 varying vec3 lp;
 varying float v_sheen;
 varying float v_skin;
@@ -49,6 +77,65 @@ float n3(vec3 p) {
 
 void vertex() {
 	lp = VERTEX;
+	if (abs(brow_raise) + abs(brow_inner) + brow_knit + abs(smile) + abs(lid_open) + abs(gaze.x) + abs(gaze.y) > 0.001) {
+		float side = sign(VERTEX.x);
+		float ax = abs(VERTEX.x);
+		vec3 m = vec3(ax, VERTEX.y, VERTEX.z);
+		vec3 eye = vec3(side * eye_at.x, eye_at.y, eye_at.z);
+		vec3 to_eye = VERTEX - eye;
+		float r = length(to_eye);
+		int kind = int(floor(COLOR.a * 10.0));
+		if (kind == 4) {
+			// The eyeball turns in its socket: yaw about y, then pitch.
+			float cy = cos(gaze.x);
+			float sy = sin(gaze.x);
+			vec3 h = vec3(to_eye.x * cy + to_eye.z * sy, to_eye.y, -to_eye.x * sy + to_eye.z * cy);
+			vec3 n = vec3(NORMAL.x * cy + NORMAL.z * sy, NORMAL.y, -NORMAL.x * sy + NORMAL.z * cy);
+			VERTEX = turn_x(eye + h, eye, gaze.y);
+			NORMAL = normalize(turn_x(n, vec3(0.0), gaze.y));
+		} else {
+			// The lids (shells round the ball, and the lashes on the upper):
+			// each swings about the eye's centre, the edge most, the crease
+			// least, so the eye opens wide or narrows without a gap. The upper
+			// lid follows the eye up and down; a smile pushes the lower up.
+			float on_lid = smoothstep(0.0235, 0.0195, r) * smoothstep(0.006, -0.004, to_eye.z);
+			if (on_lid > 0.0) {
+				float from_top = acos(clamp(to_eye.y / max(r, 1e-5), -1.0, 1.0));
+				float upper = smoothstep(1.62, 1.5, from_top);
+				float a_up = (LID_SWING * lid_open + 0.6 * gaze.y) * smoothstep(0.25, 1.0, from_top);
+				float a_low = (-0.22 * lid_open + 0.18 * max(smile, 0.0) + 0.3 * gaze.y) * smoothstep(PI - 0.3, PI - 1.05, from_top);
+				VERTEX = turn_x(VERTEX, eye, mix(a_low, a_up, upper) * on_lid);
+			}
+			// The front of the face, where the brows and mouth can move.
+			float front = smoothstep(-0.06, -0.08, VERTEX.z);
+			// The brows, and the forehead above them, rise and fall; the inner
+			// ends tilt and draw in. Nothing in the socket moves with them.
+			float t = clamp((ax - brow_in.x) / (brow_out.x - brow_in.x), 0.0, 1.0);
+			float dy = VERTEX.y - mix(brow_in.y, brow_out.y, t);
+			float reach = dy > 0.0 ? exp(-dy * dy / 0.0004) : exp(-dy * dy / 0.000016);
+			float across = smoothstep(brow_in.x - 0.014, brow_in.x, ax) * smoothstep(brow_out.x + 0.014, brow_out.x, ax);
+			float brow_w = reach * across * front * smoothstep(0.0165, 0.022, r);
+			// The knit crosses the middle: the skin between the brows bunches.
+			float mid = exp(-ax * ax / 0.00008) * exp(-dy * dy / 0.00005) * front;
+			// In anger the outer ends lift a little as the inner come down: a V.
+			VERTEX.y += (BROW_LIFT * brow_raise + BROW_TILT * brow_inner * (1.0 - t)
+				+ 0.35 * BROW_TILT * max(-brow_inner, 0.0) * t) * brow_w;
+			VERTEX.y -= 0.0012 * brow_knit * mid;
+			VERTEX.x -= side * BROW_PULL * brow_knit * (1.0 - 0.7 * t) * brow_w;
+			// The corners of the mouth up and back, or down; the cheeks bunch
+			// up under the eyes with a smile.
+			vec3 dc = m - corner_at;
+			float corner_w = exp(-(dc.x * dc.x + dc.y * dc.y) / 0.000144) * smoothstep(0.004, 0.02, ax) * front;
+			float up = smile > 0.0 ? CORNER_LIFT * smile : CORNER_DROP * smile;
+			VERTEX.y += up * corner_w;
+			VERTEX.z += 0.002 * max(smile, 0.0) * corner_w;
+			VERTEX.x += side * 0.0015 * max(smile, 0.0) * corner_w;
+			vec3 dk = m - cheek_at;
+			float cheek_w = exp(-dot(dk, dk) / 0.000256) * front * smoothstep(0.0165, 0.022, r);
+			VERTEX.y += CHEEK_LIFT * max(smile, 0.0) * cheek_w;
+			VERTEX.z -= 0.0012 * max(smile, 0.0) * cheek_w;
+		}
+	}
 	if (jaw_open > 0.0005 || abs(jaw_wide - 0.5) > 0.01) {
 		vec3 r = VERTEX - mouth_at;
 		// The lips: drawn back for "ee", pushed out and narrowed for "oo".

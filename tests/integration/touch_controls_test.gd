@@ -44,7 +44,8 @@ func _stage() -> Stage:
 
 
 func _clear(st: Stage) -> void:
-	st.touch._release_all()
+	if is_instance_valid(st.touch):
+		st.touch._release_all()
 	st.root.queue_free()
 	Game.mobile = false
 	await frames(2)
@@ -83,6 +84,58 @@ func test_stick_pushed_forward_walks_the_player_forward() -> void:
 	_touch(0, STICK_START + Vector2(0, -70), false)
 	await frames(SETTLE)
 	check(not Input.is_action_pressed(&"move_forward"), "lifting the thumb stops the walk")
+	await _clear(st)
+
+
+func test_lifting_the_thumb_while_paused_still_stops_the_walk() -> void:
+	# Arrange: walking forward on the stick.
+	var st := _stage()
+	await frames(SETTLE)
+	_touch(0, STICK_START, true)
+	_drag(0, STICK_START, STICK_START + Vector2(0, -70))
+	await frames(SETTLE)
+	# Act: the game pauses (the menu, a checkpoint chosen), the thumb lifts
+	# meanwhile, and play goes on.
+	tree.paused = true
+	_touch(0, STICK_START + Vector2(0, -70), false)
+	await frames(3)
+	tree.paused = false
+	await frames(SETTLE)
+	# Assert
+	check(not Input.is_action_pressed(&"move_forward"), "no walk left behind by the pause")
+	await _clear(st)
+
+
+func test_a_lost_release_does_not_leave_the_stick_stuck() -> void:
+	# Arrange: the stick held forward, and its release never arrives (a
+	# browser that drops it, a switch of app).
+	var st := _stage()
+	await frames(SETTLE)
+	_touch(0, STICK_START, true)
+	_drag(0, STICK_START, STICK_START + Vector2(0, -70))
+	await frames(SETTLE)
+	# Act: the next thumb down on the stick comes with the same finger index.
+	_touch(0, STICK_START, true)
+	await frames(2)
+	_touch(0, STICK_START, false)
+	await frames(SETTLE)
+	# Assert: that thumb took the stick back, and lifting it stopped the walk.
+	check(not Input.is_action_pressed(&"move_forward"), "the stick answers again and the walk stops")
+	await _clear(st)
+
+
+func test_leaving_the_screen_lets_go_of_everything() -> void:
+	# Arrange
+	var st := _stage()
+	await frames(SETTLE)
+	_touch(0, STICK_START, true)
+	_drag(0, STICK_START, STICK_START + Vector2(0, -70))
+	await frames(SETTLE)
+	# Act: the controls go (a mission swapped for another, a checkpoint).
+	st.touch.queue_free()
+	await frames(2)
+	# Assert
+	check(not Input.is_action_pressed(&"move_forward"), "nothing held after the controls are gone")
 	await _clear(st)
 
 

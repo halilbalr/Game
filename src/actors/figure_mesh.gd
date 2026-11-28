@@ -427,6 +427,21 @@ static func mouth_base(look: Dictionary) -> Vector3:
 	return head_point(_dir(0.0, -0.37, -0.93), face(look))
 
 
+## The marks an expression moves on this face (head space, its right side;
+## see figure.gdshader): the centre of the eye, the brow's inner and outer
+## ends, the corner of the mouth and the top of the cheek.
+static func face_marks(look: Dictionary) -> Dictionary:
+	var f := face(look)
+	var one := f.get("cyclops", false) as bool
+	return {
+		"eye_at": _eye_centre(f, 0.0 if one else 1.0),
+		"brow_in": head_point(_dir(0.0 if one else 0.12, 0.3 if one else 0.24, -0.93), f),
+		"brow_out": head_point(_dir(0.36 if one else 0.52, 0.27 if one else 0.215, -0.93), f),
+		"corner_at": head_point(_dir(0.3, -0.37, -0.93), f),
+		"cheek_at": head_point(_dir(0.5, -0.2, -0.85), f),
+	}
+
+
 ## Where the inside of the mouth sits: on the face where the lips meet, just
 ## behind their rolls (head space).
 static func mouth_point(look: Dictionary) -> Vector3:
@@ -758,7 +773,7 @@ static func pelvis(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 
 
 ## Upper arm (with its sleeve) or forearm (with hand and bracer).
-static func arm(look: Dictionary, upper: bool, mats: Dictionary, relaxed: bool = false) -> ArrayMesh:
+static func arm(look: Dictionary, upper: bool, mats: Dictionary, relaxed: bool = false, bare: bool = false) -> ArrayMesh:
 	var gb := _gb()
 	var skin: Color = look["skin"]
 	if upper:
@@ -773,18 +788,29 @@ static func arm(look: Dictionary, upper: bool, mats: Dictionary, relaxed: bool =
 		Sculpt.loft(gb, &"wool", Transform3D.IDENTITY, [[cuff, 0.066, 0.068, 0.066, 0, 0, 2], [cuff + 0.02, 0.063, 0.066, 0.064, 0, 0, 2],
 			[-0.03, 0.069, 0.069, 0.067, 0, 0, 2], [0.04, 0.062, 0.064, 0.064, 0, 0, 2], [0.07, 0.022, 0.022, 0.022, 0, 0, 2]], 10, sleeve, 2)
 	else:
-		forearm(gb, look, relaxed, relaxed)
+		forearm(gb, look, relaxed, relaxed, not bare)
+	return Sculpt.mesh_with_lods(gb, mats)
+
+
+## A hand closed round a grip that runs along Z through the origin (see
+## [method hand]), on its own: set on a weapon's grip and turned with it at
+## the wrist, so the shaft always lies in the fingers.
+static func fist(look: Dictionary, mats: Dictionary) -> ArrayMesh:
+	var gb := _gb()
+	hand(gb, look.get("skin", Color(0.7, 0.5, 0.36)), Vector3.ZERO)
 	return Sculpt.mesh_with_lods(gb, mats)
 
 
 ## A forearm with its hand and bracer, hanging down -Y from the elbow. Also
 ## used for the first-person arms.
-static func forearm(gb: GeoBuilder, look: Dictionary, open: bool = false, relaxed: bool = false) -> void:
+static func forearm(gb: GeoBuilder, look: Dictionary, open: bool = false, relaxed: bool = false, with_hand: bool = true) -> void:
 	var skin: Color = look.get("skin", Color(0.7, 0.5, 0.36))
 	Sculpt.loft(gb, &"skin", Transform3D.IDENTITY, [[-0.272, 0.012, 0.012, 0.012, 0, 0, 2], [-0.25, 0.03, 0.026, 0.028, 0, 0, 2],
 		[-0.18, 0.037, 0.035, 0.037, 0, 0, 2], [-0.07, 0.049, 0.047, 0.05, 0, 0, 2], [0.0, 0.046, 0.046, 0.047, 0, 0, 2],
 		[0.03, 0.02, 0.02, 0.02, 0, 0, 2]], 10, skin, 2)
-	if open:
+	if not with_hand:
+		pass
+	elif open:
 		# Relaxed, a hand hanging at rest curls its fingers about halfway.
 		open_hand(gb, skin, Vector3(0.0, -0.3, -0.008), 0.05 if relaxed else 0.018)
 	else:

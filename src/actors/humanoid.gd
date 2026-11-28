@@ -161,6 +161,11 @@ var _fore_l: Node3D
 var _arm_r: Node3D
 var _fore_r: Node3D
 var _hand_r: Node3D
+## The right wrist: the hand and what it holds turn here, so a weapon at any
+## angle still lies in the fingers.
+var _wrist_r: Node3D
+var _bare_r: MeshInstance3D
+var _grip_fist: MeshInstance3D
 var _thigh_l: Node3D
 var _shin_l: Node3D
 var _thigh_r: Node3D
@@ -220,9 +225,31 @@ var _seed: float = 0.0
 ## drawn (0 rounded, 1 wide), eased toward the voice's lip track.
 var _jaw: float = 0.0
 var _jaw_wide: float = 0.5
-## While speaking, the head wears copies of its materials that carry the jaw
-## (figure.gdshader); they are taken off again when the mouth is shut.
+## While speaking or showing a feeling, the head wears copies of its
+## materials that carry the jaw and the expression (figure.gdshader); they
+## are taken off again when the face is still or far from the eye.
 var _jaw_mats: Array[ShaderMaterial] = []
+## What he feels now, from what he says (see [method speak_as]) or what is
+## done to him: a mood of [FaceExpression].
+var mood: StringName = &"neutral"
+## The face as shown (see [FaceExpression]), eased toward the mood.
+var _face := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0])
+## Where the eyes look within the head (yaw, pitch; radians), and where they
+## jump to next: the eyes move in quick darts, never a slow glide.
+var _gaze := Vector2.ZERO
+var _gaze_to := Vector2.ZERO
+var _gaze_in: float = 0.0
+## A brow flash on a stressed syllable (1 at the stress, dying away), and
+## whether the voice has dipped since the last one.
+var _flash: float = 0.0
+var _voice_dipped: bool = true
+## How long the voice has been quiet: a pause between phrases, for a blink.
+var _quiet_t: float = 0.0
+## The face's own clock (s), for the darts of the eyes.
+var _face_t: float = 0.0
+## Faces further than this from the eye (m, in the figure's own scale) keep
+## still: no copies of materials for a face too far to read.
+const FACE_NEAR := 9.0
 var _jaw_mesh: Mesh
 var _mouth_rest := Vector3.ZERO
 ## A silent takedown under way on this figure (see [method taken]): seconds
@@ -315,6 +342,8 @@ const PART_INPUTS := {
 	"arm_u": ["skin", "robe", "kilt", "tunic"],
 	"arm_f": ["skin", "armor"],
 	"arm_f_open": ["skin", "armor"],
+	"arm_f_bare": ["skin", "armor"],
+	"fist": ["skin"],
 	"leg_u": ["skin"],
 	"leg_l": ["skin", "greaves"],
 }
@@ -402,7 +431,10 @@ func setup(outfit_id: String, outfit: Dictionary, variant: int, weapon: String =
 	_fore_r = _joint(_arm_r, Vector3(0, -0.28, 0))
 	_fist_r = _part(_fore_r, arm_f, Vector3.ZERO, false)
 	_open_r = _part(_fore_r, arm_open, Vector3.ZERO, false)
-	_hand_r = _joint(_fore_r, Vector3(0, -0.3, -0.01))
+	_bare_r = _part(_fore_r, _cached(look, "arm_f_bare", FigureMesh.arm.bind(look, false, Mats.all(), false, true)), Vector3.ZERO, false)
+	_wrist_r = _joint(_fore_r, Vector3(0, -0.245, -0.01))
+	_hand_r = _joint(_wrist_r, Vector3(0, -0.055, 0))
+	_grip_fist = _part(_hand_r, _cached(look, "fist", FigureMesh.fist.bind(look, Mats.all())), Vector3.ZERO, false)
 	var leg_u := _cached(look, "leg_u", FigureMesh.leg.bind(look, true, Mats.all()))
 	var leg_l := _cached(look, "leg_l", FigureMesh.leg.bind(look, false, Mats.all()))
 	_thigh_l = _joint(_body, Vector3(-0.088, -0.02, 0))
@@ -439,12 +471,15 @@ func _exit_tree() -> void:
 ## figure whose outfit has the speaker's name (Polyphemus, Andromache), or
 ## for a nameless speaker (a companion) the nearest of his kind. With
 ## [param voiced] his lips follow the recording. Returns him, or null.
-static func speak_as(who_speaks: String, seconds: float, voiced: bool = false) -> Humanoid:
+## [param feeling] is the line's mood (see [FaceExpression]); his face
+## takes it on while he speaks.
+static func speak_as(who_speaks: String, seconds: float, voiced: bool = false, feeling: StringName = &"neutral") -> Humanoid:
 	var best := find_speaker(who_speaks)
 	speaker = best
 	_speaker_voiced = voiced
 	if best != null:
 		best._talk_until = Time.get_ticks_msec() * 0.001 + seconds
+		best.mood = feeling
 	return best
 
 
@@ -455,7 +490,7 @@ static func find_speaker(who_speaks: String) -> Humanoid:
 	var best: Humanoid = null
 	var best_d := INF
 	for h in everyone:
-		if not is_instance_valid(h) or h._dying:
+		if not is_instance_valid(h) or h._dying or h.is_queued_for_deletion():
 			continue
 		var id := str(h.look.get("id", ""))
 		if id == who:
@@ -506,9 +541,13 @@ func _set_hands() -> void:
 	if _fist_r == null:
 		return
 	var grip := stance in GRIPPING
-	var right_open := weapon_kind == "" and not grip
+	var armed := weapon_kind != ""
+	var right_open := not armed and not grip
 	var left_open := str(look.get("shield", "none")) == "none" and not grip
-	_fist_r.visible = not right_open
+	# Armed, the hand is its own piece set on the weapon's grip.
+	_bare_r.visible = armed
+	_grip_fist.visible = armed
+	_fist_r.visible = not armed and not right_open
 	_open_r.visible = right_open
 	_fist_l.visible = not left_open
 	_open_l.visible = left_open
@@ -521,7 +560,9 @@ func hand_transform() -> Transform3D:
 
 ## World positions of the two hands (left, right): where a rower grips his oar.
 func grip_points() -> PackedVector3Array:
-	return PackedVector3Array([_fore_l.global_transform * Vector3(0, -0.3, -0.01), _hand_r.global_position])
+	# Empty-handed (an oar), the right fist is the one on the forearm.
+	var right := _hand_r.global_position if weapon_kind != "" else _fore_r.global_transform * Vector3(0, -0.3, -0.01)
+	return PackedVector3Array([_fore_l.global_transform * Vector3(0, -0.3, -0.01), right])
 
 
 ## World position of the head centre.
@@ -1026,14 +1067,16 @@ func _apply_talk(p: Pose, delta: float) -> void:
 		p.body_rot.y += 0.05 * sin(now * 0.45 + _seed) * k
 
 
-## Sets the jaw and lips of a speaking face (see figure.gdshader) and the
-## inside of the mouth behind them, opened as far as the lips part.
+## Sets the jaw and lips of a speaking face and its expression (see
+## figure.gdshader), and the inside of the mouth behind the lips, opened as
+## far as they part.
 func _shape_mouth() -> void:
 	if _jaw_mesh != _head_mesh.mesh:
 		_shut_mouth()
 	if _jaw_mats.is_empty():
 		_jaw_mesh = _head_mesh.mesh
 		var base := FigureMesh.mouth_base(look)
+		var marks := FigureMesh.face_marks(look)
 		for i in _head_mesh.mesh.get_surface_count():
 			var m := _head_mesh.mesh.surface_get_material(i) as ShaderMaterial
 			if m == null or m.shader == null or not str(m.shader.resource_path).ends_with("figure.gdshader"):
@@ -1041,24 +1084,101 @@ func _shape_mouth() -> void:
 				continue
 			var own := m.duplicate() as ShaderMaterial
 			own.set_shader_parameter("mouth_at", base)
+			for mark: String in marks:
+				own.set_shader_parameter(mark, marks[mark])
 			_head_mesh.set_surface_override_material(i, own)
 			_jaw_mats.append(own)
 	for m in _jaw_mats:
 		if m != null:
 			m.set_shader_parameter("jaw_open", _jaw)
 			m.set_shader_parameter("jaw_wide", _jaw_wide)
+			m.set_shader_parameter("brow_raise", _face[FaceExpression.BROW_RAISE])
+			m.set_shader_parameter("brow_inner", _face[FaceExpression.BROW_INNER])
+			m.set_shader_parameter("brow_knit", _face[FaceExpression.BROW_KNIT])
+			m.set_shader_parameter("smile", _face[FaceExpression.SMILE])
+			m.set_shader_parameter("lid_open", _face[FaceExpression.LID])
+			m.set_shader_parameter("gaze", _gaze)
 	# The lips part by about 10 mm at a full opening (JAW_SWING in the shader);
 	# the dark of the mouth and the teeth fill the gap.
 	var gap := 0.0097 * _jaw
 	_mouth.visible = _jaw > 0.02
-	_mouth.scale = Vector3(1.0 + 0.4 * (_jaw_wide - 0.5), (gap + 0.0015) / 0.015, 1.0)
+	# Turned down, the corners close in: the dark of the mouth narrows with them.
+	var narrow := 1.0 + 0.35 * minf(_face[FaceExpression.SMILE], 0.0)
+	_mouth.scale = Vector3((1.0 + 0.4 * (_jaw_wide - 0.5)) * narrow, (gap + 0.0015) / 0.015, 1.0)
 	_mouth.position = _mouth_rest + Vector3(0.0, -gap * 0.5, 0.0)
+
+
+## True when his face is near enough the eye to be read.
+func _face_seen() -> bool:
+	if watched == null or not is_instance_valid(watched) or not is_inside_tree():
+		return true
+	var s := maxf(global_basis.get_scale().x, 1.0)
+	return _head.global_position.distance_to(watched.global_position) < FACE_NEAR * s
+
+
+## What his face does (see [FaceExpression]): speaking, it takes on the
+## line's mood, with a brow flash on the stresses, a blink at the pauses and
+## the eyes going off now and then as he thinks; listening, it answers the
+## speaker's mood a little; struck, it shows pain; fighting, it sets hard.
+## The eyes dart about, as living eyes do. [param level] is how far the
+## voice opens the mouth now (0-1).
+func _feel(delta: float, talking: bool, level: float) -> void:
+	var now := Time.get_ticks_msec() * 0.001
+	var want := FaceExpression.preset(&"neutral")
+	var listening := speaker != null and speaker != self and is_instance_valid(speaker) and now < speaker._talk_until \
+		and speaker.global_position.distance_to(global_position) < 9.0 * maxf(speaker.scale.x, 1.0)
+	if talking:
+		want = FaceExpression.preset(mood)
+		# A stress: the voice jumping up after a dip.
+		if level > 0.6 and _voice_dipped:
+			_flash = 1.0
+			_voice_dipped = false
+		elif level < 0.3:
+			_voice_dipped = true
+		# A pause between phrases: blink, once, if not just blinked.
+		var was_quiet := _quiet_t
+		_quiet_t = _quiet_t + delta if level < 0.06 else 0.0
+		if was_quiet < 0.2 and _quiet_t >= 0.2 and _blink_in > 0.5:
+			_blink_in = 0.0
+	elif listening:
+		want = FaceExpression.blend(want, FaceExpression.preset(speaker.mood), 0.35)
+		want[FaceExpression.BROW_RAISE] += 0.08
+	elif mood != &"neutral" and now > _talk_until + 1.5:
+		# A feeling outlasts the line a little, then goes.
+		mood = &"neutral"
+	if _attack_t >= 0.0 or blocking:
+		want = FaceExpression.blend(want, FaceExpression.preset(&"fierce"), 0.8)
+	if _flinch > 0.0:
+		want = FaceExpression.blend(want, FaceExpression.preset(&"pain"), clampf(_flinch, 0.0, 1.0))
+	_flash = maxf(_flash - delta * 4.0, 0.0)
+	want[FaceExpression.BROW_RAISE] += 0.5 * _flash
+	want[FaceExpression.LID] += 0.15 * _flash
+	FaceExpression.clamp_face(want)
+	var k := 1.0 - exp(-9.0 * delta)
+	for i in FaceExpression.SIZE:
+		_face[i] = lerpf(_face[i], want[i], k)
+	# The eyes: a small dart every so often, oftener in talk; speaking, now
+	# and then away and a little down, as a man does who thinks what to say.
+	_gaze_in -= delta
+	_face_t += delta
+	if _gaze_in <= 0.0:
+		var r1 := Sculpt.noise(_face_t * 7.3, _seed) * 2.0 - 1.0
+		var r2 := Sculpt.noise(_face_t * 5.1, _seed + 9.0) * 2.0 - 1.0
+		var r3 := Sculpt.noise(_face_t * 3.7, _seed + 4.0)
+		if talking and r3 > 0.72:
+			_gaze_to = Vector2(0.3 * signf(r1) * (0.6 + 0.4 * absf(r1)), -0.08 + 0.05 * r2)
+			_gaze_in = 0.55 + 0.5 * r3
+		else:
+			_gaze_to = Vector2(0.07 * r1, 0.04 * r2)
+			_gaze_in = (0.35 + 1.2 * r3) if talking or listening else (0.8 + 2.4 * r3)
+	_gaze = _gaze.lerp(_gaze_to, 1.0 - exp(-28.0 * delta))
 
 
 ## Closes the mouth and gives the head back its shared materials.
 func _shut_mouth() -> void:
 	_jaw = 0.0
 	_jaw_wide = 0.5
+	_flash = 0.0
 	_mouth.visible = false
 	for i in _jaw_mats.size():
 		if i < _head_mesh.get_surface_override_material_count():
@@ -1097,7 +1217,11 @@ func _face_life(delta: float) -> void:
 	# A mouth opens faster than it closes, and never jumps.
 	_jaw = lerpf(_jaw, open, 1.0 - exp(-(32.0 if open > _jaw else 17.0) * delta))
 	_jaw_wide = lerpf(_jaw_wide, wide, 1.0 - exp(-20.0 * delta))
-	if talking or _jaw > 0.01:
+	# A face too far to read is not worked out at all.
+	var seen := _face_seen()
+	if seen or talking:
+		_feel(delta, talking, open)
+	if (talking or _jaw > 0.01 or FaceExpression.strength(_face) > 0.02 or _gaze.length() > 0.01) and seen:
 		_shape_mouth()
 	elif not _jaw_mats.is_empty():
 		_shut_mouth()
@@ -1127,7 +1251,11 @@ func _apply(p: Pose) -> void:
 	_fore_l.rotation.x = p.fore_l
 	_arm_r.rotation = p.arm_r
 	_fore_r.rotation.x = p.fore_r
-	_hand_r.rotation = Vector3(p.weapon_pitch - p.arm_r.x - p.fore_r - p.spine.x, p.weapon_yaw, 0.0)
+	if _weapon != null and _weapon.visible and _weapon.mesh != null:
+		_wrist_r.rotation = Vector3(p.weapon_pitch - p.arm_r.x - p.fore_r - p.spine.x, p.weapon_yaw, 0.0)
+	else:
+		# Nothing in the hand: the wrist lies straight.
+		_wrist_r.rotation = Vector3.ZERO
 	_thigh_l.rotation = p.thigh_l
 	_shin_l.rotation.x = p.shin_l
 	_thigh_r.rotation = p.thigh_r
@@ -1316,6 +1444,9 @@ func _apply_reach() -> void:
 		else:
 			_cur.arm_r = arm.rotation
 			_cur.fore_r = fore.rotation.x
+			# Reaching, the wrist straightens: the hand goes where the arm
+			# puts it, and whatever it holds goes with it.
+			_wrist_r.rotation = _wrist_r.rotation.lerp(Vector3.ZERO, w)
 
 
 ## A point on the trunk, given in the spine's own space (front is -Z), in the world.
@@ -1455,7 +1586,12 @@ func _taken_face(delta: float) -> void:
 		_lids.visible = t > still_at + 0.25 and not look.get("blind", false)
 	var fight := Takedown.struggle(_taken_kind, t)
 	_jaw = lerpf(_jaw, 0.45 * fight * (0.6 + 0.4 * absf(sin(t * 9.0))), 1.0 - exp(-18.0 * delta))
-	if _jaw > 0.01:
+	if t > seize_at:
+		# Terror, then pain as the knife goes in, fading as he goes still.
+		var felt := FaceExpression.preset(&"afraid" if t < Takedown.at(_taken_kind, &"stab") else &"pain")
+		felt = FaceExpression.blend(FaceExpression.preset(&"neutral"), felt, clampf(fight * 1.5, 0.0, 1.0))
+		_face = FaceExpression.blend(_face, felt, 1.0 - exp(-8.0 * delta))
+	if _jaw > 0.01 or FaceExpression.strength(_face) > 0.02:
 		_shape_mouth()
 	elif not _jaw_mats.is_empty():
 		_shut_mouth()

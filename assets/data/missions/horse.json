@@ -115,5 +115,23 @@
       "Menelaus",
       "It is done. Wait here. I will go in to her alone."
     ]
+  },
+  "moods": {
+    "menelaus_1": "stern",
+    "diomedes_1": "scornful",
+    "helen_1": "pleading",
+    "helen_2": "pleading",
+    "helen_3": "pleading",
+    "athena_gone": "stern",
+    "sinon": "urgent",
+    "plan": "stern",
+    "athena_1": "stern",
+    "south_gate": "stern",
+    "at_gate": "stern",
+    "opened": "fierce",
+    "menelaus_2": "urgent",
+    "menelaus_3": "urgent",
+    "deiphobus_1": "angry",
+    "deiphobus_dead": "sad"
   }
 }

@@ -7,8 +7,8 @@ extends Node3D
 
 const REST := {
 	"spear": [Vector3(0.27, -0.25, -0.34), Vector3(0.05, 0.07, 0.0)],
-	"sword": [Vector3(0.30, -0.33, -0.46), Vector3(0.95, 0.12, -0.12)],
-	"dagger": [Vector3(0.26, -0.30, -0.42), Vector3(0.55, 0.1, -0.1)],
+	"sword": [Vector3(0.29, -0.29, -0.46), Vector3(0.95, 0.12, -0.12)],
+	"dagger": [Vector3(0.26, -0.27, -0.42), Vector3(0.55, 0.1, -0.1)],
 }
 
 static var _mats: Dictionary = {}
@@ -20,7 +20,12 @@ var lowered: bool = false
 var _right: Node3D
 var _left: Node3D
 var _weapon: MeshInstance3D
+## The weapon arm: a fist set on the hilt, turned with the weapon so the
+## grip always lies in the fingers, the forearm from its wrist to the elbow
+## and the upper arm on to the shoulder (see [method _lay_weapon_arm]).
 var _arm_r: MeshInstance3D
+var _fist_r: MeshInstance3D
+var _upper_wr: MeshInstance3D
 var _shield: MeshInstance3D
 var _attack_kind: StringName = &""
 var _attack_t: float = -1.0
@@ -143,10 +148,17 @@ func setup(look: Dictionary) -> void:
 	_weapon = MeshInstance3D.new()
 	_weapon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_right.add_child(_weapon)
-	_arm_r = _forearm(look, mats)
+	_arm_r = _forearm(look, mats, false, true, false)
 	_right.add_child(_arm_r)
-	_arm_r.rotation = Vector3(PI * 0.5 - 0.42, 0.0, -0.25)
-	_arm_r.position = _arm_r.basis * Vector3(0, 0.3, 0.01)
+	_upper_wr = _upper_arm(look, mats)
+	_right.add_child(_upper_wr)
+	var fist := GeoBuilder.new()
+	fist.chunk_size = 0.0
+	FigureMesh.hand(fist, look.get("skin", Color(0.7, 0.5, 0.36)), Vector3.ZERO)
+	_fist_r = MeshInstance3D.new()
+	_fist_r.mesh = fist.build_mesh(mats)
+	_fist_r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_right.add_child(_fist_r)
 	_left = Node3D.new()
 	add_child(_left)
 	var shield_kind: String = look.get("shield", "none")
@@ -437,6 +449,46 @@ func _elbow(shoulder: Vector3, hand: Vector3, side: float) -> Vector3:
 	return shoulder + along * a + perp * h
 
 
+## From the middle of a fist to its wrist, in the fist's own space.
+const WRIST := Vector3(0.0, 0.055, 0.0)
+## From the wrist to the elbow along the forearm (see FigureMesh.forearm).
+const WRIST_TO_ELBOW := Vector3(0.0, 0.245, 0.01)
+## How far a wrist bends from straight (radians).
+const WRIST_BEND := 0.87
+## How far the body lunges into a blow that reaches past the arm (m).
+const LUNGE := 0.1
+## The shoulder the weapon arm hangs from (camera space): lower and further
+## out than [constant SHOULDER_R], so the arm comes up into the view from
+## below rather than lying across it.
+const WEAPON_SHOULDER := Vector3(0.27, -0.44, 0.06)
+
+
+## Lays the weapon arm: the forearm from the wrist of the fist on the hilt
+## toward where the elbow would be for a hand there (see [method _elbow]),
+## the wrist bent no further than [constant WRIST_BEND], and the upper arm
+## from that elbow to the shoulder. All in the space of the hand.
+func _lay_weapon_arm() -> void:
+	var to_hand := _right.transform.affine_inverse()
+	var shoulder := WEAPON_SHOULDER
+	var e := to_hand * _elbow(shoulder, _right.position, 1.0)
+	var y := (e - WRIST).normalized()
+	var bend := acos(clampf(y.y, -1.0, 1.0))
+	if bend > WRIST_BEND:
+		var axis := Vector3.UP.cross(y)
+		axis = axis.normalized() if axis.length() > 0.001 else Vector3.RIGHT
+		y = Vector3.UP.rotated(axis, WRIST_BEND)
+	var x := Vector3.RIGHT.slide(y).normalized()
+	var b := Basis(x, y, x.cross(y))
+	var elbow := WRIST + b * WRIST_TO_ELBOW
+	_arm_r.transform = Transform3D(b, elbow)
+	_aim_upper(_upper_wr, elbow, to_hand * shoulder)
+
+
+## How far the weapon forearm bends from the fist at the wrist (radians).
+func wrist_bend() -> float:
+	return acos(clampf(_arm_r.basis.y.normalized().dot(_fist_r.basis.y.normalized()), -1.0, 1.0))
+
+
 ## Lays the upper arm from [param elbow] up to [param shoulder].
 func _aim_upper(upper: Node3D, elbow: Vector3, shoulder: Vector3) -> void:
 	var y := shoulder - elbow
@@ -620,10 +672,10 @@ func _takedown_pose() -> void:
 	body_pitch = -0.03 * jolt
 
 
-func _forearm(look: Dictionary, mats: Dictionary, open: bool = false, jointed: bool = false) -> MeshInstance3D:
+func _forearm(look: Dictionary, mats: Dictionary, open: bool = false, jointed: bool = false, with_hand: bool = true) -> MeshInstance3D:
 	var gb := GeoBuilder.new()
 	gb.chunk_size = 0.0
-	FigureMesh.forearm(gb, look, open)
+	FigureMesh.forearm(gb, look, open, false, with_hand)
 	var skin: Color = look.get("skin", Color(0.7, 0.5, 0.36))
 	if jointed:
 		# Ends at the elbow, rounded off: the upper arm is its own piece.
@@ -784,9 +836,17 @@ func update(delta: float, move_speed: float, look_delta: Vector2, crouched: bool
 			_kick = 1.0
 		body_pitch = -0.045 * _kick + 0.02 * k
 		body_push = 0.04 * k
+	# The hand never goes past the arm's length: a blow that would reach
+	# further carries the body after it instead (see [member body_push]).
+	var reach := pos - WEAPON_SHOULDER
+	var most := UPPER + LOWER - 0.03
+	if reach.length() > most:
+		body_push = maxf(body_push, minf(reach.length() - most, LUNGE))
+		pos = WEAPON_SHOULDER + reach.normalized() * most
 	pos += low
 	_right.position = pos + bob + Vector3(_sway.x, _sway.y - _flinch * 0.05, _flinch * 0.06)
 	_right.rotation = rot + Vector3(_sway.y * 0.6, _sway.x * 0.8, 0.0)
+	_lay_weapon_arm()
 
 	_block_k = lerpf(_block_k, 1.0 if blocking else 0.0, 1.0 - exp(-16.0 * delta))
 	if _has_shield:

@@ -24,7 +24,10 @@ func test_the_named_speaker_moves_his_mouth_and_no_one_else() -> void:
 	# Act
 	Humanoid.speak_as("Andromache", 2.0)
 	var widest := 0.0
-	for i in 40:
+	# Over a span of time, not of frames: headless frames can come a
+	# thousand a second, and a mouth opens in time.
+	var until := Time.get_ticks_msec() + 1200
+	while Time.get_ticks_msec() < until:
 		await _settle(1)
 		widest = maxf(widest, float(andromache.get("_jaw")))
 	# Assert: her jaw drops on the syllables, his stays shut.

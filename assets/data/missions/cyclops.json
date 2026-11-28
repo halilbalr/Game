@@ -163,5 +163,18 @@
       "",
       "The rock fell just short, and the sea rose under it and the backwash drove the ship toward the land."
     ]
+  },
+  "moods": {
+    "companion_1": "urgent",
+    "poly_1": "stern",
+    "poly_2": "scornful",
+    "poly_wine": "glad",
+    "poly_gift": "scornful",
+    "others": "surprised",
+    "poly_nobody": "pain",
+    "others_2": "stern",
+    "ram_line": "sad",
+    "crew_1": "afraid",
+    "prayer": "angry"
   }
 }

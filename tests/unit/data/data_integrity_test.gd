@@ -133,3 +133,14 @@ func _scripts(dir: String) -> Array[String]:
 	for d: String in DirAccess.get_directories_at(dir):
 		out.append_array(_scripts(dir.path_join(d)))
 	return out
+
+
+func test_every_line_mood_names_a_spoken_line_and_a_known_mood() -> void:
+	for id: String in ["gate", "horse", "cyclops", "sirens"]:
+		# Arrange
+		var data := _json("missions/%s.json" % id)
+		var lines: Dictionary = data["lines"]
+		# Act / Assert
+		for key: String in data.get("moods", {}):
+			check(lines.has(key) and str(lines[key][0]) != "", "%s mood '%s' is for a spoken line" % [id, key])
+			check(FaceExpression.MOODS.has(StringName(str(data["moods"][key]))), "%s mood '%s' is a known mood" % [id, data["moods"][key]])

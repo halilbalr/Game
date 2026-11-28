@@ -55,6 +55,9 @@ var _skip_box := StyleBoxFlat.new()
 
 func _init() -> void:
 	layer = 20
+	# Awake through a pause, so a thumb lifted meanwhile is still seen, and
+	# so the pause itself lets go of everything held (see _process).
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_canvas = Control.new()
 	_canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -221,11 +224,23 @@ func _apply_stick() -> void:
 		Input.action_release(&"sprint")
 
 
+## Lets go of everything when the controls go (a mission swapped for
+## another, a checkpoint) or the game loses the screen: an action left
+## pressed would walk the hero on by itself.
+func _exit_tree() -> void:
+	_release_all()
+
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
+		_release_all()
+
+
 func _input(event: InputEvent) -> void:
 	if not (event is InputEventScreenTouch or event is InputEventScreenDrag):
 		return
 	if not _usable():
-		if _stick_id != -1 or not _button_ids.is_empty():
+		if _stick_id != -1 or not _button_ids.is_empty() or not _last_pos.is_empty():
 			_release_all()
 		return
 	var s := _size()

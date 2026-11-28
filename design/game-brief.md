@@ -202,7 +202,11 @@ separately sculpted nose and lips, eyeballs with irises and lids, ears),
 hair that grows from a hairline, and beards. Helmets sit on the brow with
 cheek pieces, nasal and neck guard: boar's tusk rows, bronze with a
 horsehair crest, the pointed Anatolian helmet with its plume, leather caps.
-Hands close round the grip with four jointed fingers and a thumb. Faces
+Hands close round the grip with four jointed fingers and a thumb. An armed
+hand is its own piece on the weapon's hilt, under a wrist joint 5.5 cm above
+it, and turns with the weapon, so the grip runs through the fingers at every
+angle of a blow; the forearm ends at the wrist. An empty wrist lies straight,
+and a hand reaching for something straightens it. Faces
 live: eyes blink (shut in sleep and death), the speaker's mouth moves
 through his line, friends and townsfolk turn their heads to watch the hero
 (enemies do not, so their gaze never tells the player more than their
@@ -266,6 +270,15 @@ camera, so they would show through a head):
 - a fist for the knife, which goes in along its own line;
 - each a two-bone arm from the shoulder (0.31 and 0.30 m), with the elbow
   sent round his head when the arm must go round it.
+
+**The sword in the hero's hand.** The first-person fist is a piece of its
+own set on the hilt, so the grip lies along the blade at rest and through
+every blow. The forearm runs from its wrist toward the elbow that a
+two-bone arm from a shoulder low at the right (0.27, -0.44, 0.06 in camera
+space) would have. The wrist bends at most 50 degrees, and the upper arm goes
+on to the shoulder. A blow that would carry the hand past the arm's length
+keeps the hand at that length and lunges the view forward instead (at most
+0.1 m).
 
 ## The lived-in city
 
@@ -385,6 +398,13 @@ from whichever finger came first in the previous touch event, so with a thumb
 on the stick and another looking it was off by the distance between the
 thumbs, and the view jumped round by up to a few hundred degrees.
 
+A finger lifted is always let go. The controls stay awake through a pause, so
+a thumb lifted while the game was paused still stops the walk. Pausing,
+leaving the screen and losing the window's focus let go of the stick and
+every button held. A mission also starts with every movement and action
+released, so nothing pressed in the last one (a checkpoint restart included)
+walks the hero on by itself.
+
 The body moves in fixed physics steps (60 a second) while a phone draws at its
 own uneven rate. `Player._process` draws the eye between the body's last two
 steps, so walking does not stutter against the smoothly turning view.
@@ -438,6 +458,40 @@ nods on the loud syllables and gestures with one hand or both, after his
 stance; figures standing near turn their heads to whoever is speaking
 before they look at the hero. Lines ending in "!" are spoken 5 % faster and
 1.5 dB louder, questions 3 % slower.
+
+**Faces with feeling.** Each line has a mood: the mission's `"moods"`
+entry for its key, or, failing that, one read from its words
+(`FaceExpression.guess`: grief, fear, anger, pleading, scorn, gladness,
+kinship, sternness; then "!" for urgent and "?" for surprise). A mood is
+five numbers (`FaceExpression.MOODS`):
+- brows raised or lowered;
+- their inner ends up (sorrow, fear) or down (anger);
+- the brows drawn together;
+- the mouth's corners up and back or down;
+- the eyes wide or narrowed.
+
+`figure.gdshader` moves the face from them, on the face's own copy of its
+materials:
+- the brows and forehead (4.5 mm), the inner ends tilting (6 mm, the outer
+  ends lifting a little in anger), drawn in by up to 4 mm;
+- the lids swinging about each eye's centre, the edge most, the crease
+  least;
+- the mouth's corners up 3.5 mm and back, or down 2.8 mm;
+- the cheeks bunching up under the eyes with a smile;
+- the eyeballs turning in their sockets.
+
+On top of the mood:
+- **Speaking:** a brow flash on each stress (the voice jumping above 0.6
+  after a dip below 0.3); a blink at a pause of 0.2 s; the eyes going off
+  and a little down now and then, as a man does who thinks what to say.
+- **Listening:** a figure within 9 m of the speaker takes a third of his
+  mood.
+- **Fighting:** set hard while he strikes or blocks; pain when struck.
+- **A man taken by the throat:** terror, then pain when the knife goes in.
+- **Always:** the eyes dart every 0.35 to 3 s.
+
+Faces ease to their mood with a time constant of about 0.1 s. A face more
+than 9 m from the eye keeps its shared materials and costs nothing extra.
 
 ## Verification
 

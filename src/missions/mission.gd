@@ -60,6 +60,10 @@ var _started_frame: int = 0
 func _ready() -> void:
 	resume_at = Game.resume_at
 	Game.resume_at = ""
+	# A clean start: nothing still held down from the screen before.
+	for action: StringName in [&"move_forward", &"move_back", &"move_left", &"move_right", &"sprint", &"block",
+			&"interact", &"attack", &"crouch"]:
+		Input.action_release(action)
 	autoplay = Game.args.has("autoplay") or resume_at != ""
 	if resume_at != "":
 		_put_up_cover()
@@ -117,7 +121,7 @@ func _ready() -> void:
 
 func _apply_debug_args() -> void:
 	# Harness only: --at=x,y,z,yaw,pitch places the player; --pose=block|sword|dagger sets a stance;
-	# --act=<kind> puts the hands to an action.
+	# --act=<kind> puts the hands to an action; --fp_strike=<kind> holds a blow.
 	if Game.args.has("at"):
 		var c: PackedStringArray = (Game.args["at"] as String).split(",")
 		place_player(Vector3(float(c[0]), float(c[1]), float(c[2])), float(c[3]))
@@ -144,6 +148,11 @@ func _apply_debug_args() -> void:
 			player.equip("sword")
 		"dagger":
 			player.equip("dagger")
+	if Game.args.has("fp_strike"):
+		# Harness: --fp_strike=slash|thrust|stab: the hero's arm strikes and
+		# holds the blow, for screenshots of the hand on the hilt mid-swing.
+		var kind := StringName(str(Game.args["fp_strike"]))
+		get_tree().create_timer(0.3).timeout.connect(func() -> void: player.viewmodel.attack(kind, 0.3, 0.15, 1e4))
 
 
 func _begin() -> void:
@@ -390,10 +399,17 @@ func say(speaker: String, line: String, seconds: float = 0.0, voice: String = ""
 		seconds = spoken + 0.4
 	elif seconds <= 0.0:
 		seconds = maxf(2.4, 1.3 + line.split(" ").size() * 0.34)
-	var who := Humanoid.speak_as(speaker, seconds - 0.4 if spoken > 0.0 else seconds, spoken > 0.0)
+	var who := Humanoid.speak_as(speaker, seconds - 0.4 if spoken > 0.0 else seconds, spoken > 0.0, mood_of(voice, line))
 	_frame_speaker(who, speaker, seconds)
 	hud.say(speaker, line, seconds)
 	await wait(seconds + 0.25)
+
+
+## The mood a line is spoken in (see [FaceExpression]): the mission's
+## "moods" entry for its key, or one guessed from its words.
+func mood_of(key: String, line: String) -> StringName:
+	var given := str((data.get("moods", {}) as Dictionary).get(key, ""))
+	return StringName(given) if given != "" else FaceExpression.guess(line)
 
 
 ## In a scene, a line spoken by someone the player can see is shot as a

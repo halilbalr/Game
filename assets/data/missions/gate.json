@@ -124,5 +124,25 @@
       "Hector",
       "Why prophesy my death, Patroclus? Who knows but Achilles may be struck first, by my spear?"
     ]
+  },
+  "moods": {
+    "andromache_1": "sad",
+    "andromache_2": "sad",
+    "andromache_3": "pleading",
+    "hector_1": "sad",
+    "hector_2": "sad",
+    "prayer": "warm",
+    "fate": "warm",
+    "paris_1": "warm",
+    "hector_3": "stern",
+    "rally": "fierce",
+    "wave_1": "urgent",
+    "wave_2": "urgent",
+    "patroclus_1": "fierce",
+    "apollo_1": "stern",
+    "hector_4": "scornful",
+    "patroclus_2": "angry",
+    "patroclus_3": "stern",
+    "hector_5": "stern"
   }
 }

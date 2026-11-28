@@ -1,6 +1,8 @@
 extends Node3D
 ## Debug stage: a line-up of every outfit in a few poses, for screenshots.
-## Launched with `-- --scene=figures` (add `--talk` to set every mouth moving).
+## Launched with `-- --scene=figures` (add `--talk` to set every mouth moving,
+## `--strike=slash` to have every armed man strike and hold the blow,
+## `--mood=angry --talk` to set every face speaking in one mood).
 
 
 func _ready() -> void:
@@ -42,3 +44,11 @@ func _ready() -> void:
 		if Game.args.has("talk"):
 			# Harness: every figure speaking, to see the mouths move.
 			h.set("_talk_until", 1e9)
+		if Game.args.has("strike") and weapon != "":
+			# Harness: each armed man strikes ("slash", "thrust" or "stab") and
+			# holds the blow, to see the hand on the hilt mid-swing.
+			h.attack(StringName(str(Game.args["strike"])), 0.3, 0.15, 1e4)
+		if Game.args.has("mood"):
+			# Harness: every face in one mood (see FaceExpression), with --talk
+			# as he speaks.
+			h.mood = StringName(str(Game.args["mood"]))

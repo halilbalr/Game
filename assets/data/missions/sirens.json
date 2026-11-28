@@ -80,5 +80,10 @@
       "",
       "So we escaped the rocks, and dread Charybdis, and Scylla. Soon we came to the fair island of the Sun, where the broad-browed cattle of Helios grazed."
     ]
+  },
+  "moods": {
+    "siren_1": "warm",
+    "siren_2": "warm",
+    "siren_3": "warm"
   }
 }
