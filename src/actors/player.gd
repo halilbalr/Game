@@ -102,6 +102,18 @@ var _capture_check: float = 0.0
 var _look_guard: float = 0.0
 ## Where the body stood before the latest physics step (see _process).
 var _step_from := Vector3.ZERO
+## The man a silent takedown would take now (an unaware man within reach,
+## from behind, or a sleeper), or null. See [Takedown].
+var takedown_target: Soldier
+## The takedown under way: the man, its kind, seconds into it, where the
+## hero and the man stood when it began, and which way the man faced.
+var _td: Soldier
+var _td_kind: StringName = &""
+var _td_t: float = 0.0
+var _td_from := Vector3.ZERO
+var _td_at := Vector3.ZERO
+var _td_fwd := Vector3.FORWARD
+var _td_done: Dictionary = {}
 
 
 ## Applies a hero role. Call before adding to the tree.
@@ -637,6 +649,28 @@ func _update_focus() -> void:
 		focus = best
 		hold_progress = 0.0
 		focus_changed.emit(focus)
+	takedown_target = _find_takedown()
+
+
+## The man nearest at hand who could be taken silently now, or null.
+func _find_takedown() -> Soldier:
+	if battle == null or not combat_enabled or _td != null:
+		return null
+	var aim := -camera.global_transform.basis.z
+	var best: Soldier = null
+	var best_d := INF
+	for e in battle.enemies_of(side):
+		var s := e as Soldier
+		if s == null or not s.can_be_taken():
+			continue
+		var fwd := -s.global_transform.basis.z
+		if not Takedown.can_take(global_position, aim, s.global_position, fwd, s.aware, s.asleep):
+			continue
+		var d := global_position.distance_to(s.global_position)
+		if d < best_d:
+			best_d = d
+			best = s
+	return best
 
 
 func _physics_process(delta: float) -> void:
@@ -646,6 +680,9 @@ func _physics_process(delta: float) -> void:
 		velocity.z = move_toward(velocity.z, 0.0, 20.0 * delta)
 		velocity.y -= GRAVITY * delta
 		move_and_slide()
+		return
+	if _td != null:
+		_run_takedown(delta)
 		return
 	_look_guard -= delta
 	if _capture_check > 0.0:
@@ -760,6 +797,11 @@ func _physics_process(delta: float) -> void:
 			Sfx.play(&"step", -22.0 if crouching else (-9.0 if sprinting else -14.0))
 
 	# Attacks.
+	if active and combat_enabled and action == &"" and _attack_t < 0.0 and takedown_target != null \
+			and is_instance_valid(takedown_target) and takedown_target.can_be_taken() \
+			and (Input.is_action_just_pressed(&"interact") or Input.is_action_just_pressed(&"attack")):
+		_begin_takedown(takedown_target)
+		return
 	if active and combat_enabled and action == &"" and _attack_t < 0.0:
 		if Input.is_action_just_pressed(&"attack"):
 			if blocking:
@@ -832,7 +874,10 @@ func _process(delta: float) -> void:
 	viewmodel.visible = get_viewport().get_camera_3d() == camera
 	viewmodel.lowered = not combat_enabled
 	# Holding Use on something shows the hands at it; else the standing action.
-	if focus != null and focus.action != &"" and hold_progress > 0.0:
+	if _td != null:
+		viewmodel.act(&"takedown" if _td_kind == &"stand" else &"takedown_low")
+		viewmodel.progress = _td_t
+	elif focus != null and focus.action != &"" and hold_progress > 0.0:
 		viewmodel.act(focus.action)
 		viewmodel.progress = hold_progress
 	else:
@@ -879,6 +924,110 @@ func _process(delta: float) -> void:
 	camera.rotation.x += _body_pose.x
 	camera.rotation.z += _body_pose.y
 	camera.position += Vector3(0.0, -_body_pose.z * 0.4, -_body_pose.z)
+
+
+## Seizes [param victim] for a silent takedown (see [Takedown]).
+func _begin_takedown(victim: Soldier) -> void:
+	_td = victim
+	_td_kind = victim.begin_takedown(self)
+	_td_t = 0.0
+	_td_from = global_position
+	_td_at = victim.global_position
+	var fwd := -victim.global_transform.basis.z
+	fwd.y = 0.0
+	_td_fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.FORWARD
+	_td_done.clear()
+	takedown_target = null
+	focus = null
+	hold_progress = 0.0
+	blocking = false
+	velocity = Vector3.ZERO
+	# Quick, low and quiet: the last steps are a lunge.
+	Sfx.play(&"gear_step", -16.0)
+
+
+## One step of a takedown: the hero moves in, takes him, holds him while
+## he fights, lowers him and lets go. His eyes stay on the man's face.
+func _run_takedown(delta: float) -> void:
+	var v := _td
+	if not is_instance_valid(v):
+		_end_takedown()
+		return
+	_td_t += delta
+	var t := _td_t
+	var k := _td_kind
+	var seize_at := Takedown.at(k, &"seize")
+	var stab_at := Takedown.at(k, &"stab")
+	var still_at := Takedown.at(k, &"still")
+	var down_at := Takedown.at(k, &"down")
+	# Where he stands: close behind a standing man to seize him, stepping
+	# back as he lowers him to the ground; knelt beside a sleeper.
+	var spot: Vector3
+	if k == &"stand":
+		spot = _td_at - _td_fwd * lerpf(0.78, 1.3, Takedown.ease_in(t, still_at, down_at))
+	else:
+		var from := _td_from - _td_at
+		from.y = 0.0
+		from = from.normalized() if from.length() > 0.1 else -_td_fwd
+		spot = _td_at + from * 0.75
+	var lunge := Takedown.ease_in(t, 0.0, seize_at)
+	var at := _td_from.lerp(spot, lunge)
+	global_position = Vector3(at.x, _td_from.y, at.z)
+	velocity = Vector3.ZERO
+	# Eyes on his face as it moves: thrown back, sinking, laid down.
+	var head := v.figure.head_position()
+	var to := head - camera.global_position
+	var yaw := atan2(-to.x, -to.z)
+	if riding:
+		yaw -= get_parent_node_3d().global_rotation.y
+	var turn := 1.0 - exp(-(14.0 if t < seize_at else 7.0) * delta)
+	rotation.y = lerp_angle(rotation.y, yaw, turn)
+	_pitch = lerpf(_pitch, clampf(atan2(to.y, Vector2(to.x, to.z).length()) - 0.05, -1.35, 0.6), turn)
+	_head.rotation.x = _pitch
+	# The body: upright to seize a standing man, down on one knee as he
+	# lowers him; knelt at once over a sleeper.
+	var eye := _eye
+	if k == &"stand":
+		eye = lerpf(_eye, 1.05, Takedown.ease_in(t, still_at - 0.2, down_at))
+	else:
+		eye = lerpf(_eye, 0.95, Takedown.ease_in(t, 0.0, seize_at))
+	_head.position.y = lerpf(_head.position.y, eye, 1.0 - exp(-12.0 * delta))
+	# The moments, each once.
+	if t >= seize_at and not _td_done.has(&"seize"):
+		_td_done[&"seize"] = true
+		v.takedown_seized()
+		Sfx.play_at(&"grunt", head, -20.0)
+		_shake = maxf(_shake, 0.12)
+	if t >= stab_at and not _td_done.has(&"stab"):
+		_td_done[&"stab"] = true
+		var dir := (head - Vector3(0, 0.3, 0) - camera.global_position).normalized()
+		v.takedown_stabbed(head - Vector3(0, 0.35 if k == &"stand" else 0.15, 0), dir)
+		Sfx.play_at(&"stab", head, -6.0)
+		_shake = maxf(_shake, 0.24)
+		_hit_stop(0.05)
+	if t >= stab_at + 0.35 and t < still_at and not _td_done.has(&"muffled"):
+		_td_done[&"muffled"] = true
+		Sfx.play_at(&"grunt", head, -24.0)
+	if t >= down_at and not _td_done.has(&"down"):
+		_td_done[&"down"] = true
+		Sfx.play_at(&"fall", _td_at, -18.0)
+	if t >= Takedown.seconds(k):
+		v.finish_takedown(self)
+		kills += 1
+		struck.emit(v, {"killed": true, "stealth": true, "takedown": true, "zone": &"body", "damage": v.max_health})
+		feat.emit(&"takedown")
+		_end_takedown()
+
+
+## Gives the hero back to the player after a takedown.
+func _end_takedown() -> void:
+	_td = null
+	_td_t = 0.0
+
+
+## True while the hero is taking a man silently.
+func is_taking_down() -> bool:
+	return _td != null
 
 
 ## The sound of the hands at work, and the jar of a blow through the body.

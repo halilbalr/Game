@@ -11,9 +11,9 @@
     "anticlus_text": "One answering voice was enough. The Trojans piled brushwood round the horse and burned it where it stood.",
     "end_title": "ILIOS HAS FALLEN",
     "end_text": "Menelaus found Helen by the hearth in the house of Deiphobus. He raised his sword, and at the sight of her he let it fall. So the city fell, as it was fated to fall once it had taken in the great horse of wood. For Odysseus the road home would take ten more years.\n\nAfter Odyssey 4.271-289 and 8.492-520, and the Little Iliad.",
-    "hint_stealth": "Crouch [Ctrl] to move quietly. A man who has not seen you dies without a sound.",
+    "hint_stealth": "Crouch [Ctrl] to move quietly. Come up behind a watchman, or over a sleeper, and press [E] to silence him.",
     "hint_bar": "The bar is heavy. Hold [E] to lift it.",
-    "hint_stealth_touch": "Tap CROUCH to move quietly. A man who has not seen you dies without a sound.",
+    "hint_stealth_touch": "Tap CROUCH to move quietly. Come up behind a watchman, or over a sleeper, and tap USE to silence him.",
     "hint_bar_touch": "The bar is heavy. Hold USE to lift it."
   },
   "objectives": {

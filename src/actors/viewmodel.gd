@@ -145,6 +145,8 @@ func _take_up(kind: StringName) -> void:
 		(_props[k] as Node3D).visible = false
 	if kind in [&"fire", &"stake"]:
 		_prop(&"stake").visible = true
+	elif kind in [&"takedown", &"takedown_low"]:
+		_prop(&"blade").visible = true
 	elif kind in [&"bowl", &"wax", &"bound", &"cling"]:
 		_prop(kind).visible = true
 
@@ -167,6 +169,12 @@ func _prop(kind: StringName) -> Node3D:
 	gb.chunk_size = 0.0
 	var node := Node3D.new()
 	match kind:
+		&"blade":
+			# The knife every man carries, drawn for the work.
+			var knife := MeshInstance3D.new()
+			knife.mesh = Gear.weapon_mesh("dagger", mats, "view")
+			knife.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			node.add_child(knife)
 		&"stake":
 			# A fathom of green olive wood, sharpened and charred.
 			var along := Basis(Vector3.RIGHT, -PI * 0.5)
@@ -320,6 +328,9 @@ func _act_pose(delta: float) -> void:
 			er = Vector3(0.28, -0.5 + 0.2 * lift, -0.1)
 			roll_l = 0.8
 			roll_r = -0.8
+		&"takedown", &"takedown_low":
+			_takedown_pose()
+			return
 		&"cling":
 			# Fists in the fleece of the ram's belly.
 			var sway := sin(t * 3.0) * 0.02
@@ -334,6 +345,60 @@ func _act_pose(delta: float) -> void:
 	_hand_r.visible = shown
 	_aim(_hand_l, hl, el, roll_l)
 	_aim(_hand_r, hr, er, roll_r)
+
+## The hands in a silent takedown, from [member progress] (seconds into it;
+## see [Takedown]). The left hand reaches round and clamps over his mouth
+## and holds it while he fights; the right draws the knife back, drives it
+## in, holds it there, then lets go and helps lower him; both come away.
+func _takedown_pose() -> void:
+	var low := _shown == &"takedown_low"
+	var kind := &"sleep" if low else &"stand"
+	var t := progress
+	var seize_at := Takedown.at(kind, &"seize")
+	var stab_at := Takedown.at(kind, &"stab")
+	var still_at := Takedown.at(kind, &"still")
+	var down_at := Takedown.at(kind, &"down")
+	var end := Takedown.seconds(kind)
+	var fight := Takedown.struggle(kind, t)
+	var reach := Takedown.ease_in(t, 0.05, seize_at)
+	var away := Takedown.ease_in(t, down_at, end)
+	var lower := Takedown.ease_in(t, still_at, down_at)
+	# Left: from rest to his mouth, shaken by his struggle, dragged back as
+	# his head is thrown back against the hero, following him down.
+	var rest_l := Vector3(-0.15, -0.32, -0.38)
+	# Round the left of his head to the front of his face, so the forearm lies
+	# across his cheek and the hand is over his mouth.
+	var mouth := Vector3(-0.05, -0.07, -0.86) if not low else Vector3(-0.02, -0.07, -0.6)
+	mouth += Vector3(0.016 * sin(progress * 13.0), 0.013 * sin(progress * 17.0), 0.04 * Takedown.ease_in(t, seize_at, seize_at + 0.15)) * maxf(fight, 0.0)
+	mouth.y -= 0.08 * lower
+	var hl := rest_l.lerp(mouth, reach).lerp(rest_l, away)
+	var grip_elbow := Vector3(-0.3, -0.24, -0.4) if not low else Vector3(-0.34, -0.3, -0.12)
+	var el := Vector3(-0.3, -0.62, 0.05).lerp(grip_elbow, reach).lerp(Vector3(-0.3, -0.62, 0.05), away)
+	# Right: the knife drawn back low, driven in, held, withdrawn, then a hand
+	# under him to lower him, and away.
+	var rest_r := Vector3(0.2, -0.32, -0.36)
+	var drawn := Vector3(0.24, -0.27, -0.22)
+	var home := Vector3(0.07, -0.24, -0.62) if not low else Vector3(0.05, -0.24, -0.5)
+	home += Vector3(0.01 * sin(progress * 21.0), 0.008 * sin(progress * 15.0), -0.02 * fight)
+	var drive := Takedown.ease_in(t, stab_at - 0.06, stab_at + 0.02)
+	var out := Takedown.ease_in(t, still_at - 0.1, still_at + 0.2)
+	var hr := rest_r.lerp(drawn, Takedown.ease_in(t, 0.05, stab_at - 0.08)).lerp(home, drive)
+	hr = hr.lerp(Vector3(0.14, -0.36, -0.46), out).lerp(rest_r, away)
+	var er := Vector3(0.3, -0.62, 0.05).lerp(Vector3(0.36, -0.45, 0.0), drive * (1.0 - out))
+	var blade: Node3D = _props[&"blade"]
+	# Point forward and in toward him; turned down a little as it goes in.
+	blade.position = hr + Vector3(0.0, 0.01, -0.02)
+	blade.rotation = Vector3(-0.25 * drive + 0.35 * (1.0 - drive), 0.35 * drive, 0.1 * sin(progress * 20.0) * fight)
+	# The body: braced against him, jolted with the blow, pulled down with him.
+	var jolt := exp(-pow((t - stab_at - 0.03) / 0.06, 2.0))
+	body_push = 0.06 * reach * (1.0 - away) + 0.04 * jolt
+	body_roll = 0.02 * sin(progress * 11.0) * fight
+	body_pitch = -0.03 * jolt
+	_hand_l.visible = true
+	_hand_r.visible = true
+	_aim(_hand_l, hl, el, 1.4)
+	_aim(_hand_r, hr, er, -1.2)
+
 
 func _forearm(look: Dictionary, mats: Dictionary) -> MeshInstance3D:
 	var gb := GeoBuilder.new()
@@ -394,6 +459,10 @@ func _ease(t: float) -> float:
 func update(delta: float, move_speed: float, look_delta: Vector2, crouched: bool) -> void:
 	# A change of work: what is held goes down out of sight, then the new
 	# thing comes up into it.
+	if action != _shown and action in [&"takedown", &"takedown_low"]:
+		# No lowering first: the hands are already moving.
+		_take_up(action)
+		_raise = 1.0
 	if action != _shown:
 		_raise = maxf(_raise - delta * 4.5, 0.0)
 		if _raise <= 0.0:

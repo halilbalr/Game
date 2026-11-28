@@ -122,6 +122,13 @@ var _jaw_wide: float = 0.5
 var _jaw_mats: Array[ShaderMaterial] = []
 var _jaw_mesh: Mesh
 var _mouth_rest := Vector3.ZERO
+## A silent takedown under way on this figure (see [method taken]): seconds
+## since it began, or -1; and its kind (see [Takedown]).
+var _taken_t: float = -1.0
+var _taken_kind: StringName = &""
+var _tk_seized := Pose.new()
+var _tk_knelt := Pose.new()
+var _tk_laid := Pose.new()
 
 ## Every figure in the scene, for the voices to find their speaker.
 static var everyone: Array[Humanoid] = []
@@ -684,6 +691,21 @@ func _process(delta: float) -> void:
 	if stance == &"tie":
 		row_phase += delta * 3.4
 	var target := _stance_pose()
+	if _taken_t >= 0.0:
+		_taken_t += delta
+		_taken_pose(target)
+		_cur.blend(target, 1.0 - exp(-20.0 * delta))
+		_apply(_cur)
+		_taken_face(delta)
+		if _taken_t >= Takedown.seconds(_taken_kind) + 0.5:
+			# He lies as he was laid: dead, and drawn no more.
+			_cur.blend(target, 1.0)
+			_apply(_cur)
+			_dying = true
+			_lids.visible = not look.get("blind", false)
+			_shut_mouth()
+			set_process(false)
+		return
 	if _dying:
 		_lids.visible = not look.get("blind", false)
 		_shut_mouth()
@@ -876,6 +898,151 @@ func die(forward: bool) -> void:
 	blocking = false
 	stance = &"idle"
 	set_process(true)
+
+
+## Plays this figure's part in a silent takedown of [param kind] (see
+## [Takedown]): seized from behind, a hand over his mouth, he arches back
+## against the man holding him and claws at the hand; the blade goes in, he
+## fights it, weakens, his knees go, and he is laid on his back. A sleeper
+## starts awake, struggles where he lies and goes still. The figure ends it
+## dead, in the pose it was laid in.
+func taken(kind: StringName) -> void:
+	_taken_kind = kind
+	_taken_t = 0.0
+	_attack_t = -1.0
+	blocking = false
+	watching = false
+	speed = 0.0
+	set_process(true)
+
+
+## True while a takedown is being played on this figure.
+func is_taken() -> bool:
+	return _taken_t >= 0.0
+
+
+func _taken_pose(p: Pose) -> void:
+	var t := _taken_t
+	var k := _taken_kind
+	var seize_at := Takedown.at(k, &"seize")
+	var stab_at := Takedown.at(k, &"stab")
+	var still_at := Takedown.at(k, &"still")
+	var down_at := Takedown.at(k, &"down")
+	var fight := Takedown.struggle(k, t)
+	var seize := Takedown.ease_in(t, seize_at, seize_at + 0.14)
+	# The blade going in: one hard spasm through the whole body.
+	var jolt := exp(-pow((t - stab_at - 0.04) / 0.07, 2.0))
+	var claw := func(rate: float, off: float) -> float: return sin(t * rate + off) * fight
+	if k == &"sleep":
+		# Started awake with a hand over his mouth: the head jerks, the hands
+		# fly up at the arm across him, the legs kick, then all goes slack.
+		var start := exp(-pow((t - seize_at - 0.06) / 0.08, 2.0))
+		p.head.x += 0.4 * start + 0.25 * jolt + 0.12 * claw.call(8.0, 0.0)
+		p.head.y += 0.15 * claw.call(5.0, 1.0)
+		p.spine.x += 0.2 * start + 0.18 * jolt + 0.08 * claw.call(6.0, 0.5)
+		p.body_y += 0.05 * start + 0.03 * jolt
+		p.arm_r.x += (1.2 + 0.35 * claw.call(12.0, 0.0)) * minf(fight * 1.4, 1.0)
+		p.fore_r += 0.9 * minf(fight * 1.4, 1.0)
+		p.arm_l.x += (1.0 + 0.35 * claw.call(11.0, 1.3)) * minf(fight * 1.4, 1.0)
+		p.fore_l += 0.8 * minf(fight * 1.4, 1.0)
+		p.thigh_l.x += 0.35 * claw.call(10.0, 0.0)
+		p.thigh_r.x += 0.35 * claw.call(10.0, 2.0)
+		p.shin_l += -0.3 * absf(claw.call(10.0, 0.0))
+		p.shin_r += -0.3 * absf(claw.call(10.0, 2.0))
+		# Slack: a sitter topples over on his side, a man lying rolls his head away.
+		var slump := Takedown.ease_in(t, still_at - 0.1, down_at)
+		if stance == &"sit":
+			p.body_rot.z = lerpf(p.body_rot.z, 1.25, slump)
+			p.body_y -= 0.12 * slump
+			p.spine.x = lerpf(p.spine.x, 0.05, slump)
+		p.head.y = lerpf(p.head.y, 0.7, slump)
+		p.head.x = lerpf(p.head.x, 0.1, slump)
+		p.arm_l = p.arm_l.lerp(Vector3(0.3, 0.0, -0.5), slump)
+		p.arm_r = p.arm_r.lerp(Vector3(0.2, 0.0, 0.45), slump)
+		p.fore_l = lerpf(p.fore_l, 0.4, slump)
+		p.fore_r = lerpf(p.fore_r, 0.3, slump)
+		return
+	# Standing. Seized: arched back against the man behind him, the head
+	# dragged back by the hand over his mouth, both hands up clawing at it,
+	# the legs kicking for a footing.
+	var a := _tk_seized
+	a.reset()
+	a.body_y = 0.03
+	a.body_rot = Vector3(0.0, 0.08 * claw.call(5.0, 0.0), 0.06 * claw.call(6.3, 1.0))
+	a.spine = Vector3(0.18 + 0.12 * jolt, 0.07 * claw.call(9.0, 0.0), 0.05 * claw.call(7.0, 2.0))
+	a.head = Vector3(0.36 + 0.1 * jolt, 0.16 * claw.call(6.0, 0.4), 0.1 * claw.call(8.0, 1.1))
+	a.arm_l = Vector3(1.95 + 0.3 * claw.call(13.0, 0.0), 0.0, -0.3 - 0.2 * claw.call(11.0, 0.7))
+	a.fore_l = 1.95 + 0.35 * claw.call(17.0, 1.0)
+	a.arm_r = Vector3(1.85 + 0.3 * claw.call(12.0, 1.0), 0.0, 0.3 + 0.2 * claw.call(10.0, 0.2))
+	a.fore_r = 1.9 + 0.35 * claw.call(15.0, 0.0)
+	var kick_l := maxf(sin(t * 8.0), 0.0) * fight
+	var kick_r := maxf(sin(t * 8.0 + PI), 0.0) * fight
+	a.thigh_l = Vector3(0.32 * kick_l, 0.0, -0.06)
+	a.thigh_r = Vector3(0.32 * kick_r, 0.0, 0.06)
+	a.shin_l = -0.55 * kick_l
+	a.shin_r = -0.55 * kick_r
+	a.shield_pos = p.shield_pos
+	a.shield_rot = p.shield_rot
+	# His knees go: sunk to them, slack, the head lolling back.
+	var b := _tk_knelt
+	b.reset()
+	b.body_y = -0.48
+	b.body_rot = Vector3(0.15, 0.0, 0.0)
+	b.spine = Vector3(0.25, 0.0, 0.0)
+	b.head = Vector3(0.45, 0.25, 0.1)
+	b.arm_l = Vector3(0.5, 0.0, -0.25)
+	b.fore_l = 0.7
+	b.arm_r = Vector3(0.45, 0.0, 0.25)
+	b.fore_r = 0.6
+	b.thigh_l = Vector3(0.35, 0.0, -0.12)
+	b.shin_l = -1.9
+	b.thigh_r = Vector3(0.3, 0.0, 0.12)
+	b.shin_r = -1.85
+	b.shield_pos = p.shield_pos
+	b.shield_rot = p.shield_rot
+	# Laid on his back, the head turned aside, one knee up.
+	var c := _tk_laid
+	c.reset()
+	c.body_y = -0.8
+	c.body_rot = Vector3(1.48, 0.15, 0.05)
+	c.spine = Vector3(-0.05, 0.15, 0.0)
+	c.head = Vector3(0.1, 0.75, 0.0)
+	c.arm_l = Vector3(0.35, 0.0, -0.85)
+	c.fore_l = 0.35
+	c.arm_r = Vector3(0.15, 0.0, 0.55)
+	c.fore_r = 0.5
+	c.thigh_l = Vector3(0.55, 0.0, -0.1)
+	c.shin_l = -1.0
+	c.thigh_r = Vector3(0.15, 0.0, 0.18)
+	c.shin_r = -0.25 - 0.18 * exp(-pow((t - down_at - 0.18) / 0.06, 2.0))
+	c.shield_pos = Vector3(-0.42, 0.05, -0.1)
+	c.shield_rot = Vector3(-1.0, 0.6, 0.0)
+	p.blend(a, seize)
+	p.blend(b, Takedown.ease_in(t, still_at - 0.3, still_at + 0.3))
+	p.blend(c, Takedown.ease_in(t, still_at + 0.2, down_at))
+	# What he held falls from his hands as they go to his mouth.
+	if _weapon != null:
+		_weapon.visible = t < seize_at + 0.08
+
+
+## The face in a takedown: eyes wide from the moment he is seized (a sleeper
+## wakes), the mouth working under the hand, then shut.
+func _taken_face(delta: float) -> void:
+	var t := _taken_t
+	var seize_at := Takedown.at(_taken_kind, &"seize")
+	var still_at := Takedown.at(_taken_kind, &"still")
+	if t < seize_at:
+		_lids.visible = sleeping and not look.get("blind", false)
+	else:
+		sleeping = false
+		# Wide open in the struggle; half-lidded once still.
+		_lids.visible = t > still_at + 0.25 and not look.get("blind", false)
+	var fight := Takedown.struggle(_taken_kind, t)
+	_jaw = lerpf(_jaw, 0.45 * fight * (0.6 + 0.4 * absf(sin(t * 9.0))), 1.0 - exp(-18.0 * delta))
+	if _jaw > 0.01:
+		_shape_mouth()
+	elif not _jaw_mats.is_empty():
+		_shut_mouth()
 
 
 ## Puts the figure straight into its final death pose (for bodies placed by a mission).

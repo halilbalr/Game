@@ -39,7 +39,7 @@ var _stealth_visible: bool = false
 
 ## Words flashed when the player pulls off a move (see Player.feat).
 const FEATS := {&"parry": "PARRIED", &"guard_broken": "GUARD BROKEN", &"riposte": "RIPOSTE", &"combo": "THIRD BLOW",
-	&"bash": "SHIELD BASH"}
+	&"bash": "SHIELD BASH", &"takedown": "SILENCED"}
 
 const VIGNETTE := "
 shader_type canvas_item;
@@ -366,7 +366,9 @@ func _process(delta: float) -> void:
 		var frac := player.health / maxf(player.max_health, 1.0)
 		_vignette_mat.set_shader_parameter("low_health", clampf((0.4 - frac) / 0.4, 0.0, 1.0) if player.is_alive() else 1.0)
 		var focus := player.focus
-		if focus != null and player.control_enabled:
+		if player.takedown_target != null and player.control_enabled and not player.is_taking_down():
+			_prompt.text = ("USE:  %s" if Game.mobile else "[E]  %s") % "Silent takedown"
+		elif focus != null and player.control_enabled:
 			if Game.mobile:
 				_prompt.text = ("Hold USE:  %s" if focus.hold_seconds > 0.0 else "USE:  %s") % focus.prompt
 			else:

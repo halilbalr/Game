@@ -156,7 +156,7 @@ splash land on the view as drops of water.
 | Dodge | Jump while moving sideways or back | |
 | Throw spear | G or middle mouse | Right bumper |
 | Change weapon | 1 2 3, wheel, or Q | Y |
-| Use | E (some things must be held) | X |
+| Use (and silent takedown) | E (some things must be held) | X |
 | Run | Shift | Click left stick |
 | Crouch | Ctrl or C | B |
 | Jump | Space | A |
@@ -196,6 +196,15 @@ splash land on the view as drops of water.
 On the night of the horse, a watchman sees in front of him and hears running
 feet. Crouch to move quietly. If one sees you, you have a few seconds to
 silence him before he rouses the city and the mission is lost.
+
+**Silent takedowns.** Come up behind a watchman who has not seen you, or
+over a man asleep, and **[E]** appears: press Use (or strike) to take him.
+Odysseus seizes him from behind with a hand over his mouth. The man throws
+his head back and claws at the hand, and his spear falls. The knife goes in,
+he fights it and weakens, his knees go, and he is lowered on his back
+without a sound. A sleeper starts awake under the hand, struggles where he
+lies and goes still. It takes between two and three seconds, and a
+watchman who can see you meanwhile will see it.
 
 ## What is excavated and what is reconstructed
 

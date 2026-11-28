@@ -169,6 +169,20 @@ bronze cuirass, linen corslet, bronze greaves for the "well-greaved Achaeans".
 - **Stealth** (Wooden Horse): sentries see in a cone and hear running feet.
   Crouching cuts both. A sentry who becomes fully alert shouts; if he is not
   silenced within a few seconds the city wakes and the mission is lost.
+- **Silent takedowns** (`Takedown`, `Player._run_takedown`, `Humanoid.taken`):
+  a man who is not aware of the hero can be taken from within 2 m. A waking
+  man is taken from behind (the hero within 65 degrees of straight behind
+  him, looking at him); a sleeper from any side. Use or Strike starts it.
+  The act is scripted, but each part plays it in its own body:
+  - Standing (2.7 s): a lunge to 0.78 m behind him (0-0.3 s); a hand round
+    his head over his mouth, his head dragged back, his hands clawing at it,
+    his spear falling; the knife in at 0.62 s (blood, a hard spasm, a hit
+    stop); his struggle fading by 1.5 s; his knees go; laid on his back by
+    2.3 s while the hero steps back to 1.3 m and goes down on one knee.
+  - Asleep (2.1 s): knelt beside him; he starts awake under the hand at 0.4 s,
+    the knife at 0.56 s, a brief struggle, and a sitter topples on his side.
+  - It is silent but not invisible: other watchmen see the hero as usual
+    while it plays. The hero's camera stays on the man's face throughout.
 - **Allies and enemies** fight each other without the player's help; no more
   than three enemies press the player at once.
 

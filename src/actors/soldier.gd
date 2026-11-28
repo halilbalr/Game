@@ -48,6 +48,9 @@ var throws_left: int = 0
 var body_scale: float = 1.0
 ## When true only the player's blows can finish this man (fated deaths).
 var player_kill_only: bool = false
+## True while he is being taken silently (see [method begin_takedown]): he
+## neither thinks nor moves of his own accord.
+var _taken: bool = false
 
 var _nav: NavigationAgent3D
 var _think_t: float = 0.0
@@ -270,7 +273,7 @@ func _perceive(dt: float) -> void:
 
 ## Makes a watchman aware of [param source] and raises the cry.
 func alert(source: Node3D) -> void:
-	if state == State.DEAD or (aware and not asleep):
+	if state == State.DEAD or _taken or (aware and not asleep):
 		return
 	aware = true
 	asleep = false
@@ -384,7 +387,7 @@ func knock(dir: Vector3, speed: float) -> void:
 ## with "broken" when a [param heavy] blow beat his shield aside.
 func receive_hit(attacker: Node3D, base_damage: float, height: float, dir: Vector3, _weapon: String = "",
 		heavy: bool = false) -> Dictionary:
-	if state == State.DEAD or invulnerable:
+	if state == State.DEAD or invulnerable or _taken:
 		return {}
 	var to_att := attacker.global_position - global_position if attacker != null else -dir
 	var behind := Combat.is_behind(_forward(), to_att)
@@ -458,6 +461,55 @@ func _die(killer: Node3D, dir: Vector3, quiet: bool) -> void:
 	if weapon_id == "spear" and battle != null and randf() < 0.45:
 		battle.drop_spear(pos + Vector3(randf_range(-0.8, 0.8), 0, randf_range(-0.8, 0.8)))
 	died.emit(self, killer)
+	set_physics_process(false)
+
+
+## True when this man could be taken silently: alive, mortal, a common
+## soldier, and either unaware of the hero or asleep (see [Takedown]).
+func can_be_taken() -> bool:
+	return state != State.DEAD and not _taken and not invulnerable and not hero and not player_kill_only \
+		and (not aware or asleep)
+
+
+## Begins a silent takedown by [param by]: he stops where he is and his
+## figure plays its part. Returns the kind of act (see [Takedown]).
+func begin_takedown(by: Node3D) -> StringName:
+	var kind := Takedown.kind_for(asleep)
+	_taken = true
+	velocity = Vector3.ZERO
+	has_goal = false
+	_attack_pending = false
+	detection = 0.0
+	target = by
+	figure.taken(kind)
+	return kind
+
+
+## The hand goes over his mouth: what he held falls to the ground.
+func takedown_seized() -> void:
+	if weapon_id == "spear" and battle != null:
+		battle.drop_spear(global_position + _forward() * 0.6 + Vector3(randf_range(-0.3, 0.3), 0.0, 0.0))
+	Sfx.play_at(&"knock", global_position + Vector3(0, 0.3, 0), -14.0)
+
+
+## The blade goes in, at [param at], driven along [param dir].
+func takedown_stabbed(at: Vector3, dir: Vector3) -> void:
+	if battle != null:
+		Blood.spray(battle, at, -dir + Vector3(0, 0.3, 0), 0.7)
+
+
+## Ends a takedown by [param by]: he is dead where he was laid, without a sound.
+func finish_takedown(by: Node3D) -> void:
+	if state == State.DEAD:
+		return
+	state = State.DEAD
+	health = 0.0
+	collision_layer = 0
+	collision_mask = 0
+	velocity = Vector3.ZERO
+	if battle != null:
+		Blood.pool(battle, global_position, 1.0)
+	died.emit(self, by)
 	set_physics_process(false)
 
 
@@ -549,7 +601,7 @@ func _travel_velocity(delta: float) -> Vector3:
 
 
 func _physics_process(delta: float) -> void:
-	if state == State.DEAD:
+	if state == State.DEAD or _taken:
 		return
 	_cooldown -= delta
 	_stun -= delta

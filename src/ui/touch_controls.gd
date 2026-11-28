@@ -130,7 +130,7 @@ func _button_shown(id: String) -> bool:
 		return false
 	match id:
 		"use":
-			return player.focus != null
+			return player.focus != null or player.takedown_target != null
 		"strike", "shield", "throw", "weapon":
 			if not player.combat_enabled:
 				return false
