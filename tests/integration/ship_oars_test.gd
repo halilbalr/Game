@@ -97,3 +97,22 @@ func test_the_deck_grain_moves_with_the_ship() -> void:
 			world_bound.append(m.shader.resource_path.get_file())
 	# Assert
 	check(world_bound.is_empty(), "patterned in the world, not the hull: %s" % ", ".join(world_bound))
+
+
+func test_a_ship_that_strikes_rock_is_fended_off_it() -> void:
+	# Arrange: a wall of rock east of x = 3, the ship heading east toward it.
+	var ship := _ship()
+	ship.ground = func(x: float, _z: float) -> float: return 6.0 if x > 3.0 else -20.0
+	ship.place(Vector3(-8.0, 0.0, 0.0), -PI * 0.5)
+	ship.autopilot_to = Vector3(60.0, 0.0, 0.0)
+	var pushed := [INF]
+	ship.struck_rock.connect(func(_s: float) -> void:
+		if pushed[0] == INF:
+			pushed[0] = ship.drift.x)
+	# Act
+	for i in 240:
+		await tree.physics_frame
+	# Assert: the first blow sets her drifting back off the rock (west).
+	check(pushed[0] != INF, "she reached the rock")
+	check(pushed[0] < -0.5, "the crew fend her off (drift %.2f)" % pushed[0])
+	ship.queue_free()

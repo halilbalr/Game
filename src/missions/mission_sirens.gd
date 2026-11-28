@@ -47,7 +47,8 @@ func build_islands() -> void:
 	var cliff := Island.new(SCYLLA, Vector2(160.0, 300.0), 160.0, 33)
 	cliff.cliffs = 1.0
 	cliff.ridges = 1.0
-	cliff.coves = 0.7
+	# Her foot is ragged, but the strait side is kept clear for the ship.
+	cliff.coves = 0.45
 	cliff.stacks.append([SCYLLA + Vector2(175.0, 120.0), 10.0, 40.0])
 	cliff.stacks.append([SCYLLA + Vector2(160.0, 160.0), 6.0, 22.0])
 	sea_world.add_island(cliff)
@@ -257,7 +258,7 @@ func run() -> void:
 	hud.toast(text("hint_strait"), 9.0)
 	_whirl_on = true
 	await sail_to(Vector3(20.0, 0.0, -760.0), 50.0)
-	objective("scylla", Vector3(SCYLLA.x - 175.0, 0.0, SCYLLA.y + 40.0))
+	objective("scylla", Vector3(SCYLLA.x - 190.0, 0.0, SCYLLA.y + 40.0))
 	mark("strait")
 	await speak("charybdis")
 	await until(func() -> bool: return ship.global_position.z < SCYLLA.y + 30.0 or autoplay)

@@ -256,6 +256,14 @@ func _physics_process(delta: float) -> void:
 			var hit := absf(speed) + drift.length()
 			speed = -speed * 0.25
 			drift = -drift * 0.3
+			# The crew fend her off with their oars: a push away from the rock,
+			# down its slope, so she is never left pinned against a cliff.
+			var gx := float(ground.call(probe.x + 2.0, probe.z)) - float(ground.call(probe.x - 2.0, probe.z))
+			var gz := float(ground.call(probe.x, probe.z + 2.0)) - float(ground.call(probe.x, probe.z - 2.0))
+			var away := Vector3(-gx, 0.0, -gz)
+			if away.length() < 0.001:
+				away = -forward() if speed >= 0.0 else forward()
+			drift += away.normalized() * 2.2
 			next = global_position
 			damage += delta
 			if _bump_cool <= 0.0:

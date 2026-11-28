@@ -404,10 +404,11 @@ func _draw_bars() -> void:
 		_bars.draw_rect(Rect2(x - 2, y - 2, w + 4, 16), Ui.BRONZE, false, 1.5)
 		_bars.draw_rect(Rect2(x - 2, y + 20, w * 0.8 + 4, 9), Color(0, 0, 0, 0.5))
 		_bars.draw_rect(Rect2(x, y + 22, w * 0.8 * clampf(player.stamina / player.max_stamina, 0.0, 1.0), 5), Ui.GOLD)
-		# Aim point.
+		# Aim point; none while the hands are busy at something.
 		var c := vp * 0.5
-		_bars.draw_circle(c, 2.6, Color(0, 0, 0, 0.5))
-		_bars.draw_circle(c, 1.6, Color(1, 1, 1, 0.85))
+		if player.action == &"" and not player.is_taking_down():
+			_bars.draw_circle(c, 2.6, Color(0, 0, 0, 0.5))
+			_bars.draw_circle(c, 1.6, Color(1, 1, 1, 0.85))
 		# Hold-to-use ring.
 		if player.hold_progress > 0.0:
 			_bars.draw_arc(c, 22.0, -PI * 0.5, -PI * 0.5 + TAU * player.hold_progress, 40, Ui.GOLD, 4.0, true)

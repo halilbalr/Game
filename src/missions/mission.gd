@@ -39,6 +39,11 @@ var ambience: Array[StringName] = []
 ## Outfits of everyone who will appear, sculpted behind the loading screen.
 var outfits: Array[String] = []
 var _scene: bool = false
+## The checkpoint this mission was started from, or "": it plays itself
+## quickly (as [member autoplay]) up to that mark, behind a dark cover, and
+## hands over to the player there.
+var resume_at: String = ""
+var _cover: CanvasLayer
 ## True while a dialogue close-up put up by [method _frame_speaker] holds the
 ## controls back; however the shot ends, the scene's end clears it.
 var _framed: bool = false
@@ -53,7 +58,11 @@ var _started_frame: int = 0
 
 
 func _ready() -> void:
-	autoplay = Game.args.has("autoplay")
+	resume_at = Game.resume_at
+	Game.resume_at = ""
+	autoplay = Game.args.has("autoplay") or resume_at != ""
+	if resume_at != "":
+		_put_up_cover()
 	data = Data.mission(id)
 	Sfx.music(&"")
 	Sfx.ambience(&"")
@@ -124,6 +133,10 @@ func _apply_debug_args() -> void:
 		add_child(bot)
 	if Game.args.has("god"):
 		player.invulnerable = true
+	if Game.args.has("die"):
+		# Harness: --die=<seconds> kills the hero then (the defeat screen).
+		get_tree().create_timer(float(Game.args["die"])).timeout.connect(func() -> void:
+			player.call("_apply_damage", player.health + 1.0, false))
 	match str(Game.args.get("pose", "")):
 		"block":
 			player.debug_block = true
@@ -163,10 +176,54 @@ func run() -> void:
 ## Names a point in the script. The harness can stop auto-play here with
 ## `--stop=<label>` so a screenshot shows the mission as it stands.
 func mark(label: String) -> void:
-	if autoplay and str(Game.args.get("stop", "")) == label:
+	var stop_at := resume_at if resume_at != "" else str(Game.args.get("stop", ""))
+	if autoplay and stop_at == label:
 		autoplay = false
-		Game.args["stopped"] = "1"
-		print("Mission %s: stopped at '%s'" % [id, label])
+		if resume_at != "":
+			resume_at = ""
+			_take_down_cover()
+			print("Mission %s: resumed at '%s'" % [id, label])
+		else:
+			Game.args["stopped"] = "1"
+			print("Mission %s: stopped at '%s'" % [id, label])
+	# Every named point the player reaches is a checkpoint.
+	if not autoplay:
+		Game.checkpoint = {"mission": id, "mark": label}
+
+
+## Catching up to a checkpoint happens behind this: the world going by at
+## speed is not something to watch.
+func _put_up_cover() -> void:
+	_cover = CanvasLayer.new()
+	_cover.layer = 40
+	var dark := ColorRect.new()
+	dark.color = Color.BLACK
+	dark.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cover.add_child(dark)
+	var words := Ui.label("Returning to the last checkpoint...", 26, Ui.PALE)
+	words.set_anchors_preset(Control.PRESET_CENTER)
+	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	words.position = Vector2(-400, -20)
+	words.size = Vector2(800, 40)
+	dark.add_child(words)
+	add_child(_cover)
+
+
+func _take_down_cover() -> void:
+	if _cover == null or not is_instance_valid(_cover):
+		return
+	var cover := _cover
+	_cover = null
+	if hud != null:
+		hud.hush()
+	var dark := cover.get_child(0) as ColorRect
+	if not is_inside_tree():
+		cover.queue_free()
+		return
+	var tw := create_tween()
+	tw.tween_property(dark, "modulate:a", 0.0, 0.9)
+	tw.tween_callback(cover.queue_free)
 
 
 ## Harness only (`--verbose`): logs each step of the script as it starts.
@@ -534,7 +591,7 @@ func fail(title: String, body: String, voice: String = "") -> void:
 	if voice != "" and not autoplay:
 		Sfx.speak(id, voice)
 	_report("MISSION FAILED (%s)" % title)
-	hud.show_end(title, body, {"Try again": retry, "Main menu": Game.start_menu}, false)
+	hud.show_end(title, body, end_choices(), false)
 	if autoplay or Game.args.has("bot"):
 		get_tree().quit(1)
 
@@ -544,6 +601,7 @@ func complete(title: String, body: String) -> void:
 	if ended:
 		return
 	ended = true
+	Game.checkpoint = {}
 	_wake.emit()
 	player.control_enabled = false
 	player.invulnerable = true
@@ -563,6 +621,22 @@ func _report(what: String) -> void:
 		player.kills, player.health])
 
 
-## Restarts this mission.
+## What a defeat offers: the last checkpoint first, when there is one in
+## this mission; then starting over, or the menu.
+func end_choices() -> Dictionary:
+	var out := {}
+	if str(Game.checkpoint.get("mission", "")) == id:
+		out["From the last checkpoint"] = retry_checkpoint
+	out["Start over"] = retry
+	out["Main menu"] = Game.start_menu
+	return out
+
+
+## Starts this mission again from the last checkpoint reached in it.
+func retry_checkpoint() -> void:
+	Game.start_mission(id, str(Game.checkpoint.get("mark", "")))
+
+
+## Restarts this mission from the beginning.
 func retry() -> void:
 	Game.start_mission(id)

@@ -893,6 +893,13 @@ func _process(delta: float) -> void:
 		rotation.y = lerp_angle(rotation.y, yaw, k)
 		_pitch = lerpf(_pitch, clampf(atan2(to.y, Vector2(to.x, to.z).length()), -1.4, 1.4), k)
 		_head.rotation.x = _pitch
+	# Holding a man's mouth shut, the eyes stay on his face.
+	if action == &"stifle" and action_anchor != null and action_anchor.is_inside_tree():
+		var to := action_anchor.global_position - eye_position()
+		var k := 1.0 - exp(-6.0 * delta)
+		rotation.y = lerp_angle(rotation.y, atan2(-to.x, -to.z), k)
+		_pitch = lerpf(_pitch, clampf(atan2(to.y, Vector2(to.x, to.z).length()), -1.4, 1.4), k)
+		_head.rotation.x = _pitch
 	# At the tiller the drive is the turn asked of it.
 	if action == &"helm":
 		action_drive = Input.get_axis(&"move_left", &"move_right")
@@ -1032,7 +1039,8 @@ func is_taking_down() -> bool:
 
 ## The sound of the hands at work, and the jar of a blow through the body.
 func _on_work_beat(kind: StringName) -> void:
-	Sfx.play(kind, -6.0 if kind == &"chop" else -9.0)
+	# A cry held in behind the hand: barely heard.
+	Sfx.play(kind, -6.0 if kind == &"chop" else (-21.0 if kind == &"grunt" else -9.0))
 	if kind == &"chop":
 		_shake = maxf(_shake, 0.25)
 

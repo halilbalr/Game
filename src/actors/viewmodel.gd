@@ -129,7 +129,8 @@ func setup(look: Dictionary) -> void:
 
 ## Puts the hands to [param kind] ("" to take up weapon and shield again):
 ## &"helm" (on the tiller at [param anchor], a node with children "GripL"
-## and "GripR"), &"bound", &"wax", &"chop", &"fire", &"bowl", &"stake", &"cling".
+## and "GripR"), &"bound", &"wax", &"chop", &"fire", &"bowl", &"stake", &"cling",
+## &"stifle" (both hands over the mouth at [param anchor]).
 func act(kind: StringName, anchor: Node3D = null) -> void:
 	action = kind
 	_anchor = anchor
@@ -331,6 +332,29 @@ func _act_pose(delta: float) -> void:
 		&"takedown", &"takedown_low":
 			_takedown_pose()
 			return
+		&"stifle":
+			# Both hands on a man's face (at [member _anchor], his mouth): the
+			# left clamped over his mouth, the right on his brow pressing his
+			# head back; shaken by his struggle as it wears out (Odyssey 4.287).
+			shown = _anchor != null and _anchor.is_inside_tree()
+			if shown:
+				var m := to_local(_anchor.global_position)
+				var fight := 1.0 - smoothstep(0.6, 4.5, t)
+				var reach := smoothstep(0.0, 0.35, t)
+				var jerk := Vector3(0.02 * sin(t * 11.0), 0.016 * sin(t * 13.0 + 1.0), 0.012 * sin(t * 7.0)) * (0.3 + 0.7 * fight)
+				hl = Vector3(-0.15, -0.32, -0.38).lerp(m + Vector3(-0.02, -0.01, 0.035) + jerk, reach)
+				hr = Vector3(0.15, -0.32, -0.38).lerp(m + Vector3(0.05, 0.1, 0.06) + jerk * 0.7, reach)
+				el = Vector3(-0.3, -0.62, 0.05).lerp(Vector3(-0.3, -0.42, -0.08), reach)
+				er = Vector3(0.3, -0.62, 0.05).lerp(Vector3(0.32, -0.3, -0.06), reach)
+				roll_l = 1.5
+				roll_r = -0.6
+				shown = m.z < -0.1 and m.length() < 1.6
+				# Leaning his weight into it, braced against the man's struggle.
+				body_push = 0.07 * reach
+				body_roll = 0.02 * sin(t * 9.0) * fight
+				body_pitch = -0.02 * fight * sin(t * 5.0)
+				if fight > 0.3:
+					_every(0.85, &"grunt")
 		&"cling":
 			# Fists in the fleece of the ram's belly.
 			var sway := sin(t * 3.0) * 0.02

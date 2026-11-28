@@ -229,6 +229,7 @@ func run() -> void:
 
 	# Anticlus must be stopped (Odyssey 4.285-288).
 	var anticlus := _inside[2]
+	mark("anticlus")
 	anticlus.figure.stance = &"idle"
 	hud.say("", str((data["lines"]["anticlus"] as Array)[1]), 8.0)
 	if not autoplay:
@@ -248,11 +249,27 @@ func run() -> void:
 	if not held["done"]:
 		fail(text("anticlus_title"), text("anticlus_text"), "text_anticlus_text")
 		return
-	anticlus.figure.stance = &"hide"
 	objective("wait")
+	# "Odysseus held his mouth shut with strong hands without ceasing, until
+	# Athena led Helen away" (Odyssey 4.287-289): across to him, both hands
+	# on his face, pressing him down into his crouch while he fights it.
+	var seat := player.global_position
+	var fwd := -anticlus.global_transform.basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.FORWARD
+	var spot := anticlus.global_position + fwd * 0.62
+	spot.y = seat.y
+	anticlus.figure.stance = &"stifled"
+	player.set_action(&"stifle", anticlus.figure.mouth_anchor())
+	var go := create_tween()
+	go.tween_property(player, "global_position", spot, 0.35 if not autoplay else 0.01)
 	scene_begin()
 	await speak("held")
 	await speak("athena_gone")
+	player.set_action(&"")
+	anticlus.figure.stance = &"hide"
+	var back := create_tween()
+	back.tween_property(player, "global_position", seat, 0.6 if not autoplay else 0.01)
 	await wait(1.5)
 	Sfx.ambience(&"night")
 	await speak("quiet")

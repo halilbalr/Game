@@ -30,7 +30,8 @@ func _ready() -> void:
 		await Game.start_mission("gate")
 		await _frames(100000)
 	elif Game.args.has("mission"):
-		await Game.start_mission(Game.args["mission"])
+		# --resume=<mark> starts it from that checkpoint, as after a death.
+		await Game.start_mission(Game.args["mission"], str(Game.args.get("resume", "")))
 	else:
 		await Game.start_menu()
 	if Game.args.has("shot"):

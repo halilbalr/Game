@@ -72,7 +72,14 @@ var speed: float = 0.0
 var crouching: bool = false
 var blocking: bool = false
 ## One of: guard, idle, sentry, sit, lie, hide, hold_child, cheer, pray.
-var stance: StringName = &"idle"
+var stance: StringName = &"idle":
+	set(v):
+		if v != stance:
+			_stance_t = 0.0
+		stance = v
+## Seconds since [member stance] last changed (a struggle wears out).
+var _stance_t: float = 0.0
+var _mouth_anchor: Node3D
 ## Resolved outfit choices for this figure.
 var look: Dictionary = {}
 var weapon_kind: String = ""
@@ -443,6 +450,24 @@ func _stance_pose() -> Pose:
 			p.weapon_pitch = 0.2
 			p.shield_pos = Vector3(-0.5, -0.1, -0.1)
 			p.shield_rot = Vector3(-1.3, 0.3, 0.0)
+		&"stifled":
+			# Pressed down into his crouch by the hands over his mouth: the head
+			# forced back, both hands dragging at the arms that hold him, his
+			# heels scraping; it wears out over a few seconds into trembling.
+			var fight := 1.0 - smoothstep(0.6, 4.5, _stance_t)
+			var t := _stance_t
+			var shake := 0.25 + 0.75 * fight
+			p.body_y = -0.42 + 0.06 * fight * absf(sin(t * 5.0))
+			p.thigh_l = Vector3(1.5, 0.0, -0.1)
+			p.thigh_r = Vector3(1.5, 0.0, 0.1)
+			p.shin_l = -2.3 + 0.25 * fight * maxf(sin(t * 7.0), 0.0)
+			p.shin_r = -2.3 + 0.25 * fight * maxf(sin(t * 7.0 + PI), 0.0)
+			p.spine = Vector3(-0.05 + 0.08 * sin(t * 6.0) * fight, 0.06 * sin(t * 4.3) * shake, 0.0)
+			p.head = Vector3(0.45 + 0.08 * sin(t * 9.0) * shake, 0.12 * sin(t * 5.7) * fight, 0.0)
+			p.arm_l = Vector3(1.55 + 0.25 * sin(t * 11.0) * shake, 0.0, 0.35)
+			p.fore_l = 1.55 + 0.25 * sin(t * 13.0 + 1.0) * shake
+			p.arm_r = Vector3(1.5 + 0.25 * sin(t * 10.0 + 2.0) * shake, 0.0, -0.35)
+			p.fore_r = 1.6 + 0.25 * sin(t * 12.0) * shake
 		&"hide":
 			p.body_y = -0.42
 			p.thigh_l = Vector3(1.5, 0.0, -0.1)
@@ -521,7 +546,7 @@ func _stance_pose() -> Pose:
 
 
 func _apply_locomotion(p: Pose, delta: float) -> void:
-	var static_pose := stance == &"sit" or stance == &"lie" or stance == &"hide"
+	var static_pose := stance == &"sit" or stance == &"lie" or stance == &"hide" or stance == &"stifled"
 	if static_pose:
 		return
 	var amp := clampf(speed / 4.6, 0.0, 1.0)
@@ -690,6 +715,7 @@ func _process(delta: float) -> void:
 			return
 	if stance == &"tie":
 		row_phase += delta * 3.4
+	_stance_t += delta
 	var target := _stance_pose()
 	if _taken_t >= 0.0:
 		_taken_t += delta
@@ -914,6 +940,17 @@ func taken(kind: StringName) -> void:
 	watching = false
 	speed = 0.0
 	set_process(true)
+
+
+## A point just in front of his lips that moves with his head: where a hand
+## goes to stop his mouth.
+func mouth_anchor() -> Node3D:
+	if _mouth_anchor == null:
+		_mouth_anchor = Node3D.new()
+		_mouth_anchor.name = "Mouth"
+		_head_mesh.add_child(_mouth_anchor)
+		_mouth_anchor.position = FigureMesh.mouth_base(look) + Vector3(0.0, 0.0, -0.012)
+	return _mouth_anchor
 
 
 ## True while a takedown is being played on this figure.

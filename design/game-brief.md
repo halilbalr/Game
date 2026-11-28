@@ -169,6 +169,11 @@ bronze cuirass, linen corslet, bronze greaves for the "well-greaved Achaeans".
 - **Stealth** (Wooden Horse): sentries see in a cone and hear running feet.
   Crouching cuts both. A sentry who becomes fully alert shouts; if he is not
   silenced within a few seconds the city wakes and the mission is lost.
+- **Anticlus** (*Odyssey* 4.285-289): when the player stops his mouth,
+  Odysseus moves across to him and holds both hands over his face, the left
+  over his mouth and the right on his brow. He presses him down into his
+  crouch while he fights it, and Anticlus's struggle wears out over a few
+  seconds, until Athena has led Helen away. Then he lets go.
 - **Silent takedowns** (`Takedown`, `Player._run_takedown`, `Humanoid.taken`):
   a man who is not aware of the hero can be taken from within 2 m. A waking
   man is taken from behind (the hero within 65 degrees of straight behind
@@ -353,6 +358,18 @@ thumbs, and the view jumped round by up to a few hundred degrees.
 The body moves in fixed physics steps (60 a second) while a phone draws at its
 own uneven rate. `Player._process` draws the eye between the body's last two
 steps, so walking does not stutter against the smoothly turning view.
+
+## Checkpoints
+
+Each `mark()` in a mission script that the player reaches in play is a
+checkpoint (`Game.checkpoint`). A defeat offers "From the last checkpoint"
+first, then "Start over"; the pause menu offers it too. Started from a
+checkpoint (`Game.start_mission(id, mark)`), the mission plays itself as it
+does for the harness (`autoplay`: waits cut short, lines unspoken, marches
+and fights resolved at once) behind a dark cover, up to that mark, and hands
+over there; catching up takes under 15 s of game time. Completing a mission,
+or starting it over, clears the checkpoint. Harness: `--resume=<mark>`,
+`--die=<seconds>`.
 
 ## Scenes and skipping
 

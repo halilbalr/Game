@@ -206,6 +206,12 @@ without a sound. A sleeper starts awake under the hand, struggles where he
 lies and goes still. It takes between two and three seconds, and a
 watchman who can see you meanwhile will see it.
 
+**Checkpoints.** Every turn of a mission's story is a checkpoint. If you
+fall, or the mission is lost, you go back to the last one you reached:
+**From the last checkpoint** is the first choice on the defeat screen, and
+the pause menu offers it too. The mission catches up to that point behind a
+dark screen in a few seconds. **Start over** begins it again.
+
 ## What is excavated and what is reconstructed
 
 | Excavated | Reconstructed |

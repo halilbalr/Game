@@ -253,33 +253,70 @@ def wet(dur: float, start_hz: float, end_hz: float, decay: float) -> np.ndarray:
     return sweep(noise(n), path, 7.0) * env(n, 0.004, decay)
 
 
+def thud(dur: float, cutoff: float, decay: float, order: int = 4) -> np.ndarray:
+    """A mass striking flesh or earth: noise through a steep low-pass, so it
+    has weight but no pitch (a sine here would be a drum, not a body)."""
+    n = n_(dur)
+    return lp(noise(n), cutoff, order) * env(n, 0.0012, decay)
+
+
+def squelch(dur: float, lo: float, hi: float, rate: float, decay: float) -> np.ndarray:
+    """Wet tissue giving way: a quick shower of tiny resonant pops, each a
+    small bubble or a tearing fibre, thinning out as it ends."""
+    n = n_(dur)
+    out = np.zeros(n)
+    k = 0.0
+    while True:
+        k += rng.exponential(1.0 / rate)
+        if k >= dur:
+            break
+        f = rng.uniform(lo, hi)
+        m = n_(rng.uniform(0.004, 0.014))
+        tt = t_(m)
+        pop = np.sin(TAU * f * (1.0 + 0.6 * tt / max(tt[-1], 1e-6)) * tt) * np.exp(-tt / (m / SR * 0.35))
+        place(out, pop * rng.uniform(0.3, 1.0) * np.exp(-k / decay), k)
+    return out
+
+
+def crunch(dur: float, decay: float) -> np.ndarray:
+    """Bone or gristle breaking: a hard click, then dense brittle grains."""
+    n = n_(dur)
+    x = click(dur, 1800.0, 7000.0, 0.0025) * 1.4
+    x += crackle(dur, 9000.0, 1500.0, 6500.0, env(n, 0.001, decay)) * 2.2
+    return x
+
+
 def hit_pierce() -> np.ndarray:
-    """A spear point going in: a punch to the body, a crack and a wet tail."""
+    """A spear point going in: the dull blow of the shaft's weight, the point
+    tearing through, the wet give of the wound; through the ribs, a crack."""
     n = n_(0.5)
     x = np.zeros(n)
-    place(x, punch(0.3, rng.uniform(190, 220), rng.uniform(105, 120), 0.025, 0.06), 0.0, 0.5)
-    place(x, click(0.15, 280.0, 1300.0, 0.04), 0.0, 1.6)
-    place(x, click(0.06, 1500.0, 6000.0, 0.012), 0.003, 1.0)
-    place(x, wet(0.32, rng.uniform(1100, 1500), rng.uniform(300, 420), 0.09), 0.012, 0.8)
+    place(x, thud(0.16, rng.uniform(260, 340), 0.045), 0.0, 1.3)
+    place(x, thud(0.08, rng.uniform(900, 1300), 0.016), 0.0, 0.8)
+    place(x, click(0.02, 1500.0, 6000.0, 0.004), 0.002, 0.35)
+    place(x, squelch(0.28, 350.0, 1600.0, 260.0, 0.09), 0.008, 0.9)
     if rng.random() < 0.5:
         # Through a linen corslet: a short tearing crunch.
-        place(x, crackle(0.06, 2500.0, 2000.0, 6500.0, env(n_(0.06), 0.002, 0.02)), 0.004, 0.9)
-    return finish(room(x, 0.25, 0.07), -1.0)
+        place(x, crackle(0.06, 2500.0, 2000.0, 6500.0, env(n_(0.06), 0.002, 0.02)), 0.004, 0.7)
+    if rng.random() < 0.4:
+        place(x, crunch(0.07, 0.02), 0.01, 0.55)
+    return finish(room(x, 0.22, 0.06), -1.0)
 
 
 def hit_cut() -> np.ndarray:
-    """A bronze blade biting: a sharp slap, the bite, then spatter."""
+    """A bronze blade biting: the slap of the edge on skin, the dull weight of
+    the blow, the cut opening wet; now and then the blade meets bone."""
     n = n_(0.55)
     x = np.zeros(n)
-    place(x, click(0.03, 2000.0, 9000.0, 0.006), 0.0, 1.0)
-    place(x, click(0.08, 900.0, 3200.0, 0.022), 0.002, 0.9)
-    place(x, modes(0.08, [3100 * rng.uniform(0.9, 1.1), 4700 * rng.uniform(0.9, 1.1), 6300.0], [0.25, 0.18, 0.1],
-                   [0.02, 0.015, 0.01]), 0.0, 0.6)
-    place(x, punch(0.25, rng.uniform(210, 250), rng.uniform(115, 130), 0.02, 0.045), 0.0, 0.42)
-    place(x, wet(0.2, 1600.0, 500.0, 0.05), 0.01, 0.55)
-    for _ in range(rng.integers(3, 7)):
-        place(x, click(0.03, 1200.0, 4500.0, 0.004), rng.uniform(0.06, 0.28), rng.uniform(0.1, 0.25))
-    return finish(room(x, 0.25, 0.07), -1.0)
+    place(x, click(0.025, 1200.0, 7000.0, 0.005), 0.0, 1.0)
+    place(x, thud(0.13, rng.uniform(380, 520), 0.035), 0.0, 1.1)
+    place(x, squelch(0.22, 600.0, 2600.0, 380.0, 0.06), 0.006, 0.8)
+    if rng.random() < 0.35:
+        place(x, crunch(0.06, 0.015), 0.004, 0.5)
+    for _ in range(rng.integers(2, 6)):
+        # Spatter landing: a few small wet ticks after the blow.
+        place(x, squelch(0.02, 900.0, 2400.0, 400.0, 0.01), rng.uniform(0.08, 0.3), rng.uniform(0.15, 0.3))
+    return finish(room(x, 0.22, 0.06), -1.0)
 
 
 def hit_head() -> np.ndarray:
@@ -292,7 +329,8 @@ def hit_head() -> np.ndarray:
         place(x, modes(0.2, [rng.uniform(850, 1000), rng.uniform(1600, 1900), rng.uniform(2700, 3100)],
                        [1.0, 0.6, 0.3], [0.03, 0.02, 0.012]), 0.0, 0.8)
     place(x, click(0.03, 1500.0, 7000.0, 0.005), 0.0, 1.0)
-    place(x, punch(0.2, 210.0, 120.0, 0.02, 0.04), 0.0, 0.42)
+    # The skull inside it takes the blow: a dull knock, no ring.
+    place(x, thud(0.12, 520.0, 0.03), 0.0, 1.0)
     return finish(room(x, 0.3, 0.08), -1.5)
 
 
@@ -325,31 +363,35 @@ def clang() -> np.ndarray:
 
 
 def stab() -> np.ndarray:
-    """A dagger in the dark: close, muffled, wet. Quieter than a battle wound."""
-    n = n_(0.55)
+    """A knife in the dark, close: a muffled knock of the fist against him,
+    the blade sliding in through cloth and flesh, a long wet give."""
+    n = n_(0.6)
     x = np.zeros(n)
-    place(x, punch(0.25, 170.0, 100.0, 0.03, 0.045), 0.0, 0.45)
-    place(x, click(0.08, 300.0, 1300.0, 0.03), 0.0, 1.2)
-    place(x, wet(0.45, 900.0, 260.0, 0.14), 0.01, 1.2)
-    place(x, crackle(0.08, 1800.0, 1500.0, 4500.0, env(n_(0.08), 0.004, 0.03)), 0.005, 0.8)
-    return finish(lp(room(x, 0.2, 0.05), 3800.0), -2.0)
+    place(x, thud(0.14, 280.0, 0.04), 0.0, 1.2)
+    place(x, crackle(0.07, 2200.0, 1200.0, 4000.0, env(n_(0.07), 0.003, 0.025)), 0.003, 0.7)
+    place(x, squelch(0.45, 250.0, 1100.0, 160.0, 0.16), 0.01, 1.1)
+    return finish(lp(room(x, 0.18, 0.04), 3500.0), -2.0)
 
 
 def fall() -> np.ndarray:
-    """A man going down in armour: knees, then the body, then his gear."""
-    n = n_(1.2)
+    """A man going down: knees hitting the ground, then the weight of the
+    body, the dust and grit thrown up, and his gear clattering after."""
+    n = n_(1.3)
     x = np.zeros(n)
-    second = rng.uniform(0.1, 0.2)
-    for at, g in ((0.0, 0.6), (second, 1.0)):
-        place(x, punch(0.4, rng.uniform(150, 175), rng.uniform(85, 95), 0.035, 0.08), at, g * 0.5)
-        place(x, bp(noise(n_(0.15)), 250.0, 2500.0) * env(n_(0.15), 0.003, 0.05), at, g * 1.1)
-    for _ in range(rng.integers(4, 9)):
-        at = second + rng.uniform(0.0, 0.5) ** 1.6
-        if rng.random() < 0.5:
-            place(x, bronze(0.3, rng.uniform(1600, 2600), 0.06, 0.7), at, rng.uniform(0.08, 0.2))
+    second = rng.uniform(0.12, 0.24)
+    place(x, thud(0.2, 420.0, 0.04), 0.0, 0.6)
+    place(x, thud(0.35, rng.uniform(170, 230), 0.09), second, 1.4)
+    place(x, thud(0.12, 700.0, 0.03), second, 0.6)
+    place(x, crackle(0.35, 1800.0, 400.0, 3500.0, env(n_(0.35), 0.004, 0.1)), second, 0.9)
+    # The breath driven out of him as he lands.
+    place(x, bp(noise(n_(0.3)), 300.0, 1400.0) * env(n_(0.3), 0.01, 0.09), second + 0.01, 0.25)
+    for _ in range(rng.integers(3, 7)):
+        at = second + rng.uniform(0.02, 0.5) ** 1.4
+        if rng.random() < 0.45:
+            place(x, bronze(0.3, rng.uniform(1600, 2600), 0.05, 0.7), at, rng.uniform(0.06, 0.16))
         else:
             place(x, modes(0.1, [rng.uniform(380, 450), rng.uniform(900, 1050), rng.uniform(1600, 1900)],
-                           [1.0, 0.5, 0.25], [0.025, 0.018, 0.01]), at, rng.uniform(0.15, 0.35))
+                           [1.0, 0.5, 0.25], [0.025, 0.018, 0.01]), at, rng.uniform(0.12, 0.3))
     return finish(room(x, 0.3, 0.07), -2.0)
 
 
@@ -716,12 +758,48 @@ DEATHS = [("am_eric", "ˈɑːɡhh…"), ("am_liam", "ˈaɪːːː…"), ("bm_geor
           ("am_michael", "ˈɔːːhh…"), ("am_fenrir", "ˈaɪːːː…"), ("am_onyx", "ˈaɪːːː…"), ("am_puck", "ˈaɪːːː…")]
 
 
+def gasp(dur: float, rise: bool = True) -> np.ndarray:
+    """Air dragged in through the mouth (or driven out): breath noise through
+    a moving mouth-shape, swelling and gone."""
+    n = n_(dur)
+    k = np.linspace(0.0, 1.0, n)
+    path = (700.0 + 1500.0 * k) if rise else (1700.0 - 1100.0 * k)
+    x = sweep(noise(n), path, 2.2) + 0.4 * bp(noise(n), 2500.0, 6000.0)
+    return x * swell(n, 0.35 if rise else 0.15, 2.0)
+
+
+def fry(x: np.ndarray, start: float, depth: float) -> np.ndarray:
+    """A voice breaking into creak as its strength goes: from [start] (share
+    of its length) on, it stutters at an uneven 25-45 pulses a second."""
+    n = x.size
+    t = t_(n)
+    rate = 32.0 + 10.0 * drift(n, 3.0)
+    # Soft-edged pulses: a creak, not a row of clicks.
+    pulses = 0.5 + 0.5 * np.tanh(3.0 * np.sin(TAU * np.cumsum(rate) / SR))
+    k = np.clip((np.linspace(0.0, 1.0, n) - start) / max(1.0 - start, 1e-3), 0.0, 1.0)
+    return x * (1.0 - depth * k + depth * k * pulses)
+
+
+def rattle(dur: float, decay: float) -> np.ndarray:
+    """The last breath going out through blood in the throat: a breathy
+    exhale with slow, low bubbles in it."""
+    n = n_(dur)
+    x = gasp(dur, rise=False) * 0.6
+    x += squelch(dur, 140.0, 520.0, 28.0, decay) * 1.6
+    return lp(x, 2600.0) * env(n, 0.02, decay)
+
+
 def grunt(i: int) -> np.ndarray:
-    """A soldier hit but standing."""
+    """A soldier hit but standing: a short cry forced out of him with the air."""
     voice, ph = GRUNTS[i % len(GRUNTS)]
     x = speak(voice, phonemes=ph)
-    x = bend(x, rng.uniform(1.0, 1.12), rng.uniform(0.86, 0.95))
-    return finish(room(strain(x, 3.2), 0.25, 0.08), -1.0)
+    x = bend(x, rng.uniform(1.0, 1.1), rng.uniform(0.86, 0.95))
+    x = strain(x, 2.0, 1.4)
+    out = np.zeros(x.size + n_(0.3))
+    place(out, gasp(0.12, rise=False) * 0.5, 0.0)
+    place(out, x, 0.03)
+    place(out, gasp(0.22, rise=True) * 0.25, x.size / SR + 0.02)
+    return finish(room(lp(out, 5500.0), 0.25, 0.08), -1.0)
 
 
 def hurt(i: int) -> np.ndarray:
@@ -732,13 +810,53 @@ def hurt(i: int) -> np.ndarray:
     return finish(room(strain(x, 2.8), 0.2, 0.05), -1.0)
 
 
+# How a man dies, by variant: a gasp before the cry, the cry broken off by a
+# catch in the throat, the voice failing into creak, and the breath after.
+DYING = [
+    {"gasp": True, "choke": False, "second": False, "rattle": 0.7},
+    {"gasp": False, "choke": True, "second": False, "rattle": 0.9},
+    {"gasp": True, "choke": True, "second": True, "rattle": 0.6},
+    {"gasp": False, "choke": False, "second": True, "rattle": 1.0},
+]
+
+
 def death(i: int) -> np.ndarray:
-    """A man's last cry: it rises, breaks and sinks."""
+    """A man's death: he catches his breath, the cry comes out of him and
+    breaks, the voice fails into a creak, and the last breath goes out
+    through blood. Less a scream than the sound of a body giving up."""
     voice, ph = DEATHS[i % len(DEATHS)]
-    x = speak(voice, phonemes=ph, speed=0.8)
-    x = bend(x, rng.uniform(1.0, 1.1), rng.uniform(0.66, 0.76))
-    x *= np.linspace(1.0, 0.35, x.size) ** 0.8
-    return finish(room(strain(x, 2.4), 0.3, 0.1), -1.0)
+    how = DYING[i % len(DYING)]
+    cry = speak(voice, phonemes=ph, speed=0.78)
+    cry = bend(cry, rng.uniform(1.0, 1.08), rng.uniform(0.62, 0.74))
+    cry = fry(cry, rng.uniform(0.35, 0.55), 0.85)
+    cry *= np.linspace(1.0, 0.3, cry.size) ** 0.9
+    cry = strain(cry, 1.6, 1.3)
+    out = np.zeros(cry.size * 2 + n_(1.4))
+    at = 0.0
+    if how["gasp"]:
+        place(out, gasp(rng.uniform(0.18, 0.28)), 0.0, 0.22)
+        at = 0.2
+    if how["choke"]:
+        # A catch in the throat: the cry stops dead, then a weaker remnant.
+        cut = int(cry.size * rng.uniform(0.38, 0.55))
+        head = cry[:cut].copy()
+        head[-n_(0.006):] *= np.linspace(1.0, 0.0, n_(0.006))
+        place(out, head, at)
+        at += cut / SR + rng.uniform(0.07, 0.12)
+        tail = bend(cry[cut:], 0.94, 0.85) * 0.45
+        place(out, tail, at)
+        at += tail.size / SR
+    else:
+        place(out, cry, at)
+        at += cry.size / SR
+    if how["second"]:
+        # Once more, weaker and lower, as he tries to draw breath.
+        again = bend(cry[: cry.size // 2], 0.82, 0.7) * 0.3
+        place(out, gasp(0.15) * 0.3, at + 0.05)
+        place(out, again, at + 0.2)
+        at += 0.2 + again.size / SR
+    place(out, rattle(rng.uniform(0.5, 0.8), 0.35), at - 0.05, how["rattle"] * 0.55)
+    return finish(room(lp(out, 4500.0), 0.3, 0.09), -1.0)
 
 
 EFFORTS = [("am_fenrir", "hˈæ!"), ("am_eric", "hˈɑː!"), ("bm_george", "hˈʌp!"), ("am_liam", "hjˈæ!"),

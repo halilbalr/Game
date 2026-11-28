@@ -6,6 +6,8 @@ var mission: Mission
 var _root: Control
 var _options: Control
 var _main_box: Control
+## Shown only when this mission has a checkpoint to go back to.
+var _checkpoint_button: Button
 
 
 func _init() -> void:
@@ -34,6 +36,10 @@ func _init() -> void:
 	panel.add_child(_main_box)
 	_main_box.add_child(Ui.label("PAUSED", 40, Ui.GOLD))
 	_add_button("Resume", _resume)
+	_add_button("Last checkpoint", func() -> void:
+		get_tree().paused = false
+		mission.retry_checkpoint())
+	_checkpoint_button = _main_box.get_child(_main_box.get_child_count() - 1) as Button
 	_add_button("Restart mission", func() -> void:
 		get_tree().paused = false
 		mission.retry())
@@ -83,6 +89,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Pauses the game and shows the menu.
 func open() -> void:
+	_checkpoint_button.visible = mission != null and str(Game.checkpoint.get("mission", "")) == mission.id
 	_root.visible = true
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

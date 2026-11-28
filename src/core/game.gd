@@ -14,6 +14,12 @@ const MISSIONS := {
 
 ## Command-line user arguments (after `--`), as key -> value.
 var args: Dictionary = {}
+## The last checkpoint reached: {"mission": id, "mark": label}, or empty.
+## A named point in a mission's script (see Mission.mark) is a checkpoint.
+var checkpoint: Dictionary = {}
+## Set by [method start_mission] for the mission it starts: the checkpoint it
+## should catch up to (see Mission.resume_at), or "".
+var resume_at: String = ""
 var settings: Dictionary = {
 	"mouse_sensitivity": 1.0, "fov": 75.0, "blood": true, "quality": 1,
 	"master_volume": 0.8, "fullscreen": true, "invert_y": false, "head_bob": true,
@@ -366,12 +372,18 @@ func start_menu() -> void:
 	_hide_loading()
 
 
-## Starts a mission by id: "horse", "gate" or "roam".
-func start_mission(id: String) -> void:
+## Starts a mission by id: "horse", "gate" or "roam". With [param from_mark]
+## it starts again from that checkpoint (see Mission.resume_at); without,
+## from the beginning, and any checkpoint is forgotten.
+func start_mission(id: String, from_mark: String = "") -> void:
 	if not MISSIONS.has(id):
 		push_error("Game: unknown mission '%s'" % id)
 		return
-	_show_loading(str(Data.mission(id).get("loading", "Raising the walls of Ilios...")))
+	resume_at = from_mark
+	if from_mark == "":
+		checkpoint = {}
+	_show_loading("Returning to the last checkpoint..." if from_mark != "" else
+		str(Data.mission(id).get("loading", "Raising the walls of Ilios...")))
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var m: Node = (load(MISSIONS[id]) as GDScript).new()
