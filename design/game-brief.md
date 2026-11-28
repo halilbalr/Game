@@ -237,6 +237,36 @@ bottom). Planes are painted: light on the cheekbones, cooler shade along the
 jaw and temples, warmer lids, nose and chin. Skin glows warm where light
 turns to shade, as light scattered under the skin does.
 
+**Bodies with weight.**
+- Joints follow their poses as damped springs (`Pose.spring`: speed about
+  15 rad/s, damping 0.72), so limbs carry momentum and settle.
+- The body leans into starting, stopping and turning (tan(lean) =
+  speed x turn rate / g).
+- At rest a man stands with his weight on one leg and shifts it now and then.
+- Empty hands hang open (a relaxed hand mesh, mirrored for the left); hands
+  that hold something are closed round it.
+- Arm IK (`Humanoid._apply_reach`, two bones of 0.28 and 0.30 m, elbow
+  swung down and out) puts a hand on a point in the world, e.g. a man held
+  takes hold of the arms holding him.
+
+**Falls.**
+- The knees give over 0.32 s and drop the hips.
+- The body then topples about its feet (then knees) as a rod: angular
+  acceleration 3g sin(tilt) / 2L, away from the killing blow, faster for a
+  harder one.
+- It bounces once or twice (restitution 0.22), with the shock thrown into
+  the limbs and head, and lies along the slope of the ground it fell on.
+- Weapons and shields leave the hands as rigid bodies (at most 24, frozen
+  after 12 s).
+
+**Hands that touch.** Work that touches another man uses first-person hands
+drawn at their true depth (the ordinary ones are drawn pulled toward the
+camera, so they would show through a head):
+- open palms laid on the skin of his mouth and brow, 3.4 cm out;
+- a fist for the knife, which goes in along its own line;
+- each a two-bone arm from the shoulder (0.31 and 0.30 m), with the elbow
+  sent round his head when the arm must go round it.
+
 ## The lived-in city
 
 `src/world/clutter.gd` scatters grass, scrub and stones over the plain;

@@ -713,13 +713,21 @@ static func pelvis(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 		if v < 0.08:
 			return Vector3(cos(u * TAU) * 0.05, 0.07, sin(u * TAU) * 0.04)
 		var t := (v - 0.08) / 0.92
-		var r := lerpf(0.15, flare, pow(t, 0.5 if robe else 0.8)) * (1.0 + 0.045 * sin(u * TAU * 14.0) * t)
+		# Folds: broad ones falling from the girdle, deepening toward the hem,
+		# finer ones between them, and a hem that is never quite even.
+		var folds := 0.07 * sin(u * TAU * 9.0 + 0.6 * sin(u * TAU * 2.0)) + 0.025 * sin(u * TAU * 21.0)
+		var r := lerpf(0.15, flare * (1.12 if robe else 1.0), pow(t, 0.5 if robe else 0.8)) * (1.0 + folds * t * (1.0 if robe else 0.6))
 		# A robe hangs full enough to walk in.
-		return Vector3(cos(u * TAU) * r, lerpf(0.05, hem, t), sin(u * TAU) * r * (1.0 if robe else 0.82))
-	var skirt_col := func(_u: float, v: float) -> Color:
+		var y := lerpf(0.05, hem, t) + 0.012 * sin(u * TAU * 5.0) * t * (1.0 if robe else 0.0)
+		return Vector3(cos(u * TAU) * r, y, sin(u * TAU) * r * (1.0 if robe else 0.82))
+	var skirt_col := func(u: float, v: float) -> Color:
 		if v > 0.93:
 			return kilt.lightened(0.45)
-		return kilt.darkened(0.35) if v > 0.84 and v < 0.88 else kilt
+		if v > 0.84 and v < 0.88:
+			return kilt.darkened(0.35)
+		# Shade in the hollows of the folds, light on their ridges.
+		var fold := sin(u * TAU * 9.0 + 0.6 * sin(u * TAU * 2.0))
+		return kilt.darkened(0.14 * maxf(-fold, 0.0) * v).lightened(0.05 * maxf(fold, 0.0) * v)
 	Sculpt.grid(gb, &"wool", Sculpt._n(28), 10, skirt, skirt_col, true, null)
 	# Shade inside the skirt, so the hem does not look hollow from below.
 	var under := func(u: float, v: float) -> Vector3:
@@ -750,7 +758,7 @@ static func pelvis(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 
 
 ## Upper arm (with its sleeve) or forearm (with hand and bracer).
-static func arm(look: Dictionary, upper: bool, mats: Dictionary) -> ArrayMesh:
+static func arm(look: Dictionary, upper: bool, mats: Dictionary, relaxed: bool = false) -> ArrayMesh:
 	var gb := _gb()
 	var skin: Color = look["skin"]
 	if upper:
@@ -765,18 +773,22 @@ static func arm(look: Dictionary, upper: bool, mats: Dictionary) -> ArrayMesh:
 		Sculpt.loft(gb, &"wool", Transform3D.IDENTITY, [[cuff, 0.066, 0.068, 0.066, 0, 0, 2], [cuff + 0.02, 0.063, 0.066, 0.064, 0, 0, 2],
 			[-0.03, 0.069, 0.069, 0.067, 0, 0, 2], [0.04, 0.062, 0.064, 0.064, 0, 0, 2], [0.07, 0.022, 0.022, 0.022, 0, 0, 2]], 10, sleeve, 2)
 	else:
-		forearm(gb, look)
+		forearm(gb, look, relaxed, relaxed)
 	return Sculpt.mesh_with_lods(gb, mats)
 
 
 ## A forearm with its hand and bracer, hanging down -Y from the elbow. Also
 ## used for the first-person arms.
-static func forearm(gb: GeoBuilder, look: Dictionary) -> void:
+static func forearm(gb: GeoBuilder, look: Dictionary, open: bool = false, relaxed: bool = false) -> void:
 	var skin: Color = look.get("skin", Color(0.7, 0.5, 0.36))
 	Sculpt.loft(gb, &"skin", Transform3D.IDENTITY, [[-0.272, 0.012, 0.012, 0.012, 0, 0, 2], [-0.25, 0.03, 0.026, 0.028, 0, 0, 2],
 		[-0.18, 0.037, 0.035, 0.037, 0, 0, 2], [-0.07, 0.049, 0.047, 0.05, 0, 0, 2], [0.0, 0.046, 0.046, 0.047, 0, 0, 2],
 		[0.03, 0.02, 0.02, 0.02, 0, 0, 2]], 10, skin, 2)
-	hand(gb, skin, Vector3(0.0, -0.3, -0.008))
+	if open:
+		# Relaxed, a hand hanging at rest curls its fingers about halfway.
+		open_hand(gb, skin, Vector3(0.0, -0.3, -0.008), 0.05 if relaxed else 0.018)
+	else:
+		hand(gb, skin, Vector3(0.0, -0.3, -0.008))
 	if look.get("armor", "none") in ["bronze", "bronze_gold"]:
 		Sculpt.loft(gb, &"bronze", Transform3D.IDENTITY, [[-0.235, 0.036, 0.034, 0.036, 0, 0, 2], [-0.225, 0.04, 0.038, 0.04, 0, 0, 2],
 			[-0.15, 0.047, 0.045, 0.047, 0, 0, 2], [-0.07, 0.055, 0.053, 0.056, 0, 0, 2], [-0.06, 0.052, 0.05, 0.053, 0, 0, 2]], 10, Color.WHITE, 1)
@@ -854,6 +866,67 @@ static func hand(gb: GeoBuilder, skin: Color, at: Vector3) -> void:
 	var thumb_tip := func(u: float, v: float) -> Vector3:
 		var th := PI * v
 		return big.call(end + Vector3(sin(th) * cos(u * TAU), -cos(th), sin(th) * sin(u * TAU)) * 0.0088)
+	Sculpt.grid(gb, &"skin", 6, 4, thumb_tip, skin.lightened(0.05), true, null)
+
+
+## An open hand laid flat on something (a mouth, a brow): the palm faces -X
+## and its surface lies about 3 cm from [param at]; the fingers run on past
+## the knuckles (-Y, away from the wrist), a little curled toward the palm,
+## and the thumb lies along the side at -Z. Index finger at -Z.
+static func open_hand(gb: GeoBuilder, skin: Color, at: Vector3, curl: float = 0.018) -> void:
+	var big := func(q: Vector3) -> Vector3:
+		return at + (q - at) * 1.12
+	var knuckle := skin * Color(0.92, 0.82, 0.78)
+	var palm := func(u: float, v: float) -> Vector3:
+		var th := PI * v
+		var q := Vector3(sin(th) * cos(u * TAU) * 0.026, -cos(th) * 0.034, sin(th) * sin(u * TAU) * 0.044)
+		q.x *= 1.0 - 0.3 * smoothstep(0.0, 0.026, q.x)
+		return big.call(at + Vector3(0.0, 0.03, 0.0) + q)
+	var palm_col := func(u: float, v: float) -> Color:
+		return skin.darkened(0.06) if cos(u * TAU) > 0.5 and v < 0.4 else skin
+	Sculpt.grid(gb, &"skin", 12, 8, palm, palm_col, true, null)
+	var widths := [0.0088, 0.0092, 0.0087, 0.0075]
+	var lengths := [0.074, 0.082, 0.077, 0.062]
+	for k in 4:
+		var r: float = widths[k]
+		var length: float = lengths[k]
+		var z := -0.03 + k * 0.02
+		var root := at + Vector3(-0.004, 0.0, z * 1.05)
+		# Along the finger: straight out, the last joints curling in toward the palm.
+		var centre := func(v: float) -> Vector3:
+			return root + Vector3(-curl * v * v, -length * v * (1.0 - curl * 2.5 * v), z * 0.12 * v)
+		var finger := func(u: float, v: float) -> Vector3:
+			var c: Vector3 = centre.call(v)
+			var joints := 0.12 * (exp(-pow(v / 0.08, 2.0)) + exp(-pow((v - 0.5) / 0.07, 2.0)) + exp(-pow((v - 0.78) / 0.06, 2.0)))
+			var rr := r * (1.0 - 0.25 * v + joints)
+			return big.call(c + Vector3(cos(u * TAU) * rr * 0.85, 0.0, sin(u * TAU) * rr))
+		var finger_col := func(u: float, v: float) -> Color:
+			var back := cos(u * TAU) > 0.3
+			if back and (absf(v - 0.5) < 0.035 or absf(v - 0.78) < 0.03):
+				return knuckle
+			if back and v > 0.86:
+				return skin.lightened(0.18)
+			return skin
+		Sculpt.grid(gb, &"skin", 8, 10, finger, finger_col, true, null)
+		var tip_at: Vector3 = centre.call(1.0)
+		var tip := func(u: float, v: float) -> Vector3:
+			var th := PI * v
+			return big.call(tip_at + Vector3(sin(th) * cos(u * TAU) * 0.85, -cos(th), sin(th) * sin(u * TAU)) * r * 0.75)
+		Sculpt.grid(gb, &"skin", 6, 4, tip, skin, true, null)
+	# The thumb, out along the side of the hand.
+	var base := at + Vector3(-0.012, 0.036, -0.04)
+	var end := at + Vector3(-0.02, -0.02, -0.062)
+	var thumb := func(u: float, v: float) -> Vector3:
+		var c := base.lerp(end, v)
+		var dir := (end - base).normalized()
+		var side := dir.cross(Vector3(1, 0, 0)).normalized()
+		var up := side.cross(dir)
+		var rr := 0.011 * (1.0 - 0.25 * v + 0.12 * exp(-pow((v - 0.55) / 0.08, 2.0)))
+		return big.call(c + (side * cos(u * TAU) + up * sin(u * TAU)) * rr)
+	Sculpt.grid(gb, &"skin", 8, 8, thumb, skin, true, null)
+	var thumb_tip := func(u: float, v: float) -> Vector3:
+		var th := PI * v
+		return big.call(end + Vector3(sin(th) * cos(u * TAU), -cos(th), sin(th) * sin(u * TAU)) * 0.0085)
 	Sculpt.grid(gb, &"skin", 6, 4, thumb_tip, skin.lightened(0.05), true, null)
 
 

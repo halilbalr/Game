@@ -447,7 +447,7 @@ func _die(killer: Node3D, dir: Vector3, quiet: bool) -> void:
 	velocity = Vector3.ZERO
 	# Struck from the front a man goes over backward; from behind, on his face.
 	var fall_forward := _forward().dot(dir) > 0.0
-	figure.die(fall_forward)
+	figure.die(fall_forward, dir.normalized() * (3.0 if quiet else 4.5) + _knock * 0.5)
 	if not quiet:
 		Sfx.play_at(&"death", global_position + Vector3(0, 1.4, 0))
 	var pos := global_position
@@ -458,8 +458,12 @@ func _die(killer: Node3D, dir: Vector3, quiet: bool) -> void:
 		tree.create_timer(0.9).timeout.connect(func() -> void:
 			if is_instance_valid(battle):
 				Blood.pool(battle, pos))
+	var picked := false
 	if weapon_id == "spear" and battle != null and randf() < 0.45:
 		battle.drop_spear(pos + Vector3(randf_range(-0.8, 0.8), 0, randf_range(-0.8, 0.8)))
+		picked = true
+	# What he held flies from his hands (a spear left to pick up stays a pickup).
+	figure.drop_gear(dir.normalized() * 2.5, not picked)
 	died.emit(self, killer)
 	set_physics_process(false)
 

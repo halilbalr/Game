@@ -15,6 +15,8 @@ var _frame: int = 0
 var _pressed: bool = false
 var _side_cam: Camera3D
 var _busy: bool = false
+var _fallers: Array[Soldier] = []
+var _fall_t: float = -1.0
 
 
 func _init() -> void:
@@ -40,6 +42,37 @@ func prepare() -> void:
 		player.look_toward(_sleeper.global_position + Vector3(0, 0.6, 0))
 	else:
 		player.look_toward(_watchman.global_position + Vector3(0, 1.4, 0))
+	if Game.args.get("td_kind", "stand") == "stifle":
+		# The grip on Anticlus, in daylight: the watchman pressed down into a
+		# crouch, both hands on his face.
+		# Held still: his own mind would have him up and fighting.
+		_watchman.set_physics_process(false)
+		_watchman.figure.stance = &"stifled"
+		var fwd := -_watchman.global_transform.basis.z
+		player.global_position = _watchman.global_position + fwd * 0.62 + Vector3(0, 0.15, 0)
+		player.look_toward(_watchman.figure.head_position())
+		player.set_action.call_deferred(&"stifle", _watchman.figure.mouth_anchor())
+		_fallers.append(_watchman)
+		_fall_t = 0.0
+		if Game.args.get("td_view", "fp") == "side":
+			_side_cam = Camera3D.new()
+			_side_cam.fov = 45.0
+			add_child(_side_cam)
+			_side_cam.global_position = _watchman.global_position + Vector3(2.2, 1.1, -0.3)
+			_side_cam.look_at(_watchman.global_position + fwd * 0.3 + Vector3(0, 0.75, 0), Vector3.UP)
+			_side_cam.make_current()
+		return
+	if Game.args.get("td_kind", "stand") == "falls":
+		# Four men struck down from four sides, for the falls.
+		for i in 4:
+			var at_i := TroyLayout.ground(at.x - 4.5 + i * 3.0, at.z - 6.0)
+			_fallers.append(spawn("trojan_spearman", at_i + Vector3(0, 0.15, 0), 0.0, {"aware": false, "stance": &"guard"}))
+		_side_cam = Camera3D.new()
+		_side_cam.fov = 50.0
+		add_child(_side_cam)
+		_side_cam.global_position = TroyLayout.ground(at.x, at.z - 6.0) + Vector3(0.0, 1.6, 7.5)
+		_side_cam.look_at(TroyLayout.ground(at.x, at.z - 6.0) + Vector3(0, 0.6, 0), Vector3.UP)
+		_side_cam.make_current()
 	if Game.args.get("td_view", "fp") == "side":
 		_side_cam = Camera3D.new()
 		_side_cam.fov = 50.0
@@ -48,6 +81,14 @@ func prepare() -> void:
 
 func _physics_process(_delta: float) -> void:
 	_frame += 1
+	if not _fallers.is_empty():
+		if _frame == 40 and Game.args.get("td_kind", "stand") == "falls":
+			# Struck from behind, from the front, from his left, from his right.
+			var dirs := [Vector3(0, 0, -1), Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(-1, 0, 0)]
+			for i in _fallers.size():
+				_fallers[i].call("_die", player, dirs[i], false)
+			_fall_t = 0.0
+		return
 	if _frame == 40 and not _pressed:
 		_pressed = true
 		Input.action_press(&"interact")
@@ -55,7 +96,24 @@ func _physics_process(_delta: float) -> void:
 		Input.action_release(&"interact")
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if not _fallers.is_empty():
+		if _fall_t < 0.0 or _busy:
+			return
+		_fall_t += delta
+		if _shot_i < _times.size() and _fall_t >= _times[_shot_i]:
+			_busy = true
+			await RenderingServer.frame_post_draw
+			var img := get_viewport().get_texture().get_image()
+			var path := "%s_%d.png" % [str(Game.args.get("td_out", "user://falls")), _shot_i]
+			img.save_png(path)
+			print("takedown shot %d at %.2f s: %s" % [_shot_i, _fall_t, path])
+			_shot_i += 1
+			_busy = false
+			if _shot_i >= _times.size():
+				await get_tree().process_frame
+				OS.kill(OS.get_process_id())
+		return
 	if _side_cam != null and player.is_taking_down():
 		var v: Soldier = _watchman if Game.args.get("td_kind", "stand") != "sleep" else _sleeper
 		var mid := (player.global_position + v.global_position) * 0.5

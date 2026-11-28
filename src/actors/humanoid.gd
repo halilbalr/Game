@@ -45,6 +45,66 @@ class Pose:
 		shield_pos = Vector3(-0.31, 0.12, -0.36)
 		shield_rot = Vector3(0.0, 0.62, 0.0)
 
+	## All angles and offsets zero: for a pose used as velocities.
+	func zero() -> void:
+		body_y = 0.0
+		body_rot = Vector3.ZERO
+		spine = Vector3.ZERO
+		head = Vector3.ZERO
+		arm_l = Vector3.ZERO
+		fore_l = 0.0
+		arm_r = Vector3.ZERO
+		fore_r = 0.0
+		thigh_l = Vector3.ZERO
+		shin_l = 0.0
+		thigh_r = Vector3.ZERO
+		shin_r = 0.0
+		weapon_pitch = 0.0
+		weapon_yaw = 0.0
+		shield_pos = Vector3.ZERO
+		shield_rot = Vector3.ZERO
+
+	## Moves toward [param to] as a damped spring would, carrying [param v]
+	## (the rates of change) from step to step: limbs have weight, overshoot
+	## a little and settle, instead of easing in without momentum.
+	## [param w] is the spring's natural speed (rad/s), [param z] its damping
+	## (1 critical, less springs past).
+	func spring(to: Pose, v: Pose, w: float, z: float, dt: float) -> void:
+		var k := w * w
+		var c := 2.0 * z * w
+		v.body_y += (k * (to.body_y - body_y) - c * v.body_y) * dt
+		body_y += v.body_y * dt
+		v.body_rot += (k * (to.body_rot - body_rot) - c * v.body_rot) * dt
+		body_rot += v.body_rot * dt
+		v.spine += (k * (to.spine - spine) - c * v.spine) * dt
+		spine += v.spine * dt
+		v.head += (k * (to.head - head) - c * v.head) * dt
+		head += v.head * dt
+		v.arm_l += (k * (to.arm_l - arm_l) - c * v.arm_l) * dt
+		arm_l += v.arm_l * dt
+		v.fore_l += (k * (to.fore_l - fore_l) - c * v.fore_l) * dt
+		fore_l += v.fore_l * dt
+		v.arm_r += (k * (to.arm_r - arm_r) - c * v.arm_r) * dt
+		arm_r += v.arm_r * dt
+		v.fore_r += (k * (to.fore_r - fore_r) - c * v.fore_r) * dt
+		fore_r += v.fore_r * dt
+		v.thigh_l += (k * (to.thigh_l - thigh_l) - c * v.thigh_l) * dt
+		thigh_l += v.thigh_l * dt
+		v.shin_l += (k * (to.shin_l - shin_l) - c * v.shin_l) * dt
+		shin_l += v.shin_l * dt
+		v.thigh_r += (k * (to.thigh_r - thigh_r) - c * v.thigh_r) * dt
+		thigh_r += v.thigh_r * dt
+		v.shin_r += (k * (to.shin_r - shin_r) - c * v.shin_r) * dt
+		shin_r += v.shin_r * dt
+		v.weapon_pitch += (k * (to.weapon_pitch - weapon_pitch) - c * v.weapon_pitch) * dt
+		weapon_pitch += v.weapon_pitch * dt
+		v.weapon_yaw += (k * (to.weapon_yaw - weapon_yaw) - c * v.weapon_yaw) * dt
+		weapon_yaw += v.weapon_yaw * dt
+		v.shield_pos += (k * (to.shield_pos - shield_pos) - c * v.shield_pos) * dt
+		shield_pos += v.shield_pos * dt
+		v.shield_rot += (k * (to.shield_rot - shield_rot) - c * v.shield_rot) * dt
+		shield_rot += v.shield_rot * dt
+
 	func blend(to: Pose, t: float) -> void:
 		body_y = lerpf(body_y, to.body_y, t)
 		body_rot = body_rot.lerp(to.body_rot, t)
@@ -77,9 +137,18 @@ var stance: StringName = &"idle":
 		if v != stance:
 			_stance_t = 0.0
 		stance = v
+		_set_hands()
 ## Seconds since [member stance] last changed (a struggle wears out).
 var _stance_t: float = 0.0
 var _mouth_anchor: Node3D
+## Each forearm twice: the hand closed round something, and the hand open at
+## rest; the one that fits what he is doing is shown (see _set_hands).
+var _fist_l: MeshInstance3D
+var _open_l: MeshInstance3D
+var _fist_r: MeshInstance3D
+var _open_r: MeshInstance3D
+## Stances whose hands hold something whatever he carries.
+const GRIPPING := [&"row", &"tie", &"hold_child", &"stifled", &"guard"]
 ## Resolved outfit choices for this figure.
 var look: Dictionary = {}
 var weapon_kind: String = ""
@@ -101,6 +170,15 @@ var _weapon: MeshInstance3D
 var _head_mesh: MeshInstance3D
 var _cur := Pose.new()
 var _scratch := Pose.new()
+## How fast each joint is moving (see Pose.spring).
+var _vel := Pose.new()
+## The body's motion in the world, for leaning into a start, a stop or a
+## turn: last position and heading, velocity, and smoothed acceleration.
+var _last_gp := Vector3.INF
+var _last_yaw: float = 0.0
+var _gv := Vector3.ZERO
+var _gacc := Vector3.ZERO
+var _yaw_rate: float = 0.0
 var _phase: float = 0.0
 ## Rowing: the angle of the stroke, set by the ship (stance &"row").
 var row_phase: float = 0.0
@@ -112,6 +190,24 @@ var _dying: bool = false
 var _death_t: float = 0.0
 var _death_forward: bool = false
 var _death_seed: float = 0.0
+## A fall, simulated: the body topples about its feet (then its knees, as
+## they give) under gravity, toward [member _fall_dir] (his own space,
+## level), by [member _tilt] radians, until it meets the ground at
+## [member _rest_tilt] and bounces or settles.
+var _fall_dir := Vector3.FORWARD
+var _fall_axis := Vector3.RIGHT
+var _tilt: float = 0.0
+var _tilt_v: float = 0.0
+var _rest_tilt: float = 1.53
+var _crumple: float = 0.0
+var _bounces: int = 0
+var _fallen: bool = false
+var _still_t: float = 0.0
+var _fall_shift := Vector3.ZERO
+var _fall_instant: bool = false
+## Gear knocked from dying hands, still tumbling or lying about.
+static var _debris: Array[RigidBody3D] = []
+const DEBRIS_MAX := 24
 var _lod_slot: int = 0
 var _lids: MeshInstance3D
 var _mouth: MeshInstance3D
@@ -132,6 +228,15 @@ var _mouth_rest := Vector3.ZERO
 ## A silent takedown under way on this figure (see [method taken]): seconds
 ## since it began, or -1; and its kind (see [Takedown]).
 var _taken_t: float = -1.0
+## Where his hands reach for in the world (null for none), set each frame by
+## whatever he is grabbing at, and how far that overrides his own pose (0-1).
+## See [method _apply_reach].
+var reach_l: Variant = null
+var reach_r: Variant = null
+var reach_weight: float = 0.0
+## The arm's two bones (m, in his own scale): shoulder to elbow, elbow to grip.
+const UPPER_ARM := 0.28
+const FOREARM := 0.3
 var _taken_kind: StringName = &""
 var _tk_seized := Pose.new()
 var _tk_knelt := Pose.new()
@@ -209,6 +314,7 @@ const PART_INPUTS := {
 	"pelvis": ["kilt", "robe", "armor"],
 	"arm_u": ["skin", "robe", "kilt", "tunic"],
 	"arm_f": ["skin", "armor"],
+	"arm_f_open": ["skin", "armor"],
 	"leg_u": ["skin"],
 	"leg_l": ["skin", "greaves"],
 }
@@ -283,14 +389,19 @@ func setup(outfit_id: String, outfit: Dictionary, variant: int, weapon: String =
 	_blink_in = 1.0 + fposmod(_seed, 4.0)
 	var arm_u := _cached(look, "arm_u", FigureMesh.arm.bind(look, true, Mats.all()))
 	var arm_f := _cached(look, "arm_f", FigureMesh.arm.bind(look, false, Mats.all()))
+	var arm_open := _cached(look, "arm_f_open", FigureMesh.arm.bind(look, false, Mats.all(), true))
 	_arm_l = _joint(_spine, Vector3(-0.205, 0.43, 0))
 	_part(_arm_l, arm_u, Vector3.ZERO, false)
 	_fore_l = _joint(_arm_l, Vector3(0, -0.28, 0))
-	_part(_fore_l, arm_f, Vector3.ZERO, false)
+	_fist_l = _part(_fore_l, arm_f, Vector3.ZERO, false)
+	# The left hand is the right one mirrored, so its palm too faces the thigh.
+	_open_l = _part(_fore_l, arm_open, Vector3.ZERO, false)
+	_open_l.scale = Vector3(-1.0, 1.0, 1.0)
 	_arm_r = _joint(_spine, Vector3(0.205, 0.43, 0))
 	_part(_arm_r, arm_u, Vector3.ZERO, false)
 	_fore_r = _joint(_arm_r, Vector3(0, -0.28, 0))
-	_part(_fore_r, arm_f, Vector3.ZERO, false)
+	_fist_r = _part(_fore_r, arm_f, Vector3.ZERO, false)
+	_open_r = _part(_fore_r, arm_open, Vector3.ZERO, false)
 	_hand_r = _joint(_fore_r, Vector3(0, -0.3, -0.01))
 	var leg_u := _cached(look, "leg_u", FigureMesh.leg.bind(look, true, Mats.all()))
 	var leg_l := _cached(look, "leg_l", FigureMesh.leg.bind(look, false, Mats.all()))
@@ -311,6 +422,8 @@ func setup(outfit_id: String, outfit: Dictionary, variant: int, weapon: String =
 	_hand_r.add_child(_weapon)
 	set_weapon(weapon)
 	_phase = variant * 1.37
+	_vel.zero()
+	_set_hands()
 	_apply(_cur)
 
 
@@ -377,6 +490,7 @@ func has_shield() -> bool:
 ## Changes the weapon in the right hand ("" for empty-handed).
 func set_weapon(kind: String) -> void:
 	weapon_kind = kind
+	_set_hands.call_deferred()
 	if kind == "":
 		_weapon.mesh = null
 	else:
@@ -384,6 +498,20 @@ func set_weapon(kind: String) -> void:
 		if kind == "spear" and look.get("id", "") == "hector":
 			id = "spear_long"
 		_weapon.mesh = Gear.weapon_mesh(id, Mats.all())
+
+
+## Closes a hand that holds something (a weapon, a shield's grip, an oar)
+## and leaves an empty one open and at rest.
+func _set_hands() -> void:
+	if _fist_r == null:
+		return
+	var grip := stance in GRIPPING
+	var right_open := weapon_kind == "" and not grip
+	var left_open := str(look.get("shield", "none")) == "none" and not grip
+	_fist_r.visible = not right_open
+	_open_r.visible = right_open
+	_fist_l.visible = not left_open
+	_open_l.visible = left_open
 
 
 ## World transform of the weapon hand, for spawning thrown spears.
@@ -457,6 +585,8 @@ func _stance_pose() -> Pose:
 			var fight := 1.0 - smoothstep(0.6, 4.5, _stance_t)
 			var t := _stance_t
 			var shake := 0.25 + 0.75 * fight
+			# Both hands on the arms that hold him (see reach_l, reach_r).
+			reach_weight = 1.0
 			p.body_y = -0.42 + 0.06 * fight * absf(sin(t * 5.0))
 			p.thigh_l = Vector3(1.5, 0.0, -0.1)
 			p.thigh_r = Vector3(1.5, 0.0, 0.1)
@@ -596,6 +726,28 @@ func _apply_locomotion(p: Pose, delta: float) -> void:
 	p.arm_l.z -= 0.012 * breath
 	p.arm_r.z += 0.012 * breath
 	p.head.x -= 0.008 * breath
+	if speed <= 0.15 and stance in [&"idle", &"sentry", &"guard", &"cheer"]:
+		# Standing at ease, the weight on one leg: the hip dropped on the free
+		# side, its knee loose, the shoulders tilted against the hips; every
+		# so often he shifts onto the other leg.
+		var w := smoothstep(-0.35, 0.35, sin(now * 0.12 + _seed * 3.0)) * 2.0 - 1.0
+		p.body_rot.z += 0.05 * w
+		p.spine.z -= 0.065 * w
+		p.head.z += 0.025 * w
+		var free_l := maxf(w, 0.0)
+		var free_r := maxf(-w, 0.0)
+		p.thigh_l.x += 0.14 * free_l
+		p.shin_l -= 0.32 * free_l
+		p.thigh_r.x += 0.14 * free_r
+		p.shin_r -= 0.32 * free_r
+		p.thigh_l.z -= 0.05 * w
+		p.thigh_r.z -= 0.05 * w
+		if stance == &"idle":
+			# Empty arms hang a little bent, not straight as poles.
+			p.fore_l += 0.2
+			p.fore_r += 0.2
+			p.arm_l.z -= 0.04
+			p.arm_r.z += 0.04
 	if speed <= 0.15:
 		# Standing: the weight drifts from foot to foot, the gaze wanders.
 		p.body_rot.z += 0.014 * sin(now * 0.55 + _seed)
@@ -681,27 +833,72 @@ func _apply_attack(p: Pose, delta: float) -> void:
 	_cur.weapon_pitch = pitch
 
 
-func _death_pose(p: Pose, delta: float) -> void:
-	_death_t = minf(_death_t + delta / 0.95, 1.0)
-	var k := _death_t * _death_t
-	var bounce := sin(clampf((_death_t - 0.82) / 0.18, 0.0, 1.0) * PI) * 0.03
-	var sgn := -1.0 if _death_forward else 1.0
-	p.body_rot = Vector3(sgn * (PI * 0.5 - 0.05) * k, sin(_death_seed) * 0.5 * k, cos(_death_seed * 1.7) * 0.25 * k)
-	p.body_y = -0.8 * k + bounce
-	p.spine = Vector3(-0.15 * sgn * (1.0 - k), sin(_death_seed * 2.3) * 0.3 * k, 0.0)
-	p.head = Vector3(0.2 * sgn * k, sin(_death_seed * 3.1) * 0.6 * k, 0.0)
-	p.arm_l = Vector3(0.3 + sin(_death_seed * 1.3) * 0.8 * k, 0.0, -0.9 * k)
-	p.arm_r = Vector3(0.3 + cos(_death_seed * 2.1) * 0.8 * k, 0.0, 1.0 * k)
-	p.fore_l = 0.4 + 0.5 * k
-	p.fore_r = 0.4
-	var buckle := sin(minf(_death_t * 1.6, 1.0) * PI)
-	p.thigh_l = Vector3(0.5 * buckle + 0.2 * k * sin(_death_seed), 0.0, -0.1 * k)
-	p.thigh_r = Vector3(0.7 * buckle + 0.35 * k * cos(_death_seed), 0.0, 0.16 * k)
-	p.shin_l = -0.9 * buckle - 0.25 * k
-	p.shin_r = -1.1 * buckle - 0.5 * k * absf(sin(_death_seed))
+## One step of a fall (see [member _tilt]). The knees go first and drop
+## the hips; the body, a rod about its lower end, gains speed as it tips
+## (angular acceleration 3g sin(tilt) / 2L); it strikes the ground, bounces
+## once or twice with the shock thrown through the limbs and head, and lies
+## along the slope of the ground it fell on.
+func _fall_step(p: Pose, delta: float) -> void:
+	var dt := minf(delta, 0.05)
+	_death_t = minf(_death_t + dt, 10.0)
+	_crumple = minf(_crumple + dt / 0.32, 1.0)
+	var c := _crumple * _crumple * (3.0 - 2.0 * _crumple)
+	if not _fallen:
+		var length := 0.95 - 0.3 * c
+		_tilt_v += 3.0 * 9.8 / (2.0 * length) * sin(maxf(_tilt, 0.04)) * dt
+		_tilt += _tilt_v * dt
+		if _tilt >= _rest_tilt:
+			_tilt = _rest_tilt
+			if _tilt_v > 1.3 and _bounces < 2:
+				_tilt_v = -_tilt_v * 0.22
+				_bounces += 1
+				var hard := 1.0 / float(_bounces)
+				_vel.head += Vector3(randf_range(-4.0, 4.0), randf_range(-5.0, 5.0), 0.0) * hard
+				_vel.spine += Vector3(randf_range(-2.5, 2.5), randf_range(-1.5, 1.5), 0.0) * hard
+				_vel.arm_l += Vector3(randf_range(-5.0, 5.0), 0.0, randf_range(-4.0, 4.0)) * hard
+				_vel.arm_r += Vector3(randf_range(-5.0, 5.0), 0.0, randf_range(-4.0, 4.0)) * hard
+				_vel.thigh_l += Vector3(randf_range(-3.0, 3.0), 0.0, 0.0) * hard
+				_vel.thigh_r += Vector3(randf_range(-3.0, 3.0), 0.0, 0.0) * hard
+			else:
+				_tilt_v = 0.0
+				_fallen = true
+	else:
+		_still_t += dt
+	var s := sin(_tilt)
+	var lying := smoothstep(0.8, 1.4, _tilt)
+	var tip := Basis(_fall_axis, _tilt)
+	var twist := Basis(Vector3.UP, sin(_death_seed) * 0.35 * lying)
+	# The hips: up from the pivot (the feet, the knees as they give) along the
+	# tilted body; on the ground the body's own thickness keeps them up.
+	var pivot := _fall_dir * (0.2 * c)
+	var hips := pivot + tip * Vector3(0.0, HIP_HEIGHT - 0.36 * c, 0.0) + Vector3(0.0, 0.12 * s, 0.0)
+	p.body_rot = (twist * tip).get_euler()
+	p.body_y = hips.y - HIP_HEIGHT
+	_fall_shift = Vector3(hips.x, 0.0, hips.z)
+	# Legs: folded as the knees go (more when he falls forward onto them),
+	# straightening out once he lies.
+	var ahead := maxf(-_fall_dir.z, 0.0)
+	var fold_t := c * (0.55 + 0.45 * ahead)
+	var fold_s := -c * (0.9 + 0.7 * ahead)
+	p.thigh_l = Vector3(lerpf(fold_t * 1.1, 0.35 + 0.2 * sin(_death_seed), lying), 0.0, -0.1 * lying)
+	p.thigh_r = Vector3(lerpf(fold_t * 0.85, 0.15 + 0.3 * absf(cos(_death_seed)), lying), 0.0, 0.16 * lying)
+	p.shin_l = lerpf(fold_s, -0.5 - 0.4 * absf(sin(_death_seed * 1.3)), lying)
+	p.shin_r = lerpf(fold_s * 0.9, -0.25, lying)
+	# Trunk and head: a man falling curls a little; lying, the head rolls aside.
+	p.spine = Vector3(-0.12 * ahead * s, sin(_death_seed * 2.3) * 0.3 * lying, 0.0)
+	p.head = Vector3((0.15 - 0.3 * ahead) * lying, sin(_death_seed * 3.1) * 0.7 * lying, 0.0)
+	# Arms: thrown out to catch the fall forward, flung up going backward;
+	# slack on the ground.
+	var falling := s * (1.0 - lying)
+	p.arm_l = Vector3(lerpf(0.4 + 1.0 * ahead * falling, 0.3 + sin(_death_seed * 1.3) * 0.6, lying), 0.0,
+		lerpf(-0.2 - 0.8 * (1.0 - ahead) * falling, -0.9, lying))
+	p.arm_r = Vector3(lerpf(0.4 + 1.0 * ahead * falling, 0.3 + cos(_death_seed * 2.1) * 0.6, lying), 0.0,
+		lerpf(0.2 + 0.8 * (1.0 - ahead) * falling, 1.0, lying))
+	p.fore_l = lerpf(0.5, 0.6, lying)
+	p.fore_r = lerpf(0.5, 0.35, lying)
 	p.weapon_pitch = 0.3
 	p.shield_pos = Vector3(-0.42, 0.05, -0.1)
-	p.shield_rot = Vector3(-1.0 * sgn * k, 0.6, 0.0)
+	p.shield_rot = Vector3(-1.0 * lying, 0.6, 0.0)
 
 
 func _process(delta: float) -> void:
@@ -722,6 +919,7 @@ func _process(delta: float) -> void:
 		_taken_pose(target)
 		_cur.blend(target, 1.0 - exp(-20.0 * delta))
 		_apply(_cur)
+		_apply_reach()
 		_taken_face(delta)
 		if _taken_t >= Takedown.seconds(_taken_kind) + 0.5:
 			# He lies as he was laid: dead, and drawn no more.
@@ -735,15 +933,26 @@ func _process(delta: float) -> void:
 	if _dying:
 		_lids.visible = not look.get("blind", false)
 		_shut_mouth()
-		_death_pose(target, delta)
-		_cur.blend(target, 1.0 - exp(-22.0 * delta))
-		_apply(_cur)
-		if _death_t >= 1.0:
+		_fall_step(target, delta)
+		if _fall_instant:
 			_cur.blend(target, 1.0)
-			_apply(_cur)
+		else:
+			# Limbs flop after the body on loose springs; the body itself is
+			# exactly where the fall has put it.
+			_cur.spring(target, _vel, 15.0, 0.42, minf(delta, 0.05))
+			_cur.body_rot = target.body_rot
+			_cur.body_y = target.body_y
+		_apply(_cur)
+		_body.position.x = _fall_shift.x
+		_body.position.z = _fall_shift.z
+		if _fall_instant or _still_t > 1.4:
 			set_process(false)
 		return
+	if reach_l == null and reach_r == null:
+		# Nothing to hold any more: his own pose takes the arms back.
+		reach_weight = move_toward(reach_weight, 0.0, delta * 3.0)
 	_apply_locomotion(target, delta)
+	_apply_inertia(target, delta)
 	_apply_talk(target, delta)
 	if _flinch > 0.0:
 		_flinch = maxf(_flinch - delta * 3.2, 0.0)
@@ -751,11 +960,43 @@ func _process(delta: float) -> void:
 		target.head.x += 0.25 * _flinch
 		target.body_y -= 0.04 * _flinch
 	var rate := 22.0 if blocking else 13.0
-	_cur.blend(target, 1.0 - exp(-rate * delta))
+	# Joints with weight: a little past and back, never a glide.
+	_cur.spring(target, _vel, rate * 1.15, 0.72, minf(delta, 0.05))
 	if _attack_t >= 0.0:
 		_apply_attack(target, delta)
 	_apply(_cur)
+	_apply_reach()
 	_face_life(delta)
+
+
+## The body answers its own motion: it leans forward to get going and back
+## to stop, into a turn as a runner does (the lean whose tangent is speed
+## times turning rate over g), and the arms hang back a little from a start.
+func _apply_inertia(p: Pose, delta: float) -> void:
+	var gp := global_position
+	var yaw := global_rotation.y
+	if _last_gp == Vector3.INF or delta <= 0.0:
+		_last_gp = gp
+		_last_yaw = yaw
+		return
+	var v := (gp - _last_gp) / delta
+	_last_gp = gp
+	var turn := wrapf(yaw - _last_yaw, -PI, PI) / delta
+	_last_yaw = yaw
+	if v.length() > 15.0 or absf(turn) > 12.0:
+		# Put somewhere by a script, not moved there.
+		_gv = Vector3.ZERO
+		return
+	_gacc = _gacc.lerp((v - _gv) / delta, 1.0 - exp(-6.0 * delta))
+	_gv = v
+	_yaw_rate = lerpf(_yaw_rate, turn, 1.0 - exp(-6.0 * delta))
+	var local := global_basis.orthonormalized().inverse() * _gacc
+	var ahead := -local.z
+	p.spine.x -= clampf(ahead * 0.02, -0.14, 0.14)
+	p.arm_l.x -= clampf(ahead * 0.015, -0.12, 0.12)
+	p.arm_r.x -= clampf(ahead * 0.015, -0.12, 0.12)
+	var flat := Vector2(v.x, v.z).length()
+	p.body_rot.z += clampf(atan(flat * _yaw_rate / 9.8), -0.16, 0.16)
 
 
 ## Acting a line: the speaker leans in, nods on the stresses and his hands
@@ -914,7 +1155,9 @@ func flinch(strength: float = 1.0) -> void:
 
 
 ## Collapses the figure. [param forward] falls face down.
-func die(forward: bool) -> void:
+## [param push] (world, m/s) is the blow that killed him: he falls away
+## from it, harder the harder it was. Without one he falls forward or back.
+func die(forward: bool, push: Vector3 = Vector3.ZERO) -> void:
 	if _dying:
 		return
 	_dying = true
@@ -923,7 +1166,88 @@ func die(forward: bool) -> void:
 	_attack_t = -1.0
 	blocking = false
 	stance = &"idle"
+	_start_fall(forward, push)
 	set_process(true)
+
+
+func _start_fall(forward: bool, push: Vector3) -> void:
+	var local := global_basis.orthonormalized().inverse() * push
+	var dir := Vector3(local.x, 0.0, local.z)
+	if dir.length() < 0.05:
+		dir = Vector3(0.0, 0.0, -1.0 if forward else 1.0)
+	dir = Basis(Vector3.UP, randf_range(-0.35, 0.35)) * dir.normalized()
+	_fall_dir = dir
+	_fall_axis = Vector3.UP.cross(dir).normalized()
+	_tilt = 0.0
+	_tilt_v = 0.5 + 0.9 * clampf(push.length() / 5.0, 0.0, 1.0)
+	_crumple = 0.0
+	_bounces = 0
+	_fallen = false
+	_still_t = 0.0
+	# Lie along the ground he falls on: past level downhill, short of it up.
+	_rest_tilt = 1.53
+	if is_inside_tree():
+		var scale_w := global_basis.get_scale().x
+		var dir_w := global_basis.orthonormalized() * dir
+		dir_w.y = 0.0
+		var probe := global_position + dir_w.normalized() * 1.3 * scale_w
+		var q := PhysicsRayQueryParameters3D.create(probe + Vector3(0, 1.5 * scale_w, 0), probe - Vector3(0, 2.5 * scale_w, 0), 1)
+		var hit := get_world_3d().direct_space_state.intersect_ray(q)
+		if not hit.is_empty():
+			var drop := (global_position.y - (hit["position"] as Vector3).y) / scale_w
+			_rest_tilt = clampf(1.53 + atan2(drop, 1.3), 1.1, 1.95)
+
+
+## Knocks what he held from his hands as he falls, pushed by [param push]
+## (world, m/s): the shield and, unless [param keep_weapon], the weapon fall
+## as solid things, tumble and lie where they come to rest.
+func drop_gear(push: Vector3, weapon_too: bool = true) -> void:
+	var host := get_parent().get_parent() if get_parent() != null else null
+	if host == null or not is_inside_tree():
+		return
+	if weapon_too and _weapon != null and _weapon.mesh != null and _weapon.visible:
+		_fling(host, _weapon, _weapon.mesh, push + Vector3(randf_range(-0.6, 0.6), 1.6, randf_range(-0.6, 0.6)), 2.0)
+	elif not weapon_too and _weapon != null:
+		# It lies on the ground to be picked up (see Battlefield.drop_spear).
+		_weapon.visible = false
+	if _shield.get_child_count() > 0:
+		var shield_mesh := _shield.get_child(0) as MeshInstance3D
+		if shield_mesh != null and shield_mesh.visible:
+			_fling(host, shield_mesh, shield_mesh.mesh, push * 0.6 + Vector3(0.0, 1.0, 0.0), 5.0)
+
+
+func _fling(host: Node, from: Node3D, mesh: Mesh, velocity: Vector3, mass: float) -> void:
+	var size := mesh.get_aabb().size * from.global_basis.get_scale()
+	var centre := mesh.get_aabb().get_center() * from.global_basis.get_scale()
+	var rb := RigidBody3D.new()
+	rb.collision_layer = 0
+	rb.collision_mask = 1
+	rb.mass = mass
+	rb.continuous_cd = true
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size.max(Vector3.ONE * 0.03)
+	cs.shape = box
+	cs.position = centre
+	rb.add_child(cs)
+	var vis := MeshInstance3D.new()
+	vis.mesh = mesh
+	vis.scale = from.global_basis.get_scale()
+	rb.add_child(vis)
+	host.add_child(rb)
+	rb.global_transform = Transform3D(from.global_basis.orthonormalized(), from.global_position)
+	rb.linear_velocity = velocity
+	rb.angular_velocity = Vector3(randf_range(-6.0, 6.0), randf_range(-4.0, 4.0), randf_range(-6.0, 6.0))
+	from.visible = false
+	_debris.append(rb)
+	while _debris.size() > DEBRIS_MAX:
+		var old: RigidBody3D = _debris.pop_front()
+		if is_instance_valid(old):
+			old.queue_free()
+	# Once it has come to rest it need not be simulated any more.
+	rb.get_tree().create_timer(12.0).timeout.connect(func() -> void:
+		if is_instance_valid(rb):
+			rb.freeze = true)
 
 
 ## Plays this figure's part in a silent takedown of [param kind] (see
@@ -951,6 +1275,57 @@ func mouth_anchor() -> Node3D:
 		_head_mesh.add_child(_mouth_anchor)
 		_mouth_anchor.position = FigureMesh.mouth_base(look) + Vector3(0.0, 0.0, -0.012)
 	return _mouth_anchor
+
+
+## Hands that take hold of something (the arm across his mouth): each arm
+## is bent so the hand lands on its target, by the law of cosines for the
+## elbow and the elbow swung out and down like a man's, blended over the
+## pose by [member reach_weight]. Nothing reached for, nothing changes.
+func _apply_reach() -> void:
+	if reach_weight <= 0.001:
+		return
+	for left: bool in [true, false]:
+		var target: Variant = reach_l if left else reach_r
+		if not (target is Vector3):
+			continue
+		var arm := _arm_l if left else _arm_r
+		var fore := _fore_l if left else _fore_r
+		var t := _spine.to_local(target) - arm.position
+		var d := clampf(t.length(), 0.08, UPPER_ARM + FOREARM - 0.005)
+		var c := clampf((UPPER_ARM * UPPER_ARM + FOREARM * FOREARM - d * d) / (2.0 * UPPER_ARM * FOREARM), -1.0, 1.0)
+		var bend := PI - acos(c)
+		# The chain in the arm's own frame, bent at the elbow about X.
+		var h := Vector3(0.0, -UPPER_ARM - FOREARM * cos(bend), -FOREARM * sin(bend))
+		var e := Vector3(0.0, -UPPER_ARM, 0.0)
+		var a1 := h.normalized()
+		var b1 := (e - a1 * e.dot(a1)).normalized()
+		var a2 := t.normalized()
+		var pole := Vector3(-0.5 if left else 0.5, -1.0, 0.35)
+		var b2 := pole - a2 * pole.dot(a2)
+		if b2.length() < 0.001 or b1.length() < 0.001:
+			continue
+		b2 = b2.normalized()
+		var swing := Basis(a2, b2, a2.cross(b2)) * Basis(a1, b1, a1.cross(b1)).inverse()
+		var w := clampf(reach_weight, 0.0, 1.0)
+		var q := Quaternion(arm.basis.orthonormalized()).slerp(Quaternion(swing.orthonormalized()), w)
+		arm.basis = Basis(q)
+		fore.rotation.x = lerpf(fore.rotation.x, bend, w)
+		if left:
+			_cur.arm_l = arm.rotation
+			_cur.fore_l = fore.rotation.x
+		else:
+			_cur.arm_r = arm.rotation
+			_cur.fore_r = fore.rotation.x
+
+
+## A point on the trunk, given in the spine's own space (front is -Z), in the world.
+func body_point(local: Vector3) -> Vector3:
+	return _spine.to_global(local)
+
+
+## The trunk's axes in the world (front is -Z).
+func body_basis() -> Basis:
+	return _spine.global_basis.orthonormalized()
 
 
 ## True while a takedown is being played on this figure.
@@ -998,6 +1373,8 @@ func _taken_pose(p: Pose) -> void:
 		p.arm_r = p.arm_r.lerp(Vector3(0.2, 0.0, 0.45), slump)
 		p.fore_l = lerpf(p.fore_l, 0.4, slump)
 		p.fore_r = lerpf(p.fore_r, 0.3, slump)
+		# His hands go to the arm across him while he fights it.
+		reach_weight = minf(fight * 1.6, 1.0)
 		return
 	# Standing. Seized: arched back against the man behind him, the head
 	# dragged back by the hand over his mouth, both hands up clawing at it,
@@ -1057,9 +1434,11 @@ func _taken_pose(p: Pose) -> void:
 	p.blend(a, seize)
 	p.blend(b, Takedown.ease_in(t, still_at - 0.3, still_at + 0.3))
 	p.blend(c, Takedown.ease_in(t, still_at + 0.2, down_at))
-	# What he held falls from his hands as they go to his mouth.
+	# What he held falls from his hands as they go to his mouth; they
+	# take hold of the arm across his face until his strength goes.
 	if _weapon != null:
 		_weapon.visible = t < seize_at + 0.08
+	reach_weight = seize * (1.0 - Takedown.ease_in(t, still_at - 0.3, still_at + 0.1))
 
 
 ## The face in a takedown: eyes wide from the moment he is seized (a sleeper
@@ -1087,10 +1466,15 @@ func lie_dead(forward: bool) -> void:
 	_dying = true
 	_death_forward = forward
 	_death_seed = randf() * TAU
-	_death_t = 0.999
+	_start_fall(forward, Vector3.ZERO)
+	_tilt = _rest_tilt
+	_crumple = 1.0
+	_fallen = true
+	_fall_instant = true
 	set_process(true)
 
 
 ## Drops cached figure meshes.
 static func reset() -> void:
 	_mesh_cache.clear()
+	_debris.clear()

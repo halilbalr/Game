@@ -114,6 +114,8 @@ var _td_from := Vector3.ZERO
 var _td_at := Vector3.ZERO
 var _td_fwd := Vector3.FORWARD
 var _td_done: Dictionary = {}
+## The man whose hands are on the hero's arms (see _grabbed_by_hands).
+var _held_figure: Humanoid
 
 
 ## Applies a hero role. Call before adding to the tree.
@@ -875,7 +877,7 @@ func _process(delta: float) -> void:
 	viewmodel.lowered = not combat_enabled
 	# Holding Use on something shows the hands at it; else the standing action.
 	if _td != null:
-		viewmodel.act(&"takedown" if _td_kind == &"stand" else &"takedown_low")
+		viewmodel.act(&"takedown" if _td_kind == &"stand" else &"takedown_low", _td.figure.mouth_anchor())
 		viewmodel.progress = _td_t
 	elif focus != null and focus.action != &"" and hold_progress > 0.0:
 		viewmodel.act(focus.action)
@@ -893,6 +895,8 @@ func _process(delta: float) -> void:
 		rotation.y = lerp_angle(rotation.y, yaw, k)
 		_pitch = lerpf(_pitch, clampf(atan2(to.y, Vector2(to.x, to.z).length()), -1.4, 1.4), k)
 		_head.rotation.x = _pitch
+	# A man held by the hero takes hold of the arms holding him.
+	_grabbed_by_hands()
 	# Holding a man's mouth shut, the eyes stay on his face.
 	if action == &"stifle" and action_anchor != null and action_anchor.is_inside_tree():
 		var to := action_anchor.global_position - eye_position()
@@ -971,7 +975,11 @@ func _run_takedown(delta: float) -> void:
 	# back as he lowers him to the ground; knelt beside a sleeper.
 	var spot: Vector3
 	if k == &"stand":
-		spot = _td_at - _td_fwd * lerpf(0.78, 1.3, Takedown.ease_in(t, still_at, down_at))
+		# Chest to his back, the head a little to his right so the left arm
+		# can come round his head: an arm reaches no further than that.
+		var right := _td_fwd.cross(Vector3.UP).normalized()
+		var hold := Takedown.ease_in(t, still_at, down_at)
+		spot = _td_at - _td_fwd * lerpf(0.5, 1.3, hold) + right * 0.2 * (1.0 - hold)
 	else:
 		var from := _td_from - _td_at
 		from.y = 0.0
@@ -1035,6 +1043,31 @@ func _end_takedown() -> void:
 ## True while the hero is taking a man silently.
 func is_taking_down() -> bool:
 	return _td != null
+
+
+## Gives the man in the hero's hands the arms to grab at: in a takedown
+## both his hands on the forearm across his face; stifled, one on each arm.
+func _grabbed_by_hands() -> void:
+	var fig: Humanoid = null
+	var pts := PackedVector3Array()
+	if _td != null and is_instance_valid(_td) and viewmodel.visible:
+		fig = _td.figure
+		pts = viewmodel.touch_points()
+		fig.reach_l = pts[1]
+		fig.reach_r = pts[0]
+	elif action == &"stifle" and action_anchor != null and viewmodel.visible:
+		var n: Node = action_anchor
+		while n != null and not (n is Humanoid):
+			n = n.get_parent()
+		fig = n as Humanoid
+		if fig != null:
+			pts = viewmodel.touch_points()
+			fig.reach_r = pts[1]
+			fig.reach_l = pts[3]
+	if _held_figure != null and _held_figure != fig and is_instance_valid(_held_figure):
+		_held_figure.reach_l = null
+		_held_figure.reach_r = null
+	_held_figure = fig
 
 
 ## The sound of the hands at work, and the jar of a blow through the body.

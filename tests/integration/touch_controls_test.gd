@@ -255,7 +255,9 @@ func test_look_drag_with_two_thumbs_down_turns_by_the_distance_moved() -> void:
 
 ## Puts an Achaean (Hector's enemy) at [param at], holding his ground.
 func _foe(st: Stage, at: Vector3) -> Node3D:
-	var foe := st.player.battle.spawn("achaean_spearman", at, 0.0, {"hold": true, "engage_range": 0.0, "aware": false})
+	# Aware of the hero: a blow at an unaware man's back within reach would be
+	# a silent takedown, not the blow these tests aim.
+	var foe := st.player.battle.spawn("achaean_spearman", at, 0.0, {"hold": true, "engage_range": 0.0, "aware": true})
 	await frames(2)
 	return foe
 
