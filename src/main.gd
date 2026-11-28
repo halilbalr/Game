@@ -54,7 +54,10 @@ func _capture() -> void:
 	for ci in count:
 		if not cams.is_empty():
 			# "x,y,z,yaw,pitch": a free camera overriding the scene's own.
-			var c := cams[ci].split(",")
+			# With a leading "@" the numbers are in the ship's own frame
+			# (a voyage), so a shot can follow her wherever she has sailed.
+			var on_ship := cams[ci].begins_with("@")
+			var c := cams[ci].trim_prefix("@").split(",")
 			if free_cam == null:
 				free_cam = Camera3D.new()
 				free_cam.far = 9000.0
@@ -62,6 +65,11 @@ func _capture() -> void:
 				add_child(free_cam)
 			free_cam.position = Vector3(float(c[0]), float(c[1]), float(c[2]))
 			free_cam.rotation = Vector3(float(c[4]), float(c[3]), 0.0)
+			var ship := get_tree().root.find_child("Ship", true, false) as Node3D
+			if on_ship and ship != null:
+				var yaw := ship.global_rotation.y
+				free_cam.position = Vector3(ship.global_position.x, 0.0, ship.global_position.z) + Basis(Vector3.UP, yaw) * free_cam.position
+				free_cam.rotation.y += yaw
 			free_cam.make_current()
 		for i in (frames if ci == 0 else 6):
 			await get_tree().process_frame

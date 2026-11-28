@@ -77,3 +77,23 @@ func test_lens_water_never_holds_more_than_its_drops() -> void:
 	check(drops.size() <= LensWater.MAX_DROPS, "drops %d" % drops.size())
 	check(drops.size() > 0, "a splash leaves drops")
 	lens.queue_free()
+
+
+func test_the_deck_grain_moves_with_the_ship() -> void:
+	# Arrange: a material patterned in world space stays put while the ship
+	# sails over it, so the planks would seem to slide along the deck.
+	var mesh := Ship.hull_mesh()
+	var world_bound: Array[String] = []
+	# Act
+	for i in mesh.get_surface_count():
+		var m := mesh.surface_get_material(i) as ShaderMaterial
+		if m == null or m.shader == null:
+			continue
+		var has_space := false
+		for u: Dictionary in m.shader.get_shader_uniform_list():
+			has_space = has_space or u["name"] == "local_space"
+		# An unset parameter reads as null: the shader's default, world space.
+		if has_space and m.get_shader_parameter("local_space") != true:
+			world_bound.append(m.shader.resource_path.get_file())
+	# Assert
+	check(world_bound.is_empty(), "patterned in the world, not the hull: %s" % ", ".join(world_bound))

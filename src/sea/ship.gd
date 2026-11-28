@@ -67,6 +67,7 @@ var _bump_cool: float = 0.0
 var _spray: CPUParticles3D
 var _oar_xf: Array[Transform3D] = []
 var _spray_cool: float = 0.0
+var _wind_t: float = 0.0
 
 
 func _init() -> void:
@@ -295,8 +296,13 @@ func _physics_process(delta: float) -> void:
 		r.row_phase = _stroke
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_place_oars()
+	# The sail breathes: the wind fills it and eases off, never quite steady.
+	_wind_t += delta
+	if _sail.visible:
+		var gust := 0.5 + 0.5 * sin(_wind_t * 0.7) * sin(_wind_t * 0.23 + 1.3)
+		_sail.scale = Vector3(1.0, 1.0, 0.85 + 0.3 * gust + 0.04 * sin(_wind_t * 3.1))
 	# The tiller swings opposite to the turn it makes.
 	tiller.rotation.y = TILLER_YAW - _steer * 0.32
 
@@ -391,7 +397,7 @@ static func hull_mesh() -> ArrayMesh:
 			return a.lerp(b, u) + Vector3(0, 0.035 * sin(PI * u), 0)
 		Sculpt.grid(gb, &"hide", 3, 40, cap, Color(0.3, 0.2, 0.12), false, Vector3(0, -30, 0))
 	# Deck planks, benches.
-	gb.box(&"wood", Transform3D(Basis.IDENTITY, Vector3(0, 0.12, 0)), Vector3(BEAM * 0.6, 0.05, LENGTH * 0.72), Color.WHITE, false, 0)
+	gb.box(&"deck", Transform3D(Basis.IDENTITY, Vector3(0, 0.12, 0)), Vector3(BEAM * 0.6, 0.05, LENGTH * 0.72), Color.WHITE, false, 0)
 	# A thwart for each pair of oars, just forward of the oarlocks.
 	for k in range(1, OARS_A_SIDE - 1):
 		var z := station_z(k) - 0.55
@@ -402,8 +408,8 @@ static func hull_mesh() -> ArrayMesh:
 			gb.box(&"hide", Transform3D(Basis.IDENTITY, Vector3(side * (BEAM * 0.5 - 0.1), 0.95, station_z(k) - 0.06)), Vector3(0.05, 0.22, 0.05),
 				Color(0.3, 0.2, 0.12), false, 0)
 	# Stern deck where the helmsman stands, bow deck.
-	gb.box(&"wood", Transform3D(Basis.IDENTITY, Vector3(0, 0.3, LENGTH * 0.5 - 3.2)), Vector3(2.2, 0.06, 2.6), Color.WHITE, false, 0)
-	gb.box(&"wood", Transform3D(Basis.IDENTITY, Vector3(0, 0.55, -LENGTH * 0.5 + 2.6)), Vector3(1.6, 0.06, 2.4), Color.WHITE, false, 0)
+	gb.box(&"deck", Transform3D(Basis.IDENTITY, Vector3(0, 0.3, LENGTH * 0.5 - 3.2)), Vector3(2.2, 0.06, 2.6), Color.WHITE, false, 0)
+	gb.box(&"deck", Transform3D(Basis.IDENTITY, Vector3(0, 0.55, -LENGTH * 0.5 + 2.6)), Vector3(1.6, 0.06, 2.4), Color.WHITE, false, 0)
 	# The stern post curling up and forward.
 	var post := func(u: float, v: float) -> Vector3:
 		var a := lerpf(0.0, 2.4, v)
@@ -425,7 +431,21 @@ static func hull_mesh() -> ArrayMesh:
 		Color(0.4, 0.28, 0.16), false, 0)
 	gb.box(&"hide", Transform3D(Basis(Vector3.RIGHT, 0.55), Vector3(BEAM * 0.5 + 0.12, -0.85, LENGTH * 0.5 - 1.0)), Vector3(0.05, 0.6, 1.1),
 		Color(0.35, 0.24, 0.14), false, 0)
-	return Sculpt.mesh_with_lods(gb, Mats.all())
+	return Sculpt.mesh_with_lods(gb, _materials())
+
+
+## The materials the ship is built of: patterned in the hull's own space, so
+## the grain sails with her instead of sliding over her as she moves, and
+## the deck laid in planks running fore and aft.
+static func _materials() -> Dictionary:
+	var mats := Mats.all_local().duplicate()
+	var deck := (mats[&"wood"] as ShaderMaterial).duplicate() as ShaderMaterial
+	deck.set_shader_parameter("grain_vertical", true)
+	deck.set_shader_parameter("plank_width", 0.19)
+	deck.set_shader_parameter("base_color", Color(0.4, 0.27, 0.15))
+	deck.set_shader_parameter("weathered", 0.45)
+	mats[&"deck"] = deck
+	return mats
 
 
 ## Spray thrown off the stem: white drops flung up and aft, falling back.
@@ -480,7 +500,7 @@ static func tiller_mesh() -> ArrayMesh:
 	# The head of the loom, with a lashing where the tiller is socketed.
 	gb.box(&"hide", Transform3D(Basis.IDENTITY, Vector3(0.0, -0.1, 0.0)), Vector3(0.14, 0.34, 0.14), wood.darkened(0.2), false, 0)
 	gb.box(&"hide", Transform3D(Basis.IDENTITY, Vector3(-0.08, -0.02, 0.03)), Vector3(0.12, 0.08, 0.1), Color(0.6, 0.5, 0.32), false, 0)
-	return gb.build_mesh(Mats.all())
+	return gb.build_mesh(Mats.all_local())
 
 
 ## Turn [param i] of the rope binding a man to the mast: a loop round the
@@ -496,7 +516,7 @@ static func bond_mesh(i: int) -> ArrayMesh:
 		var out := Vector3(cos(a), 0.0, sin(a) * 1.2).normalized()
 		return centre + ring + out * cos(v * TAU) * 0.016 + Vector3(0, sin(v * TAU) * 0.016, 0)
 	Sculpt.grid(gb, &"hide", 24, 4, loop, Color(0.6, 0.5, 0.33), true, centre)
-	return gb.build_mesh(Mats.all())
+	return gb.build_mesh(Mats.all_local())
 
 
 ## The square sail of linen on its yard, bellied by the wind.
@@ -509,9 +529,10 @@ static func sail_mesh() -> ArrayMesh:
 		return Vector3(x, y, -0.9 * sin(PI * u) * sin(PI * clampf(v * 0.9 + 0.1, 0.0, 1.0)))
 	var weave := func(u: float, v: float) -> Color:
 		var seam := absf(fposmod(u * 8.0, 1.0) - 0.5) > 0.46 or absf(fposmod(v * 6.0, 1.0) - 0.5) > 0.47
-		return Color(0.78, 0.72, 0.6).darkened(0.18 if seam else 0.05 * v)
+		# White linen, as Homer's sails are, a little weathered toward the foot.
+		return Color(0.9, 0.86, 0.76).darkened(0.16 if seam else 0.08 * v)
 	Sculpt.grid(gb, &"wool_2s", 12, 10, cloth, weave, false, Vector3(0, 5, 3))
-	return gb.build_mesh(Mats.all())
+	return gb.build_mesh(Mats.all_local())
 
 
 ## One oar, pivoting at the gunwale, its blade out over the water (+X) and
@@ -522,5 +543,5 @@ static func oar_mesh() -> ArrayMesh:
 	gb.box(&"hide", Transform3D(Basis.IDENTITY, Vector3(1.3, 0.0, 0.0)), Vector3(5.2, 0.06, 0.06), Color(0.5, 0.36, 0.22), false, 0)
 	gb.box(&"hide", Transform3D(Basis.IDENTITY, Vector3(-0.95, 0.0, 0.0)), Vector3(0.7, 0.07, 0.07), Color(0.32, 0.22, 0.14), false, 0)
 	gb.box(&"hide", Transform3D(Basis.IDENTITY, Vector3(3.6, 0.0, 0.0)), Vector3(0.9, 0.03, 0.2), Color(0.45, 0.32, 0.2), false, 0)
-	var m := gb.build_mesh(Mats.all())
+	var m := gb.build_mesh(Mats.all_local())
 	return m

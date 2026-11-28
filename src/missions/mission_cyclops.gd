@@ -33,7 +33,16 @@ func build_islands() -> void:
 	# a cave and a path climbing to it.
 	var land := Island.new(Vector2(0.0, 0.0), Vector2(250.0, 195.0), 58.0, 11)
 	land.cliffs = 0.3
+	land.ridges = 0.7
+	land.coves = 0.8
 	land.walked = true
+	# A mountain behind, ridged and gullied, where his flocks graze high up;
+	# the shore below the cave stays low.
+	land.hills.append([Vector2(-40.0, -70.0), 150.0, 85.0])
+	# Rocks standing in the sea off the headlands, clear of the bay.
+	land.stacks.append([Vector2(250.0, 60.0), 9.0, 22.0])
+	land.stacks.append([Vector2(262.0, 38.0), 5.0, 12.0])
+	land.stacks.append([Vector2(-262.0, 120.0), 7.0, 16.0])
 	land.flats.append([BEACH, 20.0, 0.9])
 	land.flats.append([Vector2(20.0, 176.0), 11.0, 4.2])
 	land.flats.append([Vector2(29.0, 156.0), 11.0, 8.0])
@@ -42,7 +51,9 @@ func build_islands() -> void:
 	land.hills.append([HILLTOP, 42.0, 34.0])
 	sea_world.add_island(land)
 	# Across the bay, the wooded goat island where the fleet waits.
-	var goats := Island.new(GOAT_ISLAND, Vector2(120.0, 90.0), 20.0, 3)
+	var goats := Island.new(GOAT_ISLAND, Vector2(120.0, 90.0), 30.0, 3)
+	goats.ridges = 0.4
+	goats.coves = 0.9
 	sea_world.add_island(goats)
 	cave = Cave.new()
 	sea_world.add_child(cave)

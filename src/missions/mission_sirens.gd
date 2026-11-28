@@ -37,13 +37,23 @@ func build_islands() -> void:
 	# The Sirens' island: a low green meadow.
 	var meadow := Island.new(SIRENS, Vector2(95.0, 70.0), 14.0, 21)
 	meadow.meadow = 1.0
+	meadow.coves = 1.0
+	# Black rocks off the far side of the meadow, where ships broke.
+	meadow.stacks.append([SIRENS + Vector2(-120.0, -20.0), 6.0, 11.0])
+	meadow.stacks.append([SIRENS + Vector2(-112.0, 14.0), 4.0, 6.0])
+	meadow.stacks.append([SIRENS + Vector2(-90.0, -70.0), 5.0, 8.0])
 	sea_world.add_island(meadow)
 	# Scylla's rock: a sheer cliff whose peak is lost in cloud.
 	var cliff := Island.new(SCYLLA, Vector2(160.0, 300.0), 160.0, 33)
 	cliff.cliffs = 1.0
+	cliff.ridges = 1.0
+	cliff.coves = 0.7
+	cliff.stacks.append([SCYLLA + Vector2(175.0, 120.0), 10.0, 40.0])
+	cliff.stacks.append([SCYLLA + Vector2(160.0, 160.0), 6.0, 22.0])
 	sea_world.add_island(cliff)
 	# Charybdis's rock: low, with a great fig tree on it.
 	var low := Island.new(CHARYBDIS_ROCK, Vector2(60.0, 45.0), 9.0, 41)
+	low.ridges = 0.5
 	sea_world.add_island(low)
 	var fig := MeshInstance3D.new()
 	fig.mesh = Props.tree_mesh("fig", 5)
@@ -51,7 +61,10 @@ func build_islands() -> void:
 	sea_world.add_child(fig)
 	fig.position = Vector3(CHARYBDIS_ROCK.x + 10.0, low.height(CHARYBDIS_ROCK.x + 10.0, CHARYBDIS_ROCK.y) - 0.3, CHARYBDIS_ROCK.y)
 	# The island of the Sun, far ahead.
-	sea_world.add_island(Island.new(SUN_ISLE, Vector2(260.0, 160.0), 40.0, 5))
+	var sun := Island.new(SUN_ISLE, Vector2(260.0, 160.0), 70.0, 5)
+	sun.ridges = 0.7
+	sun.coves = 0.9
+	sea_world.add_island(sun)
 
 
 var _mouth := Vector3.INF

@@ -45,13 +45,29 @@ sea. They share one sailing system (`src/sea/`).
   lowering mast, a steering oar at the stern, ten oars a side. The player
   stands at the stern and steers (move forward to row harder, left and right
   to turn), or is placed by the mast. The ship rides the same waves the sea
-  shader draws, rolls and pitches with them, and stops on rock.
-- **The sea** is a sum of four long waves, computed both in the shader and in
-  `Sea.height()`, so ships and thrown rocks meet the water where it is drawn.
+  shader draws, rolls and pitches with them, and stops on rock. She is
+  built of object-space materials (`Mats.all_local`), so her planks sail
+  with her and do not slide under her as she moves; the deck runs fore and
+  aft. She leaves a wake that grows with her speed: white water along her
+  sides, a churned lane astern, and the two arms of the V at about 19.5
+  degrees either side. Her white linen sail breathes with the wind.
+- **The sea** is a sum of six long waves (46, 31.7, 23, 14.3, 11 and 6.5 m,
+  each from its own heading, with no common period), computed both in the
+  shader and in `Sea.height()`, so ships and thrown rocks meet the water
+  where it is drawn; a test holds the two tables equal. Whitecaps break
+  where drifting gust patches pass, not on every crest. The flat far sea
+  is cut away under the near swell.
   Charybdis is a funnel sunk into that surface and a current that draws the
   ship in.
 - **Islands** are height functions with levelled places for a beach or a cave
-  floor, walkable and solid. The cave of Polyphemus is a separate rock shell
+  floor, walkable and solid. They are shaped like the limestone islands of
+  the Ionian and Aegean:
+  - ridged mountains with gullies between (`ridges`);
+  - coasts cut into headlands and coves (`coves`);
+  - cliffs that stand up sheer, their foot zigzagging into buttresses and
+    gullies (`cliffs`);
+  - rocks standing out of the sea (`stacks`);
+  - cypress and pine among the oak, olive and fig. The cave of Polyphemus is a separate rock shell
   with a door stone that rolls aside.
 - **Gods felt, not seen** holds at sea: the Sirens are a song and a meadow
   with heaps of bones, never shown. Scylla is shown only as Homer gives her:

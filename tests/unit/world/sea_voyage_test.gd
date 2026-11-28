@@ -14,6 +14,23 @@ func test_sea_height_stays_within_the_summed_amplitudes() -> void:
 	sea.free()
 
 
+func test_the_drawn_waves_are_the_waves_the_ship_rides() -> void:
+	# Arrange: the shader's wave table (W0, W1, ...) and Sea.WAVES.
+	var text := FileAccess.get_file_as_string("res://assets/shaders/sea.gdshader")
+	var re := RegEx.create_from_string("const vec4 W(\\d) = vec4\\(([^)]*)\\);")
+	var drawn := {}
+	for m: RegExMatch in re.search_all(text):
+		drawn[int(m.get_string(1))] = Array(m.get_string(2).split(",")).map(func(v: String) -> float: return float(v))
+	# Act / Assert
+	check(drawn.size() == Sea.WAVES.size(), "as many waves drawn (%d) as ridden (%d)" % [drawn.size(), Sea.WAVES.size()])
+	for i in Sea.WAVES.size():
+		var w: Array = Sea.WAVES[i]
+		var d: Array = drawn.get(i, [0.0, 0.0, 0.0, 0.0])
+		for k in 4:
+			near(float(d[k]), float(w[k]), 1e-4, "wave %d, value %d" % [i, k])
+	check(text.contains("wave(W%d, p)" % (Sea.WAVES.size() - 1)), "the last wave is summed in the shader")
+
+
 func test_sea_height_is_flat_without_swell() -> void:
 	var sea := Sea.new()
 	sea.swell = 0.0

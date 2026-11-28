@@ -9,6 +9,9 @@ const TREE_KINDS := {
 	"oak": {"trunk": 3.4, "radius": 0.5, "crown": 4.6, "leaf": Color(0.17, 0.27, 0.10), "blobs": 9, "leaf_size": 1.7, "squash": 0.8},
 	"fig": {"trunk": 1.3, "radius": 0.2, "crown": 2.1, "leaf": Color(0.24, 0.38, 0.14), "blobs": 5, "leaf_size": 1.3, "squash": 0.7},
 	"tamarisk": {"trunk": 1.0, "radius": 0.12, "crown": 1.6, "leaf": Color(0.38, 0.45, 0.36), "blobs": 5, "leaf_size": 0.9, "squash": 1.1},
+	# The dark flame of the Mediterranean cypress, and the flat-topped pine.
+	"cypress": {"trunk": 1.0, "radius": 0.2, "crown": 1.15, "leaf": Color(0.1, 0.19, 0.09), "blobs": 11, "leaf_size": 0.75, "squash": 4.2},
+	"pine": {"trunk": 5.2, "radius": 0.3, "crown": 3.8, "leaf": Color(0.19, 0.29, 0.12), "blobs": 9, "leaf_size": 1.5, "squash": 0.38},
 }
 
 static var _leaf_material: ShaderMaterial

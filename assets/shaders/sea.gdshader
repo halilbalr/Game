@@ -24,6 +24,11 @@ uniform vec3 sand_water : source_color = vec3(0.16, 0.5, 0.46);
 // plan follows Ship._half_beam; keep the two in step.
 uniform vec4 hull_xf = vec4(0.0, 0.0, 0.0, 1.0);
 uniform vec2 hull_size = vec2(0.0);
+// Her speed through the water (m/s): the wake she leaves grows with it.
+uniform float hull_speed = 0.0;
+// The far, flat sea is cut away under the near swell (centre x, z and half
+// size), or it shows through the deepest troughs as dark, flat patches.
+uniform vec3 near_hole = vec3(0.0, 0.0, 0.0);
 
 varying vec3 w_pos;
 varying float crest;
@@ -33,6 +38,8 @@ const vec4 W0 = vec4(1.0, 0.25, 46.0, 0.34);
 const vec4 W1 = vec4(0.55, 0.85, 23.0, 0.18);
 const vec4 W2 = vec4(-0.4, 0.92, 11.0, 0.08);
 const vec4 W3 = vec4(0.9, -0.45, 6.5, 0.04);
+const vec4 W4 = vec4(-0.83, 0.56, 31.7, 0.12);
+const vec4 W5 = vec4(0.27, -0.96, 14.3, 0.06);
 
 float hash21(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -59,7 +66,7 @@ vec3 wave(vec4 w, vec2 p) {
 }
 
 vec3 swell_at(vec2 p) {
-	return wave(W0, p) + wave(W1, p) + wave(W2, p) + wave(W3, p);
+	return wave(W0, p) + wave(W1, p) + wave(W2, p) + wave(W3, p) + wave(W4, p) + wave(W5, p);
 }
 
 // The whirlpool's draw-down and its slope.
@@ -79,12 +86,15 @@ void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 s = swell_at(wp.xz) + funnel(wp.xz);
 	VERTEX.y += s.x;
-	crest = s.x / max(swell * 0.5, 0.05);
+	crest = s.x / max(swell * 0.6, 0.05);
 	w_pos = wp + vec3(0.0, s.x, 0.0);
 }
 
 void fragment() {
 	vec2 p = w_pos.xz;
+	if (near_hole.z > 0.0 && all(lessThan(abs(p - near_hole.xy), vec2(near_hole.z)))) {
+		discard;
+	}
 	if (hull_size.x > 0.0) {
 		// The hull's own plan (Ship._half_beam): full beam amidships, narrowing
 		// to the stem and the stern, so no water shows anywhere inside her.
@@ -128,9 +138,16 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	float fres = pow(1.0 - clamp(dot(normalize(VIEW), NORMAL), 0.0, 1.0), 4.0);
 	vec3 col = mix(shallow_color, deep_color, clamp(0.35 + fres, 0.0, 1.0));
-	// Light through the thin top of a wave, and foam breaking on the crests.
+	// Light through the thin top of a wave, green where it stands steepest,
+	// and foam breaking on the crests.
 	col += shallow_color * 0.6 * clamp(crest, 0.0, 1.0);
-	float foam = smoothstep(0.85, 1.25, crest + (vnoise(p * 1.7 + sea_time * 0.3) - 0.5) * 0.6) * fade;
+	col += vec3(0.0, 0.05, 0.035) * smoothstep(0.08, 0.3, length(grad)) * (1.0 - fres);
+	// Whitecaps where a gust passes: wide patches of breaking crests drifting
+	// with the wind, calmer water between, never on every crest alike.
+	float gusts = smoothstep(0.42, 0.72, vnoise(p * 0.011 + vec2(sea_time * 0.012, sea_time * 0.006))
+		* 0.7 + vnoise(p * 0.037 - sea_time * 0.02) * 0.3);
+	float foam = smoothstep(0.9, 1.35, crest + (vnoise(p * 1.7 + sea_time * 0.3) - 0.5) * 0.7
+		+ (vnoise(p * 0.21 + 4.0) - 0.5) * 0.5) * fade * (0.25 + 0.75 * gusts);
 	// Lace: the foam a breaking crest leaves on the back of the wave, in
 	// threads drawn out along the swell.
 	vec2 along = normalize(W0.xy);
@@ -140,6 +157,36 @@ void fragment() {
 	if (vortex.z > 0.0) {
 		float r = length(p - vortex.xy) / vortex.z;
 		foam = max(foam, smoothstep(1.2, 0.2, r) * (0.4 + 0.6 * vnoise(q * 0.8)));
+	}
+	// Her wake: white water churned along her sides and from her stern, and
+	// the two arms of the V spreading behind her at the angle every ship's
+	// wake keeps (about 19.5 degrees each side).
+	if (hull_size.x > 0.0 && abs(hull_speed) > 0.3) {
+		vec2 o = p - hull_xf.xy;
+		float across = abs(o.x * hull_xf.w - o.y * hull_xf.z);
+		float along = o.x * hull_xf.z + o.y * hull_xf.w;
+		float go = clamp(abs(hull_speed) / 5.0, 0.0, 1.2);
+		float behind = along - hull_size.y;
+		float churn_n = vnoise(p * 1.3 + sea_time * 0.5) * 0.6 + vnoise(p * 3.1 - sea_time * 0.8) * 0.4;
+		float wake = 0.0;
+		if (behind > -hull_size.y * 2.0) {
+			// Along her sides, from the stem where the bow wave rises.
+			float side_k = clamp(along / hull_size.y, -1.0, 1.0);
+			float hb = hull_size.x * pow(max(cos(side_k * 1.5707963), 0.0), 0.55);
+			float hug = smoothstep(1.4, 0.1, across - hb) * step(behind, 0.0);
+			wake = max(wake, hug * mix(0.5, 1.0, smoothstep(-0.4, -1.0, side_k)));
+		}
+		if (behind > 0.0) {
+			float fade_out = exp(-behind / (12.0 + 20.0 * go));
+			// The churned lane straight behind the stern, breaking up as it spreads.
+			float lane = exp(-pow(across / (hull_size.x * 0.6 + behind * 0.035), 2.0)) * fade_out;
+			lane *= smoothstep(0.2, 0.65, churn_n + 0.25 * fade_out);
+			// The arms of the V: thin, broken lines of foam.
+			float arm = exp(-pow((across - hull_size.x - behind * 0.354) / (0.45 + behind * 0.015), 2.0)) * exp(-behind / (25.0 + 35.0 * go));
+			arm *= smoothstep(0.35, 0.7, churn_n);
+			wake = max(wake, max(lane * 0.85, arm * 0.55));
+		}
+		foam = max(foam, clamp(wake * go * (0.45 + 0.75 * churn_n), 0.0, 1.0));
 	}
 	// The shallows: turquoise over pale sand, and the surf breaking at the
 	// waterline in bands that roll in to the beach.

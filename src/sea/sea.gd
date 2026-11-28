@@ -14,6 +14,9 @@ extends Node3D
 ## wavelength (m), amplitude (m).
 const WAVES := [
 	[1.0, 0.25, 46.0, 0.34], [0.55, 0.85, 23.0, 0.18], [-0.4, 0.92, 11.0, 0.08], [0.9, -0.45, 6.5, 0.04],
+	# Two more, at lengths and headings that share no common period with the
+	# rest, so the crests never fall into a regular lattice.
+	[-0.83, 0.56, 31.7, 0.12], [0.27, -0.96, 14.3, 0.06],
 ]
 const NEAR := 360.0
 const STEP := 3.0
@@ -85,12 +88,15 @@ func _process(delta: float) -> void:
 		for m: ShaderMaterial in [_mat, _calm]:
 			m.set_shader_parameter("hull_xf", xf)
 			m.set_shader_parameter("hull_size", Vector2(Ship.BEAM * 0.5, Ship.LENGTH * 0.5))
+		_mat.set_shader_parameter("hull_speed", float(hull.get("speed")) if hull.get("speed") != null else 0.0)
 	var cam := get_viewport().get_camera_3d()
 	if cam != null:
 		# Snapped to whole cells, so the grid does not swim under the waves.
 		var c := cam.global_position
 		var span := NEAR * 2.0 / float((_near.mesh as PlaneMesh).subdivide_width + 1)
 		_near.global_position = Vector3(snappedf(c.x, span), 0.0, snappedf(c.z, span))
+		# The flat sea gives way to the swell a few cells inside its edge.
+		_calm.set_shader_parameter("near_hole", Vector3(_near.global_position.x, _near.global_position.z, NEAR - span * 3.0))
 
 
 ## Tells the water how deep it is: [param tex] holds the sea floor's height
