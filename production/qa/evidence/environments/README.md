@@ -16,6 +16,7 @@ before and after this change.
 | `05-citadel-court-paving-before-after.jpg` | The court before the palace: stones of different warmth, worn and stained, moss along some joints |
 | `06-vines-and-pots-at-the-houses.jpg` | Vines climbing house fronts, a pot of green by a door, moss in the stone footings |
 | `07-cave-straw-fleeces-bones-stalactites.jpg` | Inside the Cyclops's cave by firelight: the straw of the folds, the bed of fleeces, cheeses on the racks, bones by the hearth, and stone hanging from the roof |
+| `08-web-build-night-and-plain.jpg` | The web build in headless Chromium (Compatibility renderer, phone tier): lamplit windows at night, and the battle plain |
 
 ## What changed
 
@@ -60,6 +61,7 @@ the views gained 6 to 10 draw calls out of 290 to 1,540.
 | New: `troy_dressing_test.gd` (4 tests) | Pass. Meadows and spent arms lie before the gate and never inside the walls; a phone gets about a third of the meadows; pots and vines at the houses, none in a doorway; lamps lit at night and not by day |
 | New: a share of the town's windows lit (`troy_builder_test.gd`) | Pass: about four in ten |
 | `--bot --god`: gate, horse `--noalarm`, cyclops, sirens; gate `--mobile --phone` | All five complete, no script errors |
+| Web build in headless Chromium: the night of the horse, the gate battle | Boots and plays; the window glow compiles and shows; no page errors |
 
 On the way: a test that read the scattered things back from their
 MultiMeshes saw every one at the world's origin. Headless, a MultiMesh keeps
