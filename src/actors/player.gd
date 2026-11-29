@@ -366,6 +366,13 @@ func _cycle_weapon(step: int) -> void:
 	weapon_changed.emit(current_weapon())
 
 
+## True while a blow is being wound up: Strike held for a heavy one, a blow
+## drawn back and not yet landed, or the bow being drawn. Practised men read
+## it and step back or get their shields up (see [method Tactics.answer_to_windup]).
+func winding_up() -> bool:
+	return _strike_held > 0.12 or (_attack_t >= 0.0 and _attack_t < _attack_hit_at) or _draw > 0.3
+
+
 ## Puts the bow in the hero's hands with [param count] arrows in the quiver.
 func give_bow(count: int) -> void:
 	if not "bow" in weapons:
@@ -935,7 +942,18 @@ func _physics_process(delta: float) -> void:
 		_stamina_wait = 0.4
 	if blocking:
 		speed *= 0.6
-	var accel := float(_cfg.get("acceleration", 26.0))
+	# A man walks slower backward and to the side than ahead.
+	if input.y > 0.1:
+		speed *= lerpf(1.0, float(_cfg.get("back_speed_scale", 0.62)), clampf(input.y, 0.0, 1.0))
+	elif absf(input.x) > 0.1:
+		speed *= lerpf(1.0, float(_cfg.get("strafe_speed_scale", 0.85)), clampf(absf(input.x) - maxf(-input.y, 0.0), 0.0, 1.0))
+	var accel := float(_cfg.get("acceleration", 17.0))
+	# Into a run takes longer than into a walk; stopping is quicker than either.
+	var going := Vector2(velocity.x, velocity.z).length()
+	if (wish * speed).length() < going - 0.05:
+		accel = float(_cfg.get("deceleration", 26.0))
+	elif going > float(_cfg.get("walk_speed", 4.2)) - 0.1:
+		accel = float(_cfg.get("sprint_acceleration", 8.0))
 	if not is_on_floor():
 		accel *= float(_cfg.get("air_control", 0.3))
 	var cfg: Dictionary = Data.tuning.get("combat", {})

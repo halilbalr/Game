@@ -2487,6 +2487,7 @@
       "scale": 1.0
     },
     "myrmidon": {
+      "grit": 1.3,
       "name": "Myrmidon",
       "side": "achaean",
       "outfit": "myrmidon",
@@ -2520,6 +2521,7 @@
       "scale": 1.0
     },
     "trojan_sentry": {
+      "grit": 0.8,
       "name": "Trojan watchman",
       "side": "trojan",
       "outfit": "trojan_watch",
@@ -2595,6 +2597,8 @@
       "scale": 1.0
     },
     "cicone_captain": {
+      "captain": true,
+      "grit": 1.4,
       "name": "Cicone captain",
       "side": "cicone",
       "outfit": "cicone",
@@ -2674,6 +2678,7 @@
       "scale": 1.0
     },
     "suitor": {
+      "grit": 0.55,
       "name": "Suitor",
       "side": "suitor",
       "outfit": "suitor",
@@ -2685,6 +2690,7 @@
       "scale": 1.0
     },
     "suitor_armed": {
+      "grit": 0.75,
       "name": "Armed suitor",
       "side": "suitor",
       "outfit": "suitor_armed",

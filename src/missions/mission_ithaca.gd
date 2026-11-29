@@ -280,7 +280,9 @@ func run() -> void:
 		if is_instance_valid(s) and s.is_alive():
 			s.skill = 0.1
 			s.damage_scale = 0.3
-			s.stagger(2.5)
+			s.stagger(1.0)
+			# They flee across the hall like cattle maddened by the gadfly.
+			s.panic(randf_range(4.0, 6.0))
 	await speak("athena")
 	await _fight_until(func() -> bool: return _alive(suitors) == 0)
 	hud.set_objective("")

@@ -20,6 +20,12 @@ var _cache_frame: int = -1
 var _alive: Array[Soldier] = []
 var _alive_at: PackedVector3Array = []
 var _alive_frame: int = -1
+## Who is after whom, and who follows whom, gathered once per physics step
+## for the men's tactics (see [method pressing], [method waiting_for],
+## [method followers_of]).
+var _by_target: Dictionary = {}
+var _by_leader: Dictionary = {}
+var _index_frame: int = -1
 
 
 func _init() -> void:
@@ -50,6 +56,12 @@ func spawn(role_id: String, pos: Vector3, yaw: float = 0.0, opts: Dictionary = {
 func _on_died(s: Soldier, killer: Node3D) -> void:
 	soldiers.erase(s)
 	_player_slots.erase(s)
+	# The men near him see him fall: their captain's fall is felt further off.
+	var captain := s.captain or s.hero
+	var reach := float(Data.tune("tactics.captain_shock_radius" if captain else "tactics.ally_shock_radius", 24.0 if captain else 10.0))
+	for o in soldiers:
+		if o.side == s.side and o.is_alive() and o.global_position.distance_squared_to(s.global_position) < reach * reach:
+			o.comrade_down(captain)
 	_corpses.append(s)
 	var limit := int(Data.tune("combat.corpse_limit", 70))
 	while _corpses.size() > limit:
@@ -115,6 +127,61 @@ func take_player_slot(s: Soldier) -> bool:
 		_player_slots.append(s)
 		return true
 	return false
+
+
+func _index() -> void:
+	var frame := Engine.get_physics_frames()
+	if frame == _index_frame:
+		return
+	_index_frame = frame
+	_by_target.clear()
+	_by_leader.clear()
+	for s in soldiers:
+		if s.state == Soldier.State.DEAD:
+			continue
+		if s.target != null and is_instance_valid(s.target):
+			if not _by_target.has(s.target):
+				_by_target[s.target] = [] as Array[Soldier]
+			(_by_target[s.target] as Array[Soldier]).append(s)
+		if s.leader != null and is_instance_valid(s.leader):
+			if not _by_leader.has(s.leader):
+				_by_leader[s.leader] = [] as Array[Soldier]
+			(_by_leader[s.leader] as Array[Soldier]).append(s)
+
+
+## How many living men are after [param enemy].
+## [codeblock]
+## if battle.pressing(hero) > 2: pick someone else
+## [/codeblock]
+func pressing(enemy: Node3D) -> int:
+	_index()
+	return (_by_target.get(enemy, []) as Array).size()
+
+
+## The men after the player who have no place to strike from yet (see
+## [method take_player_slot]): they wait their turn round him.
+func waiting_for(enemy: Node3D) -> Array[Soldier]:
+	_index()
+	var out: Array[Soldier] = []
+	for s: Soldier in _by_target.get(enemy, []):
+		if not s in _player_slots:
+			out.append(s)
+	return out
+
+
+## The living men following [param leader], in a lasting order (see
+## [method Tactics.formation_slot]).
+func followers_of(leader: Node3D) -> Array[Soldier]:
+	_index()
+	var out: Array[Soldier] = []
+	out.assign(_by_leader.get(leader, []))
+	out.sort_custom(func(a: Soldier, b: Soldier) -> bool: return a.get_instance_id() < b.get_instance_id())
+	return out
+
+
+## True when [param s] holds one of the places the player may be struck from.
+func has_player_slot(s: Soldier) -> bool:
+	return s in _player_slots
 
 
 ## Push needed to keep [param s] from standing inside its neighbours.

@@ -51,6 +51,39 @@ var player_kill_only: bool = false
 ## True while he is being taken silently (see [method begin_takedown]): he
 ## neither thinks nor moves of his own accord.
 var _taken: bool = false
+## How steady he is, 0 to 1 (see [method Tactics.nerve_drift]): low, he gives
+## ground; lower, he runs. Heroes and the men the story needs keep theirs.
+var nerve: float = 1.0
+## How hard a man he is (role "grit"): 1 a soldier, less for men who are no
+## soldiers, more for picked troops.
+var grit: float = 1.0
+## The man who leads his band (role "captain"): his fall shakes them.
+var captain: bool = false
+## &"steady", &"falter" or &"rout" (see [method Tactics.mood_for]), and the
+## seconds it holds at least.
+var _mood: StringName = &"steady"
+var _mood_t: float = 0.0
+## Waiting his turn at the player: the bearing (yaw, from the player) of his
+## place in the ring round him.
+var _ring_yaw: float = 0.0
+var _ring_set: bool = false
+## The rhythm of his footwork in the fight, and seconds left stepping back
+## (after a blow of his own, or out of one wound up against him).
+var _sway: float = 0.0
+var _step_back: float = 0.0
+## Seconds his shield stays up against a blow he saw coming.
+var _guard_up: float = 0.0
+var _windup_seen: bool = false
+## Away from the enemies pressing him, weighed by nearness: the way he gives
+## ground or runs.
+var _away := Vector3.ZERO
+## His own pace: no two men walk at quite the same speed.
+var _pace: float = 1.0
+## Following in formation (no place given by the mission), his place in it,
+## and the way his leader is heading (not where he happens to look).
+var _formation: bool = true
+var _slot_i: int = 0
+var _lead_yaw: float = 0.0
 
 var _nav: NavigationAgent3D
 var _think_t: float = 0.0
@@ -130,6 +163,10 @@ func configure(id: String, data: Dictionary, variant: int) -> void:
 	_nav.path_max_distance = 3.0
 	add_child(_nav)
 	_strafe = 1.0 if variant % 2 == 0 else -1.0
+	grit = float(data.get("grit", 1.0))
+	captain = bool(data.get("captain", false))
+	_pace = 0.92 + 0.16 * fposmod(variant * 0.618, 1.0)
+	_sway = variant * 1.7
 	if weapon_id == "spear" and not hero and variant % 3 == 0:
 		throws_left = 1
 
@@ -163,7 +200,9 @@ func apply_options(opts: Dictionary) -> void:
 		set_goal(opts["goal"], opts.get("goal_radius", 2.0))
 	if opts.has("leader"):
 		leader = opts["leader"]
+		_formation = not opts.has("follow_offset")
 		follow_offset = opts.get("follow_offset", Vector3(randf_range(-2.5, 2.5), 0, randf_range(1.5, 4.0)))
+		_lead_yaw = (leader as Node3D).global_rotation.y if leader is Node3D else 0.0
 	if opts.has("damage_scale"):
 		damage_scale = opts["damage_scale"]
 	if opts.has("engage_range"):
@@ -231,24 +270,144 @@ func _think(dt: float) -> void:
 	if civilian:
 		state = State.MOVE if (has_goal or leader != null or not patrol.is_empty()) else State.IDLE
 		return
-	# Keep a live target; otherwise look for the nearest enemy.
-	var keep := _valid(target) and global_position.distance_to(target.global_position) < engage_range * 1.4
-	if not keep:
-		target = battle.nearest_enemy(global_position, side, engage_range)
-	else:
-		# Switch to something much closer if it turns up.
-		var near := battle.nearest_enemy(global_position, side, 4.0)
-		if near != null and near != target and global_position.distance_to(target.global_position) > 5.0:
-			target = near
+	_choose_target()
+	if leader != null and is_instance_valid(leader) and _formation:
+		_slot_i = maxi(battle.followers_of(leader).find(self), 0)
 	if target != null:
 		state = State.COMBAT
 		figure.stance = &"guard"
+		_tactics(dt)
 		_maybe_throw()
 	elif has_goal or leader != null or not patrol.is_empty():
 		state = State.MOVE
 	else:
 		state = State.IDLE
 		figure.stance = idle_stance
+
+
+## Picks the enemy to go for: the nearest, unless several of his side are
+## at that one already, or another is at his leader's throat (see
+## [method Tactics.target_score]). He changes only for one clearly better.
+func _choose_target() -> void:
+	var cfg: Dictionary = Data.tuning.get("tactics", {})
+	var here := global_position
+	var keep := _valid(target) and here.distance_to(target.global_position) < engage_range * 1.4
+	var best: Node3D = target if keep else null
+	var best_score := INF
+	var lead: Node3D = leader if leader != null and is_instance_valid(leader) else null
+	var guard_r := float(cfg.get("guard_radius", 6.0))
+	for e in battle.enemies_of(side):
+		var d := here.distance_to(e.global_position)
+		if d > engage_range:
+			continue
+		var others := battle.pressing(e) - (1 if e == target else 0)
+		var threat := lead != null and e.global_position.distance_to(lead.global_position) < guard_r
+		var sc := Tactics.target_score(d, others, threat, cfg)
+		if e is Player:
+			# The hero draws a little less, so allies get their share.
+			sc += 0.6
+		if e == target:
+			sc -= float(cfg.get("stick", 1.5))
+		if sc < best_score:
+			best_score = sc
+			best = e
+	if best != target:
+		_ring_set = false
+	target = best
+
+
+## The thinking of a man in the fight, five times a second: his nerve, the
+## place he waits his turn in, which way he circles, and a blow he sees
+## being wound up against him.
+func _tactics(dt: float) -> void:
+	var cfg: Dictionary = Data.tuning.get("tactics", {})
+	_guard_up -= dt
+	if randf() < float(cfg.get("strafe_switch", 0.12)):
+		_strafe = -_strafe
+	if not hero and not invulnerable and not player_kill_only:
+		var near := float(cfg.get("odds_radius", 8.0))
+		var allies := battle.count_near(side, global_position, near) - 1
+		var p := battle.player
+		if p != null and p.side == side and p.is_alive() and p.global_position.distance_to(global_position) < near:
+			allies += 2
+		var enemies := 0
+		_away = Vector3.ZERO
+		for e in battle.enemies_of(side):
+			var off := global_position - e.global_position
+			off.y = 0.0
+			var d2 := off.length_squared()
+			if d2 < near * near:
+				enemies += 1
+				_away += off / maxf(d2, 0.25)
+		nerve = Tactics.nerve_drift(nerve, allies, enemies, health / maxf(max_health, 1.0), grit, dt, cfg)
+		if _mood_t > 0.0:
+			_mood_t -= dt
+			if _mood_t <= 0.0 and _mood != &"steady":
+				# The spell passes: he steadies, enough to come back.
+				nerve = maxf(nerve, float(cfg.get("rally_to", 0.45)))
+				_mood = &"steady"
+				_mood_t = float(cfg.get("rally_hold", 3.0))
+		else:
+			var mood := Tactics.mood_for(nerve, cfg)
+			if mood != _mood:
+				_mood = mood
+				if mood == &"falter":
+					_mood_t = randf_range(2.5, 4.5)
+				elif mood == &"rout":
+					_mood_t = randf_range(3.5, 5.5)
+					Sfx.play_at(&"shout", global_position + Vector3(0, 1.5, 0), -4.0)
+	if not (target is Player):
+		return
+	var p := target as Player
+	# Waiting his turn: his place in the ring of men round the hero.
+	if not battle.has_player_slot(self):
+		var waiters := battle.waiting_for(p)
+		var round_yaw := Tactics.yaw_of(p.global_transform.basis.z)
+		var bearings := PackedFloat32Array()
+		for w in waiters:
+			bearings.append(Tactics.yaw_of(w.global_position - p.global_position))
+		var mine := Tactics.yaw_of(global_position - p.global_position)
+		var angles := Tactics.ring_angles(waiters.size(), round_yaw, float(cfg.get("ring_step", 0.75)),
+			float(cfg.get("ring_arc", 2.2)))
+		if not angles.is_empty():
+			var want := angles[clampi(Tactics.ring_index(mine, bearings, round_yaw), 0, angles.size() - 1)]
+			_ring_yaw = want if not _ring_set else lerp_angle(_ring_yaw, want, 0.35)
+			_ring_set = true
+	# A blow wound up against him: a practised man reads it.
+	var close := global_position.distance_to(p.global_position) < float(weapon.get("reach", 1.7)) + 1.2
+	if close and p.winding_up():
+		if not _windup_seen:
+			_windup_seen = true
+			match Tactics.answer_to_windup(skill, figure.has_shield(), randf(), cfg):
+				&"step_back":
+					_step_back = float(cfg.get("step_back_time", 0.5))
+				&"guard":
+					_guard_up = 0.7
+					_block_show = 0.7
+	else:
+		_windup_seen = false
+
+
+## Mission scripts: his nerve breaks outright, and he runs for
+## [param seconds] before he can steady (Athena's aegis, Odyssey 22.297).
+func panic(seconds: float) -> void:
+	if state == State.DEAD or hero:
+		return
+	nerve = 0.0
+	_mood = &"rout"
+	_mood_t = seconds
+
+
+## A comrade has fallen near him (see Battlefield): his nerve takes the blow.
+func comrade_down(was_captain: bool) -> void:
+	if hero or invulnerable or player_kill_only or civilian:
+		return
+	nerve = maxf(nerve - Tactics.nerve_shock(was_captain, grit, Data.tuning.get("tactics", {})), 0.0)
+
+
+## &"steady", &"falter" or &"rout".
+func mood() -> StringName:
+	return _mood
 
 
 func _perceive(dt: float) -> void:
@@ -420,6 +579,9 @@ func receive_hit(attacker: Node3D, base_damage: float, height: float, dir: Vecto
 	var cfg: Dictionary = Data.tuning.get("combat", {})
 	if figure.has_shield() and not behind and _stun <= 0.0 and _reel <= 0.0 and not civilian and not finisher:
 		var chance := 0.08 + 0.42 * skill
+		if _guard_up > 0.0 or _mood == &"falter":
+			# His shield already up against a blow he saw coming, or giving ground behind it.
+			chance = maxf(chance, 0.85)
 		if _attack_pending:
 			chance *= 0.35
 		if randf() < chance:
@@ -579,47 +741,95 @@ func _combat_velocity(delta: float) -> Vector3:
 		target = null
 		state = State.IDLE
 		return Vector3.ZERO
+	var cfg: Dictionary = Data.tuning.get("tactics", {})
 	var to := target.global_position - global_position
 	to.y = 0.0
 	var dist := to.length()
 	var dir := to / maxf(dist, 0.001)
-	_face(dir, delta)
+	var across := dir.cross(Vector3.UP)
 	var reach := float(weapon.get("reach", 1.7))
-	var want := reach * 0.8
-	var run := float(Data.tune("ai.run_speed", 4.4)) * (0.92 + 0.16 * skill)
+	var run := float(Data.tune("ai.run_speed", 4.4)) * (0.92 + 0.16 * skill) * _pace
+	# Broken, he runs from the enemy; faltering, he gives ground facing him
+	# with his shield up.
+	var from_them := _away.normalized() if _away.length_squared() > 1e-4 else -dir
+	if _mood == &"rout":
+		var away := _path_dir(global_position + from_them * 12.0, delta)
+		_face(away, delta, 8.0)
+		return away * run
+	_face(dir, delta)
+	if _mood == &"falter":
+		_block_show = 0.3
+		return from_them * float(cfg.get("give_ground_speed", 1.3)) + across * _strafe * 0.3
 	var slot := true
 	if target is Player:
 		slot = battle.take_player_slot(self)
-		if not slot:
-			want = 4.2
 	var move := Vector3.ZERO
 	if hold and dist > reach * 2.4:
 		move = Vector3.ZERO
-	elif dist > want + 0.2:
-		move = _path_dir(target.global_position, delta) * (run if dist > want + 1.2 else run * 0.5)
-	elif dist < want * 0.55:
-		move = -dir * 1.3
+	elif not slot:
+		# Waiting his turn: a place in the ring round the hero a few steps
+		# off, at his flank or his back, ready to step in.
+		var menace := float(cfg.get("menace_distance", 4.2))
+		var spot := target.global_position + Tactics.dir_of(_ring_yaw) * menace
+		var to_spot := spot - global_position
+		to_spot.y = 0.0
+		if hold:
+			move = Vector3.ZERO
+		elif dist > menace + 5.0:
+			move = _path_dir(spot, delta) * run
+		elif to_spot.length() > 0.6:
+			move = to_spot.normalized() * minf(run * 0.6, 0.6 + to_spot.length() * 1.4)
+		else:
+			move = across * _strafe * 0.3
 	else:
-		move = dir.cross(Vector3.UP) * _strafe * 0.6
-	if slot and dist <= reach * 0.97 and _cooldown <= 0.0 and _stun <= 0.0 and not _attack_pending \
-			and not civilian and not weapon.is_empty():
-		_begin_attack()
+		# His turn: in to the distance his weapon wants and swaying there,
+		# circling, stepping in to strike and back out after.
+		_sway += delta * (1.4 + skill)
+		var keep := Tactics.strike_distance(reach, weapon_id == "spear", _sway)
+		if _step_back > 0.0:
+			move = -dir * float(cfg.get("step_back_speed", 2.6)) + across * _strafe * 0.5
+		elif dist > keep + 1.6:
+			move = _path_dir(target.global_position, delta) * (run if dist > keep + 3.0 else run * 0.6)
+		elif dist > keep + 0.25:
+			move = dir * run * 0.4 + across * _strafe * 0.5
+		elif dist < keep - 0.45:
+			move = -dir * 1.5 + across * _strafe * 0.3
+		else:
+			move = across * _strafe * float(cfg.get("circle_speed", 0.9))
+		if dist <= reach * 0.97 and _cooldown <= 0.0 and _stun <= 0.0 and not _attack_pending \
+				and not civilian and not weapon.is_empty() and _step_back <= 0.0:
+			_begin_attack()
 	return move
 
 
 func _travel_velocity(delta: float) -> Vector3:
-	var walk := float(Data.tune("ai.walk_speed", 1.5))
-	var run := float(Data.tune("ai.run_speed", 4.4))
+	var walk := float(Data.tune("ai.walk_speed", 1.5)) * _pace
+	var run := float(Data.tune("ai.run_speed", 4.4)) * _pace
 	var dest := Vector3.ZERO
 	var speed := run
 	var stop_at := goal_radius
+	var face_when_there := Vector3.ZERO
 	if has_goal:
 		dest = goal
 	elif leader != null and is_instance_valid(leader):
-		dest = leader.global_position + leader.global_transform.basis * follow_offset
-		stop_at = 1.6
-		var gap := global_position.distance_to(dest)
-		speed = run if gap > 6.0 else walk * 1.8
+		# Beside and behind him, the way he is going (not the way he looks),
+		# at his pace: faster only to catch up.
+		var lv: Vector3 = leader.get("velocity") if "velocity" in leader else Vector3.ZERO
+		lv.y = 0.0
+		var lspeed := lv.length()
+		if lspeed > 0.8:
+			_lead_yaw = lerp_angle(_lead_yaw, Tactics.yaw_of(lv), 1.0 - exp(-2.5 * delta))
+		var offset := follow_offset
+		if _formation:
+			offset = Tactics.formation_slot(_slot_i, float(Data.tune("tactics.formation_spacing", 1.7)))
+		dest = leader.global_position + Basis(Vector3.UP, _lead_yaw) * offset
+		stop_at = 0.9
+		var gap := Vector2(dest.x - global_position.x, dest.z - global_position.z).length()
+		speed = clampf(lspeed + gap * 0.9, 0.0, run)
+		if lspeed < 0.5 and gap < 3.0:
+			speed = minf(speed, walk * 1.4)
+		# Halted, each man watches the side he walks on.
+		face_when_there = Tactics.dir_of(_lead_yaw - signf(offset.x) * 0.6)
 	elif not patrol.is_empty():
 		if _patrol_wait > 0.0:
 			_patrol_wait -= delta
@@ -633,18 +843,18 @@ func _travel_velocity(delta: float) -> Vector3:
 	var to := dest - global_position
 	to.y = 0.0
 	if to.length() <= stop_at:
-		if has_goal:
-			# Arrived: hold here and face the way we came in.
-			pass
-		elif not patrol.is_empty():
+		if not patrol.is_empty() and not has_goal and leader == null:
 			_patrol_i = (_patrol_i + 1) % patrol.size()
 			_patrol_wait = randf_range(2.0, 5.0)
+		if face_when_there != Vector3.ZERO:
+			_face(face_when_there, delta, 3.0)
 		figure.stance = idle_stance
 		return Vector3.ZERO
 	figure.stance = &"guard" if not civilian else &"idle"
 	var dir := _path_dir(dest, delta)
 	_face(dir, delta, 6.0)
-	return dir * speed
+	# Coming up to the place, he slows into it rather than stopping dead.
+	return dir * minf(speed, 0.5 + to.length() * 1.3)
 
 
 func _physics_process(delta: float) -> void:
@@ -674,6 +884,7 @@ func _step(delta: float) -> void:
 	_stun -= delta
 	_reel -= delta
 	_block_show -= delta
+	_step_back = maxf(_step_back - delta, 0.0)
 	_think_t -= delta
 	if _think_t <= 0.0:
 		_think_t = 0.2 + randf() * 0.08
@@ -693,8 +904,15 @@ func _step(delta: float) -> void:
 		desired = Vector3.ZERO
 	if not asleep:
 		desired += battle.separation(self, float(Data.tune("ai.separation", 0.95)))
-	velocity.x = move_toward(velocity.x, desired.x, 22.0 * delta)
-	velocity.z = move_toward(velocity.z, desired.z, 22.0 * delta)
+	# A body takes a moment to get going and a little less to stop; in the
+	# fight his feet are quicker.
+	var accel := float(Data.tune("tactics.combat_accel", 16.0) if state == State.COMBAT else Data.tune("tactics.accel", 9.0))
+	var want := Vector2(desired.x, desired.z)
+	var going := Vector2(velocity.x, velocity.z)
+	if want.length_squared() < going.length_squared() or want.dot(going) < 0.0:
+		accel *= 1.5
+	velocity.x = move_toward(velocity.x, desired.x, accel * delta)
+	velocity.z = move_toward(velocity.z, desired.z, accel * delta)
 	if _knock.length_squared() > 0.01:
 		velocity.x += _knock.x
 		velocity.z += _knock.z
@@ -717,6 +935,11 @@ func _step(delta: float) -> void:
 	_stood = still
 	var flat := Vector2(velocity.x, velocity.z).length()
 	figure.speed = flat
+	if flat > 0.2:
+		# Which way his legs carry him, against the way he faces: forward,
+		# a step to the side, or giving ground.
+		var local := global_transform.basis.inverse() * Vector3(velocity.x, 0.0, velocity.z)
+		figure.stride = Vector2(local.x, -local.z).normalized()
 	# Footfalls and the rattle of his gear, for men near enough to hear.
 	if flat > 0.8 and is_on_floor() and not civilian and battle != null and battle.player != null:
 		_step_t -= delta * flat
@@ -747,3 +970,6 @@ func _step(delta: float) -> void:
 		if _attack_timer <= 0.0:
 			_attack_pending = false
 			_resolve_attack()
+			# A practised man steps back out of reach after his blow.
+			if not _attack_is_throw and randf() < 0.25 + 0.55 * skill:
+				_step_back = float(Data.tune("tactics.step_back_time", 0.5)) * randf_range(0.7, 1.2)

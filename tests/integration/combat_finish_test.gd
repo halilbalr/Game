@@ -84,6 +84,8 @@ func test_no_finishing_blow_on_a_man_still_strong() -> void:
 	var st := _stage()
 	st.player.equip("sword")
 	var foe := _foe(st, 1.6)
+	var landed := {}
+	st.player.struck.connect(func(_t: Node3D, result: Dictionary) -> void: landed.merge(result, true))
 	await frames(SETTLE)
 	# Act
 	await _strike(st)
@@ -91,7 +93,9 @@ func test_no_finishing_blow_on_a_man_still_strong() -> void:
 	check(st.player.finish_target == null or st.player.finish_target == foe and foe.health < foe.max_health * 0.31,
 		"no man to finish before the blow")
 	eq(st.player.get("_move_id"), "slash", "the first blow of the chain")
-	check(not foe.figure.is_severed(&"head"), "his head stays on")
+	check(not bool(landed.get("finisher", false)), "not a finishing blow")
+	# A critical cut to the head (about one blow in five) may still take it off; nothing else may.
+	check(not foe.figure.is_severed(&"head") or bool(landed.get("crit", false)), "his head stays on unless the cut was critical")
 	await _clear(st)
 
 

@@ -129,6 +129,9 @@ static var _frame: int = 0
 
 ## Horizontal speed in m/s, set by the owner; drives the walk cycle.
 var speed: float = 0.0
+## Which way the legs carry him against the way he faces (x to his right,
+## y ahead), set by the owner: the steps go forward, to the side, or back.
+var stride := Vector2(0.0, 1.0)
 var crouching: bool = false
 var blocking: bool = false
 ## One of: guard, idle, sentry, sit, lie, hide, hold_child, cheer, pray.
@@ -787,15 +790,23 @@ func _apply_locomotion(p: Pose, delta: float) -> void:
 	var swing := 0.2 + 0.62 * amp
 	if speed <= 0.15:
 		swing = 0.0
-	p.thigh_l.x += s * swing
-	p.thigh_r.x -= s * swing
-	p.shin_l -= (0.12 + 1.0 * maxf(0.0, c)) * swing
-	p.shin_r -= (0.12 + 1.0 * maxf(0.0, -c)) * swing
+	# Ahead or back, the legs swing fore and aft; to the side, they swing out
+	# and in, one after the other, as a man steps sideways facing his enemy.
+	var ahead := stride.y
+	var aside := stride.x
+	p.thigh_l.x += s * swing * ahead
+	p.thigh_r.x -= s * swing * ahead
+	p.thigh_l.z += s * swing * aside * 0.55
+	p.thigh_r.z += s * swing * aside * 0.55
+	p.shin_l -= (0.12 + 1.0 * maxf(0.0, c)) * swing * (0.55 + 0.45 * absf(ahead))
+	p.shin_r -= (0.12 + 1.0 * maxf(0.0, -c)) * swing * (0.55 + 0.45 * absf(ahead))
 	p.body_y -= 0.035 * swing * absf(s)
 	# The hips swing with the leading leg and the shoulders against them;
 	# the weight rolls over onto each foot in turn; the head stays level.
-	p.body_rot.y += 0.08 * swing * s
-	p.spine.y -= 0.15 * swing * s
+	p.body_rot.y += 0.08 * swing * s * absf(ahead)
+	p.spine.y -= 0.15 * swing * s * absf(ahead)
+	# Giving ground, he leans back a little over his heels.
+	p.spine.x += 0.06 * amp * maxf(-ahead, 0.0)
 	p.body_rot.z += 0.03 * swing * s
 	p.head.y += 0.07 * swing * s
 	p.head.z -= 0.025 * swing * s
