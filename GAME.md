@@ -217,6 +217,31 @@ splash land on the view as drops of water.
 - Blows to the head do more. Bronze turns part of a blow to the body.
 - Health comes back slowly when you are out of the fight.
 
+**How the men fight.** Enemies do not queue up in front of you, and your
+own men do not trail behind you like sheep.
+- **Taking turns:** only two men strike at you at once. The rest wait their
+  turn in a ring a few steps off, at your flanks and back, and step in when
+  a place opens.
+- **Footwork:** a man in reach keeps the distance his weapon wants (a
+  spearman at the reach of his spear, a swordsman closer). He circles,
+  steps in to strike and steps back out.
+- **Reading you:** a practised man sees a heavy blow being wound up and
+  steps back from it or gets his shield up.
+- **Nerve:** a man outnumbered or badly hurt gives ground behind his shield,
+  or breaks and runs, then steadies and comes back. When a captain falls,
+  the men near him are shaken.
+- **Sharing out:** men spread over the enemies in front of them instead of
+  all going for one.
+- **Your men:** they go first for whoever is attacking you. When you march,
+  they walk beside and behind you in a loose wedge, the way you are going.
+  When you stop and look round, they hold their places and watch their
+  sides.
+- **Their steps** go the way they move: to the side as they circle, back as
+  they give ground.
+
+**Moving.** You walk slower backward and to the side than ahead, take a
+moment to get into a run, and stop quicker than you start.
+
 On the night of the horse, a watchman sees in front of him and hears running
 feet. Crouch to move quietly. If one sees you, you have a few seconds to
 silence him before he rouses the city and the mission is lost.

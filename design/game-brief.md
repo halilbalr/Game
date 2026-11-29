@@ -296,6 +296,53 @@ bronze cuirass, linen corslet, bronze greaves for the "well-greaved Achaeans".
 
 All numbers are in `assets/data/tuning.json`.
 
+## Men who fight together
+
+`src/combat/tactics.gd` holds the rules as pure functions; `Soldier` calls
+them five times a second; the numbers are in `tuning.json`, `tactics`.
+- **Waiting their turn:** at most two men strike at the hero
+  (`combat.max_attackers_on_player`). The others take places in a ring
+  4.2 m from him (`Tactics.ring_angles`). The ring is centred on his back
+  and spreads round to his flanks; each man keeps the place he stands
+  nearest, so none cross.
+- **Footwork:** a man with a place keeps the distance his weapon wants, with
+  a sway of his own (`Tactics.strike_distance`: a spearman 0.86 of his
+  reach, a swordsman 0.7).
+  - He circles, changing direction now and then, and comes in to strike.
+  - He steps back out after a blow (one time in four for a raw man, four in
+    five for a practised one).
+  - Reading a blow wound up against him (`Player.winding_up`): he steps
+    back from it or gets his shield up (blocks 85 %). The chance is
+    skill x 0.75.
+- **Nerve** (`Soldier.nerve`, `Tactics.nerve_drift`):
+  - **Drain and recovery:** it drains while his side is outnumbered within
+    8 m and while he is below 35 % of his life, and comes back at even
+    odds.
+  - **Shocks:** a comrade falling within 10 m knocks 0.1 off it, a captain
+    or hero within 24 m 0.35.
+  - **What he does:** below 0.3 he falters, giving ground behind his shield
+    away from the men pressing him. Below 0.1 he runs. After 2.5 to 5.5 s he
+    steadies to 0.45 and comes back.
+  - **Grit:** a role's `grit` scales all of it (suitors 0.55, Myrmidons 1.3,
+    the Cicone captain 1.4). Heroes and men the story needs keep their nerve.
+  - **Missions:** a mission can break it outright (`Soldier.panic`): Athena's
+    aegis sends the suitors running across the hall.
+- **Choosing an enemy** (`Tactics.target_score`): the nearest, except that
+  each man of his side beyond the second already on an enemy costs 3 m, and
+  a man within 6 m of his leader counts 6 m nearer. A man changes enemy
+  only for one clearly better.
+- **Followers** walk in a loose wedge, two by two (`Tactics.formation_slot`),
+  in the frame of the way their leader is going, not where he looks. They
+  match his pace and catch up only when behind. Halted, each watches the
+  side he walks on.
+- **Steps:** a man takes a moment to get going (9 m/s², 16 in the fight)
+  and slows into his place rather than stopping dead. His legs swing the way
+  he moves (`Humanoid.stride`): out and in as he steps sideways, back as he
+  gives ground, leaning back a little over his heels.
+- **The hero** walks at 62 % of his speed backward and 85 % sideways. He
+  accelerates at 17 m/s² to a walk and 8 above it into a run, and
+  decelerates at 26.
+
 ## Figures
 
 Every man and woman is sculpted in code (`src/actors/figure_mesh.gd` on

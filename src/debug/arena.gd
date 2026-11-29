@@ -25,7 +25,10 @@ func prepare() -> void:
 	var allies := int(Game.args.get("allies", str(size)))
 	if allies > 0:
 		_trojans = spawn_group(["trojan_spearman", "trojan_swordsman", "trojan_spearman"], allies, oak + Vector3(0, 0, 10), 4.0, PI)
-	_achaeans = spawn_group(["achaean_spearman", "achaean_swordsman", "myrmidon"], size, oak + Vector3(-22, 0, -6), 4.0, 0.0)
+	# --gap=<m>: the Achaeans start that far from the player instead of across the plain.
+	var gap := float(Game.args.get("gap", "0"))
+	var from := oak + Vector3(-22, 0, -6) if gap <= 0.0 else player.global_position + Vector3(-gap, 0.0, 0.0)
+	_achaeans = spawn_group(["achaean_spearman", "achaean_swordsman", "myrmidon"], size, from, 4.0, 0.0)
 	_start_frame = Engine.get_physics_frames()
 
 
