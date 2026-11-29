@@ -17,7 +17,7 @@ after are the same view of the code before and after this change.
 | `06-townsman-arms-before-after.jpg` | A townsman's bare arms: the deltoid, the biceps, a forearm narrowing to the wrist |
 | `07-townsman-legs-before-after.jpg` | His legs: the calf swelling behind the shin, the narrow ankle |
 | `08-phone-path-before-after.jpg` | The same line-up on the phone path (Mobile renderer, `--mobile --phone`): locks and rivets there too, the named heroes sculpted finer than the ranks |
-| `09-web-build.jpg` | The web build in headless Chromium (Compatibility renderer, phone tier) |
+| `09-web-build.jpg` | The web build in headless Chromium (Compatibility renderer, phone tier): the street on the way to the Scaean Gate, and inside the horse by lamplight, Menelaus close on the right |
 
 ## What changed
 
@@ -86,6 +86,9 @@ in this session:
 |---|---|
 | `tests/run_tests.gd` | 181 tests, 0 failed |
 | New: `figure_detail_test.gd` (5 tests) | Pass. Every part finer on a desk than on a phone, and the whole figure at least half as many triangles again; a phone's soldier within 19,000 triangles; the Graphics option sets the crowd's fineness on a desk only, the named characters' everywhere, and leaves the world's alone; locks and rivets everywhere but a phone at Low; Hector sculpted at the hero's fineness and a Trojan of the ranks at the crowd's |
+| `--bot --god`: gate, horse `--noalarm`, cyclops, sirens; gate `--mobile --phone` | All five complete, no script errors |
+| Sculpting a mission's cast (`Figures: ... ms` from the bots, headless, before / now) | Gate 7.1 / 7.4 s, horse 8.5 / 7.9 s, cyclops 4.1 / 4.2 s, sirens 3.6 / 4.1 s, gate on a phone 5.4 / 5.1 s: no more than the runs vary |
+| Web build in headless Chromium: the Scaean Gate mission and the night of the horse | Boots and plays; no page errors |
 
 ## Not verified
 
