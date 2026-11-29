@@ -345,6 +345,12 @@ model itself is not part of this repository.
 
 ## Known limits
 
+- The world is built in code too. The plain before the Scaean Gate has
+  meadows of poppies and asphodel, and spears and arrows still standing in
+  the earth from nine years of war. The town has worn, mossy paving, pots of
+  green by the doors, vines up the house fronts and lamps lit in its windows
+  at night. The Cyclops's cave has straw in its folds, a bed of fleeces, pails
+  of whey, the bones of his suppers and stone hanging from its roof.
 - People are sculpted and animated in code: faces with eyes that blink
   and dart, brows and mouths that show what is felt,
   noses with nostrils, lips that move when their owner speaks, curling

@@ -11,6 +11,9 @@ uniform float joint_width = 0.045;
 uniform float variation = 0.22;
 uniform float bump = 1.0;
 uniform float polish = 0.0;
+// Moss and grass in the joints, and the grime of feet and weather (0 to 1).
+uniform float moss = 0.0;
+uniform float grime = 0.0;
 
 float surface(vec2 uv, float fade) {
 	vec2 id;
@@ -31,8 +34,23 @@ void fragment() {
 	float m = smoothstep(0.0, joint_width, e);
 	vec3 stone = base_color * (1.0 + (hash21(id) - 0.5) * 2.0 * variation);
 	stone = mix(stone, stone * vec3(0.9, 0.86, 0.95), hash21(id + 5.5) * 0.4);
+	// Some stones warmer, some cooler: no two quite alike.
+	stone = mix(stone, stone * vec3(1.06, 0.97, 0.86), step(0.7, hash21(id + 9.1)) * 0.6);
 	stone *= 0.85 + 0.3 * fbm(uv_m * 7.0);
-	vec3 col = mix(joint_color, stone, mix(1.0, m, fade)) * COLOR.rgb;
+	// Worn smooth and paler in the middle by feet, darker toward the joints.
+	float worn = smoothstep(joint_width * 0.8, joint_width * 4.0, e);
+	stone *= mix(1.0, 0.86 + 0.2 * worn, grime);
+	// Stains and damp patches across many stones.
+	stone *= 1.0 - grime * 0.22 * smoothstep(0.5, 0.78, fbm(uv_m * 0.16 + 13.0));
+	vec3 joints = joint_color;
+	// Green in the joints where the stones are least walked.
+	float green = moss * smoothstep(0.45, 0.7, fbm(uv_m * 0.5 + 41.0));
+	// Not a line of colour: the moss comes and goes along each joint.
+	green *= smoothstep(0.35, 0.65, vnoise(uv_m * 6.0 + 3.0));
+	joints = mix(joints, vec3(0.17, 0.22, 0.09), green);
+	vec3 col = mix(joints, stone, mix(1.0, m, fade)) * COLOR.rgb;
+	// Moss creeping a little onto the stones' edges.
+	col = mix(col, vec3(0.24, 0.3, 0.13) * COLOR.rgb, green * (1.0 - smoothstep(0.0, joint_width * 2.5, e)) * 0.6 * fade);
 	ALBEDO = col;
 	ROUGHNESS = mix(0.94, 0.62, polish * m);
 	SPECULAR = 0.25;

@@ -337,6 +337,43 @@ baskets, jars, benches, woodpiles, ladders and weeds before the houses;
 washing on the flat roofs; stalls and carts in the square. Each kind is one
 mesh drawn many times, batched per 64 m tile so distant tiles drop out.
 
+**The plain.**
+- **Meadows** (`Clutter.meadow_spots`): 120 patches of green grass with
+  flowers standing in it, 7 m across and thick in the middle. Two in three
+  lie on the plain the Scaean Gate looks out on. Each is red poppies or white
+  asphodel and yellow-eyed chamomile.
+- **The ground itself** (`ground.gdshader`) carries the meadows further: sun-
+  bleached straw on the rises, bare trodden earth in patches, and
+  wildflowers painted into the greenest grass (one in a 45 cm cell at most).
+- **Before the gate** (`Clutter.spent_arms`): 260 broken spears and clusters
+  of arrows stand in the earth, the leavings of nine years of war.
+
+**The town.**
+- **Paving and footings** (`rubble.gdshader`): stones of slightly different
+  warmth, worn paler in the middle by feet, stained in damp patches, with
+  moss coming and going along the joints.
+- **Greenery:** pots of herbs or young olives stand by two doors in five, and
+  vines climb two house fronts in five (`Clutter.house_spots`; nothing is set
+  in a doorway).
+- **Lamplit windows:** four windows in ten have a lamp burning within at
+  night (`TroyBuilder.LIT_WINDOWS`). The opening's own material
+  (`dark.gdshader`) glows where the vertex alpha marks it lit, each window
+  flickering in its own time, so it costs no extra draw call.
+
+**The Cyclops's cave** (`Cave._dress`; Odyssey 9.218-223):
+- straw trodden into the floor of the folds;
+- the giant's bed of fleeces;
+- pails and bowls swimming with whey;
+- the bones of his suppers by the hearth;
+- stone hanging from the roof over the back of the cave.
+
+All of it is in the cave's own surfaces, so it costs no more to draw.
+
+**What it costs on a phone** (`--bench`, gate battle, phone path): draw
+calls 379 to 391 and triangles 524,000 to 538,000. On a phone or in a browser
+the meadows are half as many, and they, the spent arms, the pots and the
+vines are drawn only within 32 m (`Clutter.LITE_NEAR`).
+
 ## Tone and content
 
 Blood on hit, on the ground and on the screen edge when wounded; bodies stay

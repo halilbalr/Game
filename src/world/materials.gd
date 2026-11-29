@@ -78,10 +78,10 @@ static func _build() -> void:
 		"plaster_color": Color(0.90, 0.86, 0.76), "reveal": 0.0, "bump": 0.5})
 	_lib[&"roof"] = _shader("plaster.gdshader", {
 		"plaster_color": Color(0.60, 0.50, 0.37), "reveal": 0.0, "bump": 1.4})
-	_lib[&"rubble"] = _shader("rubble.gdshader", {"stone_scale": 4.0, "joint_width": 0.03})
+	_lib[&"rubble"] = _shader("rubble.gdshader", {"stone_scale": 4.0, "joint_width": 0.03, "moss": 0.7, "grime": 0.6})
 	_lib[&"paving"] = _shader("rubble.gdshader", {
 		"base_color": Color(0.60, 0.56, 0.48), "stone_scale": 2.3, "joint_width": 0.022,
-		"variation": 0.16, "polish": 0.5, "bump": 0.7})
+		"variation": 0.16, "polish": 0.5, "bump": 0.7, "moss": 0.28, "grime": 1.0})
 	_lib[&"wood"] = _shader("wood.gdshader")
 	_lib[&"wood_dark"] = _shader("wood.gdshader", {
 		"base_color": Color(0.20, 0.13, 0.08), "weathered": 0.15})
@@ -103,7 +103,7 @@ static func _build() -> void:
 	_lib[&"wool_2s"] = _two_sided(_lib[&"wool"])
 	_lib[&"figure_2s"] = _two_sided(_lib[&"figure"])
 	_lib[&"tint_2s"] = _two_sided(_lib[&"tint"])
-	_lib[&"dark"] = _std(Color(0.015, 0.012, 0.01), 0.0, 1.0)
+	_lib[&"dark"] = _shader("dark.gdshader")
 	var ember := _std(Color(1.0, 0.45, 0.1), 0.0, 1.0)
 	ember.emission_enabled = true
 	ember.emission = Color(1.0, 0.42, 0.08)

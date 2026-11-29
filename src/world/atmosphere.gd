@@ -33,6 +33,9 @@ const PRESETS := {
 	},
 }
 
+## How bright the lamplit windows of the town are at night (see dark.gdshader).
+const WINDOW_GLOW := 2.4
+
 var sun: DirectionalLight3D
 var env: Environment
 var sky_material: ShaderMaterial
@@ -110,6 +113,10 @@ func apply(preset_name: String, quality: int = 1, mobile: bool = false, tier: Di
 	sky_material.set_shader_parameter("sun_size", 0.03 if p["moon"] else 0.022)
 	sky_material.set_shader_parameter("exposure", p["sky_exposure"])
 	var night: bool = p["moon"]
+	# Lamps lit in some of the windows of the town at night.
+	var dark := Mats.get_mat(&"dark") as ShaderMaterial
+	if dark != null:
+		dark.set_shader_parameter("window_glow", WINDOW_GLOW if night else 0.0)
 	sky_material.set_shader_parameter("cloud_color", Color(0.16, 0.19, 0.27) if night else Color(1.0, 0.97, 0.93))
 	sky_material.set_shader_parameter("cloud_shadow", Color(0.03, 0.04, 0.07) if night else Color(0.52, 0.57, 0.68))
 	if p.has("ambient_color"):

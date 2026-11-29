@@ -85,9 +85,10 @@ func build(rock_material: Material) -> void:
 			var th := PI * v
 			return hearth + Vector3(cos(a) * 1.0, 0.12, sin(a) * 1.0) + Vector3(sin(th) * cos(u * TAU) * 0.22, -cos(th) * 0.14, sin(th) * sin(u * TAU) * 0.2)
 		Sculpt.grid(gb, &"tint", 6, 4, stone_, Color(0.4, 0.37, 0.33), true, null)
-	gb.commit(self, {&"island": rock_material, &"hide": Mats.get_mat(&"figure"), &"tint": Mats.get_mat(&"figure")})
 	seat = Vector3(0.0, 0.0, R * 0.62)
 	bed = Vector3(-4.0, 0.0, -2.0)
+	_dress(gb)
+	gb.commit(self, {&"island": rock_material, &"hide": Mats.get_mat(&"figure"), &"tint": Mats.get_mat(&"figure")})
 	rams_spot = Vector3(-2.2, 0.0, R * 0.55)
 	# The club: a whole trunk of green olive, "as long and as thick as the
 	# mast of a twenty-oared ship".
@@ -130,6 +131,62 @@ func build(rock_material: Material) -> void:
 	_stone_shut = Vector3(0.0, -0.2, R - 0.5)
 	holder.position = _stone_shut
 	add_child(holder)
+
+
+## What a herdsman's cave holds besides its racks and folds (Odyssey
+## 9.218-223): straw trodden into the floor of the folds, the giant's bed of
+## fleeces, pails and bowls swimming with whey, the bones of his suppers by
+## the hearth, and stone hanging from the roof. All in the cave's own
+## surfaces, so it costs no more to draw.
+func _dress(gb: GeoBuilder) -> void:
+	var straw := Color(0.66, 0.56, 0.32)
+	for i in 3:
+		var a := PI + (i - 1) * 0.75
+		var c := Vector3(sin(a), 0.0, cos(a)) * (R * 0.5)
+		# A loose, uneven litter, thinning to the floor at its edge, every
+		# wisp its own shade.
+		var patch := func(u: float, v: float) -> Vector3:
+			var t := u * TAU
+			var r := 2.4 * v * (0.75 + 0.35 * Sculpt.noise(floorf(u * 12.0), i + 31.0))
+			var lift := 0.06 * Sculpt.noise(floorf(u * 40.0), floorf(v * 8.0) + i * 9.0) * (1.0 - v * v)
+			return c + Vector3(cos(t) * r, 0.02 + lift, sin(t) * r * 0.7)
+		var wisp := func(u: float, v: float) -> Color:
+			return straw.darkened(0.12 * i + 0.35 * Sculpt.noise(floorf(u * 60.0), floorf(v * 10.0) + i)).lerp(Color(0.3, 0.24, 0.16), 0.45 * v)
+		Sculpt.grid(gb, &"tint", 40, 6, patch, wisp, true, c - Vector3(0.0, 3.0, 0.0))
+	# The bed of fleeces.
+	for i in 4:
+		var at := bed + Vector3((i % 2) * 1.1 - 0.5, 0.12, (i / 2) * 1.0 - 0.5)
+		var fleece := func(u: float, v: float) -> Vector3:
+			var th := PI * v
+			var lump := 1.0 + 0.18 * sin(u * TAU * 7.0 + i) * sin(th * 6.0)
+			return at + Vector3(sin(th) * cos(u * TAU) * 0.75, -cos(th) * 0.14, sin(th) * sin(u * TAU) * 0.6) * lump
+		Sculpt.grid(gb, &"tint", 10, 4, fleece, Color(0.86, 0.82, 0.72).darkened(0.08 * i), true, null)
+	# Pails and bowls swimming with whey, by the racks.
+	for i in 5:
+		var a := -1.15 - i * 0.2
+		var p := Vector3(sin(a), 0, cos(a)) * (R * 0.66)
+		gb.cylinder(&"hide", p, 0.26, 0.3, 0.42, 10, Color(0.42, 0.31, 0.2), false, false)
+		gb.cylinder(&"tint", p + Vector3(0, 0.36, 0), 0.27, 0.27, 0.01, 10, Color(0.9, 0.88, 0.78), false, true)
+	# Bones of his suppers, thrown down by the hearth on the side away from
+	# the door (the scene's camera sits low on the other side).
+	for i in 9:
+		var at := hearth + Vector3(-1.7 - 1.4 * Sculpt.noise(i, 41.0), 0.04, -2.6 + 1.6 * Sculpt.noise(i, 42.0))
+		var turn := Basis(Vector3.UP, Sculpt.noise(i, 43.0) * TAU)
+		var bone := Color(0.62, 0.58, 0.5).darkened(0.2 * Sculpt.noise(i, 44.0))
+		gb.box(&"tint", Transform3D(turn, at), Vector3(0.05, 0.05, 0.3 + 0.2 * Sculpt.noise(i, 45.0)), bone, false, 0)
+		for e in [-1.0, 1.0]:
+			gb.box(&"tint", Transform3D(turn, at + turn * Vector3(0, 0, e * (0.17 + 0.1 * Sculpt.noise(i, 45.0)))),
+				Vector3(0.09, 0.07, 0.06), bone, false, 0)
+	# Stone hanging from the roof over the back of the cave (the half away
+	# from the door, out of the way of the scenes filmed by the fire).
+	for i in 16:
+		var a := PI * 0.6 + Sculpt.noise(i, 47.0) * PI * 0.8
+		var y := H * (0.62 + 0.3 * Sculpt.noise(i, 48.0))
+		var top := shell(a, y, -0.4)
+		var long := 0.6 + 1.6 * Sculpt.noise(i, 49.0)
+		gb.lathe(&"island", Transform3D(Basis(Vector3.RIGHT, PI), top + Vector3(0, 0.15, 0)), PackedVector2Array([
+			Vector2(0.0, 0.0), Vector2(0.28, 0.0), Vector2(0.14, long * 0.5), Vector2(0.03, long)]), 7,
+			Color(0.58, 0.55, 0.5), false)
 
 
 ## Rolls the stone across the doorway (true) or aside (false) over [param seconds].

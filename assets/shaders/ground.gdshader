@@ -10,6 +10,9 @@ uniform vec3 grass_color : source_color = vec3(0.50, 0.46, 0.24);
 uniform vec3 grass_green : source_color = vec3(0.28, 0.33, 0.14);
 uniform vec3 rock_color : source_color = vec3(0.56, 0.52, 0.45);
 uniform float soot = 0.0;
+// Wildflower cells per metre, and the most of them that bloom (in a meadow).
+const float FLOWER_CELLS = 2.2;
+const float FLOWER_SHARE = 0.16;
 
 varying vec3 blend;
 
@@ -48,9 +51,23 @@ void fragment() {
 
 	float patch = smoothstep(0.35, 0.7, fbm(p * 0.12 + 9.0));
 	vec3 grass = mix(grass_color, grass_green, patch * 0.75);
+	// Sun-bleached straw on the rises, a warmer, redder gold here and there.
+	grass = mix(grass, grass_color * vec3(1.12, 1.0, 0.78), smoothstep(0.55, 0.8, fbm(p * 0.03 + 21.0)) * 0.5);
 	float blades = vnoise(p * vec2(26.0, 31.0));
 	grass *= 0.72 + 0.45 * mix(0.5, blades, fade) + 0.2 * (big - 0.5);
 	grass = mix(grass, dirt, smoothstep(0.62, 0.8, fbm(p * 0.9 + 2.0)) * 0.55);
+	// Bare, trodden earth showing through in patches.
+	grass = mix(grass, dirt * 1.04, smoothstep(0.7, 0.84, fbm(p * 0.21 + 31.0)) * 0.65);
+	// Wildflowers where the grass is greenest, near enough to see: poppies,
+	// asphodel and chamomile, one in a hand's-breadth cell at most.
+	vec2 fp = p * FLOWER_CELLS;
+	vec2 fid = floor(fp);
+	vec2 fc = fid + 0.2 + 0.6 * hash22(fid + 3.1);
+	float bloom = step(1.0 - FLOWER_SHARE * smoothstep(0.4, 0.72, fbm(p * 0.05 + 3.0) + patch * 0.25), hash21(fid));
+	float petal = smoothstep(0.17, 0.09, length(fp - fc)) * bloom * fade;
+	float kind = hash21(fid + 7.7);
+	vec3 flower = mix(mix(vec3(0.72, 0.07, 0.04), vec3(0.93, 0.9, 0.84), step(0.45, kind)), vec3(0.94, 0.76, 0.18), step(0.82, kind));
+	grass = mix(grass, flower, petal);
 
 	vec3 rock = rock_color * (0.75 + 0.5 * fbm(p * 1.4));
 	rock = mix(rock, dirt, smoothstep(0.4, 0.75, fbm(p * 0.8 + 17.0)) * 0.5);

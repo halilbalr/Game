@@ -10,6 +10,14 @@ const STRAW := Color(0.62, 0.56, 0.33)
 const OLIVE := Color(0.36, 0.42, 0.22)
 const WOOD := Color(0.4, 0.28, 0.17)
 const CLAY := Color(0.62, 0.36, 0.22)
+## Meadow patches on the plain (at full density), the tufts in each, and how
+## far off they are drawn (m); spent spears and arrows before the gate.
+const MEADOWS := 120
+const MEADOW_TUFTS := 70
+const MEADOW_RANGE := 55.0
+const SPENT_ARMS := 260
+## On a phone or in a browser: how far off the newer, smaller things are drawn (m).
+const LITE_NEAR := 32.0
 
 
 static func _gb() -> GeoBuilder:
@@ -35,6 +43,117 @@ static func grass_mesh(col: Color, height: float) -> ArrayMesh:
 		var tone := col.darkened(0.3 * _rand(i, 4.0))
 		gb.tri_smooth(&"tint_2s", root - side, root + side, tip, Vector3.UP, Vector3.UP, Vector3.UP,
 			tone.darkened(0.35), tone.darkened(0.35), tone.lightened(0.15))
+	return gb.build_mesh(Mats.all())
+
+
+## A clump of meadow: green blades with flowers standing above them, red
+## poppies or (with [param white]) white asphodel spikes and yellow-eyed
+## chamomile.
+static func meadow_mesh(white: bool) -> ArrayMesh:
+	var gb := _gb()
+	var leaf := OLIVE.lerp(STRAW, 0.35)
+	for i in 12:
+		var a := TAU * i / 12.0 + _rand(i, 51.0)
+		var lean := 0.2 + 0.45 * _rand(i, 52.0)
+		var h := 0.32 * (0.6 + 0.5 * _rand(i, 53.0))
+		var root := Vector3(cos(a), 0.0, sin(a)) * 0.06
+		var side := Vector3(-sin(a), 0.0, cos(a)) * 0.016
+		var tip := root + Vector3(cos(a) * lean * h, h, sin(a) * lean * h)
+		gb.tri_smooth(&"tint_2s", root - side, root + side, tip, Vector3.UP, Vector3.UP, Vector3.UP,
+			leaf.darkened(0.4), leaf.darkened(0.4), leaf.lightened(0.1))
+	var stem := OLIVE.darkened(0.2)
+	for i in 6:
+		var a := TAU * i / 6.0 + _rand(i, 54.0) * 1.3
+		var base := Vector3(cos(a), 0.0, sin(a)) * (0.05 + 0.14 * _rand(i, 55.0))
+		var top := base + Vector3((_rand(i, 56.0) - 0.5) * 0.1, 0.34 + 0.24 * _rand(i, 57.0), (_rand(i, 58.0) - 0.5) * 0.1)
+		var side := Vector3(0.006, 0.0, 0.006)
+		gb.tri_smooth(&"tint_2s", base - side, base + side, top, Vector3.UP, Vector3.UP, Vector3.UP, stem, stem, stem)
+		var spike := white and i % 2 == 0
+		var petal: Color = Color(0.93, 0.91, 0.85) if white else Color(0.75, 0.08, 0.05)
+		# A head of crossed petals, or a spike of small white blooms.
+		for k in (3 if spike else 1):
+			var c := top - Vector3(0.0, 0.05 * k, 0.0)
+			var r := 0.022 if spike else (0.03 if white else 0.045)
+			for turn in 2:
+				var d := Vector3(cos(turn * PI * 0.5 + a), 0.0, sin(turn * PI * 0.5 + a)) * r
+				gb.tri_smooth(&"tint_2s", c - d, c + d + Vector3(0, r * 0.3, 0), c + Vector3(0, r, 0) + d.rotated(Vector3.UP, 1.2),
+					Vector3.UP, Vector3.UP, Vector3.UP, petal, petal, petal.lightened(0.1))
+				gb.tri_smooth(&"tint_2s", c - d, c + d + Vector3(0, r * 0.3, 0), c - Vector3(0, r * 0.4, 0) - d.rotated(Vector3.UP, 1.2),
+					Vector3.UP, Vector3.UP, Vector3.UP, petal.darkened(0.15), petal, petal)
+			if white and not spike:
+				# Chamomile's yellow eye.
+				var eye := Color(0.95, 0.75, 0.15)
+				gb.tri_smooth(&"tint_2s", c + Vector3(-0.01, 0.004, 0.0), c + Vector3(0.01, 0.004, 0.0), c + Vector3(0.0, 0.004, 0.012),
+					Vector3.UP, Vector3.UP, Vector3.UP, eye, eye, eye)
+	return gb.build_mesh(Mats.all())
+
+
+## What nine years of fighting left in the ground before the gate: a broken
+## spear driven in slantwise and a few arrows standing in the earth.
+static func spent_arms_mesh() -> ArrayMesh:
+	var gb := _gb()
+	var shaft := Color(0.45, 0.33, 0.2)
+	var lean := Basis(Vector3(1, 0, 0.3).normalized(), 0.45)
+	gb.box(&"tint", Transform3D(lean, lean * Vector3(0.0, 0.7, 0.0)), Vector3(0.035, 1.4, 0.035), shaft, false, 0)
+	# The broken end, splintered.
+	var end := lean * Vector3(0.0, 1.4, 0.0)
+	gb.tri_smooth(&"tint", end + Vector3(-0.02, 0, 0), end + Vector3(0.02, 0, 0), end + lean * Vector3(0.005, 0.07, 0.0),
+		Vector3.UP, Vector3.UP, Vector3.UP, shaft.lightened(0.2), shaft.lightened(0.2), shaft.lightened(0.35))
+	for i in 4:
+		var at := Vector3(0.5 + 0.35 * _rand(i, 61.0), 0.0, -0.3 + 0.6 * _rand(i, 62.0))
+		var tilt := Basis(Vector3(_rand(i, 63.0) - 0.5, 0.0, _rand(i, 64.0) - 0.5).normalized(), 0.2 + 0.35 * _rand(i, 65.0))
+		gb.box(&"tint", Transform3D(tilt, at + tilt * Vector3(0.0, 0.3, 0.0)), Vector3(0.012, 0.6, 0.012), shaft.lightened(0.15), false, 0)
+		# Fletching at the top.
+		var top := at + tilt * Vector3(0.0, 0.58, 0.0)
+		var fl := Color(0.82, 0.8, 0.74) if i % 2 == 0 else Color(0.25, 0.22, 0.2)
+		for turn in 2:
+			var d := tilt * Vector3(cos(turn * PI * 0.5), 0.0, sin(turn * PI * 0.5)) * 0.03
+			gb.tri_smooth(&"tint_2s", top - d, top + d, top - tilt * Vector3(0, 0.12, 0), Vector3.UP, Vector3.UP, Vector3.UP, fl, fl, fl)
+	return gb.build_mesh(Mats.all())
+
+
+## A clay pot by a door with a bush of herbs or a young olive in it.
+static func planter_mesh() -> ArrayMesh:
+	var gb := _gb()
+	gb.lathe(&"tint", Transform3D.IDENTITY, PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.16, 0.0), Vector2(0.22, 0.12),
+		Vector2(0.24, 0.32), Vector2(0.2, 0.42), Vector2(0.23, 0.46), Vector2(0.2, 0.47)]), 12, CLAY.darkened(0.1), false)
+	for i in 4:
+		var at := Vector3((_rand(i, 91.0) - 0.5) * 0.25, 0.62 + 0.18 * _rand(i, 92.0), (_rand(i, 93.0) - 0.5) * 0.25)
+		var r := 0.17 + 0.08 * _rand(i, 94.0)
+		var blob := func(u: float, v: float) -> Vector3:
+			var th := PI * v
+			var bumpy := 1.0 + 0.2 * sin(u * TAU * 6.0 + i) * sin(th * 5.0)
+			return at + Vector3(sin(th) * cos(u * TAU), -cos(th) * 0.85, sin(th) * sin(u * TAU)) * r * bumpy
+		var leaf := func(u: float, v: float) -> Color:
+			return Color(0.24, 0.36, 0.14).darkened(0.45 - 0.45 * v).lerp(OLIVE, 0.3 * _rand(floorf(u * 8.0), i))
+		Sculpt.grid(gb, &"tint", 8, 5, blob, leaf, true, null)
+	return gb.build_mesh(Mats.all())
+
+
+## A vine climbing a house front from the street: a twisting stem and a
+## spread of leaves against the plaster (local +Z out of the wall).
+static func vine_mesh() -> ArrayMesh:
+	var gb := _gb()
+	var bark := Color(0.32, 0.24, 0.16)
+	var prev := Vector3(0.0, 0.0, 0.05)
+	for k in 8:
+		var next := Vector3(sin(k * 1.3) * 0.18, (k + 1) * 0.32, 0.05)
+		var side := Vector3(0.025, 0.0, 0.0)
+		gb.tri_smooth(&"tint_2s", prev - side, prev + side, next, Vector3.BACK, Vector3.BACK, Vector3.BACK, bark, bark, bark)
+		gb.tri_smooth(&"tint_2s", next - side, prev - side, next + side, Vector3.BACK, Vector3.BACK, Vector3.BACK, bark, bark, bark)
+		prev = next
+	for i in 90:
+		# Thick about the top of the stem, where it spreads along the wall.
+		var y := 0.6 + 2.0 * sqrt(_rand(i, 95.0))
+		var x := (_rand(i, 96.0) - 0.5) * (0.5 + 1.3 * (y / 2.6))
+		var c := Vector3(x, y, 0.06 + 0.06 * _rand(i, 97.0))
+		var r := 0.07 + 0.05 * _rand(i, 98.0)
+		var a := _rand(i, 99.0) * TAU
+		var d := Vector3(cos(a), sin(a), 0.0) * r
+		var n := Vector3(-d.y, d.x, 0.0) * 0.6
+		var green := Color(0.22, 0.38, 0.12).lerp(Color(0.42, 0.5, 0.2), _rand(i, 100.0)).darkened(0.25 * _rand(i, 101.0))
+		gb.tri_smooth(&"tint_2s", c - d, c + n, c + d, Vector3.BACK, Vector3.BACK, Vector3.BACK, green, green.lightened(0.1), green)
+		gb.tri_smooth(&"tint_2s", c - d, c + d, c - n, Vector3.BACK, Vector3.BACK, Vector3.BACK, green, green, green.darkened(0.15))
 	return gb.build_mesh(Mats.all())
 
 
@@ -220,6 +339,14 @@ static func place(world: Node3D, info: Dictionary, density: float) -> void:
 			scrub.append(xf)
 		else:
 			stones.append(xf)
+	# On a phone or in a browser the meadows are fewer and drawn only close
+	# by: the flowers painted in the ground (ground.gdshader) carry them beyond.
+	var lite := Game.lite
+	var meadows := meadow_spots(density * (0.5 if lite else 1.0))
+	green.append_array(meadows[2])
+	_scatter(world, meadow_mesh(false), meadows[0], "MeadowPoppies", LITE_NEAR if lite else MEADOW_RANGE, false)
+	_scatter(world, meadow_mesh(true), meadows[1], "MeadowAsphodel", LITE_NEAR if lite else MEADOW_RANGE, false)
+	_scatter(world, spent_arms_mesh(), spent_arms(density), "SpentArms", LITE_NEAR if lite else 70.0, false)
 	_scatter(world, grass_mesh(STRAW, 0.45), grass, "GrassDry", 110.0, false)
 	_scatter(world, grass_mesh(OLIVE.lerp(STRAW, 0.3), 0.32), green, "GrassGreen", 110.0, false)
 	_scatter(world, scrub_mesh(), scrub, "Scrub", 260.0, true)
@@ -227,44 +354,17 @@ static func place(world: Node3D, info: Dictionary, density: float) -> void:
 
 	# Before the houses: a thing or two against each street front, clear of
 	# the door; washing hung out on the flat roofs.
-	var kinds := {"basket": [], "basket_full": [], "amphorae": [], "bench": [], "woodpile": [], "ladder": [], "washing": [], "weeds": []}
-	var houses: Array = info["houses"]
-	for i in houses.size():
-		var h: Dictionary = houses[i]
-		var pos: Vector3 = h["pos"]
-		var yaw: float = h["yaw"]
-		var basis := Basis(Vector3.UP, yaw)
-		var w := float(h["w"])
-		var front := float(h["d"]) * 0.5
-		var door := float(h.get("door", 0.0))
-		for k in 2:
-			if _rand(i, 30.0 + k) > 0.75 * density:
-				continue
-			var kind: String = ["basket", "basket_full", "amphorae", "bench", "woodpile", "ladder", "basket", "amphorae"][int(_rand(i, 36.0 + k) * 8.0) % 8]
-			var x := lerpf(-w * 0.42, w * 0.42, _rand(i, 34.0 + k))
-			if absf(x - door) < 1.3:
-				x = door + signf(x - door + 0.01) * 1.4
-				if absf(x) > w * 0.45:
-					continue
-			# Flat against the wall: what lies along it faces along it.
-			var gap := {"bench": 0.25, "woodpile": 0.1, "ladder": 0.55}.get(kind, 0.32) as float
-			var at := pos + basis * Vector3(x, 0.0, front + gap)
-			var turn := PI * 0.5 if kind in ["bench", "woodpile"] else 0.0
-			(kinds[kind] as Array).append(_spot(at.x, at.z, yaw + turn))
-		if _rand(i, 38.0) < 0.22 * density:
-			var roof := pos + basis * Vector3(0.0, float(h["h"]), 0.0)
-			kinds["washing"].append(Transform3D(Basis(Vector3.UP, yaw + _rand(i, 39.0)), roof))
-		# Weeds in the angle of wall and street.
-		for k in 3:
-			var at := pos + basis * Vector3(lerpf(-w * 0.48, w * 0.48, _rand(i, 40.0 + k)), 0.0, front + 0.12)
-			if _rand(i, 44.0 + k) < 0.55 * density:
-				(kinds["weeds"] as Array).append(_spot(at.x, at.z, _rand(i, k) * TAU, 0.6 + 0.5 * _rand(i, 46.0 + k)))
+	var kinds := house_spots(info["houses"], density)
 	var meshes := {"basket": basket_mesh(false), "basket_full": basket_mesh(true), "amphorae": amphorae_mesh(), "bench": bench_mesh(),
-		"woodpile": woodpile_mesh(), "ladder": ladder_mesh(), "washing": washing_mesh(), "weeds": grass_mesh(OLIVE, 0.3)}
+		"woodpile": woodpile_mesh(), "ladder": ladder_mesh(), "washing": washing_mesh(), "weeds": grass_mesh(OLIVE, 0.3),
+		"planter": planter_mesh(), "vine": vine_mesh()}
 	for kind: String in kinds:
 		var xfs: Array[Transform3D] = []
 		xfs.assign(kinds[kind])
-		_scatter(world, meshes[kind], xfs, "Clutter_" + kind, 70.0 if kind == "weeds" else 140.0, kind in ["washing", "ladder"])
+		var reach := 70.0 if kind == "weeds" else 140.0
+		if Game.lite and kind in ["planter", "vine"]:
+			reach = LITE_NEAR
+		_scatter(world, meshes[kind], xfs, "Clutter_" + kind, reach, kind in ["washing", "ladder"])
 
 	# The square before the citadel: a ring of stalls, and carts drawn up.
 	var agora: Vector3 = (info["markers"] as Dictionary).get("agora", Vector3.ZERO)
@@ -287,6 +387,104 @@ static func place(world: Node3D, info: Dictionary, density: float) -> void:
 		if not _on_road(x, z):
 			carts.append(_spot(x, z, a * 2.0))
 	Props._multimesh(world, cart_mesh(), carts, "Carts", 200.0)
+
+
+## What stands before the houses of [param houses] (as TroyBuilder records
+## them), by kind: a thing or two against each street front clear of the
+## door, a pot of green by it and a vine up the front, washing on the roof,
+## weeds in the angle of wall and street. At [param density] (1 on a desktop).
+static func house_spots(houses: Array, density: float) -> Dictionary:
+	var kinds := {"basket": [], "basket_full": [], "amphorae": [], "bench": [], "woodpile": [], "ladder": [], "washing": [], "weeds": [],
+		"planter": [], "vine": []}
+	for i in houses.size():
+		var h: Dictionary = houses[i]
+		var pos: Vector3 = h["pos"]
+		var yaw: float = h["yaw"]
+		var basis := Basis(Vector3.UP, yaw)
+		var w := float(h["w"])
+		var front := float(h["d"]) * 0.5
+		var door := float(h.get("door", 0.0))
+		for k in 2:
+			if _rand(i, 30.0 + k) > 0.75 * density:
+				continue
+			var kind: String = ["basket", "basket_full", "amphorae", "bench", "woodpile", "ladder", "basket", "amphorae"][int(_rand(i, 36.0 + k) * 8.0) % 8]
+			var x := lerpf(-w * 0.42, w * 0.42, _rand(i, 34.0 + k))
+			if absf(x - door) < 1.3:
+				x = door + signf(x - door + 0.01) * 1.4
+				if absf(x) > w * 0.45:
+					continue
+			# Flat against the wall: what lies along it faces along it.
+			var gap := {"bench": 0.25, "woodpile": 0.1, "ladder": 0.55}.get(kind, 0.32) as float
+			var at := pos + basis * Vector3(x, 0.0, front + gap)
+			var turn := PI * 0.5 if kind in ["bench", "woodpile"] else 0.0
+			(kinds[kind] as Array).append(_spot(at.x, at.z, yaw + turn))
+		# A pot of green by the door, and a vine up the front.
+		if _rand(i, 48.0) < 0.4 * density:
+			var side := 1.0 if _rand(i, 49.0) < 0.5 else -1.0
+			var px := door + side * 1.05
+			if absf(px) < w * 0.46:
+				var at := pos + basis * Vector3(px, 0.0, front + 0.3)
+				(kinds["planter"] as Array).append(_spot(at.x, at.z, _rand(i, 50.0) * TAU, 0.9 + 0.3 * _rand(i, 51.0)))
+		if _rand(i, 52.0) < 0.42 * density:
+			var vx := lerpf(-w * 0.38, w * 0.38, _rand(i, 53.0))
+			if absf(vx - door) > 1.5:
+				var at := pos + basis * Vector3(vx, 0.0, front + 0.01)
+				(kinds["vine"] as Array).append(_spot(at.x, at.z, yaw, 0.85 + 0.35 * _rand(i, 54.0)))
+		if _rand(i, 38.0) < 0.22 * density:
+			var roof := pos + basis * Vector3(0.0, float(h["h"]), 0.0)
+			kinds["washing"].append(Transform3D(Basis(Vector3.UP, yaw + _rand(i, 39.0)), roof))
+		# Weeds in the angle of wall and street.
+		for k in 3:
+			var at := pos + basis * Vector3(lerpf(-w * 0.48, w * 0.48, _rand(i, 40.0 + k)), 0.0, front + 0.12)
+			if _rand(i, 44.0 + k) < 0.55 * density:
+				(kinds["weeds"] as Array).append(_spot(at.x, at.z, _rand(i, k) * TAU, 0.6 + 0.5 * _rand(i, 46.0 + k)))
+	return kinds
+
+
+## Meadows: patches of green grass and flowers, thickest on the plain the
+## Scaean Gate looks out on, where the battles are fought. Returns the spots
+## of the poppy clumps, of the white-flowered clumps and of green tufts among
+## them, at [param density] (1 on a desktop).
+static func meadow_spots(density: float) -> Array:
+	var meadow_red: Array[Transform3D] = []
+	var meadow_white: Array[Transform3D] = []
+	var green: Array[Transform3D] = []
+	var scaean: Vector2 = TroyLayout.places()["scaean_gate"]
+	var out_dir := TroyLayout.lower_normal(TroyLayout.SCAEAN_GATE_DEG)
+	for c in int(MEADOWS * density):
+		var near_gate := c % 3 != 0
+		var centre := scaean + out_dir.rotated((_rand(c, 71.0) - 0.5) * 2.2) * (30.0 + 210.0 * pow(_rand(c, 72.0), 0.8)) if near_gate \
+			else Vector2(TroyLayout.LOWER_CENTER.x, TroyLayout.LOWER_CENTER.y) + Vector2.from_angle(_rand(c, 73.0) * TAU) \
+				* Vector2(TroyLayout.LOWER_RX, TroyLayout.LOWER_RZ) * (1.08 + 0.6 * _rand(c, 74.0))
+		var white := _rand(c, 75.0) < 0.45
+		for k in MEADOW_TUFTS:
+			# Thick in the middle of a patch, thinning out at its edge.
+			var r := 7.0 * sqrt(_rand(c * 97 + k, 76.0)) * (0.6 + 0.6 * _rand(c, 77.0))
+			var a := _rand(c * 97 + k, 78.0) * TAU
+			var x := centre.x + cos(a) * r
+			var z := centre.y + sin(a) * r
+			if TroyLayout.in_lower_town(x, z) or TroyLayout.in_citadel(x, z) or _on_road(x, z):
+				continue
+			var xf := _spot(x, z, a * 5.0, 0.75 + 0.6 * _rand(c * 97 + k, 79.0))
+			if _rand(c * 97 + k, 80.0) < 0.35:
+				green.append(xf)
+			elif white:
+				meadow_white.append(xf)
+			else:
+				meadow_red.append(xf)
+	return [meadow_red, meadow_white, green]
+
+
+## Spent spears and arrows in the earth before the Scaean Gate.
+static func spent_arms(density: float) -> Array[Transform3D]:
+	var arms: Array[Transform3D] = []
+	var scaean: Vector2 = TroyLayout.places()["scaean_gate"]
+	var out_dir := TroyLayout.lower_normal(TroyLayout.SCAEAN_GATE_DEG)
+	for i in int(SPENT_ARMS * density):
+		var at := scaean + out_dir.rotated((_rand(i, 81.0) - 0.5) * 1.6) * (14.0 + 150.0 * _rand(i, 82.0))
+		if not _on_road(at.x, at.y):
+			arms.append(_spot(at.x, at.y, _rand(i, 83.0) * TAU, 0.9 + 0.2 * _rand(i, 84.0)))
+	return arms
 
 
 ## Draws [param xforms] as one batch per 64 m tile, each dropped beyond

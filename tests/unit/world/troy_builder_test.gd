@@ -63,3 +63,21 @@ func test_gate_records_carry_what_the_doors_need() -> void:
 		for key: String in ["pos", "normal", "width", "height", "door_offset"]:
 			check(rec.has(key), key)
 		near((rec["normal"] as Vector3).length(), 1.0, 0.01)
+
+
+func test_some_windows_have_a_lamp_burning_within() -> void:
+	# Arrange: the openings of the whole town (lit ones carry alpha 0.5).
+	var lit := 0
+	var dark := 0
+	var gb: GeoBuilder = _city().b
+	for key: Array in gb._surfaces:
+		if key[1] != &"dark":
+			continue
+		for c: Color in gb._surfaces[key].c:
+			if absf(c.a - 0.5) < 0.1:
+				lit += 1
+			else:
+				dark += 1
+	# Assert: about four in ten (TroyBuilder.LIT_WINDOWS), and not all.
+	var share := float(lit) / maxf(lit + dark, 1.0)
+	check(share > 0.25 and share < 0.55, "a share of the windows lit (%.2f)" % share)

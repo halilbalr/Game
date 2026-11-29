@@ -519,14 +519,21 @@ func _beam_ends(xf: Transform3D, length: float, y: float, z: float, spacing: flo
 			Color.WHITE, false, 0)
 
 
+## The share of windows with a lamp burning within.
+const LIT_WINDOWS := 0.4
+
+
 func _window(xf: Transform3D, pos: Vector3, facing: Vector3, size: float = 0.46) -> void:
 	# A small high opening: dark inset, timber lintel and sill.
 	var right := facing.cross(Vector3.UP).normalized()
 	var o := pos + facing * 0.012
 	var hs := size * 0.5
+	# Four windows in ten have a lamp burning within (seen at night: dark.gdshader).
+	var at := xf * pos
+	var lit := fposmod(sin(at.x * 12.9898 + at.z * 78.233 + at.y * 3.7) * 43758.5453, 1.0) < LIT_WINDOWS
 	b.quad_h(&"dark", xf * (o - right * hs - Vector3(0, hs, 0)), xf * (o + right * hs - Vector3(0, hs, 0)),
 		xf * (o + right * hs + Vector3(0, hs, 0)), xf * (o - right * hs + Vector3(0, hs, 0)),
-		xf.basis * facing, Color.WHITE, false)
+		xf.basis * facing, Color(1.0, 1.0, 1.0, 0.5 if lit else 1.0), false)
 	var lintel := Transform3D(Basis(right, Vector3.UP, facing), pos + Vector3(0, hs + 0.05, 0))
 	b.box(&"wood_dark", xf * lintel, Vector3(size + 0.24, 0.1, 0.1), Color.WHITE, false, 0)
 
