@@ -18,7 +18,9 @@ the new `--fp_strike=<kind>` holds the hero's blow.
 | `04-hero-arm-in-blows.jpg` | Before, the end of a slash: a straight forearm running up across the view. Now: the end of a slash, the rest pose, and a thrust; the fist on the hilt, the forearm on its wrist, the arm within its length |
 | `05-moods-while-speaking.jpg` | Andromache, a townsman and Paris, each speaking: still, angry, sad, glad, afraid, surprised |
 | `06-angry-and-afraid-tuned.jpg` | After tuning: the angry brows come down and in (a V), the frown no longer shows the dark of the mouth at its corners |
-| `07-dialogue-close-up.jpg` | In the game: Andromache's close-up at the start of the gate mission, speaking her line of grief |
+| `07-dialogue-close-up.jpg` | In the game: Andromache's close-up at the start of the gate mission, speaking her line of grief; her inner brows drawn up |
+| `08-stick-lifted-while-paused-in-the-browser.jpg` | The web build in headless Chromium, touch mode, real touch events. The thumb pushes the stick and the hero walks; pause; the thumb lifts while paused; resume: the stick is back at rest, and three seconds later he has not moved |
+| `09-web-build-dialogue.jpg` | The web build (Compatibility renderer) at the same dialogue: the face shader runs there too |
 
 ## What was wrong, and what changed
 
@@ -63,6 +65,7 @@ the new `--fp_strike=<kind>` holds the hero's blow.
 | New: three stick tests in `touch_controls_test.gd` | Two failed before the fix (the stick still pushing after a lift during a pause; still held after leaving the screen), pass now; the third (a lost release) passed before and is kept as cover |
 | Changed: `figure_life_test.gd`, the speaker's jaw sampled over 1.2 s of time instead of 40 frames | It failed 2 runs in 3 once the new face tests ran first: shaders were compiled by then, headless frames came about a thousand a second, and 40 frames were 40 ms, too short for a mouth to open. Now 3 in 3 |
 | `--bot --god`: gate, horse `--noalarm`, cyclops, sirens; gate `--mobile --phone` | All five: MISSION COMPLETE, no script errors |
+| Web build in headless Chromium: menu, Play, the gate dialogue, the stuck-stick case with touch events | Boots and plays; no page errors; the stick lets go |
 
 ## Not verified
 
