@@ -15,6 +15,11 @@ var _player_slots: Array[Soldier] = []
 var _variant: int = 0
 var _enemy_cache: Dictionary = {}
 var _cache_frame: int = -1
+## The living soldiers and where they stand, gathered once per physics step
+## for [method separation] (each soldier asks every step).
+var _alive: Array[Soldier] = []
+var _alive_at: PackedVector3Array = []
+var _alive_frame: int = -1
 
 
 func _init() -> void:
@@ -114,16 +119,27 @@ func take_player_slot(s: Soldier) -> bool:
 
 ## Push needed to keep [param s] from standing inside its neighbours.
 func separation(s: Soldier, radius: float) -> Vector3:
+	var frame := Engine.get_physics_frames()
+	if frame != _alive_frame:
+		_alive_frame = frame
+		_alive.clear()
+		_alive_at.clear()
+		for o in soldiers:
+			if o.state != Soldier.State.DEAD:
+				_alive.append(o)
+				_alive_at.append(o.global_position)
 	var push := Vector3.ZERO
 	var pos := s.global_position
-	for o in soldiers:
-		if o == s or not o.is_alive():
+	var r2 := radius * radius
+	for i in _alive.size():
+		var o := _alive_at[i]
+		var dx := pos.x - o.x
+		var dz := pos.z - o.z
+		var l2 := dx * dx + dz * dz
+		if l2 >= r2 or l2 < 1e-6 or _alive[i] == s:
 			continue
-		var d := pos - o.global_position
-		d.y = 0.0
-		var len := d.length()
-		if len < radius and len > 0.001:
-			push += d / len * (radius - len) * 3.0
+		var len := sqrt(l2)
+		push += Vector3(dx, 0.0, dz) * ((radius - len) * 3.0 / len)
 	if player != null and player.is_alive():
 		var d := pos - player.global_position
 		d.y = 0.0

@@ -144,3 +144,14 @@ func test_every_line_mood_names_a_spoken_line_and_a_known_mood() -> void:
 		for key: String in data.get("moods", {}):
 			check(lines.has(key) and str(lines[key][0]) != "", "%s mood '%s' is for a spoken line" % [id, key])
 			check(FaceExpression.MOODS.has(StringName(str(data["moods"][key]))), "%s mood '%s' is a known mood" % [id, data["moods"][key]])
+
+
+func test_tuning_lookups_answer_the_same_when_asked_again() -> void:
+	# Arrange / Act: asked twice (the second answer is remembered).
+	var first: float = float(Data.tune("combat.hit_stop", -1.0))
+	var again: float = float(Data.tune("combat.hit_stop", -1.0))
+	# Assert
+	near(first, float(Data.tuning["combat"]["hit_stop"]), 0.0001, "the value in the file")
+	near(again, first, 0.0001, "the same the second time")
+	near(float(Data.tune("combat.no_such_number", 7.0)), 7.0, 0.0001, "a missing number gives the fallback")
+	near(float(Data.tune("combat.no_such_number", 3.0)), 3.0, 0.0001, "and each caller's own fallback")

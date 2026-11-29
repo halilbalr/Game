@@ -154,6 +154,56 @@ bronze cuirass, linen corslet, bronze greaves for the "well-greaved Achaeans".
   often the more skilled they are. Hits to the head do more; armour reduces
   body hits. The rules are pure functions in `src/combat/combat.gd`
   (`is_heavy`, `combo_step`, `blow`, `guard`), unit-tested.
+- **Blows with their own shapes** (`assets/data/combat_moves.json`). Each
+  weapon has a chain of three light blows, a heavy blow, a running blow and a
+  finishing blow (`Combat.move_for`):
+
+  | Weapon | Chain | Heavy | Running | Finishing |
+  |---|---|---|---|---|
+  | Sword | slash, backhand, chop | cleave (two men) | lunge | behead |
+  | Spear | thrust, thrust at the face, sweep (up to three men) | drive | charge | impale |
+  | Dagger | stab, cut, stab | stab | stab | throat |
+
+  A blow's entry in `moves` sets:
+  - its animation (`anim`) and its reach (`reach`, times the weapon's);
+  - its arc (`arc_deg`) and its damage (`damage`, times the chain's);
+  - how many men it strikes (`targets`) and where it aims (`aim`). A blow
+    aimed at the head comes down on the head of any man it reaches above the
+    hips (`Combat.aim_height`).
+  - how hard it knocks a man back (`push`) and how long it leaves him
+    reeling (`stagger`); the chop, cleave and drive do;
+  - whether it cuts (`cut`, which severs) and from which side it comes
+    (`from`; a struck man is turned the way the blow went);
+  - for a running blow, a lunge of the body (`dash`, m/s).
+
+  Soldiers strike any blow of their weapon's chain, or its heavy, and a blow
+  aimed high finds the head more often.
+- **Critical hits and finishing blows.**
+  - The crit chance (`Combat.crit_chance`) is 8 %. It rises by 30 points on a
+    reeling man, 12 for a heavy blow, 15 from behind and 10 on the head (at
+    most 95 %).
+  - A critical hit does double damage and slows the world for 0.2 s of real
+    time. One that does not kill leaves the man reeling (0.7 s).
+  - A man who is reeling, or down to 30 % of his life (`Combat.can_finish`;
+    not the story's heroes), is marked "Finish him" when he stands within the
+    weapon's reach plus 0.5 m in front of the hero. The next blow on him is
+    the weapon's finishing blow: it is not turned aside, it always kills,
+    and the world slows for 0.45 s.
+  - A killing blow that is critical or finishing and cuts can sever
+    (`Combat.sever_part`; Iliad 11.146, Agamemnon "lopped off his arms with
+    the sword and cut off his head"). A finishing cut takes the head, and so
+    does a critical cut that lands on it. Otherwise it takes an arm, or (30 %)
+    still the head. A forehand meets the shield arm, a backhand or a blow
+    from above the weapon arm.
+  - The part flies free as a rigid body with all it wears and holds
+    (`Humanoid.sever`). A stump shows where it was, and blood pumps from it
+    for 1 to 1.4 s.
+  - The spear's finishing blow throws the body twice as hard.
+  - With the Blood option off, finishing blows still kill but nothing is cut
+    off.
+- **Stamina**: 150, refilling at 36 a second after 0.6 s. Blows cost 8
+  (sword), 11 (spear) and 5 (dagger); a sprint 7 a second, a dodge 11, a
+  shove 14.
 - **Aim assist** (option, on by default; numbers in `aim_assist` of
   `tuning.json`): within 7 m and a 26-degree cone, measured side to side,
   the view eases toward the enemy nearest the crosshair, at full rate while
@@ -320,6 +370,23 @@ iOS (or with `--mobile` on a desktop) and switches on:
   full resolution), shader detail (the bump pass and full noise from Medium
   up), shadow reach, glow, torch range and crowd size (60 / 75 / 90%). Medium
   is the default.
+- **Cheaper frames on a phone or in a browser** (`Game.lite`). Measured
+  with `--bench` (`src/debug/bench.gd`) in the Scaean Gate battle on the
+  phone path:
+  - **Shadows:** figures further than 18 m from the eye cast none
+    (`Humanoid.SHADOW_NEAR`).
+  - **Animation:** figures beyond 12 m animate every other frame, and those
+    beyond 28 m every third. Each takes the time it skipped when it does.
+  - **Soldiers:** a man further than 30 m from the hero thinks and moves
+    every other physics step. A man standing still on the ground is not
+    swept against the world.
+  - **Faces:** a face moves its expression within 6 m (9 m on a desk). Out of
+    talk, only a face within 4 m darts its eyes. A face's materials are sent
+    only what has changed.
+  - **Shared work:** living soldiers' positions are gathered once per physics
+    step for keeping them apart, and `Data.tune` remembers its answers.
+  - **Loading:** the blood effects are drawn once behind the loading screen,
+    so a browser compiles their shaders there and not at the first blow.
 - **Adaptive resolution**: `Game._process` watches the frame rate and scales
   the 3D resolution down under 26 fps and back up over 52, between half and
   all of the chosen tier. Nobody has measured a phone, so the game measures

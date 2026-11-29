@@ -80,3 +80,26 @@ func test_a_reaching_arm_keeps_its_bones_their_length() -> void:
 		# (The forearm's own origin sits 1 cm off its bone line, where the mesh puts it.)
 		near(upper.position.distance_to(fore.position), 0.0, 0.012, "the upper arm starts at the elbow")
 	cam.queue_free()
+
+
+func test_a_figure_animated_on_alternate_frames_keeps_time() -> void:
+	# Arrange: two figures, one made to skip every other frame as a distant
+	# one on a phone does (the skipped time is owed to the next frame).
+	var steady := _figure(Vector3(0, 0, 0))
+	var skipper := _figure(Vector3(2, 0, 0))
+	await frames(2)
+	var t0 := float(skipper.get("_stance_t"))
+	var s0 := float(steady.get("_stance_t"))
+	# Act: the skipper's frames delivered by hand, every other one skipped.
+	skipper.set_process(false)
+	steady.set_process(false)
+	for i in 20:
+		steady.call("_animate", 1.0 / 60.0)
+		if i % 2 == 0:
+			skipper.set("_skipped", float(skipper.get("_skipped")) + 1.0 / 60.0)
+		else:
+			skipper.call("_animate", 1.0 / 60.0)
+	# Assert: both have lived the same time.
+	near(float(skipper.get("_stance_t")) - t0, float(steady.get("_stance_t")) - s0, 0.0005, "the same time passed for both")
+	steady.queue_free()
+	skipper.queue_free()

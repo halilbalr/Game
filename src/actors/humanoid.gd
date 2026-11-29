@@ -212,8 +212,24 @@ var _fall_shift := Vector3.ZERO
 var _fall_instant: bool = false
 ## Gear knocked from dying hands, still tumbling or lying about.
 static var _debris: Array[RigidBody3D] = []
+## Cut off by a finishing or critical blow (see [method sever]): these parts
+## fly free and the pose no longer moves them.
+var _cut_head: bool = false
+var _cut_arm_l: bool = false
+var _cut_arm_r: bool = false
 const DEBRIS_MAX := 24
 var _lod_slot: int = 0
+## Which way the last blow turned him (see [method flinch]).
+var _flinch_twist: float = 0.0
+## Time a figure animated on alternate frames has still to catch up.
+var _skipped: float = 0.0
+## The parts that cast shadows, and whether they do now (see _animate).
+var _casters: Array[MeshInstance3D] = []
+var _shadows_on: bool = true
+## On a phone: figures further than this from the eye (m) cast no shadow,
+## and those beyond [constant MIDDLE] animate every other frame.
+const SHADOW_NEAR := 18.0
+const MIDDLE := 12.0
 var _lids: MeshInstance3D
 var _mouth: MeshInstance3D
 var _blink_in: float = 0.0
@@ -250,6 +266,13 @@ var _face_t: float = 0.0
 ## Faces further than this from the eye (m, in the figure's own scale) keep
 ## still: no copies of materials for a face too far to read.
 const FACE_NEAR := 9.0
+const FACE_NEAR_LITE := 6.0
+## Out of talk, a face nearer the eye than this (m) still moves its eyes.
+const LIVELY_NEAR := 4.0
+## The face the mood asks for this frame (kept, not made anew each frame),
+## and the numbers last sent to the face's materials.
+var _want := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0])
+var _sent := PackedFloat32Array([-9.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 var _jaw_mesh: Mesh
 var _mouth_rest := Vector3.ZERO
 ## A silent takedown under way on this figure (see [method taken]): seconds
@@ -271,6 +294,10 @@ var _tk_laid := Pose.new()
 
 ## Every figure in the scene, for the voices to find their speaker.
 static var everyone: Array[Humanoid] = []
+## Harness: when true, time spent in the figures' frames is added up in
+## [member prof] (microseconds; see src/debug/bench.gd).
+static var profiling: bool = false
+static var prof := {"figures": 0, "faces": 0, "soldiers": 0, "player": 0}
 ## What a figure near enough turns its head to watch (the player's eye).
 static var watched: Node3D
 ## Who is speaking now, if anyone: listeners turn to him, and his mouth
@@ -376,6 +403,13 @@ static func _cached(look: Dictionary, part: String, builder: Callable) -> ArrayM
 	return _mesh_cache[key]
 
 
+func _cast_shadows(on: bool) -> void:
+	_shadows_on = on
+	for mi in _casters:
+		if is_instance_valid(mi):
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
 static func _part(parent: Node3D, mesh: Mesh, pos: Vector3, shadow: bool = true) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
@@ -457,6 +491,16 @@ func setup(outfit_id: String, outfit: Dictionary, variant: int, weapon: String =
 	_vel.zero()
 	_set_hands()
 	_apply(_cur)
+	_casters.clear()
+	_find_casters(self)
+	_shadows_on = true
+
+
+func _find_casters(n: Node) -> void:
+	for c in n.get_children():
+		if c is MeshInstance3D and (c as MeshInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			_casters.append(c)
+		_find_casters(c)
 
 
 func _enter_tree() -> void:
@@ -810,33 +854,17 @@ func _apply_attack(p: Pose, delta: float) -> void:
 	if _attack_t >= tw + ts + tr:
 		_attack_t = -1.0
 		return
-	# Wind-up and strike poses for the weapon arm and trunk.
-	var wind_arm := Vector3(-0.95, 0.0, 0.2)
-	var wind_fore := 1.35
-	var wind_pitch := 0.05
-	var hit_arm := Vector3(1.2, 0.0, 0.05)
-	var hit_fore := 0.1
-	var hit_pitch := 0.0
-	match _attack_kind:
-		&"slash":
-			wind_arm = Vector3(2.5, 0.0, 0.4)
-			wind_fore = 0.8
-			wind_pitch = 1.9
-			hit_arm = Vector3(0.75, 0.0, -0.25)
-			hit_fore = 0.25
-			hit_pitch = -0.4
-		&"stab":
-			wind_arm = Vector3(-0.5, 0.0, 0.25)
-			wind_fore = 1.5
-			hit_arm = Vector3(1.0, 0.0, 0.0)
-			hit_fore = 0.2
-		&"throw":
-			wind_arm = Vector3(2.9, 0.0, 0.35)
-			wind_fore = 1.3
-			wind_pitch = 0.2
-			hit_arm = Vector3(1.5, 0.0, 0.1)
-			hit_fore = 0.15
-			hit_pitch = 0.05
+	# Wind-up and strike poses for the weapon arm and trunk (see [constant BLOWS]).
+	var b: Array = BLOWS.get(_attack_kind, BLOWS[&"thrust"])
+	var wind_arm: Vector3 = b[0]
+	var wind_fore: float = b[1]
+	var wind_pitch: float = b[2]
+	var hit_arm: Vector3 = b[3]
+	var hit_fore: float = b[4]
+	var hit_pitch: float = b[5]
+	var twist_from: float = b[6]
+	var twist_to: float = b[7]
+	var lean_to: float = b[8]
 	var arm := p.arm_r
 	var fore := p.fore_r
 	var pitch := p.weapon_pitch
@@ -847,22 +875,22 @@ func _apply_attack(p: Pose, delta: float) -> void:
 		arm = p.arm_r.lerp(wind_arm, k)
 		fore = lerpf(p.fore_r, wind_fore, k)
 		pitch = lerpf(p.weapon_pitch, wind_pitch, k)
-		twist = -0.42 * k
+		twist = twist_from * k
 		lean = 0.06 * k
 	elif _attack_t < tw + ts:
 		var k := (_attack_t - tw) / ts
 		arm = wind_arm.lerp(hit_arm, k)
 		fore = lerpf(wind_fore, hit_fore, k)
 		pitch = lerpf(wind_pitch, hit_pitch, k)
-		twist = lerpf(-0.42, 0.38, k)
-		lean = lerpf(0.06, -0.26, k)
+		twist = lerpf(twist_from, twist_to, k)
+		lean = lerpf(0.06, lean_to, k)
 	else:
 		var k := _ease((_attack_t - tw - ts) / tr)
 		arm = hit_arm.lerp(p.arm_r, k)
 		fore = lerpf(hit_fore, p.fore_r, k)
 		pitch = lerpf(hit_pitch, p.weapon_pitch, k)
-		twist = 0.38 * (1.0 - k)
-		lean = -0.26 * (1.0 - k)
+		twist = twist_to * (1.0 - k)
+		lean = lean_to * (1.0 - k)
 	p.arm_r = arm
 	p.fore_r = fore
 	p.weapon_pitch = pitch
@@ -943,14 +971,31 @@ func _fall_step(p: Pose, delta: float) -> void:
 
 
 func _process(delta: float) -> void:
-	# Distant figures animate on alternate frames.
+	if not profiling:
+		_animate(delta)
+		return
+	var t0 := Time.get_ticks_usec()
+	_animate(delta)
+	prof["figures"] += Time.get_ticks_usec() - t0
+
+
+func _animate(delta: float) -> void:
+	# Distant figures animate on alternate frames (on a phone, those in the
+	# middle distance too), taking the time they skipped when they do. On a
+	# phone only figures near the eye cast shadows.
 	_frame += 1
 	var cam := get_viewport().get_camera_3d()
 	if cam != null and not _dying:
 		var d2 := cam.global_position.distance_squared_to(global_position)
+		if Game.lite and (d2 < SHADOW_NEAR * SHADOW_NEAR) != _shadows_on:
+			_cast_shadows(not _shadows_on)
 		var far := 28.0 if Game.lite else 70.0
-		if d2 > far * far and (_frame + _lod_slot) % 3 != 0:
+		var every := 3 if d2 > far * far else (2 if Game.lite and d2 > MIDDLE * MIDDLE else 1)
+		if every > 1 and (_frame + _lod_slot) % every != 0:
+			_skipped += delta
 			return
+	delta += _skipped
+	_skipped = 0.0
 	if stance == &"tie":
 		row_phase += delta * 3.4
 	_stance_t += delta
@@ -1000,6 +1045,10 @@ func _process(delta: float) -> void:
 		target.spine.x += 0.35 * _flinch
 		target.head.x += 0.25 * _flinch
 		target.body_y -= 0.04 * _flinch
+		# Knocked round by a blow from the side.
+		target.spine.y += 0.45 * _flinch_twist * _flinch
+		target.head.y += 0.3 * _flinch_twist * _flinch
+		target.spine.z -= 0.12 * _flinch_twist * _flinch
 	var rate := 22.0 if blocking else 13.0
 	# Joints with weight: a little past and back, never a glide.
 	_cur.spring(target, _vel, rate * 1.15, 0.72, minf(delta, 0.05))
@@ -1007,7 +1056,12 @@ func _process(delta: float) -> void:
 		_apply_attack(target, delta)
 	_apply(_cur)
 	_apply_reach()
-	_face_life(delta)
+	if profiling:
+		var t1 := Time.get_ticks_usec()
+		_face_life(delta)
+		prof["faces"] += Time.get_ticks_usec() - t1
+	else:
+		_face_life(delta)
 
 
 ## The body answers its own motion: it leans forward to get going and back
@@ -1088,16 +1142,28 @@ func _shape_mouth() -> void:
 				own.set_shader_parameter(mark, marks[mark])
 			_head_mesh.set_surface_override_material(i, own)
 			_jaw_mats.append(own)
-	for m in _jaw_mats:
-		if m != null:
-			m.set_shader_parameter("jaw_open", _jaw)
-			m.set_shader_parameter("jaw_wide", _jaw_wide)
-			m.set_shader_parameter("brow_raise", _face[FaceExpression.BROW_RAISE])
-			m.set_shader_parameter("brow_inner", _face[FaceExpression.BROW_INNER])
-			m.set_shader_parameter("brow_knit", _face[FaceExpression.BROW_KNIT])
-			m.set_shader_parameter("smile", _face[FaceExpression.SMILE])
-			m.set_shader_parameter("lid_open", _face[FaceExpression.LID])
-			m.set_shader_parameter("gaze", _gaze)
+	# Only what has changed enough to see is sent: each send re-uploads the
+	# material, which a browser on a phone feels.
+	var moved := _changed(0, _jaw) or _changed(1, _jaw_wide) or _changed(7, _gaze.x) or _changed(8, _gaze.y)
+	for i in FaceExpression.SIZE:
+		moved = moved or _changed(2 + i, _face[i])
+	if moved:
+		_sent[0] = _jaw
+		_sent[1] = _jaw_wide
+		for i in FaceExpression.SIZE:
+			_sent[2 + i] = _face[i]
+		_sent[7] = _gaze.x
+		_sent[8] = _gaze.y
+		for m in _jaw_mats:
+			if m != null:
+				m.set_shader_parameter("jaw_open", _jaw)
+				m.set_shader_parameter("jaw_wide", _jaw_wide)
+				m.set_shader_parameter("brow_raise", _face[FaceExpression.BROW_RAISE])
+				m.set_shader_parameter("brow_inner", _face[FaceExpression.BROW_INNER])
+				m.set_shader_parameter("brow_knit", _face[FaceExpression.BROW_KNIT])
+				m.set_shader_parameter("smile", _face[FaceExpression.SMILE])
+				m.set_shader_parameter("lid_open", _face[FaceExpression.LID])
+				m.set_shader_parameter("gaze", _gaze)
 	# The lips part by about 10 mm at a full opening (JAW_SWING in the shader);
 	# the dark of the mouth and the teeth fill the gap.
 	var gap := 0.0097 * _jaw
@@ -1108,12 +1174,13 @@ func _shape_mouth() -> void:
 	_mouth.position = _mouth_rest + Vector3(0.0, -gap * 0.5, 0.0)
 
 
-## True when his face is near enough the eye to be read.
+## True when his face is near enough the eye to be read (nearer on a phone).
 func _face_seen() -> bool:
 	if watched == null or not is_instance_valid(watched) or not is_inside_tree():
 		return true
 	var s := maxf(global_basis.get_scale().x, 1.0)
-	return _head.global_position.distance_to(watched.global_position) < FACE_NEAR * s
+	var near := (FACE_NEAR_LITE if Game.lite else FACE_NEAR) * s
+	return _head.global_position.distance_squared_to(watched.global_position) < near * near
 
 
 ## What his face does (see [FaceExpression]): speaking, it takes on the
@@ -1124,11 +1191,11 @@ func _face_seen() -> bool:
 ## voice opens the mouth now (0-1).
 func _feel(delta: float, talking: bool, level: float) -> void:
 	var now := Time.get_ticks_msec() * 0.001
-	var want := FaceExpression.preset(&"neutral")
+	var want := _want
 	var listening := speaker != null and speaker != self and is_instance_valid(speaker) and now < speaker._talk_until \
 		and speaker.global_position.distance_to(global_position) < 9.0 * maxf(speaker.scale.x, 1.0)
+	FaceExpression.copy_into(want, FaceExpression.face_of(mood if talking else &"neutral"))
 	if talking:
-		want = FaceExpression.preset(mood)
 		# A stress: the voice jumping up after a dip.
 		if level > 0.6 and _voice_dipped:
 			_flash = 1.0
@@ -1141,15 +1208,15 @@ func _feel(delta: float, talking: bool, level: float) -> void:
 		if was_quiet < 0.2 and _quiet_t >= 0.2 and _blink_in > 0.5:
 			_blink_in = 0.0
 	elif listening:
-		want = FaceExpression.blend(want, FaceExpression.preset(speaker.mood), 0.35)
+		FaceExpression.mix_into(want, FaceExpression.face_of(speaker.mood), 0.35)
 		want[FaceExpression.BROW_RAISE] += 0.08
 	elif mood != &"neutral" and now > _talk_until + 1.5:
 		# A feeling outlasts the line a little, then goes.
 		mood = &"neutral"
 	if _attack_t >= 0.0 or blocking:
-		want = FaceExpression.blend(want, FaceExpression.preset(&"fierce"), 0.8)
+		FaceExpression.mix_into(want, FaceExpression.face_of(&"fierce"), 0.8)
 	if _flinch > 0.0:
-		want = FaceExpression.blend(want, FaceExpression.preset(&"pain"), clampf(_flinch, 0.0, 1.0))
+		FaceExpression.mix_into(want, FaceExpression.face_of(&"pain"), clampf(_flinch, 0.0, 1.0))
 	_flash = maxf(_flash - delta * 4.0, 0.0)
 	want[FaceExpression.BROW_RAISE] += 0.5 * _flash
 	want[FaceExpression.LID] += 0.15 * _flash
@@ -1159,9 +1226,14 @@ func _feel(delta: float, talking: bool, level: float) -> void:
 		_face[i] = lerpf(_face[i], want[i], k)
 	# The eyes: a small dart every so often, oftener in talk; speaking, now
 	# and then away and a little down, as a man does who thinks what to say.
+	# A face in no talk and not close to the eye keeps its eyes at rest.
 	_gaze_in -= delta
 	_face_t += delta
-	if _gaze_in <= 0.0:
+	var lively := talking or listening or _flinch > 0.0 or watched == null or not is_instance_valid(watched) \
+		or _head.global_position.distance_squared_to(watched.global_position) < LIVELY_NEAR * LIVELY_NEAR
+	if not lively:
+		_gaze_to = Vector2.ZERO
+	elif _gaze_in <= 0.0:
 		var r1 := Sculpt.noise(_face_t * 7.3, _seed) * 2.0 - 1.0
 		var r2 := Sculpt.noise(_face_t * 5.1, _seed + 9.0) * 2.0 - 1.0
 		var r3 := Sculpt.noise(_face_t * 3.7, _seed + 4.0)
@@ -1174,6 +1246,10 @@ func _feel(delta: float, talking: bool, level: float) -> void:
 	_gaze = _gaze.lerp(_gaze_to, 1.0 - exp(-28.0 * delta))
 
 
+func _changed(i: int, v: float) -> bool:
+	return absf(v - _sent[i]) > 0.004
+
+
 ## Closes the mouth and gives the head back its shared materials.
 func _shut_mouth() -> void:
 	_jaw = 0.0
@@ -1184,6 +1260,8 @@ func _shut_mouth() -> void:
 		if i < _head_mesh.get_surface_override_material_count():
 			_head_mesh.set_surface_override_material(i, null)
 	_jaw_mats.clear()
+	# Fresh copies get everything sent again.
+	_sent[0] = -9.0
 	_jaw_mesh = null
 
 
@@ -1246,16 +1324,19 @@ func _apply(p: Pose) -> void:
 	_body.position.y = HIP_HEIGHT + p.body_y
 	_body.rotation = p.body_rot
 	_spine.rotation = p.spine
-	_head.rotation = p.head
-	_arm_l.rotation = p.arm_l
-	_fore_l.rotation.x = p.fore_l
-	_arm_r.rotation = p.arm_r
-	_fore_r.rotation.x = p.fore_r
-	if _weapon != null and _weapon.visible and _weapon.mesh != null:
-		_wrist_r.rotation = Vector3(p.weapon_pitch - p.arm_r.x - p.fore_r - p.spine.x, p.weapon_yaw, 0.0)
-	else:
-		# Nothing in the hand: the wrist lies straight.
-		_wrist_r.rotation = Vector3.ZERO
+	if not _cut_head:
+		_head.rotation = p.head
+	if not _cut_arm_l:
+		_arm_l.rotation = p.arm_l
+		_fore_l.rotation.x = p.fore_l
+	if not _cut_arm_r:
+		_arm_r.rotation = p.arm_r
+		_fore_r.rotation.x = p.fore_r
+		if _weapon != null and _weapon.visible and _weapon.mesh != null:
+			_wrist_r.rotation = Vector3(p.weapon_pitch - p.arm_r.x - p.fore_r - p.spine.x, p.weapon_yaw, 0.0)
+		else:
+			# Nothing in the hand: the wrist lies straight.
+			_wrist_r.rotation = Vector3.ZERO
 	_thigh_l.rotation = p.thigh_l
 	_shin_l.rotation.x = p.shin_l
 	_thigh_r.rotation = p.thigh_r
@@ -1264,8 +1345,27 @@ func _apply(p: Pose) -> void:
 	_shield.rotation = p.shield_rot
 
 
-## Plays an attack: "thrust", "slash", "stab" or "throw". Times are the
-## wind-up, strike and recovery in seconds.
+## Each blow a figure strikes (an "anim" of assets/data/combat_moves.json):
+## the weapon arm's wind-up (upper arm Euler, forearm bend, weapon pitch),
+## the same at the moment it lands, then the trunk's twist at the wind-up and
+## at the strike (radians, + to his left) and how far he leans in.
+const BLOWS := {
+	&"thrust": [Vector3(-0.95, 0.0, 0.2), 1.35, 0.05, Vector3(1.2, 0.0, 0.05), 0.1, 0.0, -0.42, 0.38, -0.26],
+	&"slash": [Vector3(2.5, 0.0, 0.4), 0.8, 1.9, Vector3(0.75, 0.0, -0.25), 0.25, -0.4, -0.42, 0.38, -0.26],
+	&"backhand": [Vector3(1.3, 0.0, -0.9), 1.2, 0.7, Vector3(1.1, 0.0, 0.7), 0.15, -0.2, 0.5, -0.45, -0.22],
+	&"chop": [Vector3(2.9, 0.0, 0.1), 1.0, 2.5, Vector3(0.9, 0.0, 0.0), 0.15, -0.3, -0.15, 0.12, -0.38],
+	&"cleave": [Vector3(2.8, 0.0, 0.5), 0.9, 2.3, Vector3(0.6, 0.0, -0.4), 0.2, -0.5, -0.55, 0.5, -0.4],
+	&"high_thrust": [Vector3(2.3, 0.0, 0.3), 1.7, 0.6, Vector3(1.9, 0.0, 0.1), 0.2, 0.15, -0.3, 0.3, -0.28],
+	&"sweep": [Vector3(1.2, 0.0, 0.9), 0.5, 0.15, Vector3(1.2, 0.0, -0.8), 0.5, 0.15, -0.7, 0.7, -0.18],
+	&"drive": [Vector3(-1.2, 0.0, 0.2), 1.45, 0.05, Vector3(1.4, 0.0, 0.0), 0.05, 0.0, -0.5, 0.45, -0.4],
+	&"stab": [Vector3(-0.5, 0.0, 0.25), 1.5, 0.05, Vector3(1.0, 0.0, 0.0), 0.2, 0.0, -0.42, 0.38, -0.26],
+	&"throw": [Vector3(2.9, 0.0, 0.35), 1.3, 0.2, Vector3(1.5, 0.0, 0.1), 0.15, 0.05, -0.42, 0.38, -0.26],
+}
+
+
+## Plays an attack, by the name of its blow (see [constant BLOWS]): "thrust",
+## "slash", "backhand", "chop", "cleave", "high_thrust", "sweep", "drive",
+## "stab" or "throw". Times are the wind-up, strike and recovery in seconds.
 func attack(kind: StringName, windup: float, strike: float, recover: float) -> void:
 	_attack_kind = kind
 	_attack_times = Vector3(windup, strike, recover)
@@ -1278,8 +1378,11 @@ func is_attacking() -> bool:
 
 
 ## Jerks the figure back as a blow lands.
-func flinch(strength: float = 1.0) -> void:
+## [param twist] turns him with the blow: + when it came from his right
+## (he is knocked round to his left), - from his left.
+func flinch(strength: float = 1.0, twist: float = 0.0) -> void:
 	_flinch = clampf(strength, 0.0, 1.5)
+	_flinch_twist = clampf(twist, -1.0, 1.0)
 
 
 ## Collapses the figure. [param forward] falls face down.
@@ -1333,7 +1436,10 @@ func drop_gear(push: Vector3, weapon_too: bool = true) -> void:
 	var host := get_parent().get_parent() if get_parent() != null else null
 	if host == null or not is_inside_tree():
 		return
-	if weapon_too and _weapon != null and _weapon.mesh != null and _weapon.visible:
+	if _cut_arm_r:
+		# It went with the arm, still in the hand.
+		pass
+	elif weapon_too and _weapon != null and _weapon.mesh != null and _weapon.visible:
 		_fling(host, _weapon, _weapon.mesh, push + Vector3(randf_range(-0.6, 0.6), 1.6, randf_range(-0.6, 0.6)), 2.0)
 	elif not weapon_too and _weapon != null:
 		# It lies on the ground to be picked up (see Battlefield.drop_spear).
@@ -1342,6 +1448,78 @@ func drop_gear(push: Vector3, weapon_too: bool = true) -> void:
 		var shield_mesh := _shield.get_child(0) as MeshInstance3D
 		if shield_mesh != null and shield_mesh.visible:
 			_fling(host, shield_mesh, shield_mesh.mesh, push * 0.6 + Vector3(0.0, 1.0, 0.0), 5.0)
+
+
+## Cuts off [param part] (&"head", &"arm_r" or &"arm_l") at a killing blow
+## travelling along [param push] (world, m/s): the part, with all it wears
+## and holds, flies free as a rigid body, a stump shows where it was, and
+## blood pumps from it for a moment (with blood shown; see [Blood]).
+##   figure.sever(&"head", blow_dir * 4.0)
+func sever(part: StringName, push: Vector3) -> void:
+	var host := get_parent().get_parent() if get_parent() != null else null
+	var node: Node3D = {&"head": _head, &"arm_r": _arm_r, &"arm_l": _arm_l}.get(part)
+	if host == null or node == null or not is_inside_tree() or not node.is_inside_tree() or node.get_parent() != _spine:
+		return
+	var s := node.global_basis.get_scale().x
+	var at := node.position
+	var rb := RigidBody3D.new()
+	rb.collision_layer = 0
+	rb.collision_mask = 1
+	rb.mass = 4.5 if part == &"head" else 3.5
+	rb.continuous_cd = true
+	var cs := CollisionShape3D.new()
+	if part == &"head":
+		var ball := SphereShape3D.new()
+		ball.radius = 0.11 * s
+		cs.shape = ball
+		cs.position = Vector3(0.0, 0.12 * s, 0.0)
+	else:
+		var limb := CapsuleShape3D.new()
+		limb.radius = 0.05 * s
+		limb.height = 0.6 * s
+		cs.shape = limb
+		cs.position = Vector3(0.0, -0.3 * s, 0.0)
+	rb.add_child(cs)
+	host.add_child(rb)
+	rb.global_transform = Transform3D(node.global_basis.orthonormalized(), node.global_position)
+	node.reparent(rb, true)
+	var up := 2.6 if part == &"head" else 1.6
+	rb.linear_velocity = push * 0.55 + Vector3(0.0, up, 0.0)
+	rb.angular_velocity = Vector3(randf_range(-8.0, 8.0), randf_range(-5.0, 5.0), randf_range(-8.0, 8.0))
+	match part:
+		&"head":
+			_cut_head = true
+		&"arm_r":
+			_cut_arm_r = true
+		_:
+			_cut_arm_l = true
+	# Where it was cut: a stump, and the blood from it.
+	var stump := MeshInstance3D.new()
+	stump.mesh = Blood.stump_mesh()
+	stump.position = at
+	if part != &"head":
+		stump.scale = Vector3(0.9, 0.9, 0.9)
+	_spine.add_child(stump)
+	Blood.fountain(stump, 1.4 if part == &"head" else 1.0)
+	Blood.spray(host, node.global_position, push.normalized() + Vector3(0.0, 0.6, 0.0), 1.6)
+	_add_debris(rb)
+
+
+## True once [param part] (&"head", &"arm_r", &"arm_l") has been cut off.
+func is_severed(part: StringName) -> bool:
+	return {&"head": _cut_head, &"arm_r": _cut_arm_r, &"arm_l": _cut_arm_l}.get(part, false)
+
+
+func _add_debris(rb: RigidBody3D) -> void:
+	_debris.append(rb)
+	while _debris.size() > DEBRIS_MAX:
+		var old: RigidBody3D = _debris.pop_front()
+		if is_instance_valid(old):
+			old.queue_free()
+	# Once it has come to rest it need not be simulated any more.
+	rb.get_tree().create_timer(12.0).timeout.connect(func() -> void:
+		if is_instance_valid(rb):
+			rb.freeze = true)
 
 
 func _fling(host: Node, from: Node3D, mesh: Mesh, velocity: Vector3, mass: float) -> void:
@@ -1367,15 +1545,7 @@ func _fling(host: Node, from: Node3D, mesh: Mesh, velocity: Vector3, mass: float
 	rb.linear_velocity = velocity
 	rb.angular_velocity = Vector3(randf_range(-6.0, 6.0), randf_range(-4.0, 4.0), randf_range(-6.0, 6.0))
 	from.visible = false
-	_debris.append(rb)
-	while _debris.size() > DEBRIS_MAX:
-		var old: RigidBody3D = _debris.pop_front()
-		if is_instance_valid(old):
-			old.queue_free()
-	# Once it has come to rest it need not be simulated any more.
-	rb.get_tree().create_timer(12.0).timeout.connect(func() -> void:
-		if is_instance_valid(rb):
-			rb.freeze = true)
+	_add_debris(rb)
 
 
 ## Plays this figure's part in a silent takedown of [param kind] (see
@@ -1414,7 +1584,7 @@ func _apply_reach() -> void:
 		return
 	for left: bool in [true, false]:
 		var target: Variant = reach_l if left else reach_r
-		if not (target is Vector3):
+		if not (target is Vector3) or (_cut_arm_l if left else _cut_arm_r):
 			continue
 		var arm := _arm_l if left else _arm_r
 		var fore := _fore_l if left else _fore_r

@@ -172,9 +172,23 @@ splash land on the view as drops of water.
   last spear is gone.
 - The **dagger** (Odysseus only) is for a man who has not seen you.
 - **Tap Strike** for a quick blow. Blows that land one after another build a
-  chain: the second comes faster and the third hits hardest.
-- **Hold Strike** and let go for a **heavy blow**: slow and costly, but it
-  breaks a raised shield and drives the man back. Enemies do the same; watch
+  chain, each a different blow: with the sword a slash, a backhand and a chop
+  from above; with the spear a thrust, a thrust at the face and a sweep of
+  the shaft that can take three men. The second comes faster and the third
+  hits hardest and leaves the man reeling.
+- **Strike while sprinting** for a running blow: a lunge with the sword, a
+  charge with the spear, carrying you forward into it.
+- Some blows are **critical hits**: double damage, and the world slows for a
+  moment. They come more often on a man who is reeling, from behind, with a
+  heavy blow and on the head.
+- A man who reels, or who is nearly spent, can be **finished**: "Finish him"
+  shows on the screen, and your next blow on him is a finishing blow. With
+  the sword it takes his head, with the spear it runs him through and
+  throws him down, with the dagger it opens his throat. A critical killing
+  cut can also take an arm. (With Blood off in Options, nothing is cut off.)
+- **Hold Strike** and let go for a **heavy blow** (a cleave with the sword
+  that takes two men, a driving thrust with the spear): slow and costly, but
+  it breaks a raised shield and drives the man back. Enemies do the same; watch
   for a long wind-up.
 - A raised **shield** stops blows from the front and costs stamina. Raise it
   **just as the blow lands** and you **parry**: he is thrown off balance, and

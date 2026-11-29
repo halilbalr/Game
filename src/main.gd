@@ -8,6 +8,7 @@ extends Node
 ##   -- --shot=/abs/file.png        save screenshots and quit (with --cams, --frames)
 ##   -- --autoplay                  let the mission script play itself (logic test)
 ##   -- --tour --autoplay           menu, city, menu, mission: tests the transitions
+##   -- --bench=<seconds>           time the frames of a stretch of play (src/debug/bench.gd)
 
 
 func _ready() -> void:
@@ -34,6 +35,8 @@ func _ready() -> void:
 		await Game.start_mission(Game.args["mission"], str(Game.args.get("resume", "")))
 	else:
 		await Game.start_menu()
+	if Game.args.has("bench"):
+		add_child((load("res://src/debug/bench.gd") as GDScript).new())
 	if Game.args.has("shot"):
 		await _capture()
 

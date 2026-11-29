@@ -6,10 +6,10 @@
     "damage": 46.0,
     "reach": 2.7,
     "arc_deg": 30.0,
-    "windup": 0.30,
+    "windup": 0.3,
     "strike": 0.12,
-    "recover": 0.50,
-    "stamina": 14.0,
+    "recover": 0.5,
+    "stamina": 11.0,
     "throwable": true,
     "throw_damage": 80.0,
     "throw_speed": 25.0,
@@ -25,7 +25,7 @@
     "windup": 0.22,
     "strike": 0.11,
     "recover": 0.36,
-    "stamina": 10.0,
+    "stamina": 8.0,
     "throwable": false,
     "silent": false
   },
@@ -39,7 +39,7 @@
     "windup": 0.14,
     "strike": 0.09,
     "recover": 0.28,
-    "stamina": 6.0,
+    "stamina": 5.0,
     "throwable": false,
     "silent": true
   }

@@ -6,14 +6,22 @@ const DIR := "res://assets/data/"
 
 var tuning: Dictionary = {}
 var weapons: Dictionary = {}
+## The blows each weapon can strike (see assets/data/combat_moves.json):
+## "sets" (per weapon: the chain of light blows, the heavy, the running and
+## the finishing blow) and "moves" (each blow's numbers).
+var moves: Dictionary = {}
 var characters: Dictionary = {}
 var codex: Dictionary = {}
 var _missions: Dictionary = {}
+## Remembered answers of [method tune], and the tuning they were read from.
+var _tuned: Dictionary = {}
+var _tune_src: Dictionary = {}
 
 
 func _ready() -> void:
 	tuning = load_json(DIR + "tuning.json")
 	weapons = load_json(DIR + "weapons.json")
+	moves = load_json(DIR + "combat_moves.json")
 	characters = load_json(DIR + "characters.json")
 	codex = load_json(DIR + "codex.json")
 
@@ -38,12 +46,25 @@ func mission(id: String) -> Dictionary:
 	return _missions[id]
 
 
-## A tuning value addressed as "section.key", with a fallback.
+## A tuning value addressed as "section.key", with a fallback. Looked up once
+## per path and remembered: the scripts ask for some every frame.
 func tune(path: String, fallback: Variant = 0.0) -> Variant:
+	if not is_same(_tune_src, tuning):
+		_tune_src = tuning
+		_tuned.clear()
+	if _tuned.has(path):
+		var hit: Variant = _tuned[path]
+		return fallback if hit == null else hit
+	var found: Variant = _lookup(path)
+	_tuned[path] = found
+	return fallback if found == null else found
+
+
+func _lookup(path: String) -> Variant:
 	var node: Variant = tuning
 	for part in path.split("."):
 		if node is Dictionary and (node as Dictionary).has(part):
 			node = (node as Dictionary)[part]
 		else:
-			return fallback
+			return null
 	return node

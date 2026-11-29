@@ -50,9 +50,34 @@ const CUES := [
 ]
 
 
+static var _faces: Dictionary = {}
+
+
 ## A mood's face (see [constant MOODS]); an unknown mood is a still face.
 static func preset(mood: StringName) -> PackedFloat32Array:
 	return PackedFloat32Array(MOODS.get(mood, MOODS[&"neutral"]))
+
+
+## A mood's face, made once and shared: read it, never change it (for the
+## figures' every frame; see [method copy_into] and [method mix_into]).
+static func face_of(mood: StringName) -> PackedFloat32Array:
+	var f: Variant = _faces.get(mood)
+	if f == null:
+		f = preset(mood)
+		_faces[mood] = f
+	return f
+
+
+## Copies face [param src] into [param dst], in place.
+static func copy_into(dst: PackedFloat32Array, src: PackedFloat32Array) -> void:
+	for i in SIZE:
+		dst[i] = src[i]
+
+
+## Eases face [param a] toward [param b] by [param k] (0 to 1), in place.
+static func mix_into(a: PackedFloat32Array, b: PackedFloat32Array, k: float) -> void:
+	for i in SIZE:
+		a[i] = lerpf(a[i], b[i], k)
 
 
 ## The mood a line most likely carries, from its words and its stops: a word

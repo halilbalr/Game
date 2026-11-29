@@ -114,6 +114,8 @@ func _ready() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	prepare()
 	_apply_debug_args()
+	if troy or battle != null:
+		Blood.warm_up(self, player.camera)
 	_started_ms = Time.get_ticks_msec()
 	_started_frame = Engine.get_physics_frames()
 	_begin.call_deferred()
@@ -148,6 +150,11 @@ func _apply_debug_args() -> void:
 			player.equip("sword")
 		"dagger":
 			player.equip("dagger")
+	if Game.args.has("fp_gallery"):
+		# Harness: a picture of each blow of the hero's arm (src/debug/move_gallery.gd).
+		var gallery: Node = (load("res://src/debug/move_gallery.gd") as GDScript).new()
+		gallery.set("mission", self)
+		add_child(gallery)
 	if Game.args.has("fp_strike"):
 		# Harness: --fp_strike=slash|thrust|stab: the hero's arm strikes and
 		# holds the blow, for screenshots of the hand on the hilt mid-swing.

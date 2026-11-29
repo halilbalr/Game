@@ -167,3 +167,75 @@ static func guard(block_age: float, heavy: bool, cfg: Dictionary) -> StringName:
 	if block_age <= float(cfg.get("parry_window", 0.24)):
 		return &"parry"
 	return &"broken" if heavy else &"block"
+
+
+## The blow a weapon strikes now, as a key of "moves" in
+## assets/data/combat_moves.json, from its [param set]: the finishing blow on
+## a man who can be finished, the heavy blow, the running blow while the
+## hero sprints, or else the [param step]-th blow of its chain.
+##   Combat.move_for(Data.moves["sets"]["sword"], 2, false, false, false) # "chop"
+static func move_for(set: Dictionary, step: int, heavy: bool, sprinting: bool, finishing: bool) -> String:
+	if finishing and set.has("finisher"):
+		return str(set["finisher"])
+	if heavy and set.has("heavy"):
+		return str(set["heavy"])
+	if sprinting and set.has("sprint"):
+		return str(set["sprint"])
+	var chain: Array = set.get("chain", [])
+	if chain.is_empty():
+		return ""
+	return str(chain[clampi(step, 0, chain.size() - 1)])
+
+
+## Where a blow lands on a man [param scale] times the usual height, given
+## where the line of the blow meets him ([param natural], metres above his
+## feet). A blow aimed at the head (an overhead chop, a thrust at the face)
+## comes down on the head of any man it reaches above the hips; one aimed
+## low goes for the legs; others land where they meet him.
+static func aim_height(aim: String, natural: float, scale: float = 1.0) -> float:
+	match aim:
+		"head":
+			return maxf(natural, 1.55 * scale) if natural >= 0.9 * scale else natural
+		"legs":
+			return minf(natural, 0.5 * scale)
+	return natural
+
+
+## The chance (0 to 1) that a blow is a critical hit: a small base chance,
+## more on a man reeling (a riposte), for a heavy blow, from behind and on
+## the head.
+static func crit_chance(riposte: bool, heavy: bool, behind: bool, head: bool, cfg: Dictionary) -> float:
+	var c := float(cfg.get("crit_chance", 0.08))
+	if riposte:
+		c += float(cfg.get("crit_riposte", 0.3))
+	if heavy:
+		c += float(cfg.get("crit_heavy", 0.12))
+	if behind:
+		c += float(cfg.get("crit_behind", 0.15))
+	if head:
+		c += float(cfg.get("crit_head", 0.1))
+	return clampf(c, 0.0, 0.95)
+
+
+## True when a man is open to a finishing blow: still alive, and reeling or
+## with no more than [code]finish_health[/code] of his life left.
+static func can_finish(health: float, max_health: float, reeling: bool, cfg: Dictionary) -> bool:
+	if health <= 0.0:
+		return false
+	return reeling or health <= max_health * float(cfg.get("finish_health", 0.3))
+
+
+## What a killing blow cuts off, as in the Iliad (11.146, Agamemnon "lopped
+## off his arms with the sword and cut off his head"): &"head", &"arm_r",
+## &"arm_l", or &"" for nothing. Only a cutting [param move] severs, and
+## only as a finishing or critical blow. A finishing cut takes the head, and
+## so does a critical one that lands there; otherwise a critical cut takes
+## an arm, or now and then ([code]sever_head_share[/code] of [param roll])
+## still the head. A forehand from the striker's right meets the victim's
+## left arm (the shield arm); a backhand or a blow from above his right.
+static func sever_part(move: Dictionary, zone: StringName, finisher: bool, crit: bool, roll: float, cfg: Dictionary) -> StringName:
+	if not bool(move.get("cut", false)) or not (finisher or crit):
+		return &""
+	if finisher or zone == &"head" or roll < float(cfg.get("sever_head_share", 0.3)):
+		return &"head"
+	return &"arm_l" if str(move.get("from", "right")) == "right" else &"arm_r"

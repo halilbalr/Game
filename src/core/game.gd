@@ -259,6 +259,9 @@ func apply_settings() -> void:
 	if vp != null:
 		# How many pixels a simpler mesh may be off by before the full one is used.
 		vp.mesh_lod_threshold = [5.0, 3.5, 2.5][q] if lite else [3.0, 2.0, 1.5][q]
+		if args.has("lod"):
+			# Harness: try another threshold.
+			vp.mesh_lod_threshold = float(args["lod"])
 		# Takes effect for figures sculpted from now on.
 		Sculpt.detail = [0.6, 0.8, 1.0][q] if lite else 1.0
 		if lite:
@@ -388,6 +391,10 @@ func start_mission(id: String, from_mark: String = "") -> void:
 	await get_tree().process_frame
 	var m: Node = (load(MISSIONS[id]) as GDScript).new()
 	_swap(m)
+	# Two frames drawn under the cover, so what the mission warmed up (see
+	# Blood.warm_up) is compiled before the player sees anything.
+	await get_tree().process_frame
+	await get_tree().process_frame
 	_hide_loading()
 
 

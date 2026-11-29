@@ -4,6 +4,7 @@ extends RefCounted
 ## Respects the "blood" option.
 
 static var _spray_mesh: QuadMesh
+static var _stump_mesh: SphereMesh
 static var _pool_material: StandardMaterial3D
 static var _pool_mesh: PlaneMesh
 
@@ -44,6 +45,36 @@ static func _ensure() -> void:
 	_pool_mesh = PlaneMesh.new()
 	_pool_mesh.size = Vector2(1.0, 1.0)
 	_pool_mesh.material = _pool_material
+
+
+## The raw end where a head or arm was cut off (see Humanoid.sever).
+static func stump_mesh() -> SphereMesh:
+	if _stump_mesh == null:
+		_stump_mesh = SphereMesh.new()
+		_stump_mesh.radius = 0.052
+		_stump_mesh.height = 0.05
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.36, 0.03, 0.03)
+		m.roughness = 0.35
+		_stump_mesh.material = m
+	return _stump_mesh
+
+
+## Draws each blood effect once, out of sight just in front of [param eye],
+## so its shaders are compiled behind the loading screen rather than at the
+## first blow (a browser compiles a shader the first time it is drawn).
+static func warm_up(parent: Node, eye: Camera3D) -> void:
+	if not Game.settings.get("blood", true) or eye == null:
+		return
+	var at := eye.global_position - eye.global_basis.z * 1.5
+	spray(parent, at, Vector3.UP, 0.1)
+	var stump := MeshInstance3D.new()
+	stump.mesh = stump_mesh()
+	stump.scale = Vector3.ONE * 0.05
+	parent.add_child(stump)
+	stump.global_position = at
+	fountain(stump, 0.1)
+	parent.get_tree().create_timer(0.6).timeout.connect(stump.queue_free)
 
 
 ## A burst of blood at [param pos], thrown along [param dir].
@@ -98,3 +129,36 @@ static func pool(parent: Node, pos: Vector3, size: float = 1.3) -> void:
 	var pools := parent.get_tree().get_nodes_in_group(&"blood_pools")
 	if pools.size() > 60:
 		pools[0].queue_free()
+
+
+## Blood pumping from a wound for [param seconds] (a severed neck or arm):
+## spurts thrown out along the wound's +Y, following it as the body falls.
+static func fountain(wound: Node3D, seconds: float = 1.2) -> void:
+	if not Game.settings.get("blood", true) or not wound.is_inside_tree():
+		return
+	_ensure()
+	var p := GPUParticles3D.new()
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3.UP
+	pm.spread = 22.0
+	pm.initial_velocity_min = 1.2
+	pm.initial_velocity_max = 3.4
+	pm.gravity = Vector3(0, -9.8, 0)
+	pm.scale_min = 0.6
+	pm.scale_max = 1.6
+	pm.color = Color(0.9, 0.9, 0.9, 1.0)
+	p.process_material = pm
+	p.draw_pass_1 = _spray_mesh
+	p.amount = 48
+	p.lifetime = 0.8
+	p.local_coords = false
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	wound.add_child(p)
+	p.emitting = true
+	var tree := wound.get_tree()
+	tree.create_timer(seconds).timeout.connect(func() -> void:
+		if is_instance_valid(p):
+			p.emitting = false)
+	tree.create_timer(seconds + 1.0).timeout.connect(func() -> void:
+		if is_instance_valid(p):
+			p.queue_free())

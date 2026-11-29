@@ -6,6 +6,9 @@ extends Mission
 ## stage saves a picture at each of `--td_times` (seconds into the act) to
 ## `--td_out` (a path prefix), seen through the hero's eyes or, with
 ## `--td_view=side`, from a camera standing off to one side. Then it quits.
+## `--td_kind=falls` strikes four men down; `--td_kind=sever` does it with
+## finishing cuts that take a head or an arm (see Humanoid.sever);
+## `--td_kind=finish` has the hero strike a finishing blow on a spent man.
 
 var _watchman: Soldier
 var _sleeper: Soldier
@@ -62,8 +65,22 @@ func prepare() -> void:
 			_side_cam.look_at(_watchman.global_position + fwd * 0.3 + Vector3(0, 0.75, 0), Vector3.UP)
 			_side_cam.make_current()
 		return
-	if Game.args.get("td_kind", "stand") == "falls":
-		# Four men struck down from four sides, for the falls.
+	if Game.args.get("td_kind", "stand") == "finish":
+		# A Trojan nearly spent, in front of the hero with his sword: the
+		# hero strikes the finishing blow (pictures from his eyes).
+		for s: Soldier in [_watchman, _sleeper]:
+			battle.soldiers.erase(s)
+			s.queue_free()
+		var foe := spawn("trojan_swordsman", ground + Vector3(0, 0.15, -1.6), PI, {"aware": true, "hold": true, "engage_range": 0.0})
+		foe.set("_stun", 30.0)
+		foe.health = foe.max_health * 0.2
+		player.equip("sword")
+		player.look_toward(foe.global_position + Vector3(0, 1.3, 0))
+		_fallers.append(foe)
+		return
+	if Game.args.get("td_kind", "stand") in ["falls", "sever"]:
+		# Four men struck down from four sides, for the falls (or, with
+		# --td_kind=sever, by finishing cuts that take a head or an arm).
 		for i in 4:
 			var at_i := TroyLayout.ground(at.x - 4.5 + i * 3.0, at.z - 6.0)
 			_fallers.append(spawn("trojan_spearman", at_i + Vector3(0, 0.15, 0), 0.0, {"aware": false, "stance": &"guard"}))
@@ -82,11 +99,20 @@ func prepare() -> void:
 func _physics_process(_delta: float) -> void:
 	_frame += 1
 	if not _fallers.is_empty():
-		if _frame == 40 and Game.args.get("td_kind", "stand") == "falls":
+		if Game.args.get("td_kind", "stand") == "finish":
+			if _frame == 36:
+				_fall_t = 0.0
+			elif _frame == 44:
+				Input.action_press(&"attack")
+			elif _frame == 46:
+				Input.action_release(&"attack")
+			return
+		if _frame == 40 and Game.args.get("td_kind", "stand") in ["falls", "sever"]:
 			# Struck from behind, from the front, from his left, from his right.
 			var dirs := [Vector3(0, 0, -1), Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(-1, 0, 0)]
+			var parts := [&"head", &"arm_l", &"arm_r", &"head"] if Game.args.get("td_kind", "stand") == "sever" else [&"", &"", &"", &""]
 			for i in _fallers.size():
-				_fallers[i].call("_die", player, dirs[i], false)
+				_fallers[i].call("_die", player, dirs[i], false, parts[i])
 			_fall_t = 0.0
 		return
 	if _frame == 40 and not _pressed:

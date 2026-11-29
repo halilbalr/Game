@@ -62,6 +62,15 @@ var _attack_timer: float = 0.0
 ## Time left on [member _attack_timer] when the swing becomes audible.
 var _swing_at: float = -1.0
 var _attack_heavy: bool = false
+## The blow he is striking (an entry of "moves" in assets/data/combat_moves.json).
+var _move: Dictionary = {}
+## On a phone, men further than this from the hero (m) step every other
+## physics step (see _step); the time owed, and which step this is.
+const FAR_STEP := 30.0
+var _owed: float = 0.0
+var _odd_step: bool = false
+## Standing still on the ground last step (no sweep needed this one).
+var _stood: bool = false
 ## Seconds left off balance (parried, bashed, guard broken): he cannot
 ## block, and a blow that lands now is a riposte.
 var _reel: float = 0.0
@@ -316,7 +325,12 @@ func _begin_attack() -> void:
 		windup += float(Data.tune("combat.ai_heavy_windup", 0.42))
 	var strike := float(weapon.get("strike", 0.12))
 	var recover := float(weapon.get("recover", 0.5))
-	figure.attack(StringName(str(weapon.get("kind", "thrust"))), windup, strike, recover)
+	# Not the same blow every time: one of his weapon's chain, or its heavy.
+	var set: Dictionary = (Data.moves.get("sets", {}) as Dictionary).get(weapon_id, {})
+	var chain: Array = set.get("chain", [])
+	var move_id := str(set.get("heavy", "")) if _attack_heavy else (str(chain[randi() % chain.size()]) if not chain.is_empty() else "")
+	_move = (Data.moves.get("moves", {}) as Dictionary).get(move_id, {})
+	figure.attack(StringName(str(_move.get("anim", weapon.get("kind", "thrust")))), windup, strike, recover)
 	_attack_pending = true
 	_attack_is_throw = false
 	_attack_timer = windup + strike * 0.6
@@ -350,10 +364,10 @@ func _resolve_attack() -> void:
 	var arc := deg_to_rad(float(weapon.get("arc_deg", 40.0))) * 0.5 + 0.35
 	if dist > 0.4 and _forward().angle_to(to) > arc:
 		return
-	# Where the blow lands: mostly the body.
+	# Where the blow lands: mostly the body; a blow aimed high often the head.
 	var roll := randf()
 	var height := 1.15
-	if roll < 0.12 + skill * 0.08:
+	if roll < 0.12 + skill * 0.08 + (0.3 if str(_move.get("aim", "body")) == "head" else 0.0):
 		height = 1.58
 	elif roll > 0.86:
 		height = 0.5
@@ -386,9 +400,14 @@ func knock(dir: Vector3, speed: float) -> void:
 ## Takes a blow. Returns {"blocked", "killed", "damage", "zone", "stealth"},
 ## with "broken" when a [param heavy] blow beat his shield aside.
 func receive_hit(attacker: Node3D, base_damage: float, height: float, dir: Vector3, _weapon: String = "",
-		heavy: bool = false) -> Dictionary:
+		heavy: bool = false, blow: Dictionary = {}) -> Dictionary:
 	if state == State.DEAD or invulnerable or _taken:
 		return {}
+	# A finishing blow (see Player) is not turned aside and always kills; a
+	# critical one hits harder (the attacker has already counted that). Either,
+	# if it kills with a cutting blow, may take a head or an arm.
+	var finisher := bool(blow.get("finisher", false)) and can_be_finished()
+	var crit := bool(blow.get("crit", false))
 	var to_att := attacker.global_position - global_position if attacker != null else -dir
 	var behind := Combat.is_behind(_forward(), to_att)
 	var by_player := attacker is Player
@@ -399,7 +418,7 @@ func receive_hit(attacker: Node3D, base_damage: float, height: float, dir: Vecto
 		_die(attacker, dir, true)
 		return {"blocked": false, "killed": true, "damage": max_health, "zone": &"body", "stealth": true}
 	var cfg: Dictionary = Data.tuning.get("combat", {})
-	if figure.has_shield() and not behind and _stun <= 0.0 and _reel <= 0.0 and not civilian:
+	if figure.has_shield() and not behind and _stun <= 0.0 and _reel <= 0.0 and not civilian and not finisher:
 		var chance := 0.08 + 0.42 * skill
 		if _attack_pending:
 			chance *= 0.35
@@ -419,12 +438,17 @@ func receive_hit(attacker: Node3D, base_damage: float, height: float, dir: Vecto
 			return {"blocked": true, "broken": true, "killed": false, "damage": base_damage, "zone": &"body"}
 	var zone := Combat.hit_zone(height, body_scale, figure.crouching)
 	var dmg := Combat.damage(base_damage, zone, Combat.armor_value(str(figure.look.get("armor", "none"))), behind, randf(), cfg)
+	if finisher:
+		dmg = maxf(dmg, health + 1.0)
 	health -= dmg
 	if player_kill_only and not by_player:
 		health = maxf(health, 1.0)
 	Blood.spray(battle, global_position + Vector3(0, clampf(height, 0.3, 1.65), 0), -dir + Vector3(0, 0.5, 0),
 		1.4 if zone == &"head" else 1.0)
-	figure.flinch(1.0)
+	# Knocked round the way the blow went: a forehand from the striker's
+	# right meets this man's left and turns him to his right, and so on.
+	var from := str(blow.get("from", ""))
+	figure.flinch(1.0, -1.0 if from == "right" else (1.0 if from == "left" else 0.0))
 	_stun = float(cfg.get("hit_stun", 0.38)) * (0.5 if hero else 1.0)
 	if _attack_pending and not hero:
 		_attack_pending = false
@@ -433,13 +457,29 @@ func receive_hit(attacker: Node3D, base_damage: float, height: float, dir: Vecto
 	if _valid(attacker) and not civilian:
 		target = attacker
 	if health <= 0.0:
-		_die(attacker, dir, false)
-		return {"blocked": false, "killed": true, "damage": dmg, "zone": zone}
+		var part := StringName(str(blow.get("sever", ""))) if Game.settings.get("blood", true) else &""
+		var spear_through := finisher and str(blow.get("move", "")) == "impale"
+		_die(attacker, dir, false, part, 2.0 if spear_through else 1.0)
+		return {"blocked": false, "killed": true, "damage": dmg, "zone": zone, "crit": crit or finisher,
+			"finisher": finisher, "severed": part if figure.is_severed(part) else &""}
 	Sfx.play_at(&"grunt", global_position + Vector3(0, 1.4, 0), -4.0)
-	return {"blocked": false, "killed": false, "damage": dmg, "zone": zone}
+	if crit and not hero:
+		# A critical blow that does not kill leaves him reeling: open to the next.
+		stagger(float(cfg.get("crit_stagger", 0.7)))
+	return {"blocked": false, "killed": false, "damage": dmg, "zone": zone, "crit": crit}
 
 
-func _die(killer: Node3D, dir: Vector3, quiet: bool) -> void:
+## True when he is open to a finishing blow (see [method Combat.can_finish]):
+## an aware man in the fight, not one the story needs alive.
+func can_be_finished() -> bool:
+	if state == State.DEAD or invulnerable or _taken or hero or player_kill_only or not aware or asleep:
+		return false
+	return Combat.can_finish(health, max_health, is_reeling(), Data.tuning.get("combat", {}))
+
+
+## [param sever] is a part cut off by the blow (see [method Humanoid.sever]);
+## [param push] scales how hard the blow throws him (a spear driven through).
+func _die(killer: Node3D, dir: Vector3, quiet: bool, sever: StringName = &"", push: float = 1.0) -> void:
 	state = State.DEAD
 	health = 0.0
 	collision_layer = 0
@@ -447,7 +487,10 @@ func _die(killer: Node3D, dir: Vector3, quiet: bool) -> void:
 	velocity = Vector3.ZERO
 	# Struck from the front a man goes over backward; from behind, on his face.
 	var fall_forward := _forward().dot(dir) > 0.0
-	figure.die(fall_forward, dir.normalized() * (3.0 if quiet else 4.5) + _knock * 0.5)
+	figure.die(fall_forward, dir.normalized() * (3.0 if quiet else 4.5) * push + _knock * 0.5)
+	if sever != &"":
+		figure.sever(sever, dir.normalized() * 4.0)
+		Sfx.play_at(&"chop", global_position + Vector3(0, 1.4, 0), -2.0)
 	if not quiet:
 		Sfx.play_at(&"death", global_position + Vector3(0, 1.4, 0))
 	var pos := global_position
@@ -605,8 +648,28 @@ func _travel_velocity(delta: float) -> Vector3:
 
 
 func _physics_process(delta: float) -> void:
+	if not Humanoid.profiling:
+		_step(delta)
+		return
+	var t0 := Time.get_ticks_usec()
+	_step(delta)
+	Humanoid.prof["soldiers"] += Time.get_ticks_usec() - t0
+
+
+func _step(delta: float) -> void:
 	if state == State.DEAD or _taken:
 		return
+	# On a phone a man far from the hero thinks and moves every other step,
+	# taking both steps' time when he does.
+	if Game.lite and battle != null and battle.player != null \
+			and global_position.distance_squared_to(battle.player.global_position) > FAR_STEP * FAR_STEP:
+		_odd_step = not _odd_step
+		if _odd_step:
+			_owed += delta
+			return
+	delta += _owed
+	var stretch := delta / maxf(get_physics_process_delta_time(), 1e-4)
+	_owed = 0.0
 	_cooldown -= delta
 	_stun -= delta
 	_reel -= delta
@@ -640,7 +703,18 @@ func _physics_process(delta: float) -> void:
 		velocity.y = -1.0
 	else:
 		velocity.y -= GRAVITY * delta
-	move_and_slide()
+	# A man standing still on the ground need not be swept against the world.
+	var still := desired.length_squared() < 0.0025 and absf(velocity.x) < 0.05 and absf(velocity.z) < 0.05 \
+		and is_on_floor() and _knock.length_squared() < 0.01
+	if still and _stood:
+		velocity.x = 0.0
+		velocity.z = 0.0
+	else:
+		# move_and_slide moves by one physics step: a step taken for two goes twice as far.
+		velocity *= stretch
+		move_and_slide()
+		velocity /= stretch
+	_stood = still
 	var flat := Vector2(velocity.x, velocity.z).length()
 	figure.speed = flat
 	# Footfalls and the rattle of his gear, for men near enough to hear.

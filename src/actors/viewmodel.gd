@@ -11,6 +11,10 @@ const REST := {
 	"dagger": [Vector3(0.26, -0.27, -0.42), Vector3(0.55, 0.1, -0.1)],
 }
 
+## Every blow the arm can strike (see [method attack]).
+const BLOWS := [&"thrust", &"slash", &"stab", &"throw", &"backhand", &"chop", &"cleave", &"lunge", &"charge", &"drive",
+	&"behead", &"high_thrust", &"sweep", &"impale", &"throat"]
+
 static var _mats: Dictionary = {}
 
 var weapon_id: String = ""
@@ -703,7 +707,9 @@ func set_weapon(id: String, long_spear: bool = false) -> void:
 	_weapon.visible = true
 
 
-## Plays an attack. Kinds: thrust, slash, stab, throw.
+## Plays an attack, by the name of its blow: thrust, slash, stab, throw, and
+## the blows of assets/data/combat_moves.json (backhand, chop, cleave, lunge,
+## charge, drive, behead, high_thrust, sweep, impale, throat).
 func attack(kind: StringName, windup: float, strike: float, recover: float) -> void:
 	_attack_kind = kind
 	_attack_times = Vector3(windup, strike, recover)
@@ -804,6 +810,61 @@ func update(delta: float, move_speed: float, look_delta: Vector2, crouched: bool
 				wind_rot = Vector3(0.16, 0.0, 0.0)
 				hit_pos = pos + Vector3(0.0, 0.3, -0.6)
 				hit_rot = Vector3(-0.1, 0.0, 0.0)
+			&"backhand":
+				# Across the body to the left, then out to the right.
+				wind_pos = pos + Vector3(-0.42, 0.14, 0.04)
+				wind_rot = Vector3(0.5, 1.35, 0.7)
+				hit_pos = pos + Vector3(0.12, -0.02, -0.24)
+				hit_rot = Vector3(0.0, -1.0, -0.5)
+			&"chop":
+				# Up over the shoulder, then straight down.
+				wind_pos = pos + Vector3(0.02, 0.34, 0.12)
+				wind_rot = Vector3(2.3, 0.1, 0.0)
+				hit_pos = pos + Vector3(-0.12, -0.14, -0.3)
+				hit_rot = Vector3(-0.65, 0.15, 0.0)
+			&"cleave":
+				# High and wide on the right, down across to the left.
+				wind_pos = pos + Vector3(0.04, 0.34, 0.06)
+				wind_rot = Vector3(2.2, -0.4, -0.6)
+				hit_pos = pos + Vector3(-0.42, -0.16, -0.16)
+				hit_rot = Vector3(-0.5, 0.9, 0.7)
+			&"lunge", &"charge", &"drive":
+				# Drawn back low, then driven out level, the body after it.
+				wind_pos = pos + Vector3(0.0, -0.04, 0.26)
+				wind_rot = Vector3(0.12, 0.05, 0.0) if weapon_id != "spear" else rot
+				hit_pos = pos + Vector3(-0.08, 0.05, -0.75)
+				hit_rot = Vector3(0.05, 0.08, 0.0) if weapon_id != "spear" else rot + Vector3(0.0, 0.03, 0.0)
+			&"behead":
+				# Out flat to the right at the height of a neck, then swept
+				# through to the left.
+				wind_pos = pos + Vector3(0.0, 0.14, 0.04)
+				wind_rot = Vector3(0.1, -1.25, -1.4)
+				hit_pos = pos + Vector3(-0.42, 0.08, -0.26)
+				hit_rot = Vector3(0.05, 1.15, -1.5)
+			&"high_thrust":
+				# Overhand: lifted over the shoulder, point down at the face.
+				wind_pos = pos + Vector3(0.02, 0.3, 0.26)
+				wind_rot = Vector3(-0.35, 0.05, 0.0)
+				hit_pos = pos + Vector3(-0.06, 0.22, -0.55)
+				hit_rot = Vector3(-0.15, 0.05, 0.0)
+			&"sweep":
+				# The shaft swung out wide to the right and round to the left.
+				wind_pos = pos + Vector3(0.24, 0.02, 0.06)
+				wind_rot = Vector3(0.1, -1.1, 0.2)
+				hit_pos = pos + Vector3(-0.42, 0.02, -0.14)
+				hit_rot = Vector3(0.1, 1.0, 0.2)
+			&"impale":
+				# Driven in, then heaved up with the man on the point.
+				wind_pos = pos + Vector3(0.04, -0.1, 0.3)
+				wind_rot = rot + Vector3(0.18, 0.0, 0.0)
+				hit_pos = pos + Vector3(-0.1, 0.16, -0.6)
+				hit_rot = rot + Vector3(-0.28, 0.02, 0.0)
+			&"throat":
+				# Drawn back to the right, then across the throat to the left.
+				wind_pos = pos + Vector3(0.24, 0.16, -0.04)
+				wind_rot = Vector3(0.3, -1.2, -1.3)
+				hit_pos = pos + Vector3(-0.3, 0.12, -0.26)
+				hit_rot = Vector3(0.3, 1.0, -1.3)
 		if _attack_t < tw:
 			var k := _ease(_attack_t / tw)
 			pos = pos.lerp(wind_pos, k)
