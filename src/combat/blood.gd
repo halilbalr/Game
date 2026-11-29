@@ -155,10 +155,9 @@ static func fountain(wound: Node3D, seconds: float = 1.2) -> void:
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	wound.add_child(p)
 	p.emitting = true
+	# Bound to the emitter's own methods, so a wound gone first (a body
+	# cleared away) takes these with it rather than leaving them to call a
+	# freed node.
 	var tree := wound.get_tree()
-	tree.create_timer(seconds).timeout.connect(func() -> void:
-		if is_instance_valid(p):
-			p.emitting = false)
-	tree.create_timer(seconds + 1.0).timeout.connect(func() -> void:
-		if is_instance_valid(p):
-			p.queue_free())
+	tree.create_timer(seconds).timeout.connect(p.set.bind(&"emitting", false))
+	tree.create_timer(seconds + 1.0).timeout.connect(p.queue_free)

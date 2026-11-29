@@ -17,6 +17,7 @@ blow; `--strike=<blow>` in the figure line-up holds the soldiers' blows.
 | `04-sword-blows-wound-up.jpg`, `05-sword-blows-landing.jpg` | The sword's six blows, drawn back and landing: slash, backhand, chop from above, cleave, running lunge, beheading sweep |
 | `06-spear-blows-landing.jpg` | The spear's: thrust, overhand thrust at the face, sweep of the shaft, drive, running charge, impaling heave |
 | `07-soldiers-strike-new-blows.jpg` | Soldiers holding their new blows: chop from above, backhand, overhand spear thrust, sweep |
+| `08-web-build-finishing-blow.jpg` | The web build in headless Chromium (Compatibility renderer), with real clicks: "Finish him", the sweep and "FINISHING BLOW", the body down, the head lying beyond it in its helmet |
 
 ## The blows
 
@@ -105,6 +106,8 @@ costs the processor. So the frame was cut where it costs most:
 | New: a figure animated on alternate frames keeps time | Failed with the skipped time not caught up (0.17 s against 0.33 s), passes now |
 | New: tuning lookups answer the same when asked again | Pass |
 | `--bot --god`: gate, horse `--noalarm`, cyclops, sirens; gate `--mobile --phone` | All five complete, no script errors |
+| Web build in headless Chromium: the gate battle, and a finishing blow struck with real clicks | Boots, plays, severs; no page errors |
+| Fixed on the way: "Lambda capture ... was freed" logged by the web build | A timer's closure outlived the blood emitter of a wound cleared away (and the freeze timer of debris cleared by the 24-piece limit, which more flying pieces now reach). They now call the node's own method, which goes with it. The headless gate start logs the error on the old code and not on the new |
 
 ## Not verified
 

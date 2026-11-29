@@ -1516,10 +1516,9 @@ func _add_debris(rb: RigidBody3D) -> void:
 		var old: RigidBody3D = _debris.pop_front()
 		if is_instance_valid(old):
 			old.queue_free()
-	# Once it has come to rest it need not be simulated any more.
-	rb.get_tree().create_timer(12.0).timeout.connect(func() -> void:
-		if is_instance_valid(rb):
-			rb.freeze = true)
+	# Once it has come to rest it need not be simulated any more. (Bound to
+	# the body itself: one cleared away sooner takes the call with it.)
+	rb.get_tree().create_timer(12.0).timeout.connect(rb.set.bind(&"freeze", true))
 
 
 func _fling(host: Node, from: Node3D, mesh: Mesh, velocity: Vector3, mass: float) -> void:
