@@ -1,0 +1,74 @@
+{
+  "loading": "The coast of Thrace...",
+  "text": {
+    "title": "THE CICONES",
+    "intro": "When Odysseus had got clear of Troy, the wind carried him to Ismarus, the city of the Cicones, allies of the Trojans. He sacked the town, and the spoil was shared out among the ships. Then he told his men they had better make off at once. They would not listen.",
+    "death_title": "ODYSSEUS HAS FALLEN",
+    "death_text": "He had come through ten years at Troy, and fell on the first shore of the way home, among men drunk on another people's wine.",
+    "end_title": "AWAY FROM ISMARUS",
+    "end_text": "Six men were lost from every ship. Of all the people of Ismarus, Odysseus had spared one man, Maron, priest of Apollo, with his wife and child; and Maron had given him twelve jars of sweet dark wine, unmixed, fit for the gods. A skin of it would go with him into the cave of the Cyclops.\n\nAfter Odyssey 9.39-66 and 9.196-211.",
+    "hint_line": "Keep near your men. A man struck from behind cannot block.",
+    "hint_row": "Row out of the bay before their spears find you."
+  },
+  "objectives": {
+    "rouse": "Rouse the men sleeping by the fires",
+    "line": "Form the line before the ships",
+    "line_sub": "On the rise above the camp",
+    "hold": "Hold the line",
+    "hold2": "Hold the line through the morning",
+    "ship": "Fall back to the ship",
+    "ship_sub": "Get aboard before they cut you off",
+    "row": "Row out to sea",
+    "row_sub": "Out of the reach of their spears"
+  },
+  "lines": {
+    "dawn": [
+      "",
+      "My men stayed there drinking much wine, and killing great numbers of sheep and oxen on the sea shore. Meanwhile the Cicones cried out for help to the other Cicones who lived inland: more in number, and stronger, and skilled in war, on foot or from the chariot."
+    ],
+    "watch": [
+      "Companion",
+      "Odysseus! On the hills! They have brought down the whole inland, as thick as the leaves and flowers in spring!"
+    ],
+    "rouse_cry": [
+      "Odysseus",
+      "Up! Up, all of you! Leave the wine and take your spears. Did I not tell you we should have been gone at once?"
+    ],
+    "line_cry": [
+      "Odysseus",
+      "Here, before the ships! Shields together, and hold them. Not one of you gives ground while the day is young."
+    ],
+    "morning": [
+      "",
+      "They set the battle in array near the ships, and the hosts aimed their bronze-shod spears at each other. So long as the day waxed and it was still morning, we held our own against them, though they were more in number than we."
+    ],
+    "more": [
+      "Companion",
+      "More of them, on both sides! And a captain with them, a big man in a red cloak!"
+    ],
+    "evening": [
+      "",
+      "But as the sun went down, toward the time when men loose their oxen, the Cicones got the better of us."
+    ],
+    "fall_back": [
+      "Odysseus",
+      "Back! Back to the ships, every man who can still run! Leave the spoil!"
+    ],
+    "away": [
+      "",
+      "Thence we sailed onward with sorrow in our hearts, glad to have escaped death though we had lost our comrades."
+    ],
+    "names": [
+      "Odysseus",
+      "Hold water. Not yet. Each of them, three times, by his name, so that his spirit knows we did not leave him unmourned."
+    ]
+  },
+  "moods": {
+    "watch": "afraid",
+    "rouse_cry": "angry",
+    "line_cry": "stern",
+    "more": "afraid",
+    "fall_back": "urgent",
+    "names": "sad"
+  }
+}

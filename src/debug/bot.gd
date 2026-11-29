@@ -55,9 +55,16 @@ func _physics_process(_delta: float) -> void:
 		dest = goal
 	if dest == Vector3.INF or not p.move_enabled:
 		Input.action_release(&"move_forward")
-		# Seated or held in talk: at least look where the script points.
-		if goal != Vector3.INF and not p.move_enabled:
-			p.look_toward(goal + Vector3(0, 0.6, 0))
+		# Seated or held in talk: at least look where the script points. With
+		# a bow in hand, shoot at it: a man to be shot, or a mark.
+		var bow := bool(Data.weapons.get(p.current_weapon(), {}).get("ranged", false)) and p.combat_enabled
+		if bow and enemy != null:
+			p.look_toward(enemy.global_position + Vector3(0, 1.1, 0))
+		elif goal != Vector3.INF and not p.move_enabled:
+			# Something within reach to use is looked at; else the marker.
+			p.look_toward(goal if bow else _usable_near(p, goal + Vector3(0, 0.6, 0)))
+		if bow and (enemy != null or goal != Vector3.INF) and _tick % 50 == 0:
+			Input.action_press(&"attack")
 		return
 	_repath -= 1
 	if _repath <= 0:
@@ -70,7 +77,9 @@ func _physics_process(_delta: float) -> void:
 	if _path_i < _path.size():
 		next = _path[_path_i]
 	var dist := here.distance_to(dest)
-	if fight and dist < 3.4:
+	# A bow is aimed at the man from wherever he is in reach.
+	var ranged := bool(Data.weapons.get(p.current_weapon(), {}).get("ranged", false))
+	if fight and (dist < 3.4 or ranged):
 		p.look_toward(enemy.global_position + Vector3(0, 1.2, 0))
 	elif p.focus != null:
 		p.look_toward(p.focus.focus_point())
@@ -89,7 +98,7 @@ func _physics_process(_delta: float) -> void:
 		Input.action_press(&"move_forward")
 		if not fight:
 			Input.action_press(&"sprint")
-	if fight and dist < reach + 0.15 and _tick % 42 == 0:
+	if fight and dist < reach + 0.15 and _tick % 42 == 0 and (not ranged or p.arrows > 0):
 		Input.action_press(&"attack")
 	if fight and _tick % 160 > 118 and dist < 4.0:
 		Input.action_press(&"block")

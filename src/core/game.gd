@@ -8,8 +8,10 @@ const MISSIONS := {
 	"horse": "res://src/missions/mission_horse.gd",
 	"gate": "res://src/missions/mission_gate.gd",
 	"roam": "res://src/missions/mission_roam.gd",
+	"ismarus": "res://src/missions/mission_ismarus.gd",
 	"cyclops": "res://src/missions/mission_cyclops.gd",
 	"sirens": "res://src/missions/mission_sirens.gd",
+	"ithaca": "res://src/missions/mission_ithaca.gd",
 }
 
 ## Command-line user arguments (after `--`), as key -> value.

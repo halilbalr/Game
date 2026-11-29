@@ -150,6 +150,11 @@ func _apply_debug_args() -> void:
 			player.equip("sword")
 		"dagger":
 			player.equip("dagger")
+		"bow":
+			player.give_bow(int(Data.weapons.get("bow", {}).get("quiver", 12)))
+	if Game.args.has("fp_draw"):
+		# Harness: --fp_draw=0..1 holds the bow drawn that far, for screenshots.
+		player.debug_draw = float(Game.args["fp_draw"])
 	if Game.args.has("fp_gallery"):
 		# Harness: a picture of each blow of the hero's arm (src/debug/move_gallery.gd).
 		var gallery: Node = (load("res://src/debug/move_gallery.gd") as GDScript).new()
@@ -428,7 +433,7 @@ func _frame_speaker(who: Humanoid, speaker: String, seconds: float) -> void:
 	if not _scene or autoplay or _skipping or (cinema.is_rolling() and not cinema.auto):
 		return
 	if who == null:
-		if speaker.to_lower() == hero:
+		if speaker.to_lower() == hero or speaker == player.display_name:
 			if cinema.auto:
 				cinema.cut()
 			if _framed:

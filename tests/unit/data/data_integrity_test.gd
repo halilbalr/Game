@@ -22,7 +22,8 @@ func test_every_role_names_an_outfit_and_weapons_that_exist() -> void:
 	for role_id: String in chars["roles"]:
 		var role: Dictionary = chars["roles"][role_id]
 		check(outfits.has(role["outfit"]), "%s outfit %s" % [role_id, role["outfit"]])
-		check(str(role["side"]) in ["achaean", "trojan"], "%s side" % role_id)
+		# The hero's side and those he fights: Trojans, the Cicones of Ismarus, the suitors.
+		check(str(role["side"]) in ["achaean", "trojan", "cicone", "suitor"], "%s side" % role_id)
 		check(float(role["health"]) > 0.0, "%s health" % role_id)
 		for w: String in role["weapons"]:
 			check(weapons.has(w), "%s weapon %s" % [role_id, w])
@@ -34,6 +35,14 @@ func test_every_weapon_has_the_numbers_combat_reads() -> void:
 		var w: Dictionary = weapons[id]
 		for key: String in ["name", "kind", "damage", "reach", "arc_deg", "windup", "strike", "recover", "stamina"]:
 			check(w.has(key), "%s.%s" % [id, key])
+		if bool(w.get("ranged", false)):
+			# A bow: what its arrows do, and how it is drawn.
+			eq(str(w["kind"]), "shoot", "%s kind" % id)
+			for key: String in ["draw_time", "quick_draw", "arrow_damage", "arrow_speed", "quiver"]:
+				check(float(w.get(key, 0.0)) > 0.0, "%s.%s" % [id, key])
+			check(float(w["quick_draw"]) < 1.0, "%s: a tap looses before full draw" % id)
+			check(float(w["reach"]) > 10.0, "%s reach" % id)
+			continue
 		check(str(w["kind"]) in ["thrust", "slash", "stab"], "%s kind" % id)
 		check(float(w["reach"]) > 0.5 and float(w["reach"]) < 4.0, "%s reach" % id)
 

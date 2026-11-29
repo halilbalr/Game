@@ -1401,6 +1401,979 @@
         null
       ],
       "long_hair": false
+    },
+    "cicone": {
+      "skin": [
+        [
+          0.7,
+          0.52,
+          0.4
+        ],
+        [
+          0.76,
+          0.58,
+          0.44
+        ],
+        [
+          0.66,
+          0.48,
+          0.36
+        ]
+      ],
+      "hair": [
+        [
+          0.22,
+          0.12,
+          0.06
+        ],
+        [
+          0.1,
+          0.07,
+          0.05
+        ],
+        [
+          0.36,
+          0.2,
+          0.1
+        ]
+      ],
+      "tunic": [
+        [
+          0.62,
+          0.48,
+          0.26
+        ],
+        [
+          0.42,
+          0.3,
+          0.2
+        ],
+        [
+          0.78,
+          0.7,
+          0.54
+        ]
+      ],
+      "kilt": [
+        [
+          0.36,
+          0.08,
+          0.06
+        ],
+        [
+          0.12,
+          0.1,
+          0.09
+        ],
+        [
+          0.66,
+          0.44,
+          0.14
+        ]
+      ],
+      "armor": [
+        "leather",
+        "none",
+        "linen",
+        "leather"
+      ],
+      "helmet": [
+        "leather",
+        "none",
+        "anatolian",
+        "none"
+      ],
+      "crest": [
+        [
+          0.6,
+          0.1,
+          0.06
+        ],
+        [
+          0.1,
+          0.08,
+          0.07
+        ],
+        [
+          0.86,
+          0.8,
+          0.6
+        ]
+      ],
+      "greaves": [
+        false,
+        false,
+        true
+      ],
+      "shield": [
+        "crescent",
+        "round",
+        "crescent",
+        "none"
+      ],
+      "shield_hide": [
+        [
+          0.6,
+          0.42,
+          0.24
+        ],
+        [
+          0.2,
+          0.14,
+          0.1
+        ],
+        [
+          0.84,
+          0.76,
+          0.6
+        ]
+      ],
+      "beard": [
+        true,
+        true,
+        false
+      ],
+      "cloak": [
+        [
+          0.42,
+          0.1,
+          0.08
+        ],
+        [
+          0.26,
+          0.24,
+          0.18
+        ],
+        null,
+        [
+          0.5,
+          0.36,
+          0.14
+        ]
+      ],
+      "long_hair": true
+    },
+    "odysseus_beggar": {
+      "named": true,
+      "skin": [
+        [
+          0.66,
+          0.47,
+          0.34
+        ]
+      ],
+      "hair": [
+        [
+          0.42,
+          0.38,
+          0.34
+        ]
+      ],
+      "tunic": [
+        [
+          0.46,
+          0.4,
+          0.32
+        ]
+      ],
+      "kilt": [
+        [
+          0.36,
+          0.3,
+          0.24
+        ]
+      ],
+      "armor": [
+        "none"
+      ],
+      "helmet": [
+        "none"
+      ],
+      "crest": [
+        [
+          0.5,
+          0.5,
+          0.5
+        ]
+      ],
+      "greaves": [
+        false
+      ],
+      "shield": [
+        "none"
+      ],
+      "shield_hide": [
+        [
+          0.5,
+          0.4,
+          0.3
+        ]
+      ],
+      "beard": [
+        true
+      ],
+      "cloak": [
+        [
+          0.3,
+          0.26,
+          0.2
+        ]
+      ],
+      "long_hair": false
+    },
+    "penelope": {
+      "named": true,
+      "skin": [
+        [
+          0.78,
+          0.6,
+          0.48
+        ]
+      ],
+      "hair": [
+        [
+          0.1,
+          0.07,
+          0.05
+        ]
+      ],
+      "tunic": [
+        [
+          0.9,
+          0.86,
+          0.78
+        ]
+      ],
+      "kilt": [
+        [
+          0.32,
+          0.18,
+          0.4
+        ]
+      ],
+      "armor": [
+        "none"
+      ],
+      "helmet": [
+        "veil"
+      ],
+      "crest": [
+        [
+          0.92,
+          0.88,
+          0.8
+        ]
+      ],
+      "greaves": [
+        false
+      ],
+      "shield": [
+        "none"
+      ],
+      "shield_hide": [
+        [
+          0.5,
+          0.4,
+          0.3
+        ]
+      ],
+      "beard": [
+        false
+      ],
+      "cloak": [
+        null
+      ],
+      "robe": true,
+      "female": true
+    },
+    "eurycleia": {
+      "named": true,
+      "skin": [
+        [
+          0.7,
+          0.54,
+          0.44
+        ]
+      ],
+      "hair": [
+        [
+          0.8,
+          0.78,
+          0.74
+        ]
+      ],
+      "tunic": [
+        [
+          0.62,
+          0.56,
+          0.46
+        ]
+      ],
+      "kilt": [
+        [
+          0.4,
+          0.32,
+          0.24
+        ]
+      ],
+      "armor": [
+        "none"
+      ],
+      "helmet": [
+        "veil"
+      ],
+      "crest": [
+        [
+          0.6,
+          0.54,
+          0.44
+        ]
+      ],
+      "greaves": [
+        false
+      ],
+      "shield": [
+        "none"
+      ],
+      "shield_hide": [
+        [
+          0.5,
+          0.4,
+          0.3
+        ]
+      ],
+      "beard": [
+        false
+      ],
+      "cloak": [
+        null
+      ],
+      "robe": true,
+      "female": true
+    },
+    "telemachus": {
+      "named": true,
+      "skin": [
+        [
+          0.74,
+          0.54,
+          0.4
+        ]
+      ],
+      "hair": [
+        [
+          0.32,
+          0.18,
+          0.08
+        ]
+      ],
+      "tunic": [
+        [
+          0.84,
+          0.8,
+          0.7
+        ]
+      ],
+      "kilt": [
+        [
+          0.2,
+          0.34,
+          0.5
+        ]
+      ],
+      "armor": [
+        "leather"
+      ],
+      "helmet": [
+        "bronze_crest"
+      ],
+      "crest": [
+        [
+          0.86,
+          0.82,
+          0.74
+        ]
+      ],
+      "greaves": [
+        false
+      ],
+      "shield": [
+        "round"
+      ],
+      "shield_hide": [
+        [
+          0.6,
+          0.44,
+          0.28
+        ]
+      ],
+      "beard": [
+        false
+      ],
+      "cloak": [
+        [
+          0.2,
+          0.34,
+          0.5
+        ]
+      ],
+      "long_hair": true
+    },
+    "eumaeus": {
+      "named": true,
+      "skin": [
+        [
+          0.64,
+          0.46,
+          0.34
+        ]
+      ],
+      "hair": [
+        [
+          0.56,
+          0.54,
+          0.5
+        ]
+      ],
+      "tunic": [
+        [
+          0.56,
+          0.46,
+          0.32
+        ]
+      ],
+      "kilt": [
+        [
+          0.42,
+          0.3,
+          0.2
+        ]
+      ],
+      "armor": [
+        "leather"
+      ],
+      "helmet": [
+        "leather"
+      ],
+      "crest": [
+        [
+          0.4,
+          0.3,
+          0.2
+        ]
+      ],
+      "greaves": [
+        false
+      ],
+      "shield": [
+        "round"
+      ],
+      "shield_hide": [
+        [
+          0.4,
+          0.3,
+          0.2
+        ]
+      ],
+      "beard": [
+        true
+      ],
+      "cloak": [
+        null
+      ],
+      "long_hair": false
+    },
+    "philoetius": {
+      "named": true,
+      "skin": [
+        [
+          0.68,
+          0.5,
+          0.36
+        ]
+      ],
+      "hair": [
+        [
+          0.14,
+          0.09,
+          0.06
+        ]
+      ],
+      "tunic": [
+        [
+          0.72,
+          0.62,
+          0.46
+        ]
+      ],
+      "kilt": [
+        [
+          0.5,
+          0.26,
+          0.14
+        ]
+      ],
+      "armor": [
+        "leather"
+      ],
+      "helmet": [
+        "leather"
+      ],
+      "crest": [
+        [
+          0.4,
+          0.3,
+          0.2
+        ]
+      ],
+      "greaves": [
+        false
+      ],
+      "shield": [
+        "round"
+      ],
+      "shield_hide": [
+        [
+          0.52,
+          0.36,
+          0.2
+        ]
+      ],
+      "beard": [
+        true
+      ],
+      "cloak": [
+        null
+      ],
+      "long_hair": false
+    },
+    "suitor": {
+      "skin": [
+        [
+          0.74,
+          0.55,
+          0.42
+        ],
+        [
+          0.7,
+          0.5,
+          0.38
+        ],
+        [
+          0.78,
+          0.6,
+          0.46
+        ]
+      ],
+      "hair": [
+        [
+          0.1,
+          0.07,
+          0.05
+        ],
+        [
+          0.28,
+          0.16,
+          0.08
+        ],
+        [
+          0.06,
+          0.05,
+          0.04
+        ]
+      ],
+      "tunic": [
+        [
+          0.88,
+          0.84,
+          0.76
+        ],
+        [
+          0.7,
+          0.2,
+          0.24
+        ],
+        [
+          0.24,
+          0.4,
+          0.56
+        ],
+        [
+          0.84,
+          0.66,
+          0.3
+        ]
+      ],
+      "kilt": [
+        [
+          0.42,
+          0.14,
+          0.32
+        ],
+        [
+          0.16,
+          0.3,
+          0.42
+        ],
+        [
+          0.62,
+          0.5,
+          0.22
+        ]
+      ],
+      "armor": [
+        "none"
+      ],
+      "helmet": [
+        "none"
+      ],
+      "crest": [
+        [
+          0.5,
+          0.5,
+          0.5
+        ]
+      ],
+      "greaves": [
+        false
+      ],
+      "shield": [
+        "none"
+      ],
+      "shield_hide": [
+        [
+          0.5,
+          0.4,
+          0.3
+        ]
+      ],
+      "beard": [
+        true,
+        false,
+        true,
+        false
+      ],
+      "cloak": [
+        [
+          0.5,
+          0.12,
+          0.3
+        ],
+        [
+          0.14,
+          0.26,
+          0.44
+        ],
+        null,
+        [
+          0.7,
+          0.5,
+          0.16
+        ]
+      ],
+      "long_hair": true
+    },
+    "suitor_armed": {
+      "skin": [
+        [
+          0.74,
+          0.55,
+          0.42
+        ],
+        [
+          0.7,
+          0.5,
+          0.38
+        ]
+      ],
+      "hair": [
+        [
+          0.1,
+          0.07,
+          0.05
+        ],
+        [
+          0.28,
+          0.16,
+          0.08
+        ]
+      ],
+      "tunic": [
+        [
+          0.88,
+          0.84,
+          0.76
+        ],
+        [
+          0.7,
+          0.2,
+          0.24
+        ],
+        [
+          0.24,
+          0.4,
+          0.56
+        ]
+      ],
+      "kilt": [
+        [
+          0.42,
+          0.14,
+          0.32
+        ],
+        [
+          0.16,
+          0.3,
+          0.42
+        ]
+      ],
+      "armor": [
+        "none"
+      ],
+      "helmet": [
+        "bronze_crest",
+        "boar_tusk",
+        "bronze_crest_tall"
+      ],
+      "crest": [
+        [
+          0.86,
+          0.82,
+          0.74
+        ],
+        [
+          0.5,
+          0.1,
+          0.08
+        ]
+      ],
+      "greaves": [
+        false
+      ],
+      "shield": [
+        "round",
+        "tower"
+      ],
+      "shield_hide": [
+        [
+          0.42,
+          0.28,
+          0.18
+        ],
+        [
+          0.8,
+          0.74,
+          0.62
+        ]
+      ],
+      "beard": [
+        true,
+        false
+      ],
+      "cloak": [
+        null
+      ],
+      "long_hair": true
+    },
+    "antinous": {
+      "named": true,
+      "skin": [
+        [
+          0.76,
+          0.56,
+          0.42
+        ]
+      ],
+      "hair": [
+        [
+          0.06,
+          0.05,
+          0.04
+        ]
+      ],
+      "tunic": [
+        [
+          0.9,
+          0.86,
+          0.78
+        ]
+      ],
+      "kilt": [
+        [
+          0.46,
+          0.1,
+          0.3
+        ]
+      ],
+      "armor": [
+        "none"
+      ],
+      "helmet": [
+        "none"
+      ],
+      "crest": [
+        [
+          0.5,
+          0.5,
+          0.5
+        ]
+      ],
+      "greaves": [
+        false
+      ],
+      "shield": [
+        "none"
+      ],
+      "shield_hide": [
+        [
+          0.5,
+          0.4,
+          0.3
+        ]
+      ],
+      "beard": [
+        true
+      ],
+      "cloak": [
+        [
+          0.46,
+          0.1,
+          0.3
+        ]
+      ],
+      "long_hair": true
+    },
+    "eurymachus": {
+      "named": true,
+      "skin": [
+        [
+          0.72,
+          0.52,
+          0.4
+        ]
+      ],
+      "hair": [
+        [
+          0.3,
+          0.18,
+          0.08
+        ]
+      ],
+      "tunic": [
+        [
+          0.84,
+          0.7,
+          0.36
+        ]
+      ],
+      "kilt": [
+        [
+          0.2,
+          0.3,
+          0.44
+        ]
+      ],
+      "armor": [
+        "none"
+      ],
+      "helmet": [
+        "none"
+      ],
+      "crest": [
+        [
+          0.5,
+          0.5,
+          0.5
+        ]
+      ],
+      "greaves": [
+        false
+      ],
+      "shield": [
+        "none"
+      ],
+      "shield_hide": [
+        [
+          0.5,
+          0.4,
+          0.3
+        ]
+      ],
+      "beard": [
+        false
+      ],
+      "cloak": [
+        [
+          0.2,
+          0.3,
+          0.44
+        ]
+      ],
+      "long_hair": true
+    },
+    "leodes": {
+      "named": true,
+      "skin": [
+        [
+          0.74,
+          0.56,
+          0.44
+        ]
+      ],
+      "hair": [
+        [
+          0.5,
+          0.46,
+          0.4
+        ]
+      ],
+      "tunic": [
+        [
+          0.88,
+          0.86,
+          0.8
+        ]
+      ],
+      "kilt": [
+        [
+          0.6,
+          0.58,
+          0.5
+        ]
+      ],
+      "armor": [
+        "none"
+      ],
+      "helmet": [
+        "diadem"
+      ],
+      "crest": [
+        [
+          0.86,
+          0.8,
+          0.6
+        ]
+      ],
+      "greaves": [
+        false
+      ],
+      "shield": [
+        "none"
+      ],
+      "shield_hide": [
+        [
+          0.5,
+          0.4,
+          0.3
+        ]
+      ],
+      "beard": [
+        true
+      ],
+      "cloak": [
+        null
+      ],
+      "robe": true
     }
   },
   "roles": {
@@ -1593,6 +2566,164 @@
       "epithet": "king of Troy",
       "side": "trojan",
       "outfit": "priam",
+      "health": 40,
+      "skill": 0.0,
+      "weapons": [],
+      "scale": 0.98,
+      "civilian": true
+    },
+    "cicone_spearman": {
+      "name": "Cicone spearman",
+      "side": "cicone",
+      "outfit": "cicone",
+      "health": 82,
+      "skill": 0.5,
+      "weapons": [
+        "spear"
+      ],
+      "scale": 1.0
+    },
+    "cicone_swordsman": {
+      "name": "Cicone swordsman",
+      "side": "cicone",
+      "outfit": "cicone",
+      "health": 76,
+      "skill": 0.55,
+      "weapons": [
+        "sword"
+      ],
+      "scale": 1.0
+    },
+    "cicone_captain": {
+      "name": "Cicone captain",
+      "side": "cicone",
+      "outfit": "cicone",
+      "health": 190,
+      "skill": 0.75,
+      "weapons": [
+        "spear"
+      ],
+      "scale": 1.06
+    },
+    "odysseus_beggar": {
+      "name": "Odysseus",
+      "epithet": "in the likeness of a beggar",
+      "side": "achaean",
+      "outfit": "odysseus_beggar",
+      "health": 110,
+      "skill": 1.0,
+      "weapons": [],
+      "scale": 1.0
+    },
+    "penelope": {
+      "name": "Penelope",
+      "epithet": "daughter of Icarius",
+      "side": "achaean",
+      "outfit": "penelope",
+      "health": 50,
+      "skill": 0.0,
+      "weapons": [],
+      "scale": 0.95,
+      "civilian": true
+    },
+    "eurycleia": {
+      "name": "Eurycleia",
+      "epithet": "the old nurse",
+      "side": "achaean",
+      "outfit": "eurycleia",
+      "health": 40,
+      "skill": 0.0,
+      "weapons": [],
+      "scale": 0.9,
+      "civilian": true
+    },
+    "telemachus": {
+      "name": "Telemachus",
+      "epithet": "son of Odysseus",
+      "side": "achaean",
+      "outfit": "telemachus",
+      "health": 300,
+      "skill": 0.75,
+      "weapons": [
+        "spear"
+      ],
+      "scale": 1.0
+    },
+    "eumaeus": {
+      "name": "Eumaeus",
+      "epithet": "the swineherd",
+      "side": "achaean",
+      "outfit": "eumaeus",
+      "health": 260,
+      "skill": 0.6,
+      "weapons": [
+        "spear"
+      ],
+      "scale": 0.98
+    },
+    "philoetius": {
+      "name": "Philoetius",
+      "epithet": "the cowherd",
+      "side": "achaean",
+      "outfit": "philoetius",
+      "health": 260,
+      "skill": 0.6,
+      "weapons": [
+        "spear"
+      ],
+      "scale": 1.0
+    },
+    "suitor": {
+      "name": "Suitor",
+      "side": "suitor",
+      "outfit": "suitor",
+      "health": 62,
+      "skill": 0.4,
+      "weapons": [
+        "sword"
+      ],
+      "scale": 1.0
+    },
+    "suitor_armed": {
+      "name": "Armed suitor",
+      "side": "suitor",
+      "outfit": "suitor_armed",
+      "health": 84,
+      "skill": 0.5,
+      "weapons": [
+        "spear"
+      ],
+      "scale": 1.0
+    },
+    "antinous": {
+      "name": "Antinous",
+      "epithet": "son of Eupeithes",
+      "side": "suitor",
+      "outfit": "antinous",
+      "health": 90,
+      "skill": 0.5,
+      "weapons": [
+        "sword"
+      ],
+      "scale": 1.02
+    },
+    "eurymachus": {
+      "name": "Eurymachus",
+      "epithet": "son of Polybus",
+      "side": "suitor",
+      "outfit": "eurymachus",
+      "health": 150,
+      "skill": 0.7,
+      "weapons": [
+        "sword"
+      ],
+      "scale": 1.02
+    },
+    "leodes": {
+      "name": "Leodes",
+      "epithet": "the suitors' soothsayer",
+      "side": "suitor",
+      "outfit": "leodes",
       "health": 40,
       "skill": 0.0,
       "weapons": [],

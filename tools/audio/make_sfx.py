@@ -679,6 +679,34 @@ def rope() -> np.ndarray:
     return finish(room(x, 0.4, 0.1), -4.0)
 
 
+def bow_draw() -> np.ndarray:
+    """A horn-and-sinew bow drawn: the stave groaning as it bends, the string
+    stretching taut under the fingers."""
+    d = rng.uniform(0.6, 0.75)
+    n = n_(d)
+    x = np.zeros(n)
+    place(x, creak(d * 0.9, rng.uniform(60.0, 80.0), rng.uniform(150.0, 190.0), 0.35), 0.0, 0.7)
+    stretch = bp(noise(n), 1800.0, 5200.0) * swell(n, 0.75, 2.5) * 0.25
+    return finish(room(x + stretch, 0.3, 0.08), -9.0)
+
+
+def bow_loose() -> np.ndarray:
+    """The string let go: a low twang off the stave and the hiss of the
+    arrow leaving."""
+    n = n_(0.7)
+    t = t_(n)
+    f0 = rng.uniform(95.0, 115.0)
+    twang = (np.sin(TAU * f0 * t) + 0.45 * np.sin(TAU * 2.02 * f0 * t) + 0.2 * np.sin(TAU * 3.1 * f0 * t))
+    twang *= np.exp(-t / 0.09) * (1.0 + 0.3 * np.sin(TAU * 19.0 * t))
+    snap = click(0.03, 900.0, 6000.0, 0.006)
+    hiss = sweep(noise(n), 3600.0 * (1.0 - np.linspace(0.0, 1.0, n)) ** 1.6 + 700.0, 3.0) * swell(n, 0.12, 2.0) * 0.5
+    x = np.zeros(n)
+    place(x, twang, 0.0, 0.8)
+    place(x, snap, 0.0, 0.6)
+    place(x, hiss, 0.01, 0.7)
+    return finish(room(x, 0.25, 0.1), -3.0)
+
+
 def pour() -> np.ndarray:
     """Dark wine poured into the wooden bowl: a gurgle filling up."""
     n = n_(2.0)
@@ -1219,7 +1247,7 @@ EFFECTS = {
     "gate": (gate, 1), "knock": (knock, 1), "hatch": (hatch, 1), "fire": (fire_burst, 2), "thunder": (thunder, 2),
     "helmet": (helmet, 1), "splash": (splash, 3), "roar": (roar, 3),
     "chop": (chop, 4), "sizzle": (sizzle, 3), "hiss": (hiss, 1), "knead": (knead, 3), "rope": (rope, 3),
-    "pour": (pour, 1), "gulp": (gulp, 2),
+    "pour": (pour, 1), "gulp": (gulp, 2), "bow_draw": (bow_draw, 2), "bow_loose": (bow_loose, 3),
 }
 VOICED = {"grunt", "hurt", "death", "shout", "effort", "roar", "gulp"}
 AMBIENCE = ["night", "day", "feast", "battle", "battle_far", "sack", "sea", "cave", "strait"]

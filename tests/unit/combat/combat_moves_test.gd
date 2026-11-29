@@ -29,6 +29,9 @@ func test_every_weapon_has_a_full_set_of_blows_that_exist() -> void:
 	var sets: Dictionary = Data.moves.get("sets", {})
 	var moves: Dictionary = Data.moves.get("moves", {})
 	for weapon: String in Data.weapons:
+		if bool((Data.weapons[weapon] as Dictionary).get("ranged", false)):
+			# A bow strikes no blows: it is drawn and loosed (see bow_test.gd).
+			continue
 		# Act / Assert
 		check(sets.has(weapon), "%s has blows" % weapon)
 		var set: Dictionary = sets.get(weapon, {})

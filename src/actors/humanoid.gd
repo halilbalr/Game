@@ -534,7 +534,8 @@ static func speak_as(who_speaks: String, seconds: float, voiced: bool = false, f
 ## The figure who speaks for [param who_speaks], or null (the hero, the narrator).
 static func find_speaker(who_speaks: String) -> Humanoid:
 	var who := who_speaks.to_lower()
-	var kinds := {"companion": ["achaean", "oarsman"], "trojan": ["trojan", "trojan_watch"], "cyclops": ["polyphemus"]}
+	var kinds := {"companion": ["achaean", "oarsman"], "trojan": ["trojan", "trojan_watch"], "cyclops": ["polyphemus"],
+		"suitor": ["suitor", "suitor_armed"]}
 	var best: Humanoid = null
 	var best_d := INF
 	for h in everyone:

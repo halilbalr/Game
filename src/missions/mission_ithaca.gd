@@ -1,0 +1,388 @@
+extends Mission
+## Ithaca: the bow of Odysseus. In the likeness of a beggar, Odysseus
+## watches the suitors fail to string his bow; he strings it, sends an arrow
+## through the twelve axes, shoots Antinous from the threshold, and fights
+## the suitors in his hall with Telemachus, Eumaeus and Philoetius.
+## Sources: Odyssey 21 and 22.
+
+## Arrows in the quiver Eumaeus brings with the bow.
+const QUIVER := 14
+## How far from the line of the axes an arrow may be aimed and still pass
+## (degrees): the rings are a hand's breadth, but a player is not Odysseus.
+const AXE_TOLERANCE_DEG := 2.5
+const AXE_TOLERANCE_TOUCH_DEG := 3.5
+## Suitors who must fall before Melanthius arms the rest, and how many he arms.
+const MELANTHIUS_AFTER := 6
+const ARMED := 4
+
+var hall: Hall
+var atmosphere: Atmosphere
+var penelope: Soldier
+var telemachus: Soldier
+var eumaeus: Soldier
+var philoetius: Soldier
+var antinous: Soldier
+var eurymachus: Soldier
+var leodes: Soldier
+## Every suitor still to be fought, Antinous aside.
+var suitors: Array[Soldier] = []
+var _fallen: int = 0
+
+
+func _init() -> void:
+	id = "ithaca"
+	troy = false
+	hero = "odysseus_beggar"
+	preset = "night"
+	music = [&"night", &"battle", &"lament", &"odyssey"]
+	ambience = [&"feast", &"battle"]
+	outfits = ["odysseus_beggar", "penelope", "telemachus", "eumaeus", "philoetius", "suitor", "suitor_armed", "antinous",
+		"eurymachus", "leodes", "eurycleia"]
+
+
+func build_stage() -> void:
+	atmosphere = Atmosphere.new()
+	atmosphere.fog_floor = -10.0
+	add_child(atmosphere)
+	atmosphere.apply("night", int(Game.settings["quality"]), Game.lite, Game.lite_tier() if Game.lite else {})
+	# Indoors: the moon only through the smoke hole, the fires lighting the
+	# hall, and the smoke of them hanging under the roof.
+	atmosphere.sun.light_energy = 0.12
+	var env := atmosphere.env
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.2, 0.14, 0.1)
+	env.ambient_light_energy = 0.75
+	env.fog_light_color = Color(0.32, 0.22, 0.14)
+	env.fog_density = 0.012 if not Game.lite else 0.008
+	hall = Hall.new()
+	add_child(hall)
+	hall.build(float((Data.tuning.get("player", {}) as Dictionary).get("eye_height", 1.62)))
+	hall.bake_navigation()
+
+
+func ground_y(_x: float, _z: float) -> float:
+	return 0.0
+
+
+func prepare() -> void:
+	var stool: Vector3 = hall.markers["stool"]
+	place_player(stool + Vector3(0, 0.05, 0), 0.0)
+	player.move_enabled = false
+	player.combat_enabled = false
+	# The great hearth fire, and the fires on their stands.
+	var hearth := Fire.new(0.5, true, not Game.lite)
+	add_child(hearth)
+	hearth.global_position = hall.markers["hearth"]
+	hearth.light.omni_range = 16.0
+	hearth.light.light_energy *= 1.6
+	for p: Vector3 in hall.markers["braziers"]:
+		var f := Fire.new(0.32, false, false)
+		add_child(f)
+		f.global_position = p
+		f.light.omni_range = 9.0
+	var stool_at := stool + Vector3(0, 1.5, 0)
+	penelope = _person("penelope", hall.markers["penelope"], PI)
+	telemachus = _person("telemachus", Vector3(1.4, 0.0, 3.4), yaw_to(Vector3(1.4, 0, 3.4), stool_at))
+	eumaeus = _person("eumaeus", Vector3(1.6, 0.0, 9.0), yaw_to(Vector3(1.6, 0, 9.0), stool_at))
+	philoetius = _person("philoetius", Vector3(2.6, 0.0, 9.6), yaw_to(Vector3(2.6, 0, 9.6), stool_at))
+	leodes = _person("leodes", (hall.markers["krater"] as Vector3) + Vector3(0.9, 0.0, 0.5), PI * 0.8)
+	# The suitors at their tables, Antinous in the middle of the right-hand
+	# side and Eurymachus across from him.
+	var seats: Array = hall.markers["seats"]
+	for i in seats.size():
+		var seat: Array = seats[i]
+		var role := "suitor"
+		if i == 3:
+			role = "eurymachus"
+		elif i == seats.size() - 4:
+			role = "antinous"
+		var s := spawn(role, seat[0], seat[1], {"stance": &"sit", "hold": true, "invulnerable": true, "engage_range": 0.0,
+			"variant": i * 2 + 1})
+		s.civilian = true
+		if role == "antinous":
+			antinous = s
+		else:
+			suitors.append(s)
+		if role == "eurymachus":
+			eurymachus = s
+	battle.soldier_died.connect(func(s: Soldier, _killer: Node3D) -> void:
+		if s.side == &"suitor":
+			_fallen += 1)
+
+
+## Someone of the household, standing, who takes no part until the fight.
+func _person(role: String, at: Vector3, yaw: float) -> Soldier:
+	var s := spawn(role, at, yaw, {"stance": &"idle", "hold": true, "invulnerable": true, "engage_range": 0.0})
+	s.civilian = true
+	return s
+
+
+func run() -> void:
+	hud.set_fade(1.0)
+	Sfx.music(&"night")
+	Sfx.ambience(&"feast")
+	scene_begin()
+	await wait(0.5)
+	hud.fade(0.0, 2.0 if not autoplay else 0.1)
+	await card(9.0)
+	mark("hall")
+	player.look_toward(penelope.figure.head_position())
+	await speak("penelope_1")
+	await speak("penelope_2")
+	await speak("leodes")
+	await speak("antinous_1")
+	await speak("eurymachus_1")
+	await speak("odysseus_1")
+	await speak("antinous_2")
+	await speak("penelope_3")
+	await speak("telemachus_1")
+	scene_end()
+	# Penelope goes up to her room; Eumaeus brings the bow.
+	penelope.set_goal(hall.markers["stair_top"], 0.8)
+	get_tree().create_timer(9.0).timeout.connect(_penelope_gone)
+	var hand_over := player.global_position + Vector3(0.9, 0.0, -1.0)
+	eumaeus.set_goal(hand_over, 0.5)
+	await until(func() -> bool: return eumaeus.global_position.distance_to(hand_over) < 1.2 or autoplay)
+	eumaeus.clear_goal()
+	eumaeus.look_at(Vector3(player.global_position.x, eumaeus.global_position.y, player.global_position.z))
+	await speak("eumaeus_1")
+	var take := add_interactable(eumaeus.global_position + Vector3(0, 1.1, 0), "Take the bow", 0.0, 3.0, 0.0)
+	objective("take", take)
+	await used(take)
+	take.queue_free()
+	Sfx.play(&"pickup")
+	hud.set_objective("")
+
+	# Stringing it.
+	mark("string")
+	player.viewmodel.nocked = false
+	var string_it := add_interactable(player.eye_position() + Vector3(0.0, -0.45, -0.7), "String the bow", 3.0, 3.0, 0.0)
+	string_it.action = &"bow"
+	objective("string", string_it)
+	hud.toast(text("hint_string"), 6.0)
+	await used(string_it)
+	string_it.queue_free()
+	hud.set_objective("")
+	player.give_bow(QUIVER)
+	Sfx.play(&"bow_draw", -2.0)
+	scene_begin()
+	await speak("string")
+	Sfx.play(&"thunder")
+	await speak("thunder")
+	scene_end()
+
+	# Through the axes.
+	mark("axes")
+	player.combat_enabled = true
+	player.bow_assist = false
+	var rings: Array[Vector3] = hall.markers["rings"]
+	objective("axes", rings[rings.size() - 1])
+	hud.toast(text("hint_axes"), 8.0)
+	var misses := 0
+	while not autoplay:
+		var shot: Array = await player.loosed
+		if _through_axes(shot[0], shot[1]):
+			break
+		misses += 1
+		if player.arrows <= 2:
+			# Telemachus fetches the arrows back from where they fell.
+			player.arrows = QUIVER
+			player.weapon_changed.emit(player.current_weapon())
+		if misses <= 2:
+			await speak("miss_%d" % misses)
+	player.bow_assist = true
+	hud.set_objective("")
+	await _arrow_through(rings)
+	scene_begin()
+	await speak("axes_done")
+	await speak("odysseus_2")
+	scene_end()
+
+	# On the threshold.
+	await hud.fade(1.0, 0.8 if not autoplay else 0.05)
+	_remove(leodes)
+	# Penelope is in her room by now, whether or not she has reached the stair.
+	_remove(penelope)
+	var threshold: Vector3 = hall.markers["threshold"]
+	place_player(threshold, 0.0)
+	telemachus.global_position = threshold + Vector3(1.4, -0.2, -0.6)
+	eumaeus.global_position = threshold + Vector3(-1.6, -0.2, -0.8)
+	philoetius.global_position = threshold + Vector3(2.2, -0.2, -1.6)
+	for s in [telemachus, eumaeus, philoetius]:
+		s.look_at(Vector3(0.0, s.global_position.y, 0.0))
+	player.arrows = QUIVER
+	player.weapon_changed.emit(player.current_weapon())
+	player.look_toward(antinous.figure.head_position())
+	hud.fade(0.0, 0.8 if not autoplay else 0.05)
+	scene_begin()
+	await speak("threshold")
+	await speak("odysseus_3")
+	scene_end()
+	antinous.civilian = false
+	antinous.invulnerable = false
+	antinous.player_kill_only = true
+	antinous.max_health = 30.0
+	antinous.health = 30.0
+	objective("antinous", antinous)
+	mark("antinous")
+	await all_dead([antinous])
+	hud.set_objective("")
+
+	# The suitors leap up.
+	Sfx.ambience(&"battle")
+	for s in suitors:
+		s.figure.stance = &"guard"
+		s.idle_stance = &"guard"
+	scene_begin()
+	await speak("suitors_cry")
+	await speak("odysseus_4")
+	await speak("eurymachus_2")
+	await speak("odysseus_5")
+	await speak("eurymachus_3")
+	scene_end()
+	Sfx.music(&"battle")
+	player.move_enabled = true
+	if not "sword" in player.weapons:
+		player.weapons.append("sword")
+	if not "spear" in player.weapons:
+		player.weapons.append("spear")
+	player.spears = 2
+	player.weapon_changed.emit(player.current_weapon())
+	for s in suitors:
+		_to_battle(s)
+	for s in [telemachus, eumaeus, philoetius]:
+		# They stand by him and hold the suitors off; the killing is his.
+		s.civilian = false
+		s.hold = false
+		s.damage_scale = 0.45
+		s.engage_range = 10.0
+		s.idle_stance = &"guard"
+		s.figure.stance = &"guard"
+	mark("fight")
+	hud.toast(text("hint_fight"), 8.0)
+	await speak("telemachus_2")
+	await _fight_until(func() -> bool: return _fallen >= MELANTHIUS_AFTER + 1 or _alive(suitors) == 0)
+
+	# Melanthius brings armour from the storeroom.
+	var door: Vector3 = hall.markers["side_door"]
+	for i in ARMED:
+		var s := spawn("suitor_armed", door + Vector3(1.2 + (i % 2) * 1.0, 0.0, -0.6 + int(i / 2) * 1.2), PI * 0.5,
+			{"engage_range": 30.0, "variant": 40 + i})
+		suitors.append(s)
+		s.set_goal(player.global_position, 3.0)
+	Sfx.play(&"knock", -2.0)
+	await speak("melanthius")
+	await _fight_until(func() -> bool: return _alive(suitors) <= 4)
+
+	# Athena's aegis.
+	Sfx.play(&"thunder")
+	for s in suitors:
+		if is_instance_valid(s) and s.is_alive():
+			s.skill = 0.1
+			s.damage_scale = 0.3
+			s.stagger(2.5)
+	await speak("athena")
+	await _fight_until(func() -> bool: return _alive(suitors) == 0)
+	hud.set_objective("")
+
+	# Eurycleia.
+	Sfx.music(&"lament")
+	Sfx.ambience(&"")
+	var nurse := _person("eurycleia", Vector3(-3.0, 0.0, -9.0), 0.0)
+	nurse.set_goal(player.global_position + Vector3(0.0, 0.0, -2.5), 1.0)
+	scene_begin()
+	await wait(2.0)
+	await speak("eurycleia")
+	player.look_toward(nurse.figure.head_position())
+	await speak("odysseus_6")
+	scene_end()
+	await hud.fade(1.0, 2.5)
+	complete(text("end_title"), text("end_text"))
+
+
+## Takes someone out of the scene (untyped: he may be gone already).
+func _remove(who: Variant) -> void:
+	if is_instance_valid(who):
+		battle.soldiers.erase(who as Soldier)
+		(who as Soldier).queue_free()
+
+
+func _penelope_gone() -> void:
+	_remove(penelope)
+
+
+## Sends a suitor into the fight.
+func _to_battle(s: Soldier) -> void:
+	if not is_instance_valid(s) or not s.is_alive():
+		return
+	s.civilian = false
+	s.invulnerable = false
+	s.hold = false
+	s.aware = true
+	s.engage_range = 30.0
+	s.idle_stance = &"guard"
+	s.figure.stance = &"guard"
+
+
+func _alive(list: Array[Soldier]) -> int:
+	var n := 0
+	for s in list:
+		if is_instance_valid(s) and s.is_alive():
+			n += 1
+	return n
+
+
+## Fights on, the count of the living shown, until [param done] is true.
+func _fight_until(done: Callable) -> void:
+	var label := str((data.get("objectives", {}) as Dictionary).get("fight", ""))
+	while not done.call():
+		# The last of them is shown, wherever he has got to.
+		var last: Soldier = null
+		if _alive(suitors) == 1:
+			for s in suitors:
+				if is_instance_valid(s) and s.is_alive():
+					last = s
+		hud.set_objective(label, last, "%d left" % _alive(suitors))
+		if autoplay:
+			for s in suitors:
+				if is_instance_valid(s) and s.is_alive():
+					s.kill()
+					await wait(0.02)
+					if done.call():
+						break
+			continue
+		await wait(0.4)
+
+
+## True when an arrow loosed from [param origin] along [param dir] passes the
+## rings of all twelve axes.
+func _through_axes(origin: Vector3, dir: Vector3) -> bool:
+	return Hall.through_rings(origin, dir, hall.markers["rings"], AXE_TOLERANCE_TOUCH_DEG if Game.mobile else AXE_TOLERANCE_DEG)
+
+
+## The arrow on its way through the rings, watched from beside the line.
+func _arrow_through(rings: Array[Vector3]) -> void:
+	# The loosed arrow is replaced by one that flies the line exactly.
+	for c in battle.get_children():
+		if c is SpearProjectile and (c as SpearProjectile).arrow:
+			c.queue_free()
+	if autoplay:
+		return
+	var first := rings[0]
+	var last := rings[rings.size() - 1]
+	var along := (last - first).normalized()
+	var end := last + along * ((last.z - (Hall.FAR_Z + 0.3)) / maxf(-along.z, 0.01))
+	var arrow := MeshInstance3D.new()
+	arrow.mesh = Gear.weapon_mesh("arrow", Mats.all())
+	add_child(arrow)
+	var start := first - along * 1.2
+	arrow.global_transform = Transform3D(Basis.looking_at(along, Vector3.UP), start)
+	var side := along.cross(Vector3.UP).normalized()
+	roll(first + side * 0.7 + Vector3(0, 0.15, 0) - along * 0.8, first + along * 3.0,
+		last + side * 0.9 + Vector3(0, 0.3, 0) + along * 1.5, end, 2.6, 40.0)
+	var tw := create_tween()
+	tw.tween_property(arrow, "global_position", end - along * 0.3, 1.6).set_delay(0.5)
+	await tw.finished
+	Sfx.play_at(&"spear_stick", end, -4.0)
+	await wait(1.0)
+	cut()

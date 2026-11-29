@@ -66,6 +66,12 @@ var _kick: float = 0.0
 var _beat_n: int = 0
 ## 0 to 1: how far along a held action is (the hold to use).
 var progress: float = 0.0
+## How far the bow is drawn, 0 to 1 (see Player._bow).
+var draw: float = 0.0
+## True while an arrow lies on the string.
+var nocked: bool = true
+var _draw_k: float = 0.0
+var _loose_k: float = 0.0
 ## The strength of the action: -1 to 1 on the tiller (the turn), 0 to 1
 ## against the ropes (the strain).
 var drive: float = 0.0
@@ -232,6 +238,9 @@ func _take_up(kind: StringName) -> void:
 		_prop(&"stake").visible = true
 	elif kind in [&"bowl", &"wax", &"bound", &"cling"]:
 		_prop(kind).visible = true
+	elif kind == &"bow":
+		for k: StringName in [&"bow", &"arrow", &"cord"]:
+			_prop(k).visible = true
 
 
 ## Emits [signal beat] once each time [param period] seconds of the work pass.
@@ -251,7 +260,27 @@ func _prop(kind: StringName) -> Node3D:
 	var gb := GeoBuilder.new()
 	gb.chunk_size = 0.0
 	var node := Node3D.new()
+	var mesh: Mesh = null
 	match kind:
+		&"bow":
+			mesh = Gear.weapon_mesh("bow", mats, "view")
+		&"arrow":
+			mesh = Gear.weapon_mesh("arrow", mats, "view")
+		&"cord":
+			# The bowstring, in two lengths from the tips to the nock, laid
+			# each frame: a unit length along +Y, stretched to fit.
+			Sculpt.lathe(gb, &"hide", Transform3D.IDENTITY, PackedVector2Array([Vector2(0.0013, 0.0), Vector2(0.0013, 1.0)]), 4,
+				Color(0.84, 0.78, 0.66), 1.0, 1)
+			var one := gb.build_mesh(mats)
+			for i in 2:
+				var length := MeshInstance3D.new()
+				length.mesh = one
+				length.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				node.add_child(length)
+			node.visible = false
+			_act_root.add_child(node)
+			_props[kind] = node
+			return node
 		&"stake":
 			# A fathom of green olive wood, sharpened and charred.
 			var along := Basis(Vector3.RIGHT, -PI * 0.5)
@@ -301,13 +330,21 @@ func _prop(kind: StringName) -> Node3D:
 				return Color(0.78, 0.74, 0.64).darkened(0.2 * Sculpt.noise(floorf(u * 14.0), floorf(v * 7.0)))
 			Sculpt.grid(gb, &"wool", 18, 8, belly, fleece, false, Vector3(0, 1, 0))
 	var mi := MeshInstance3D.new()
-	mi.mesh = gb.build_mesh(mats)
+	mi.mesh = mesh if mesh != null else gb.build_mesh(mats)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.add_child(mi)
 	node.visible = false
 	_act_root.add_child(node)
 	_props[kind] = node
 	return node
+
+
+## Stretches a length of bowstring from [param a] to [param b].
+func _cord(length: Node3D, a: Vector3, b: Vector3) -> void:
+	var along := b - a
+	var y := along.normalized()
+	var x := y.cross(Vector3.BACK).normalized()
+	length.transform = Transform3D(Basis(x, along, x.cross(y)), a)
 
 
 ## Lays a forearm from [param hand] (the grip) back toward [param elbow], in camera space.
@@ -411,6 +448,38 @@ func _act_pose(delta: float) -> void:
 		&"stifle":
 			_stifle_pose()
 			return
+		&"bow":
+			# Held out in the left hand, canted a little; the right draws the
+			# string back to the cheek with the arrow on it, and flies back
+			# past it as the string is let go.
+			# Bending it to string it (held Use, see [member progress]) shows as a draw.
+			_draw_k = lerpf(_draw_k, maxf(draw, progress * 0.85), 1.0 - exp(-18.0 * delta))
+			_loose_k = maxf(_loose_k - delta * 4.0, 0.0)
+			var d := _draw_k
+			var bow: Node3D = _props[&"bow"]
+			var grip := Vector3(-0.17, -0.25, -0.62).lerp(Vector3(-0.07, -0.13, -0.72), d)
+			bow.position = grip
+			bow.rotation = Vector3(0.0, 0.0, 0.55 - 0.25 * d)
+			# The limbs bend back toward the string as it is drawn.
+			bow.scale = Vector3(1.0, 1.0 - 0.05 * d, 1.0 + 1.2 * d)
+			var tip_z := Gear.BOW_TIP_Z * 1.3 - 0.05
+			var top := bow.transform * Vector3(0.0, Gear.BOW_HALF, tip_z)
+			var bottom := bow.transform * Vector3(0.0, -Gear.BOW_HALF, tip_z)
+			var nock := ((top + bottom) * 0.5).lerp(Vector3(0.05, -0.1, -0.2), d)
+			var cord: Node3D = _props[&"cord"]
+			_cord(cord.get_child(0), top, nock)
+			_cord(cord.get_child(1), bottom, nock)
+			var arrow: Node3D = _props[&"arrow"]
+			arrow.visible = nocked
+			var rest := grip + Vector3(0.012, 0.012, 0.0)
+			arrow.basis = Basis.looking_at(rest - nock, Vector3.UP)
+			arrow.position = nock - arrow.basis * Vector3(0.0, 0.0, 0.36)
+			hl = grip + Vector3(0.0, -0.005, 0.01)
+			el = Vector3(-0.36, -0.46, -0.2).lerp(Vector3(-0.3, -0.36, -0.3), d)
+			hr = nock + Vector3(0.022, -0.012, 0.02) + Vector3(0.05, 0.015, 0.1) * _loose_k
+			er = Vector3(0.3, -0.56, -0.08).lerp(Vector3(0.4, -0.14, 0.05), maxf(d, _loose_k * 0.6))
+			roll_l = -0.3
+			roll_r = 1.3
 		&"cling":
 			# Fists in the fleece of the ram's belly.
 			var sway := sin(t * 3.0) * 0.02
@@ -703,7 +772,8 @@ func _forearm(look: Dictionary, mats: Dictionary, open: bool = false, jointed: b
 func set_weapon(id: String, long_spear: bool = false) -> void:
 	weapon_id = id
 	_hide_weapon_until_recover = false
-	if id == "":
+	if id == "" or id == "bow":
+		# The bow is held in both hands, as their work (see [method _act_pose]).
 		_weapon.mesh = null
 	else:
 		var mesh_id := "spear_long" if (id == "spear" and long_spear) else id
@@ -719,6 +789,12 @@ func attack(kind: StringName, windup: float, strike: float, recover: float) -> v
 	_attack_times = Vector3(windup, strike, recover)
 	_attack_t = 0.0
 	_hide_weapon_until_recover = false
+
+
+## The string let go: the drawing hand flies back past the cheek.
+func loose() -> void:
+	_loose_k = 1.0
+	_draw_k = 0.0
 
 
 ## Hides the weapon as it leaves the hand in a throw.

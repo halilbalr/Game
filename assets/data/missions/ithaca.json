@@ -1,0 +1,159 @@
+{
+  "loading": "Ithaca, the house of Odysseus...",
+  "text": {
+    "title": "THE BOW",
+    "intro": "Twenty years after he sailed for Troy, Odysseus has come home to Ithaca, alone, in the likeness of an old beggar. Suitors from all the islands have filled his hall for years, eating his herds and courting his wife. Only his son Telemachus, the swineherd Eumaeus and the cowherd Philoetius know who he is. Tonight Penelope brings out his great bow.",
+    "death_title": "ODYSSEUS HAS FALLEN",
+    "death_text": "He had come home through twenty years and the anger of a god, to die on his own floor among the men who had eaten his house.",
+    "end_title": "THE HOUSE OF ODYSSEUS",
+    "end_text": "They carried out the dead and washed the hall, and Odysseus purified it with fire and sulphur. Then Penelope came down from her room. She sat a long while silent across the hearth from him, for she could not believe it was he, until he told her the secret of their bed, which he had built round the trunk of a living olive tree.\n\nAfter Odyssey 21, 22 and 23.",
+    "hint_string": "Hold Use to bend the bow and slip the string over its horn tip.",
+    "hint_string_touch": "Hold the Use button to bend the bow and slip the string over its horn tip.",
+    "hint_axes": "Hold Strike to draw, line the arrow up with the rings of the axes, and let go.",
+    "hint_axes_touch": "Hold Strike to draw, line the arrow up with the rings of the axes, and let go.",
+    "hint_fight": "Shoot while the arrows last. The sword and spears Telemachus brought are yours when they run out."
+  },
+  "objectives": {
+    "take": "Take the bow from Eumaeus",
+    "string": "String the bow",
+    "axes": "Shoot through the twelve axes",
+    "axes_sub": "Through the rings of their heads, from first to last",
+    "antinous": "Shoot Antinous",
+    "antinous_sub": "He is lifting a goblet to his lips",
+    "fight": "Kill the suitors"
+  },
+  "lines": {
+    "penelope_1": [
+      "Penelope",
+      "Listen to me, you suitors, who abuse the hospitality of this house because its master has been long away. You say you want to marry me. Then here is the prize you are contending for: the mighty bow of Odysseus."
+    ],
+    "penelope_2": [
+      "Penelope",
+      "Whichever of you strings it most easily and sends his arrow through every one of these twelve axes, him will I follow, and leave this house of my husband, so goodly, so full of wealth."
+    ],
+    "leodes": [
+      "Leodes",
+      "My friends, I cannot string it. Let another try. This bow will take the life and soul out of many a chief among us."
+    ],
+    "antinous_1": [
+      "Antinous",
+      "Melanthius, make up the fire and bring a ball of fat from the stores, so that we may warm the bow and grease it."
+    ],
+    "eurymachus_1": [
+      "Eurymachus",
+      "It is not the marriage I grieve for. It is that we fall so far short of Odysseus that we cannot string his bow. Men not yet born will hear of our disgrace."
+    ],
+    "odysseus_1": [
+      "Odysseus",
+      "Suitors of the queen, let me try the bow, so that I may see whether there is any strength left in these old limbs."
+    ],
+    "antinous_2": [
+      "Antinous",
+      "Wretched creature, you have not a grain of sense. Is it not enough that you sit and eat with your betters? The wine has gone to your head."
+    ],
+    "penelope_3": [
+      "Penelope",
+      "Let the stranger have the bow. If he strings it, I will give him a cloak and a shirt, and a spear, and send him wherever he would go."
+    ],
+    "telemachus_1": [
+      "Telemachus",
+      "Mother, the bow is a matter for men, and for me above all, for I am master here. Go to your room and see to your loom and spindle."
+    ],
+    "eumaeus_1": [
+      "Eumaeus",
+      "Here, stranger. Take it, and let them shout."
+    ],
+    "string": [
+      "",
+      "As a skilled bard strings a new lyre, so Odysseus strung the great bow without effort. He tried the string with his hand, and it sang sweetly under his touch, like the note of a swallow."
+    ],
+    "thunder": [
+      "",
+      "Then Zeus thundered loud from heaven as a sign, and Odysseus was glad that the son of scheming Cronos had sent it."
+    ],
+    "miss_1": [
+      "Antinous",
+      "The old man's arm shakes. Give it back before you shame the house."
+    ],
+    "miss_2": [
+      "Eurymachus",
+      "Through the axes, beggar, not the roof."
+    ],
+    "axes_done": [
+      "",
+      "He drew the notch and the string back to his chest, and let fly. The arrow passed through every one of the twelve axes, from the first to the last, and out at the far end."
+    ],
+    "odysseus_2": [
+      "Odysseus",
+      "Telemachus, the stranger in your house does not disgrace you. I have not missed my mark, and I was not long in stringing the bow. My strength is not yet gone."
+    ],
+    "threshold": [
+      "",
+      "Then Odysseus tore off his rags and sprang onto the broad stone threshold with his bow and his quiver full of arrows, and poured them out at his feet."
+    ],
+    "odysseus_3": [
+      "Odysseus",
+      "The contest is over. Now for another mark, one that no man has hit yet, if Apollo will grant me the glory."
+    ],
+    "suitors_cry": [
+      "Suitor",
+      "Stranger, you shall pay for shooting at a man! You will never shoot again. Your own death is upon you!"
+    ],
+    "odysseus_4": [
+      "Odysseus",
+      "Dogs, did you think I should never come home from Troy? You have wasted my house and courted my wife while I was still living. You feared neither the gods nor the anger of men. Now you shall all die."
+    ],
+    "eurymachus_2": [
+      "Eurymachus",
+      "If you are Odysseus come home, you speak truly. But Antinous, who was the head of it all, lies dead. Spare the rest of us, and we will pay you back for everything we have eaten."
+    ],
+    "odysseus_5": [
+      "Odysseus",
+      "Not if you gave me all you have in the world. Fight, or fly, if you think you can escape death."
+    ],
+    "eurymachus_3": [
+      "Eurymachus",
+      "Draw your swords, friends, and hold up the tables against his arrows! Rush him all together and drive him from the door!"
+    ],
+    "telemachus_2": [
+      "Telemachus",
+      "Father, I have brought a sword and spears from the storeroom. Take them when the arrows are gone."
+    ],
+    "melanthius": [
+      "Eumaeus",
+      "Odysseus, it is Melanthius, the goatherd! He has got into the storeroom by the side door and is bringing them armour!"
+    ],
+    "athena": [
+      "",
+      "Then Athena held up her deadly aegis from high in the roof, and the hearts of the suitors quailed, and they fled across the hall like cattle maddened by the gadfly."
+    ],
+    "eurycleia": [
+      "",
+      "The old nurse Eurycleia found Odysseus among the dead, spattered with blood like a lion that has fed on an ox, and she began to cry aloud for joy."
+    ],
+    "odysseus_6": [
+      "Odysseus",
+      "Old woman, rejoice in silence. Restrain yourself and make no noise about it. It is an unholy thing to vaunt over dead men."
+    ]
+  },
+  "moods": {
+    "penelope_1": "stern",
+    "penelope_2": "sad",
+    "leodes": "afraid",
+    "antinous_1": "scornful",
+    "eurymachus_1": "sad",
+    "antinous_2": "scornful",
+    "penelope_3": "stern",
+    "telemachus_1": "stern",
+    "miss_1": "scornful",
+    "miss_2": "scornful",
+    "odysseus_2": "glad",
+    "suitors_cry": "angry",
+    "odysseus_4": "angry",
+    "eurymachus_2": "afraid",
+    "odysseus_5": "angry",
+    "eurymachus_3": "urgent",
+    "melanthius": "urgent",
+    "odysseus_6": "stern"
+  }
+}

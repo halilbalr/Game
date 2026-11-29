@@ -23,7 +23,15 @@ static func _forward_basis() -> Basis:
 	return Basis(Vector3.RIGHT, -PI * 0.5)
 
 
-## A weapon mesh by id ("spear", "spear_long", "sword", "dagger").
+## Half the length of the bow from tip to tip, and how far its tips stand
+## back toward the string from the grip at rest.
+const BOW_HALF := 0.62
+const BOW_TIP_Z := 0.12
+
+
+## A weapon mesh by id ("spear", "spear_long", "sword", "dagger", "arrow"
+## along -Z like the rest; "bow" upright along +Y, its grip at the origin and
+## the string's side toward +Z).
 static func weapon_mesh(kind: String, mats: Dictionary, cache_key: String = "world") -> ArrayMesh:
 	var key := "w:%s:%s" % [kind, cache_key]
 	if _cache.has(key):
@@ -57,6 +65,38 @@ static func weapon_mesh(kind: String, mats: Dictionary, cache_key: String = "wor
 				# The ring of gold that held Hector's spearhead (Iliad 6.320).
 				Sculpt.lathe_hard(gb, &"gold", Transform3D(fwd, Vector3(0, 0, tip_z + 0.1)), PackedVector2Array([Vector2(0.019, 0.0),
 					Vector2(0.023, 0.012), Vector2(0.023, 0.03), Vector2(0.019, 0.04)]), 8)
+		"bow":
+			# A composite bow of horn, wood and sinew, like the bow of Eurytus
+			# that Iphitus gave Odysseus (Odyssey 21.11-38): the limbs sweep
+			# back toward the string from a leather-bound grip, and the horn
+			# tips curl forward again.
+			var rings: Array = []
+			for i in 13:
+				var y := lerpf(-BOW_HALF, BOW_HALF, i / 12.0)
+				var t := absf(y) / BOW_HALF
+				var back := BOW_TIP_Z * (t * t * 1.3) - 0.05 * smoothstep(0.78, 1.0, t)
+				# Closed at the tips.
+				var w := lerpf(0.017, 0.006, t) if i > 0 and i < 12 else 0.001
+				rings.append([y, w, w * 0.75, w * 0.75, 0.0, back, 2])
+			var bow_col := func(_u: float, v: float) -> Color:
+				var t := absf(v - 0.5) * 2.0
+				if t < 0.1:
+					return GRIP
+				if t > 0.86:
+					return Color(0.12, 0.1, 0.08)
+				return Color(0.34, 0.21, 0.11).darkened(0.18 * Sculpt.noise(floorf(v * 24.0), 3.0))
+			Sculpt.loft(gb, &"hide", Transform3D.IDENTITY, rings, 8, bow_col, 2)
+		"arrow":
+			# A reed shaft with a leaf-shaped bronze head and three vanes of feather.
+			var nock := 0.36
+			Sculpt.lathe(gb, &"hide", Transform3D(fwd, Vector3(0, 0, nock)), PackedVector2Array([Vector2(0.0, 0.0),
+				Vector2(0.0045, 0.01), Vector2(0.005, 0.36), Vector2(0.0042, 0.72)]), 6, Color(0.62, 0.5, 0.3), 1.0, 2)
+			Sculpt.lathe(gb, &"bronze", Transform3D(fwd, Vector3(0, 0, nock - 0.72)), PackedVector2Array([Vector2(0.006, 0.0),
+				Vector2(0.013, 0.03), Vector2(0.009, 0.06), Vector2(0.0, 0.085)]), 6, Color.WHITE, 0.3, 2)
+			for k in 3:
+				var vane := Basis(Vector3(0, 0, 1), TAU * k / 3.0) * fwd
+				Sculpt.lathe(gb, &"hide", Transform3D(vane, Vector3(0, 0, nock - 0.02)), PackedVector2Array([Vector2(0.0, 0.0),
+					Vector2(0.013, 0.025), Vector2(0.011, 0.1), Vector2(0.0, 0.12)]), 4, Color(0.82, 0.78, 0.7), 0.12, 1)
 		"sword", "dagger":
 			var blade := 0.62 if kind == "sword" else 0.27
 			var width := 0.03 if kind == "sword" else 0.022

@@ -28,8 +28,10 @@ excavations at Hisarlik.
 | **The Wooden Horse** (attacker) | Odysseus | *Odyssey* 4.271-289, 8.492-520; *Little Iliad*; *Sack of Ilium* | Keep the men silent inside the horse while Helen calls to them, climb down at night, slip through the sleeping city, kill the gate watch, unbar the Scaean Gate, then fight with Menelaus to the house of Deiphobus. |
 | **The Scaean Gate** (defender) | Hector | *Iliad* 6.237-529, 16.684-867 | Part from Andromache and the child at the gate tower, lead the sortie, hold the ground before the gate against the Achaean assault, and meet Patroclus in Achilles' armour when he storms the wall. |
 | **Walk the City** | — | Excavation record | Free exploration of Troy by day with a chronicle of what is known about each place. |
+| **The Cicones** (the voyage home) | Odysseus | *Odyssey* 9.39-66 | At dawn on the strand of Ismarus, rouse the six men lying drunk by the fires, form the line before the ships, hold it through the morning against the Cicones of the inland, and as the sun goes down fall back to the ship and row out under their spears. |
 | **The Cyclops** (the voyage home) | Odysseus | *Odyssey* 9.105-566 | Row to the land of the Cyclopes, climb to the cave with twelve men, be shut in by Polyphemus, cut and harden a stake from his club, make him drunk and give your name as Nobody, blind him in his sleep, get out under the rams, and row away under the boulders he throws. |
 | **The Sirens** (the voyage home) | Odysseus | *Odyssey* 12.37-259 | Stop the crew's ears with wax, be bound to the mast and resist the song as the ship passes the Sirens' meadow, then take the steering oar through the strait between Charybdis and Scylla, who takes six men from the benches. |
+| **The Bow** (Ithaca) | Odysseus, as a beggar | *Odyssey* 21-22 | In the hall on Ithaca, watch the suitors fail to string the bow, string it, send an arrow through the rings of twelve axes, shoot Antinous from the threshold, and fight the suitors with Telemachus, Eumaeus and Philoetius until Athena's aegis breaks them. |
 
 Later missions (roadmap, not built): the duel of Paris and Menelaus, Diomedes'
 day, the night raid on Rhesus, the fight at the ships, Achilles and Hector,
@@ -37,8 +39,9 @@ Priam's ransom.
 
 ## The voyage home
 
-Added after the Troy slice: two episodes from Odysseus' wanderings, played at
-sea. They share one sailing system (`src/sea/`).
+Added after the Troy slice: episodes from Odysseus' wanderings. The Cicones,
+the Cyclops and the Sirens are played at sea and ashore and share one sailing
+system (`src/sea/`); the Bow is played in the hall on Ithaca.
 
 - **The ship** is a twenty-oared black ship of the Late Bronze Age: about
   22 m, pitch-black hull with red bows and an eye, one square sail on a
@@ -95,6 +98,56 @@ sea. They share one sailing system (`src/sea/`).
   the turns of an episode, and Skip cuts them short. Doing things has weight:
   hands lower and rise between tasks, blows jar the view, the body leans and
   strains, each task has its sound.
+
+## Ismarus and Ithaca
+
+**The Cicones** (`src/missions/mission_ismarus.gd`). The coast of Thrace is a
+low island (`land()` in the mission script): a strand where six of the fleet are drawn
+up stern to land (`Props.ship_mesh`), a camp above it, the plain rising gently
+to hills inland, and the sacked town smoking on its own hill. A new `dawn`
+preset of `Atmosphere` gives the morning the Cicones came; the hours pass
+behind fades to `day` and `evening`.
+- **Rouse the men:** six lie drunk round the fires, each woken with a held Use.
+- **Hold the line** before the ships: three bodies of Cicones come down from
+  the hills and round both flanks, the second and third with a captain.
+- **Fall back** at evening to the ship and row out of the bay while the
+  Cicones on the strand throw spears after her.
+- The Cicones are Thracians: long hair, leather caps, crescent shields,
+  patterned cloaks (`cicone` in `characters.json`, side `cicone`).
+- A test walks the ways down from the hills and back to the ship and fails
+  anywhere steeper than 27 degrees; it caught a 28 degree step between the
+  camp and the line.
+
+**The Bow** (`src/missions/mission_ithaca.gd`). The hall (`src/world/hall.gd`)
+is built in code after Homer and the throne room of Pylos:
+- painted plaster on a stone footing, with a red band round the room;
+- four red columns, wider at the top, round a great round hearth under a
+  smoke hole;
+- a raised stone threshold with a barred porch beyond it, and a side door
+  to the passage and the storeroom (Melanthius's way, Odyssey 22.126-143);
+- tables down both walls with benches for fourteen suitors, a bronze
+  mixing bowl, a stair to the upper chamber, and fires on bronze stands;
+- twelve double axes set in a trench in a straight line from Odysseus's stool
+  by the threshold, each with a ring at its head.
+The suitors (`suitor`, `antinous`, `eurymachus`, `leodes`; side `suitor`) sit
+at the tables as civilians until Antinous is shot.
+
+**The bow.** A weapon of its own (`bow` in `weapons.json`, `Player._bow`):
+- **Drawing and loosing:** hold Strike to draw (0.75 s to full) and let go
+  to loose. A tap looses as soon as the string is half back. The arrow's
+  speed and damage grow with the draw (70 to 100 % of 62 m/s; 55 to 100 % of
+  110).
+- **Quiver:** 14 arrows. When it is empty, the next weapon is taken up.
+- **Aim:** arrows bend toward a man near the crosshair as thrown spears do,
+  except for the shot through the axes.
+- **In first person:** the bow is held in the left hand and canted. The
+  right hand draws the string to the cheek, the limbs bend back, and the
+  arrow lies on the string (`Viewmodel`, act `bow`).
+- **Sound:** synthesised in `make_sfx.py` (`bow_draw`, `bow_loose`).
+- **The shot through the axes:** it passes when aimed within 2.5 degrees of
+  the line (3.5 on a touch screen), standing at the stool
+  (`Hall.through_rings`). Then the camera follows the arrow down the line.
+  A miss draws the suitors' jeers.
 
 ## The city
 

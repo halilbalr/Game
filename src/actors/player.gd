@@ -11,6 +11,8 @@ signal struck(target: Node3D, result: Dictionary)
 ## "heavy", "combo", "riposte", "bash", "dodge".
 signal feat(what: StringName)
 signal focus_changed(item: Interactable)
+## An arrow loosed from the bow, from [param origin] along [param direction].
+signal loosed(origin: Vector3, direction: Vector3)
 
 const GRAVITY := 19.0
 
@@ -55,6 +57,8 @@ var hold_progress: float = 0.0
 var kills: int = 0
 ## Harness only: holds the shield up without input.
 var debug_block: bool = false
+## Harness only: the bow held drawn this far (see Mission's --fp_draw), or -1.
+var debug_draw: float = -1.0
 ## Harness only: accepts injected input without a captured mouse.
 var bot_control: bool = false
 
@@ -90,6 +94,16 @@ var _sprinting: bool = false
 var _dash_left: float = 0.0
 ## Seconds Strike has been held, or -1 when it is not.
 var _strike_held: float = -1.0
+## Arrows left in the quiver.
+var arrows: int = 0
+## False while an arrow must go exactly where it is aimed (the axes).
+var bow_assist: bool = true
+## How far the bow is drawn (0 to 1), or -1 when it is not.
+var _draw: float = -1.0
+## Strike let go while drawing: the arrow flies once the string is half back.
+var _draw_let_go: bool = false
+## Seconds before another arrow can be nocked.
+var _bow_recover: float = 0.0
 var _combo: int = 0
 var _combo_left: float = 0.0
 ## How long the shield has been up: a guard raised just in time is a parry.
@@ -145,6 +159,7 @@ func configure(id: String, data: Dictionary) -> void:
 	weapons.assign(data.get("weapons", ["sword"]))
 	_long_spear = id == "hector"
 	spears = int(_cfg.get("spear_capacity", 2)) if "spear" in weapons else 0
+	arrows = int(Data.weapons.get("bow", {}).get("quiver", 12)) if "bow" in weapons else 0
 	_eye = float(_cfg.get("eye_height", 1.62))
 	name = "Player"
 	add_to_group(&"player")
@@ -351,6 +366,14 @@ func _cycle_weapon(step: int) -> void:
 	weapon_changed.emit(current_weapon())
 
 
+## Puts the bow in the hero's hands with [param count] arrows in the quiver.
+func give_bow(count: int) -> void:
+	if not "bow" in weapons:
+		weapons.append("bow")
+	arrows = count
+	equip("bow")
+
+
 ## Adds a spear to those carried. Returns false when the hero can hold no more.
 func add_spear() -> bool:
 	if not "spear" in weapons:
@@ -460,8 +483,68 @@ func _start_attack(throw: bool, heavy: bool = false) -> void:
 		_dash_left = windup + strike * 0.5
 
 
+## The bow (assets/data/weapons.json "bow"): Strike held draws the string
+## back, and let go looses the arrow, the harder the further it was drawn; a
+## tap looses it as soon as the string is half back.
+func _bow(delta: float, can_shoot: bool) -> void:
+	var w: Dictionary = Data.weapons.get("bow", {})
+	if debug_draw >= 0.0:
+		viewmodel.draw = debug_draw
+		viewmodel.nocked = true
+		return
+	_bow_recover = maxf(_bow_recover - delta, 0.0)
+	if not can_shoot:
+		_draw = -1.0
+	elif _draw < 0.0:
+		if Input.is_action_just_pressed(&"attack") and arrows > 0 and _bow_recover <= 0.0 \
+				and stamina >= float(w.get("stamina", 6.0)) * 0.5:
+			_draw = 0.0
+			_draw_let_go = false
+			Sfx.play(&"bow_draw", -8.0)
+	else:
+		_draw = minf(_draw + delta / float(w.get("draw_time", 0.75)), 1.0)
+		if not Input.is_action_pressed(&"attack"):
+			_draw_let_go = true
+		if _draw_let_go and _draw >= float(w.get("quick_draw", 0.5)):
+			_loose(_draw, w)
+			_draw = -1.0
+	viewmodel.draw = maxf(_draw, 0.0)
+	viewmodel.nocked = arrows > 0 and _bow_recover < float(w.get("recover", 0.4)) * 0.5
+
+
+func _loose(power: float, w: Dictionary) -> void:
+	arrows -= 1
+	stamina = maxf(stamina - float(w.get("stamina", 6.0)), 0.0)
+	_stamina_wait = float(_cfg.get("stamina_regen_delay", 0.9))
+	_bow_recover = float(w.get("recover", 0.4))
+	var origin := camera.global_position
+	var aim := -camera.global_transform.basis.z
+	if bow_assist:
+		aim = _throw_assist(origin, aim)
+	var speed := float(w.get("arrow_speed", 62.0)) * lerpf(0.7, 1.0, power)
+	# A little lift, so that an arrow aimed at a man twenty metres off meets him.
+	var lift := Vector3(0, 9.8 * 0.5 * 20.0 / speed, 0) if bow_assist else Vector3.ZERO
+	battle.shoot_arrow(self, side, origin + aim * 0.5 - camera.global_transform.basis.y * 0.04,
+		aim * speed + lift, float(w.get("arrow_damage", 110.0)) * lerpf(0.55, 1.0, power))
+	Sfx.play(&"bow_loose", -3.0)
+	viewmodel.loose()
+	weapon_changed.emit(current_weapon())
+	loosed.emit(origin, aim)
+	if arrows <= 0:
+		get_tree().create_timer(_bow_recover).timeout.connect(_out_of_arrows)
+
+
+## The quiver is empty: the next weapon carried is taken up.
+func _out_of_arrows() -> void:
+	if current_weapon() == "bow" and arrows <= 0 and weapons.size() > 1:
+		_cycle_weapon(1)
+
+
 func _resolve_attack() -> void:
 	var id := current_weapon()
+	if id == "bow":
+		# Changed to the bow mid-blow: the blow is lost.
+		return
 	var w: Dictionary = Data.weapons.get(id, {})
 	var origin := camera.global_position
 	var aim := -camera.global_transform.basis.z
@@ -905,7 +988,9 @@ func _physics_process(delta: float) -> void:
 			and (Input.is_action_just_pressed(&"interact") or Input.is_action_just_pressed(&"attack")):
 		_begin_takedown(takedown_target)
 		return
-	if active and combat_enabled and action == &"" and _attack_t < 0.0:
+	if current_weapon() == "bow":
+		_bow(delta, active and combat_enabled and action == &"")
+	elif active and combat_enabled and action == &"" and _attack_t < 0.0:
 		if Input.is_action_just_pressed(&"attack"):
 			if blocking:
 				_bash()
@@ -984,7 +1069,8 @@ func _process(delta: float) -> void:
 		viewmodel.act(focus.action)
 		viewmodel.progress = hold_progress
 	else:
-		viewmodel.act(action, action_anchor)
+		# The bow is held in both hands: it is shown as their work.
+		viewmodel.act(&"bow" if action == &"" and current_weapon() == "bow" else action, action_anchor)
 		viewmodel.progress = 0.0
 	# At work on something, the eyes settle on it.
 	if focus != null and focus.action != &"" and hold_progress > 0.0 and control_enabled:

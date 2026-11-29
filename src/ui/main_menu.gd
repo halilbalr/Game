@@ -62,9 +62,11 @@ func _ready() -> void:
 	var first := _entry(troy, "THE WOODEN HORSE", "Attacker  ·  Odysseus  ·  the last night of Troy", func() -> void: Game.start_mission("horse"))
 	_entry(troy, "THE SCAEAN GATE", "Defender  ·  Hector  ·  the day Patroclus came to the wall", func() -> void: Game.start_mission("gate"))
 	_entry(troy, "WALK THE CITY", "Troy by daylight, with a chronicle of what is known", func() -> void: Game.start_mission("roam"))
-	var sail := _entry(troy, "THE VOYAGE HOME", "Odysseus at sea  ·  the Cyclops, the Sirens, Scylla and Charybdis", Callable())
-	var cyclops := _entry(voyage, "THE CYCLOPS", "Odyssey 9  ·  the cave of Polyphemus, and the name Nobody", func() -> void: Game.start_mission("cyclops"))
+	var sail := _entry(troy, "THE VOYAGE HOME", "Odysseus at sea  ·  the Cicones, the Cyclops, the Sirens, Ithaca", Callable())
+	var cicones := _entry(voyage, "THE CICONES", "Odyssey 9  ·  Ismarus, and the dawn the Cicones came down", func() -> void: Game.start_mission("ismarus"))
+	_entry(voyage, "THE CYCLOPS", "Odyssey 9  ·  the cave of Polyphemus, and the name Nobody", func() -> void: Game.start_mission("cyclops"))
 	_entry(voyage, "THE SIRENS", "Odyssey 12  ·  the song, and the strait of Scylla and Charybdis", func() -> void: Game.start_mission("sirens"))
+	_entry(voyage, "THE BOW", "Odyssey 21-22  ·  Ithaca, the twelve axes, and the suitors in the hall", func() -> void: Game.start_mission("ithaca"))
 	var back := _entry(voyage, "BACK", "", Callable())
 	voyage.visible = false
 	sail.pressed.connect(func() -> void:
@@ -73,7 +75,7 @@ func _ready() -> void:
 		sub.text = "THE VOYAGE HOME"
 		# The flute of the voyage in place of the march of Troy.
 		Sfx.music(&"sea")
-		cyclops.grab_focus())
+		cicones.grab_focus())
 	back.pressed.connect(func() -> void:
 		voyage.visible = false
 		troy.visible = true

@@ -171,6 +171,19 @@ func throw_spear(thrower: Node3D, side: StringName, from: Vector3, velocity: Vec
 	Sfx.play_at(&"whoosh_throw", from)
 
 
+## Looses an arrow from [param from] with the given velocity.
+func shoot_arrow(archer: Node3D, side: StringName, from: Vector3, velocity: Vector3, damage: float) -> void:
+	var p := SpearProjectile.new()
+	p.arrow = true
+	p.thrower = archer
+	p.side = side
+	p.velocity = velocity
+	p.damage = damage
+	p.battle = self
+	add_child(p)
+	p.global_position = from
+
+
 ## Leaves a spear lying on the ground for the player to take.
 func drop_spear(pos: Vector3) -> void:
 	var node := Node3D.new()

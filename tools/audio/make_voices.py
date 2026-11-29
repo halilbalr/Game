@@ -57,6 +57,14 @@ CAST = {
     "Companion": ("am_liam", 1.0, 1.0, "dry"),
     "Polyphemus": ("am_onyx", 0.86, 0.74, "giant"),
     "Cyclops": ("am_fenrir", 0.9, 0.78, "field"),
+    # Ithaca.
+    "Penelope": ("bf_lily", 0.9, 1.0, "dry"),
+    "Telemachus": ("am_puck", 0.97, 1.0, "dry"),
+    "Eumaeus": ("am_santa", 0.93, 1.0, "dry"),
+    "Antinous": ("am_eric", 0.98, 1.0, "dry"),
+    "Eurymachus": ("am_michael", 0.98, 1.0, "dry"),
+    "Leodes": ("am_echo", 0.94, 1.0, "dry"),
+    "Suitor": ("am_liam", 1.02, 1.0, "dry"),
     # Two voices in one: the Sirens sing together ("our two voices").
     "Sirens": ("bf_alice+af_nicole", 0.82, 1.0, "sirens"),
 }
@@ -92,6 +100,21 @@ LEXICON = {
     "Scamander": "skəmˈandə",
     "Argos": "ˈɑːɡɒs",
     "Agamemnon": "ˌaɡəmˈɛmnɒn",
+    "Ismarus": "ˈɪzməɹəs",
+    "Cicones": "sˈɪkəniːz",
+    "Maron": "mˈeəɹɒn",
+    "Thrace": "θɹˈeɪs",
+    "Ithaca": "ˈɪθəkə",
+    "Penelope": "pɪnˈɛləpi",
+    "Telemachus": "tɪlˈɛməkəs",
+    "Eumaeus": "juːmˈiːəs",
+    "Philoetius": "fɪlˈiːʃəs",
+    "Antinous": "antˈɪnəʊəs",
+    "Eurymachus": "jʊəɹˈɪməkəs",
+    "Leodes": "liːˈəʊdiːz",
+    "Melanthius": "mɪlˈanθɪəs",
+    "Eurycleia": "jʊəɹɪklˈaɪə",
+    "Cronos": "kɹˈəʊnɒs",
 }
 NAME = re.compile(r"\b(" + "|".join(sorted(LEXICON, key=len, reverse=True)) + r")\b")
 

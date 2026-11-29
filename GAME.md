@@ -142,8 +142,10 @@ Under **The Voyage Home** on the title screen:
 
 | Mode | You are | What happens |
 |---|---|---|
+| **The Cicones** | Odysseus, at Ismarus | Dawn on the strand after the sack: the Cicones of the inland come down from the hills. Rouse your drunken men, form the line before the ships and hold it through the morning. At evening fall back to the ship and row out under their spears. |
 | **The Cyclops** | Odysseus, at sea | Row to the land of the Cyclopes and climb to the cave with twelve men. Polyphemus comes home and shuts the door with a stone. Cut a stake from his club, harden it in the fire, give him wine and your name, Nobody. Blind him as he sleeps, get out clinging under a ram, and row away while he hurls rocks at the sound of your voice. |
 | **The Sirens** | Odysseus, at sea | Soften wax for the crew's ears and be bound to the mast. The song pulls your eyes to the meadow: look away. Then take the steering oar through the strait, close under Scylla's cliff and clear of Charybdis. |
+| **The Bow** | Odysseus, home on Ithaca as a beggar | In your own hall the suitors fail to string your bow. Take it from Eumaeus and string it. Shoot an arrow through the rings of twelve axes. From the threshold, shoot Antinous. Then fight the suitors with Telemachus, Eumaeus and Philoetius. |
 
 At sea, move forward to row harder and left and right to turn the steering
 oar. On a touch screen the stick steers. You see your own hands at the work:
@@ -162,6 +164,7 @@ splash land on the view as drops of water.
 | Shove | Strike with the shield raised | |
 | Dodge | Jump while moving sideways or back | |
 | Throw spear | G or middle mouse | Right bumper |
+| Bow: draw, and loose | Hold Strike, let go (a tap looses at half draw) | Right trigger |
 | Change weapon | 1 2 3, wheel, or Q | Y |
 | Use (and silent takedown) | E (some things must be held) | X |
 | Run | Shift | Click left stick |
@@ -371,8 +374,11 @@ model itself is not part of this repository.
 - Voices, music and effects are synthetic and have not been heard by the
   person who built them.
 - No saving inside a mission. Each takes ten to fifteen minutes.
-- Not yet in: chariots, archery, the other episodes of the war and of the
-  voyage (the Lotus-eaters, Aeolus, Circe, the Underworld, the cattle of the Sun).
+- Not yet in: chariots, archery for anyone but Odysseus, the other episodes
+  of the war and of the voyage (the Lotus-eaters, Aeolus, the Laestrygonians,
+  Circe, the Underworld, the cattle of the Sun, Calypso, the Phaeacians).
+- The Cicones and the Bow have been played through by scripts, not by a
+  person; their difficulty is a first guess.
 
 ## For developers
 

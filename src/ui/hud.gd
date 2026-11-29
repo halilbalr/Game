@@ -209,6 +209,8 @@ func _refresh_weapon() -> void:
 		text += "  ·  " + str(w["greek"])
 	if "spear" in player.weapons:
 		text += "     spears %d" % player.spears
+	if "bow" in player.weapons:
+		text += "     arrows %d" % player.arrows
 	_weapon.text = text
 
 

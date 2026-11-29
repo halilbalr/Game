@@ -42,5 +42,25 @@
     "stamina": 5.0,
     "throwable": false,
     "silent": true
+  },
+  "bow": {
+    "name": "Bow of Eurytus",
+    "greek": "toxon",
+    "kind": "shoot",
+    "damage": 0.0,
+    "reach": 30.0,
+    "arc_deg": 4.0,
+    "windup": 0.0,
+    "strike": 0.0,
+    "recover": 0.4,
+    "stamina": 6.0,
+    "throwable": false,
+    "silent": true,
+    "ranged": true,
+    "draw_time": 0.75,
+    "quick_draw": 0.5,
+    "arrow_damage": 110.0,
+    "arrow_speed": 62.0,
+    "quiver": 14
   }
 }

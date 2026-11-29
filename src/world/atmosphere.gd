@@ -14,6 +14,15 @@ const PRESETS := {
 		"fog_color": Color(0.70, 0.78, 0.88), "fog_density": 0.0006, "vol_density": 0.004,
 		"exposure": 1.0, "disk": 14.0, "sky_exposure": 1.0,
 	},
+	# Sunrise over the sea, the light low and rose: the Cicones come at dawn
+	# (Odyssey 9.56).
+	"dawn": {
+		"sun_dir": Vector3(0.25, 0.16, 0.95), "sun_color": Color(1.0, 0.74, 0.56), "sun_energy": 1.6,
+		"zenith": Color(0.20, 0.30, 0.52), "horizon": Color(0.96, 0.70, 0.58), "ground": Color(0.28, 0.24, 0.22),
+		"ambient": 0.8, "stars": 0.0, "clouds": 0.5, "sun_glow": 1.1, "moon": false,
+		"fog_color": Color(0.86, 0.72, 0.68), "fog_density": 0.0012, "vol_density": 0.008,
+		"exposure": 1.05, "disk": 18.0, "sky_exposure": 1.0,
+	},
 	# The long gold light of late afternoon: Hector at the Scaean Gate.
 	"evening": {
 		"sun_dir": Vector3(-0.80, 0.33, 0.30), "sun_color": Color(1.0, 0.82, 0.60), "sun_energy": 2.2,

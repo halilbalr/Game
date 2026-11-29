@@ -2,6 +2,8 @@
   "alarm": 1,
   "bar": 1,
   "block": 5,
+  "bow_draw": 2,
+  "bow_loose": 3,
   "chop": 4,
   "clang": 4,
   "death": 8,
