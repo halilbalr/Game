@@ -48,6 +48,12 @@ func _ready() -> void:
 			# Harness: each armed man strikes ("slash", "thrust" or "stab") and
 			# holds the blow, to see the hand on the hilt mid-swing.
 			h.attack(StringName(str(Game.args["strike"])), 0.3, 0.15, 1e4)
+		if Game.args.has("walk"):
+			# Harness: --walk=x,y sets every figure stepping that way (x to his
+			# right, y ahead) at a walk, to see the legs follow the direction.
+			var w: PackedStringArray = str(Game.args["walk"]).split(",")
+			h.stride = Vector2(float(w[0]), float(w[1])).normalized()
+			h.speed = 1.8
 		if Game.args.has("mood"):
 			# Harness: every face in one mood (see FaceExpression), with --talk
 			# as he speaks.

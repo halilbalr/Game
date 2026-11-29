@@ -780,7 +780,8 @@ func _combat_velocity(delta: float) -> Vector3:
 		elif to_spot.length() > 0.6:
 			move = to_spot.normalized() * minf(run * 0.6, 0.6 + to_spot.length() * 1.4)
 		else:
-			move = across * _strafe * 0.3
+			# In his place: he stands and watches, ready.
+			move = Vector3.ZERO
 	else:
 		# His turn: in to the distance his weapon wants and swaying there,
 		# circling, stepping in to strike and back out after.
