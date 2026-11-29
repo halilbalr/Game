@@ -353,6 +353,8 @@ static func resolve_look(outfit_id: String, outfit: Dictionary, variant: int) ->
 		"face": variant % 4,
 		"cyclops": bool(outfit.get("cyclops", false)),
 		"blind": false,
+		# A named character, sculpted finer (see Sculpt.hero).
+		"named": bool(outfit.get("named", false)),
 	}
 
 
@@ -396,9 +398,11 @@ static func _cached(look: Dictionary, part: String, builder: Callable) -> ArrayM
 	for field: String in PART_INPUTS[part]:
 		var v: Variant = look.get(field)
 		key += ":" + ((v as Color).to_html(false) if v is Color else str(v))
+	var fineness := Sculpt.hero if look.get("named", false) else Sculpt.crowd
+	key += ":%.2f" % fineness
 	if not _mesh_cache.has(key):
 		var t0 := Time.get_ticks_msec()
-		_mesh_cache[key] = builder.call()
+		_mesh_cache[key] = Sculpt.at_body(fineness, builder)
 		build_ms += Time.get_ticks_msec() - t0
 	return _mesh_cache[key]
 

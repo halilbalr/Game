@@ -441,6 +441,7 @@
       "long_hair": false
     },
     "odysseus": {
+      "named": true,
       "skin": [
         [
           0.68,
@@ -507,6 +508,7 @@
       ]
     },
     "menelaus": {
+      "named": true,
       "skin": [
         [
           0.76,
@@ -573,6 +575,7 @@
       ]
     },
     "diomedes": {
+      "named": true,
       "skin": [
         [
           0.7,
@@ -635,6 +638,7 @@
       ]
     },
     "patroclus": {
+      "named": true,
       "skin": [
         [
           0.72,
@@ -697,6 +701,7 @@
       ]
     },
     "hector": {
+      "named": true,
       "skin": [
         [
           0.66,
@@ -763,6 +768,7 @@
       ]
     },
     "deiphobus": {
+      "named": true,
       "skin": [
         [
           0.68,
@@ -829,6 +835,7 @@
       ]
     },
     "paris": {
+      "named": true,
       "skin": [
         [
           0.72,
@@ -895,6 +902,7 @@
       ]
     },
     "andromache": {
+      "named": true,
       "skin": [
         [
           0.76,
@@ -1154,6 +1162,7 @@
       "long_hair": false
     },
     "priam": {
+      "named": true,
       "skin": [
         [
           0.72,
@@ -1221,6 +1230,7 @@
       "robe": true
     },
     "polyphemus": {
+      "named": true,
       "skin": [
         [
           0.6,

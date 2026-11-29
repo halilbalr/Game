@@ -20,7 +20,10 @@ The first launch takes a few seconds to build the city and its navigation
 mesh. The navigation mesh is then cached, so later launches are quicker.
 
 A desktop GPU that supports Vulkan (or Direct3D 12 on Windows) is needed.
-If it runs slowly, set **Options > Graphics** to **Low**.
+If it runs slowly, set **Options > Graphics** to **Low**. On a desktop the
+option also sets how finely the people are sculpted: at Medium and High
+their bodies, limbs, clothes and armour are rounded 1.7 and 2.2 times as
+finely as at Low.
 
 ## On a phone or tablet
 
@@ -82,6 +85,10 @@ screen's full resolution. **Options > Graphics** sets the 3D picture:
 | Low | half the screen's pixels each way | plain | 70 m | off | 60% |
 | Medium (default) | two thirds | full bump and grain | 120 m | on | 75% |
 | High | 85% | full | 180 m, four cascades | on | 90% |
+
+The named characters (Odysseus, Hector, Andromache and the rest) and your
+own arms are sculpted more finely than the soldiers around them, from Medium
+up. At Low the soldiers' locks of hair and armour rivets are left off.
 
 The game also watches its own frame rate: under about 26 frames a second it
 lowers the 3D resolution a step at a time (never below half of the chosen

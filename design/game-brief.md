@@ -273,6 +273,26 @@ between figures whose looks agree on what that part depends on. A mission
 sculpts its whole cast behind its loading screen (about 2.5 s), so nothing
 is built mid-fight.
 
+**How finely they are sculpted.** The face's grid is the same on every
+machine. Bodies, limbs, clothes and gear are rounded more finely on top of
+`Sculpt.detail` (`Sculpt.body`, set while a figure or its gear is sculpted;
+the world keeps 1.0):
+- **On a desk:** the Graphics option sets the crowd's to 1.0 / 1.7 / 2.2
+  (Low / Medium / High; `Sculpt.crowd`). A soldier at Medium has about 31,500 triangles at his
+  nearest level of detail, twice the 15,600 of a phone's.
+- **On a phone or in a browser:** the crowd stays at 1.0. The named
+  characters (`"named"` in `characters.json`) and the hero's own arms in
+  first person are rounded at 1.0 / 1.5 / 1.7 (`Sculpt.hero`), since only a
+  handful of them are seen up close.
+- **The limbs follow the muscles:** the deltoid capping the shoulder, biceps
+  in front and triceps behind, a forearm full below the elbow and narrow at
+  the wrist, the long muscles of the thigh, the calf behind the flat shin.
+- **Trimmings:** long hair falls in sixteen tapering locks (below the rim of
+  a helmet), and each edging band of the bronze corslet carries eighteen
+  rivets. They are left off only on a phone at Low (`Sculpt.trimmings`).
+  They share the materials already drawn, so they add triangles, never draw
+  calls.
+
 **The look: stylised realism.** The world stays realistic; the people are
 drawn the way a modern stylised action game draws them, without copying
 any one game. `figure.gdshader` lights them in two broad tones with a soft

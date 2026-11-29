@@ -146,6 +146,9 @@ static func materials_true() -> Dictionary:
 
 ## Builds the arms for a hero's outfit.
 func setup(look: Dictionary) -> void:
+	# Always in sight and close: rounded as finely as the named characters.
+	var was_body := Sculpt.body
+	Sculpt.body = Sculpt.hero
 	var mats := materials()
 	_right = Node3D.new()
 	add_child(_right)
@@ -196,6 +199,7 @@ func setup(look: Dictionary) -> void:
 	for node: Node3D in [_touch_l, _touch_r, _grip_r, _knife, _upper_l, _upper_r]:
 		node.visible = false
 		_act_root.add_child(node)
+	Sculpt.body = was_body
 
 
 ## Puts the hands to [param kind] ("" to take up weapon and shield again):

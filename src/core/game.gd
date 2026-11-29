@@ -262,8 +262,12 @@ func apply_settings() -> void:
 		if args.has("lod"):
 			# Harness: try another threshold.
 			vp.mesh_lod_threshold = float(args["lod"])
-		# Takes effect for figures sculpted from now on.
+		# Takes effect for figures sculpted from now on. On a desk, bodies,
+		# limbs, clothes and gear are rounded more finely still.
 		Sculpt.detail = [0.6, 0.8, 1.0][q] if lite else 1.0
+		Sculpt.crowd = 1.0 if lite else [1.0, 1.7, 2.2][q]
+		# The named characters and the hero's own arms, seen up close.
+		Sculpt.hero = [1.0, 1.5, 1.7][q] if lite else Sculpt.crowd
 		if lite:
 			# On a phone or in a browser the option trades sharpness for frame rate.
 			vp.msaa_3d = Viewport.MSAA_DISABLED

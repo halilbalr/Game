@@ -28,6 +28,9 @@ static func weapon_mesh(kind: String, mats: Dictionary, cache_key: String = "wor
 	var key := "w:%s:%s" % [kind, cache_key]
 	if _cache.has(key):
 		return _cache[key]
+	# Rounded as finely as the hands that hold it (see Sculpt.body).
+	var was_body := Sculpt.body
+	Sculpt.body = Sculpt.hero if cache_key.begins_with("view") else Sculpt.crowd
 	var gb := _new_builder()
 	var fwd := _forward_basis()
 	match kind:
@@ -76,6 +79,7 @@ static func weapon_mesh(kind: String, mats: Dictionary, cache_key: String = "wor
 						PackedVector2Array([Vector2(0.006, 0.0), Vector2(0.004, 0.003), Vector2(0.0, 0.004)]), 6, Color.WHITE, 1.0, 1)
 			Sculpt.lathe(gb, &"ivory", Transform3D(fwd, Vector3(0, 0, 0.078)), PackedVector2Array([Vector2(0.0, -0.024), Vector2(0.021, -0.012),
 				Vector2(0.025, 0.004), Vector2(0.0, 0.02)]), 10, Color.WHITE)
+	Sculpt.body = was_body
 	var mesh := Sculpt.mesh_with_lods(gb, mats)
 	_cache[key] = mesh
 	return mesh
@@ -86,6 +90,9 @@ static func shield_mesh(kind: String, hide: Color, mats: Dictionary, cache_key: 
 	var key := "s:%s:%s:%s" % [kind, hide.to_html(false), cache_key]
 	if _cache.has(key):
 		return _cache[key]
+	# Rounded as finely as the hands that hold it (see Sculpt.body).
+	var was_body := Sculpt.body
+	Sculpt.body = Sculpt.hero if cache_key.begins_with("view") else Sculpt.crowd
 	var gb := _new_builder()
 	var fwd := _forward_basis()
 	var xf := Transform3D(fwd, Vector3.ZERO)
@@ -147,6 +154,7 @@ static func shield_mesh(kind: String, hide: Color, mats: Dictionary, cache_key: 
 				Sculpt.grid(gb, &"bronze", 1, 14, strip, Color.WHITE, false, Vector3(0, 0, 1.0))
 			Sculpt.lathe(gb, &"bronze", Transform3D(fwd, Vector3(0, 0.12, -0.115)), PackedVector2Array([Vector2(0.1, 0.0), Vector2(0.08, 0.03),
 				Vector2(0.04, 0.062), Vector2(0.0, 0.07)]), 14, Color.WHITE)
+	Sculpt.body = was_body
 	var mesh := Sculpt.mesh_with_lods(gb, mats)
 	_cache[key] = mesh
 	return mesh

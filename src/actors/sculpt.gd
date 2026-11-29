@@ -27,8 +27,52 @@ static var collide: bool = false
 static var detail: float = 1.0
 
 
+## How finely lathes, lofts and the grids that ask for it are rounded, on
+## top of [member detail]: 1 for the world. Figures and their gear set it to
+## [member crowd] or [member hero] while they are sculpted (see
+## [method at_body]); the face's own grid ignores it.
+static var body: float = 1.0
+
+## [member body] for the bodies, limbs, clothes and gear of the crowd: more
+## than 1 on a desk, where there is power to spare (Game sets it from the
+## graphics option).
+static var crowd: float = 1.0
+
+## [member body] for the few figures seen up close: the named characters,
+## who speak in close-up, and the hero's own arms in first person. On a
+## phone finer than the crowd, since there are only a handful of them.
+static var hero: float = 1.0
+
+
+## Whether small trimmings (locks of hair, rivets) are worth sculpting: on
+## every machine but a phone at its lowest graphics setting. They share the
+## materials already drawn, so they add triangles, never draw calls.
+static func trimmings() -> bool:
+	return detail * body >= 0.8
+
+
+## Calls [param build] with bodies rounded at [param fineness] (see
+## [member body]), and returns what it built.
+static func at_body(fineness: float, build: Callable) -> Variant:
+	var was := body
+	body = fineness
+	var out: Variant = build.call()
+	body = was
+	return out
+
+
 static func _n(count: int) -> int:
 	return maxi(int(round(count * detail)), 4)
+
+
+## [method _n] for the rounded surfaces of bodies and gear (see [member body]).
+static func _nb(count: int) -> int:
+	return maxi(int(round(count * detail * body)), 4)
+
+
+## Rows between a loft's or lathe's profile points, finer with [member body].
+static func _rows(rings_per_point: int) -> int:
+	return maxi(int(round(rings_per_point * body)), 1)
 
 
 ## Emits the surface pos.call(u, v) -> Vector3 for u, v in 0..1 as an
@@ -156,12 +200,12 @@ static func spline2(pts: PackedVector2Array, t: float) -> Vector2:
 ## it front to back. [param col] as for [method grid].
 static func lathe(gb: GeoBuilder, mat: StringName, xform: Transform3D, profile: PackedVector2Array, segs: int,
 		col: Variant, squash: float = 1.0, rings_per_point: int = 3, inside: Variant = null) -> void:
-	var nv := maxi((profile.size() - 1) * rings_per_point, 2)
+	var nv := maxi((profile.size() - 1) * _rows(rings_per_point), 2)
 	var pos := func(u: float, v: float) -> Vector3:
 		var q := spline2(profile, v)
 		var r := maxf(q.x, 0.0)
 		return Vector3(cos(u * TAU) * r, q.y, sin(u * TAU) * r * squash)
-	grid(gb, mat, _n(segs), nv, pos, col, true, inside, xform)
+	grid(gb, mat, _nb(segs), nv, pos, col, true, inside, xform)
 
 
 ## Like [method lathe] but with straight sides between the profile points:
@@ -174,7 +218,7 @@ static func lathe_hard(gb: GeoBuilder, mat: StringName, xform: Transform3D, prof
 		var pos := func(u: float, v: float) -> Vector3:
 			var q := a.lerp(b, v)
 			return Vector3(cos(u * TAU) * q.x, q.y, sin(u * TAU) * q.x * squash)
-		grid(gb, mat, _n(segs), 1, pos, col, true, inside, xform)
+		grid(gb, mat, _nb(segs), 1, pos, col, true, inside, xform)
 
 
 ## A limb or trunk: cross-sections strung along +Y and smoothed between.
@@ -183,10 +227,10 @@ static func lathe_hard(gb: GeoBuilder, mat: StringName, xform: Transform3D, prof
 static func loft(gb: GeoBuilder, mat: StringName, xform: Transform3D, rings: Array, segs: int, col: Variant,
 		rings_per_point: int = 3) -> void:
 	var last := rings.size() - 1
-	var nv := last * rings_per_point
+	var nv := last * _rows(rings_per_point)
 	var pos := func(u: float, v: float) -> Vector3:
 		return loft_point(rings, u, v)
-	grid(gb, mat, _n(segs), nv, pos, col, true, null, xform)
+	grid(gb, mat, _nb(segs), nv, pos, col, true, null, xform)
 
 
 ## The point of a [method loft] surface at (u, v); u = 0.25 is the front.

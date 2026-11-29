@@ -8,6 +8,10 @@ extends RefCounted
 ## resolved look (see [method Humanoid.resolve_look]). Front is -Z.
 
 const HEAD_C := Vector3(0.0, 0.125, -0.004)
+## Locks of long hair, and rivets round each edging band of a bronze corslet
+## (see Sculpt.trimmings).
+const LOCKS := 16
+const RIVETS := 18
 const HEAD_R := Vector3(0.087, 0.116, 0.097)
 ## Share of the way from chin to crown at seven even steps up the grid: the
 ## middle rows crowd into the face.
@@ -175,6 +179,30 @@ static func _beard(d: Vector3) -> float:
 	# The lips stay bare.
 	var mouth := exp(-pow((d.y + 0.375) / 0.035, 2.0)) * exp(-pow(d.x / 0.16, 2.0))
 	return clampf(grow - mouth * 1.2, 0.0, 1.0)
+
+
+## Long hair falling in locks at the back and sides of the head, each a
+## tapering twist (below the rim of a helmet, if one is worn): the
+## "long-haired Achaeans". Drawn where there is power for it (see
+## Sculpt.trimmings).
+static func _locks(gb: GeoBuilder, f: Dictionary, hair: Color, covered: bool) -> void:
+	for i in LOCKS:
+		var phi := lerpf(0.42, 1.58, (i + 0.5) / LOCKS) * PI + 0.08 * sin(i * 2.7)
+		var drop := (-0.62 if covered else -0.42) - 0.12 * Sculpt.noise(i, 61.0)
+		var s := sqrt(1.0 - drop * drop)
+		var d := Vector3(s * sin(phi), drop, -s * cos(phi))
+		var root := head_point(d, f) + d * 0.012
+		var out := Vector3(d.x, 0.0, d.z).normalized()
+		var side := Vector3.UP.cross(out)
+		var length := 0.07 + 0.06 * Sculpt.noise(i, 62.0)
+		var twist := Sculpt.noise(i, 63.0) * TAU
+		var lock := func(u: float, v: float) -> Vector3:
+			var r := lerpf(0.011, 0.002, v)
+			var c := root + Vector3(0.0, -length * v, 0.0) + out * (0.012 * v) + side * (0.006 * sin(v * PI * 1.5 + twist))
+			return c + (side * cos(u * TAU) + out * sin(u * TAU)) * r
+		var tone := func(u: float, v: float) -> Color:
+			return _streak(hair, u * 6.0 + i, v * 4.0, 0.35).darkened(0.15 * v)
+		Sculpt.grid(gb, &"hair", 6, 5, lock, tone, true, null)
 
 
 static func _streak(col: Color, a: float, b: float, amount: float = 0.3) -> Color:
@@ -512,6 +540,9 @@ static func head(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 			return _streak(tone, u * 64.0, v * 6.0, 0.45).darkened(0.25 * (1.0 - v))
 		Sculpt.grid(gb, &"hair", Sculpt._n(28), Sculpt._n(16), beard_pos, beard_col, false, HEAD_C)
 
+	if long_hair and Sculpt.trimmings():
+		_locks(gb, f, hair, covered)
+
 	var dome := PackedVector2Array([Vector2(0.097, 0.15), Vector2(0.1, 0.185), Vector2(0.09, 0.225), Vector2(0.055, 0.262), Vector2(0.0, 0.278)])
 	match helmet:
 		"boar_tusk":
@@ -626,8 +657,11 @@ static func _stud(gb: GeoBuilder, mat: StringName, at: Vector3, out: Vector3, r:
 	var up := Vector3.UP if absf(out.y) < 0.9 else Vector3.RIGHT
 	var x := up.cross(out).normalized()
 	var basis := Basis(x, out, x.cross(out))
-	Sculpt.lathe(gb, mat, Transform3D(basis, at), PackedVector2Array([Vector2(r, 0.0), Vector2(r * 0.7, r * 0.45), Vector2(0.0, r * 0.6)]),
-		6, Color.WHITE, 1.0, 1)
+	# A small domed head: too small to be worth rounding finer on any machine.
+	var dome := func(u: float, v: float) -> Vector3:
+		var rr := r * cos(v * PI * 0.5)
+		return at + basis * Vector3(cos(u * TAU) * rr, r * 0.6 * sin(v * PI * 0.5), sin(u * TAU) * rr)
+	Sculpt.grid(gb, mat, 6, 2, dome, Color.WHITE, true, at - out * r)
 
 
 ## Trunk, neck and body armour.
@@ -660,6 +694,13 @@ static func torso(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 			var edge: StringName = &"gold" if armor == "bronze_gold" else &"bronze_dull"
 			_band(gb, edge, 0.004, 0.153, 0.109, 0.103)
 			_band(gb, edge, 0.257, 0.187, 0.133, 0.116)
+			if Sculpt.trimmings():
+				# Rivets along both edging bands, where the plates were laced.
+				for band: Array in [[0.004, 0.153, 0.109, 0.103], [0.257, 0.187, 0.133, 0.116]]:
+					for k in RIVETS:
+						var t := TAU * (k + 0.5) / RIVETS
+						var at := Vector3(cos(t) * float(band[1]), float(band[0]), sin(t) * (float(band[3]) if sin(t) > 0.0 else float(band[2])))
+						_stud(gb, edge, at * 1.02, Vector3(at.x, 0.0, at.z).normalized(), 0.007)
 			Sculpt.lathe_hard(gb, &"bronze", Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.008)), PackedVector2Array([Vector2(0.066, 0.515),
 				Vector2(0.074, 0.55), Vector2(0.08, 0.575)]), 14, Color.WHITE, 1.05)
 			for sx: float in [-1.0, 1.0]:
@@ -707,7 +748,7 @@ static func torso(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 			return Vector3(sin(a) * r, lerpf(0.5, -0.46, v) - 0.03 * cos(a) * (1.0 - v), 0.03 + cos(a) * r * lerpf(0.5, 0.75, v))
 		var fold := func(u: float, v: float) -> Color:
 			return cc.darkened(0.1 + 0.16 * v + 0.1 * absf(sin((u - 0.5) * 16.0)))
-		Sculpt.grid(gb, &"wool_2s", Sculpt._n(14), 10, fall, fold, false, Vector3(0, 0.1, 0))
+		Sculpt.grid(gb, &"wool_2s", Sculpt._nb(14), Sculpt._nb(10), fall, fold, false, Vector3(0, 0.1, 0))
 		var over := _trunk(0.02, female)
 		for sx: float in [-1.0, 1.0]:
 			var yoke := func(u: float, v: float) -> Vector3:
@@ -743,7 +784,7 @@ static func pelvis(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 		# Shade in the hollows of the folds, light on their ridges.
 		var fold := sin(u * TAU * 9.0 + 0.6 * sin(u * TAU * 2.0))
 		return kilt.darkened(0.14 * maxf(-fold, 0.0) * v).lightened(0.05 * maxf(fold, 0.0) * v)
-	Sculpt.grid(gb, &"wool", Sculpt._n(28), 10, skirt, skirt_col, true, null)
+	Sculpt.grid(gb, &"wool", Sculpt._nb(28), Sculpt._nb(10), skirt, skirt_col, true, null)
 	# Shade inside the skirt, so the hem does not look hollow from below.
 	var under := func(u: float, v: float) -> Vector3:
 		return Vector3(cos(u * TAU) * flare * 0.96 * v, hem + 0.05, sin(u * TAU) * flare * 0.8 * v)
@@ -768,7 +809,7 @@ static func pelvis(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 				if absf(fposmod(u * 14.0, 1.0) - 0.5) > 0.4:
 					return base.darkened(0.45)
 				return base.darkened(0.1 * (int(floorf(u * 14.0)) % 2))
-			Sculpt.grid(gb, &"hide" if leather else &"wool", Sculpt._n(28), 3, strips, strips_col, true, null)
+			Sculpt.grid(gb, &"hide" if leather else &"wool", Sculpt._nb(28), 3, strips, strips_col, true, null)
 	return Sculpt.mesh_with_lods(gb, mats)
 
 
@@ -777,9 +818,12 @@ static func arm(look: Dictionary, upper: bool, mats: Dictionary, relaxed: bool =
 	var gb := _gb()
 	var skin: Color = look["skin"]
 	if upper:
-		Sculpt.loft(gb, &"skin", Transform3D.IDENTITY, [[-0.31, 0.02, 0.02, 0.02, 0, 0, 2], [-0.28, 0.044, 0.044, 0.046, 0, 0, 2],
-			[-0.21, 0.048, 0.049, 0.05, 0, 0, 2], [-0.12, 0.055, 0.06, 0.055, 0, -0.004, 2], [-0.04, 0.062, 0.062, 0.06, 0, 0, 2],
-			[0.03, 0.056, 0.058, 0.058, 0, 0, 2], [0.062, 0.02, 0.02, 0.02, 0, 0, 2]], 10, skin, 2)
+		# The elbow, the biceps swelling in front and the triceps behind, the
+		# deltoid capping the shoulder.
+		Sculpt.loft(gb, &"skin", Transform3D.IDENTITY, [[-0.31, 0.02, 0.02, 0.02, 0, 0, 2], [-0.29, 0.04, 0.04, 0.043, 0, 0, 2],
+			[-0.26, 0.044, 0.044, 0.048, 0, 0, 2], [-0.2, 0.047, 0.053, 0.05, 0, 0, 2], [-0.14, 0.051, 0.062, 0.055, 0, -0.004, 2],
+			[-0.08, 0.055, 0.058, 0.06, 0, 0, 2], [-0.02, 0.064, 0.06, 0.062, 0, 0, 2], [0.03, 0.058, 0.057, 0.058, 0, 0, 2],
+			[0.062, 0.02, 0.02, 0.02, 0, 0, 2]], 12, skin, 2)
 		var cuff := -0.25 if look["robe"] else -0.13
 		var edge: Color = look["kilt"]
 		var cloth: Color = look["tunic"]
@@ -805,9 +849,11 @@ static func fist(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 ## used for the first-person arms.
 static func forearm(gb: GeoBuilder, look: Dictionary, open: bool = false, relaxed: bool = false, with_hand: bool = true) -> void:
 	var skin: Color = look.get("skin", Color(0.7, 0.5, 0.36))
-	Sculpt.loft(gb, &"skin", Transform3D.IDENTITY, [[-0.272, 0.012, 0.012, 0.012, 0, 0, 2], [-0.25, 0.03, 0.026, 0.028, 0, 0, 2],
-		[-0.18, 0.037, 0.035, 0.037, 0, 0, 2], [-0.07, 0.049, 0.047, 0.05, 0, 0, 2], [0.0, 0.046, 0.046, 0.047, 0, 0, 2],
-		[0.03, 0.02, 0.02, 0.02, 0, 0, 2]], 10, skin, 2)
+	# Full below the elbow where the muscles lie, tapering to a wrist wider
+	# than it is deep.
+	Sculpt.loft(gb, &"skin", Transform3D.IDENTITY, [[-0.272, 0.012, 0.012, 0.012, 0, 0, 2], [-0.25, 0.031, 0.024, 0.026, 0, 0, 2],
+		[-0.21, 0.034, 0.028, 0.03, 0, 0, 2], [-0.15, 0.04, 0.036, 0.038, 0, 0, 2], [-0.09, 0.048, 0.045, 0.047, 0, 0, 2],
+		[-0.04, 0.051, 0.049, 0.05, 0, 0, 2], [0.0, 0.046, 0.046, 0.047, 0, 0, 2], [0.03, 0.02, 0.02, 0.02, 0, 0, 2]], 12, skin, 2)
 	if not with_hand:
 		pass
 	elif open:
@@ -961,13 +1007,17 @@ static func leg(look: Dictionary, upper: bool, mats: Dictionary) -> ArrayMesh:
 	var gb := _gb()
 	var skin: Color = look["skin"]
 	if upper:
-		Sculpt.loft(gb, &"skin", Transform3D.IDENTITY, [[-0.465, 0.03, 0.03, 0.03, 0, 0, 2], [-0.43, 0.055, 0.058, 0.055, 0, 0, 2],
-			[-0.3, 0.066, 0.072, 0.068, 0, 0, 2], [-0.13, 0.083, 0.092, 0.085, 0, 0, 2], [0.0, 0.085, 0.088, 0.088, 0, 0, 2],
-			[0.05, 0.03, 0.03, 0.03, 0, 0, 2]], 12, skin, 2)
+		# The knee, the long muscles of the thigh swelling in front and behind.
+		Sculpt.loft(gb, &"skin", Transform3D.IDENTITY, [[-0.465, 0.03, 0.03, 0.03, 0, 0, 2], [-0.44, 0.054, 0.058, 0.054, 0, 0, 2],
+			[-0.4, 0.058, 0.062, 0.058, 0, 0, 2], [-0.33, 0.064, 0.072, 0.066, 0, 0, 2], [-0.24, 0.072, 0.084, 0.074, 0, 0, 2],
+			[-0.13, 0.082, 0.094, 0.085, 0, 0, 2], [-0.04, 0.086, 0.09, 0.088, 0, 0, 2], [0.0, 0.085, 0.088, 0.088, 0, 0, 2],
+			[0.05, 0.03, 0.03, 0.03, 0, 0, 2]], 14, skin, 2)
 		return Sculpt.mesh_with_lods(gb, mats)
-	Sculpt.loft(gb, &"skin", Transform3D.IDENTITY, [[-0.44, 0.03, 0.032, 0.032, 0, 0, 2], [-0.39, 0.034, 0.036, 0.036, 0, 0, 2],
-		[-0.25, 0.042, 0.041, 0.052, 0, 0, 2], [-0.11, 0.055, 0.05, 0.07, 0, 0, 2], [0.0, 0.054, 0.056, 0.054, 0, 0, 2],
-		[0.035, 0.022, 0.022, 0.022, 0, 0, 2]], 10, skin, 2)
+	# The calf swelling behind the shin's flat bone, the narrow ankle.
+	Sculpt.loft(gb, &"skin", Transform3D.IDENTITY, [[-0.44, 0.03, 0.032, 0.032, 0, 0, 2], [-0.4, 0.032, 0.035, 0.034, 0, 0, 2],
+		[-0.34, 0.034, 0.036, 0.038, 0, 0, 2], [-0.26, 0.04, 0.04, 0.05, 0, 0, 2], [-0.18, 0.048, 0.045, 0.065, 0, 0, 2],
+		[-0.11, 0.055, 0.05, 0.072, 0, 0, 2], [-0.05, 0.054, 0.052, 0.062, 0, 0, 2], [0.0, 0.054, 0.056, 0.054, 0, 0, 2],
+		[0.035, 0.022, 0.022, 0.022, 0, 0, 2]], 12, skin, 2)
 	var fwd := Basis(Vector3.RIGHT, -PI * 0.5)
 	var foot := PackedVector2Array([Vector2(0.0, -0.072), Vector2(0.034, -0.06), Vector2(0.04, 0.0), Vector2(0.047, 0.1),
 		Vector2(0.038, 0.16), Vector2(0.0, 0.178)])
