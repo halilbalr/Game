@@ -1,6 +1,7 @@
 extends Node3D
 ## Debug stage: a line-up of every outfit in a few poses, for screenshots.
 ## Launched with `-- --scene=figures` (add `--talk` to set every mouth moving,
+## `--only=3,6` for just those figures, `--nomh` for the sculpted bodies,
 ## `--strike=slash` to have every armed man strike and hold the blow,
 ## `--mood=angry --talk` to set every face speaking in one mood).
 
@@ -24,6 +25,8 @@ func _ready() -> void:
 	var stances: Array[StringName] = [&"guard", &"guard", &"guard", &"guard", &"guard", &"sentry", &"guard", &"guard",
 		&"guard", &"guard", &"idle", &"guard", &"sentry", &"guard", &"sit", &"hold_child", &"idle", &"idle", &"idle"]
 	for i in ids.size():
+		if Game.args.has("only") and str(i) not in str(Game.args["only"]).split(","):
+			continue
 		var h := Humanoid.new()
 		add_child(h)
 		var weapon := "spear"
@@ -35,7 +38,7 @@ func _ready() -> void:
 		var row := i / 10
 		h.position = Vector3((i % 10) * 1.5 - 6.75, 0, -row * 2.4)
 		h.rotation.y = PI
-		if i == 6:
+		if i == 6 and not Game.args.has("noblock"):
 			h.blocking = true
 		if i == 7:
 			h.speed = 4.0
@@ -58,3 +61,4 @@ func _ready() -> void:
 			# Harness: every face in one mood (see FaceExpression), with --talk
 			# as he speaks.
 			h.mood = StringName(str(Game.args["mood"]))
+

@@ -6,8 +6,9 @@ excavations at Hisarlik.
 
 This is a vertical slice: the whole city, two story missions and a free walk,
 and two episodes of Odysseus' voyage home at sea.
-Everything in it (buildings, people, weapons, textures, sound) is generated in
-code. There is no imported art.
+Everything in it (buildings, clothes and armour, weapons, textures, sound) is
+generated in code. The one exception is the people's bodies, which are made
+from MakeHuman (see *The people* below).
 
 ## Play it
 
@@ -21,9 +22,26 @@ mesh. The navigation mesh is then cached, so later launches are quicker.
 
 A desktop GPU that supports Vulkan (or Direct3D 12 on Windows) is needed.
 If it runs slowly, set **Options > Graphics** to **Low**. On a desktop the
-option also sets how finely the people are sculpted: at Medium and High
-their bodies, limbs, clothes and armour are rounded 1.7 and 2.2 times as
-finely as at Low.
+option also sets how finely clothes and armour are rounded: at Medium and
+High 1.7 and 2.2 times as finely as at Low. On a phone or in a browser, Low
+also swaps the MakeHuman bodies for the lighter sculpted figures of earlier
+versions.
+
+## The people
+
+Every man and woman (except the Cyclops) is a real human body made from
+**MakeHuman**: eight bodies, men from 25 to 45, two women, an old man and an
+old woman, each with a face of their own. You see their own skin: faces that
+open their jaw, smile, frown, raise and knit their brows and blink; necks;
+arms with hands whose five fingers close round a spear, a sword, a shield's
+grip or an oar; legs and feet. Clothes, armour, sandals, hair, beards and
+helmets are made in code and cut to each body, so a corslet fits the man
+wearing it. The bodies follow every movement the figures make: walking,
+blows, falls, takedowns. An arm or head cut off takes its own skin.
+
+The bodies were generated from MakeHuman's base mesh and targets by
+`tools/makehuman/bake_bodies.py`; only that output ships. Licence and credit:
+`assets/bodies/NOTICE.md`.
 
 ## On a phone or tablet
 
@@ -386,16 +404,19 @@ model itself is not part of this repository.
   green by the doors, vines up the house fronts and lamps lit in its windows
   at night. The Cyclops's cave has straw in its folds, a bed of fleeces, pails
   of whey, the bones of his suppers and stone hanging from its roof.
-- People are sculpted and animated in code: faces with eyes that blink
+- People are MakeHuman bodies, animated in code (the Cyclops, and everyone on
+  a phone or in a browser at Low, are still sculpted in code): faces with eyes that blink
   and dart, brows and mouths that show what is felt,
   noses with nostrils, lips that move when their owner speaks, curling
   beards, hands with jointed fingers that close round the hilt and turn
   with the blade through every blow; heads that turn to watch you,
   breathing, a walk with swinging hips and arms. They are stylised, not
   photographic: light falls on them in two broad, softly stepped tones with
-  a clean highlight and a rim of light on the edge, the colours a little
-  richer and heads and hands drawn a touch larger than life, in the manner
-  of a modern stylised action game, over the same realistic world.
+  a clean highlight and a rim of light on the edge and the colours a little
+  richer, in the manner of a modern stylised action game, over the same
+  realistic world. The MakeHuman skin is painted per vertex, not textured:
+  no pores or stubble up close. Hair and beards are shells over the scalp,
+  not strands. Your own arms in first person are still the sculpted ones.
 - Voices, music and effects are synthetic and have not been heard by the
   person who built them.
 - No saving inside a mission. Each takes ten to fifteen minutes.

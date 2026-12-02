@@ -1,0 +1,274 @@
+extends TestCase
+## Bodies made from MakeHuman (see MHBody and tools/makehuman/bake_bodies.py):
+## the baked data is whole, the skin is bound to a skeleton that the
+## figure's own joints drive, the clothes are cut to each body, and the
+## face moves by blend shapes.
+
+const BONES := 43
+const SHAPES := ["jaw", "smile", "frown", "wide", "round", "brows_up", "brows_inner", "brows_down", "blink",
+	"eyes_wide", "squint"]
+
+
+func _outfit(id: String) -> Dictionary:
+	return Data.characters.get("outfits", {}).get(id, {})
+
+
+func _figure(id: String, variant: int = 0, weapon: String = "spear") -> Humanoid:
+	var h := Humanoid.new()
+	tree.root.add_child(h)
+	h.setup(id, _outfit(id), variant, weapon)
+	return h
+
+
+func test_the_baked_bodies_are_whole() -> void:
+	# Arrange / Act
+	var m := MHBody.manifest()
+	# Assert
+	check(not m.is_empty(), "the manifest is shipped")
+	check(MHBody.use(), "MakeHuman bodies are drawn")
+	eq((m["bones"] as Array).size(), BONES, "13 joints and 15 finger bones a hand")
+	eq(MHBody.shapes(), SHAPES, "the face's blend shapes, in order")
+	var bodies: Dictionary = m["bodies"]
+	check(bodies.size() >= 8, "men, women, an old man and an old woman")
+	for name: String in bodies:
+		var b: Dictionary = bodies[name]
+		var height: float = b["height"]
+		check(height > 1.4 and height < 1.95, "%s stands a man's or woman's height (%.2f m)" % [name, height])
+		var hips := MHBody.joint(name, "hips")
+		var knee := MHBody.joint(name, "shin_l")
+		var head := MHBody.joint(name, "head")
+		check(knee.y < hips.y and hips.y < head.y, "%s: knees below hips below the neck" % name)
+		check(MHBody.joint(name, "arm_l").x < 0.0 and MHBody.joint(name, "arm_r").x > 0.0, "%s: his left arm on his left (-x)" % name)
+
+
+func test_the_skin_is_bound_to_the_skeleton_with_weights_that_sum_to_one() -> void:
+	# Arrange
+	var body := "man_a"
+	# Act
+	var mesh := MHBody.skin_mesh(body)
+	var arrays := mesh.surface_get_arrays(0)
+	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	# Assert
+	eq(bones.size(), verts.size() * 4, "four bones a vertex")
+	var worst := 0.0
+	var highest := 0
+	for i in verts.size():
+		var sum := weights[i * 4] + weights[i * 4 + 1] + weights[i * 4 + 2] + weights[i * 4 + 3]
+		worst = maxf(worst, absf(sum - 1.0))
+		for k in 4:
+			highest = maxi(highest, bones[i * 4 + k])
+	check(worst < 0.001, "weights sum to one (worst off by %.4f)" % worst)
+	check(highest < BONES, "every weight is on a bone of the skeleton")
+	var sk := MHBody.skeleton(body)
+	eq(sk.get_bone_count(), BONES, "the skeleton has every bone")
+	eq(sk.get_bone_parent(sk.find_bone("finger3-2_r")), sk.find_bone("finger3-1_r"), "a finger hangs from its knuckle")
+	eq(sk.get_bone_parent(sk.find_bone("finger3-1_r")), sk.find_bone("hand_r"), "and the knuckle from the hand")
+	eq(sk.get_bone_parent(sk.find_bone("arm_r")), sk.find_bone("spine"), "the bones in the joints' own tree")
+	sk.free()
+
+
+func test_the_head_carries_the_face_s_blend_shapes() -> void:
+	# Arrange / Act
+	var head := MHBody.head_mesh("woman_a")
+	# Assert
+	eq(head.get_blend_shape_count(), SHAPES.size(), "one blend shape for each movement of the face")
+	eq(head.get_blend_shape_mode(), Mesh.BLEND_SHAPE_MODE_RELATIVE, "shapes added to the face, not blended between")
+
+
+func test_a_look_is_drawn_with_a_body_of_its_sex_and_age() -> void:
+	# Arrange
+	var man := Humanoid.resolve_look("achaean", _outfit("achaean"), 3)
+	var woman := Humanoid.resolve_look("andromache", _outfit("andromache"), 0)
+	var old := Humanoid.resolve_look("priam", _outfit("priam"), 0)
+	# Act
+	var bm := MHBody.pick(man)
+	var bw := MHBody.pick(woman)
+	var bo := MHBody.pick(old)
+	# Assert
+	check(not bool(MHBody.info(bm)["female"]) and float(MHBody.info(bm)["age"]) < 0.8, "a soldier gets a man's body (%s)" % bm)
+	check(bool(MHBody.info(bw)["female"]), "Andromache a woman's (%s)" % bw)
+	check(float(MHBody.info(bo)["age"]) > 0.8, "Priam an old man's (%s)" % bo)
+	var cyclops := _figure("polyphemus")
+	eq(cyclops._mh, "", "the Cyclops is no man: sculpted as before")
+	cyclops.free()
+
+
+func test_the_figure_s_joints_drive_the_skin() -> void:
+	# Arrange
+	var h := _figure("achaean", 2)
+	await tree.process_frame
+	var body: String = h._mh
+	check(body != "", "drawn with a MakeHuman body")
+	# Act: bend the right arm and the left knee.
+	h.set_process(false)
+	h._arm_r.rotation = Vector3(1.1, 0.0, 0.3)
+	h._fore_r.rotation.x = 1.2
+	h._shin_l.rotation.x = -0.9
+	h._sync_bones()
+	# Assert: each bone is where its joint is, in the skeleton's space.
+	var sk: Skeleton3D = h._skel
+	for pair: Array in [["arm_r", h._arm_r], ["fore_r", h._fore_r], ["hand_r", h._wrist_r], ["shin_l", h._shin_l]]:
+		var bone: Transform3D = sk.get_bone_global_pose(sk.find_bone(pair[0]))
+		var want: Transform3D = sk.global_transform.affine_inverse() * (pair[1] as Node3D).global_transform
+		check(bone.origin.distance_to(want.origin) < 0.001, "%s bone at its joint" % pair[0])
+		check(bone.basis.y.distance_to(want.basis.y) < 0.001, "%s bone turned with its joint" % pair[0])
+	h.free()
+
+
+func test_at_rest_the_joints_stand_where_the_body_s_do() -> void:
+	# Arrange / Act
+	var h := _figure("trojan", 1)
+	h.set_process(false)
+	h._cur.reset()
+	h._apply(h._cur)
+	var body: String = h._mh
+	# Assert
+	for pair: Array in [["hips", h._body], ["head", h._head], ["fore_l", h._fore_l], ["hand_r", h._wrist_r], ["shin_r", h._shin_r]]:
+		var want := MHBody.joint(body, pair[0])
+		if pair[0] == "hips":
+			want.x = 0.0
+		var got := h.global_transform.affine_inverse() * (pair[1] as Node3D).global_position
+		# The rest pose itself turns the arms out a little (see Pose.reset).
+		var room := 0.09 if pair[0] in ["fore_l", "hand_r"] else 0.002
+		check(got.distance_to(want) < room, "%s joint at the body's (off by %.3f m)" % [pair[0], got.distance_to(want)])
+	h.free()
+
+
+func test_a_hand_closes_on_what_it_holds_and_rests_open() -> void:
+	# Arrange
+	var armed := _figure("achaean", 0, "sword")
+	var empty := _figure("townsman", 0, "")
+	await tree.process_frame
+	# Act
+	var bone_a := armed._skel.find_bone("finger3-2_r")
+	var bone_e := empty._skel.find_bone("finger3-2_r")
+	var curl_a := armed._skel.get_bone_pose_rotation(bone_a).get_angle()
+	var curl_e := empty._skel.get_bone_pose_rotation(bone_e).get_angle()
+	# Assert
+	check(curl_a > 1.0, "the sword hand's fingers close round the grip (%.2f rad)" % curl_a)
+	check(curl_e > 0.05 and curl_e < 0.6, "an empty hand at rest curls a little (%.2f rad)" % curl_e)
+	armed.free()
+	empty.free()
+
+
+func test_the_face_speaks_and_blinks_by_blend_shapes() -> void:
+	# Arrange
+	var h := _figure("odysseus")
+	h.set_process(false)
+	# Act: a jaw half open in a smile, then shut eyes.
+	h._jaw = 0.8
+	h._face[FaceExpression.SMILE] = 0.6
+	h._shape_mouth()
+	var jaw := h._head_mesh.get_blend_shape_value(MHBody.S_JAW)
+	var smile := h._head_mesh.get_blend_shape_value(MHBody.S_SMILE)
+	h._set_lids(true)
+	var blink := h._head_mesh.get_blend_shape_value(MHBody.S_BLINK)
+	h._shut_mouth()
+	# Assert
+	check(jaw > 0.3, "the jaw opens (%.2f)" % jaw)
+	check(smile > 0.5, "the corners lift (%.2f)" % smile)
+	eq(blink, 1.0, "the eyes shut")
+	eq(h._head_mesh.get_blend_shape_value(MHBody.S_JAW), 0.0, "shut again, the jaw closes")
+	eq(h._head_mesh.get_blend_shape_value(MHBody.S_BLINK), 1.0, "and the eyes stay as they were")
+	h.free()
+
+
+func test_a_head_cut_off_leaves_the_neck() -> void:
+	# Arrange
+	var host := Node3D.new()
+	var parent := Node3D.new()
+	tree.root.add_child(host)
+	host.add_child(parent)
+	var h := Humanoid.new()
+	parent.add_child(h)
+	h.setup("trojan", _outfit("trojan"), 0, "spear")
+	await tree.process_frame
+	var sk: Skeleton3D = h._skel
+	var neck_before: Vector3 = sk.get_bone_global_pose(sk.find_bone("head")).origin
+	# Act
+	h.sever(&"head", Vector3(3.0, 0.0, 0.0))
+	for i in 10:
+		await tree.physics_frame
+	await tree.process_frame
+	# Assert: the head (drawn on its joint) flies; the bone that bends the
+	# neck stays on the trunk, so the neck does not stretch after it.
+	var neck_after: Vector3 = sk.get_bone_global_pose(sk.find_bone("head")).origin
+	check(h._head.global_position.distance_to(h.global_transform * neck_before) > 0.05, "the head has gone")
+	check(neck_after.distance_to(neck_before) < 0.01, "the neck stays where it was")
+	# And it still goes with the trunk: bowed, the neck bows with it.
+	h.set_process(false)
+	h._spine.rotation = Vector3(0.6, 0.0, 0.0)
+	h._sync_bones()
+	var bowed: Vector3 = sk.get_bone_global_pose(sk.find_bone("head")).origin
+	check(bowed.distance_to(neck_before) > 0.1, "the neck's bone bows with the trunk (moved %.2f m)" % bowed.distance_to(neck_before))
+	host.free()
+
+
+func test_an_arm_cut_off_takes_its_skin_with_it() -> void:
+	# Arrange
+	var host := Node3D.new()
+	var parent := Node3D.new()
+	tree.root.add_child(host)
+	host.add_child(parent)
+	var h := Humanoid.new()
+	parent.add_child(h)
+	h.setup("achaean", _outfit("achaean"), 1, "sword")
+	await tree.process_frame
+	var sk: Skeleton3D = h._skel
+	# Act
+	h.sever(&"arm_r", Vector3(0.0, 0.0, 3.0))
+	for i in 20:
+		await tree.physics_frame
+	await tree.process_frame
+	# Assert: the hand's bone is where the flying arm's wrist is.
+	var bone: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("hand_r")).origin
+	check(bone.distance_to(h._wrist_r.global_position) < 0.01, "the hand's skin follows the arm (%.3f m off)" % bone.distance_to(h._wrist_r.global_position))
+	check(h._wrist_r.global_position.distance_to(h.global_transform * MHBody.joint(h._mh, "hand_r")) > 0.1, "and the arm has flown")
+	host.free()
+
+
+func test_the_clothes_are_cut_to_the_body() -> void:
+	# Arrange
+	var small := Humanoid.resolve_look("andromache", _outfit("andromache"), 0)
+	var big := Humanoid.resolve_look("achaean", _outfit("achaean"), 0)
+	small["body"] = "woman_b"
+	big["body"] = "man_c"
+	for pair: Array in [[small, "woman_b"], [big, "man_c"]]:
+		var look: Dictionary = pair[0]
+		var fit: Dictionary = (MHBody.info(pair[1])["fit"] as Dictionary).duplicate()
+		fit["shoulder"] = [0.2, 0.43, 0.0]
+		fit["knee_y"] = MHBody.joint(pair[1], "shin_l").y - MHBody.joint(pair[1], "hips").y
+		fit["ankle_y"] = MHBody.joint(pair[1], "ankle_l").y - MHBody.joint(pair[1], "hips").y
+		look["fit"] = fit
+		look["mh"] = true
+	# Act
+	var m := Mats.all()
+	var torso_s := FigureMesh.torso(small, m).get_aabb()
+	var torso_b := FigureMesh.torso(big, m).get_aabb()
+	var kilt := FigureMesh.pelvis(big, m).get_aabb()
+	# Assert
+	check(torso_b.size.x > torso_s.size.x, "a big man's tunic is wider than a small woman's (%.2f, %.2f)" % [torso_b.size.x, torso_s.size.x])
+	var knee := float(big["fit"]["knee_y"])
+	check(kilt.position.y > knee and kilt.position.y < knee + 0.2, "the kilt's hem a hand above his knee")
+	var trunk: Array = big["fit"]["trunk"]
+	var chest: Array = trunk[trunk.size() / 2]
+	check(torso_b.size.x * 0.5 >= float(chest[1]) - 0.001, "the tunic holds his chest")
+
+
+func test_a_stiff_spring_holds_together_through_long_frames() -> void:
+	# Arrange: the stiff spring of a man bracing behind his shield, at the
+	# longest frame a figure takes (a slow machine).
+	var cur := Humanoid.Pose.new()
+	var vel := Humanoid.Pose.new()
+	vel.zero()
+	var to := Humanoid.Pose.new()
+	to.body_y = -0.06
+	to.arm_l = Vector3(0.7, 0.0, -0.05)
+	# Act
+	for i in 60:
+		cur.spring(to, vel, 22.0 * 1.15, 0.72, 0.05)
+	# Assert
+	check(absf(cur.body_y - to.body_y) < 0.01, "settles where it should (%.3f)" % cur.body_y)
+	check(cur.arm_l.distance_to(to.arm_l) < 0.01, "the arm too")

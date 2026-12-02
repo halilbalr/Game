@@ -84,5 +84,10 @@ func test_a_sleeper_keeps_his_eyes_shut() -> void:
 	var sleeper := _figure("achaean", Vector3(0, 0, 0))
 	sleeper.sleeping = true
 	await _settle(3)
-	check((sleeper.get("_lids") as Node3D).visible, "the lids are down")
+	if str(sleeper.get("_mh")) != "":
+		# A MakeHuman face (see MHBody) shuts its eyes by a blend shape.
+		var head := sleeper.get("_head_mesh") as MeshInstance3D
+		check(head.get_blend_shape_value(MHBody.S_BLINK) == 1.0, "the lids are down")
+	else:
+		check((sleeper.get("_lids") as Node3D).visible, "the lids are down")
 	sleeper.queue_free()

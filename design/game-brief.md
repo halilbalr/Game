@@ -345,7 +345,59 @@ them five times a second; the numbers are in `tuning.json`, `tactics`.
 
 ## Figures
 
-Every man and woman is sculpted in code (`src/actors/figure_mesh.gd` on
+**Bodies from MakeHuman.** Every man and woman but the Cyclops is a real
+human body made from MakeHuman's base mesh and targets (`src/actors/mh_body.gd`,
+baked offline by `tools/makehuman/bake_bodies.py` into `assets/bodies/`; see
+the NOTICE there). What shows of it is its own skin: the face and skull,
+neck, arms with hands of five jointed fingers, legs and feet. The trunk is
+under the clothes and not drawn.
+- **The bodies:** eight, set by MakeHuman's macro values in
+  `tools/makehuman/bodies.json` (sex, age, muscle, weight, height,
+  proportions, a mix of peoples) and a few face targets each (a Greek nose, a
+  humped one, a square head): four men of 25 to 45, two women, an old man
+  and an old woman, 1.49 to 1.82 m. An outfit draws its body from the pool
+  for its sex and age (`"old": true` in `characters.json`) by variant, or
+  names one (`"body"`).
+- **Standing up:** the bake turns MakeHuman's A-pose into the game's rest
+  pose by linear blend skinning with MakeHuman's own weights: arms hanging,
+  palms to the thighs, legs straight under the hips.
+- **Skinned to the figure's joints:** each body's skin is bound to a skeleton
+  whose bones are the figure's joints (hips, spine, head, both arms with
+  elbow and wrist, both legs with knee) in the same tree and where they
+  stand, plus fifteen finger bones a hand. Every animated frame each joint's
+  transform is copied to its bone (`Humanoid._sync_bones`), so every pose,
+  blow, stagger, fall and takedown moves the skin. MakeHuman's 139 bones'
+  weights are mapped onto these, a limb's skin to its own chain only.
+- **Built to its measurements:** a figure's joints are placed where its
+  body's are. The tunic, kilt, sleeves, bracers, greaves, sandals and every
+  armour are cut to rings measured round that body by the bake (the neck,
+  shoulders, chest, waist and seat; the upper arm and forearm; the shin and
+  the sole of the foot), so a big man's corslet is bigger than a slight
+  one's and a kilt ends a hand above the knee of whoever wears it.
+- **Hair, beards and helmets:** hair and beards are shells grown over the
+  head's own scalp and jaw, where the sculpted head's rules say hair grows.
+  Helmets, crests, veils, diadems and long locks are still sculpted, and set
+  on the head by a fit of the sculpted skull to this one.
+- **The face:** eleven blend shapes from MakeHuman's expression units, mixed
+  for the body's people: jaw, smile, frown, lips drawn back or rounded,
+  brows up, inner brows up, brows down, blink, eyes wide, squint. Speech,
+  moods, blinks and sleep drive them from the same values as before (see
+  `FaceExpression`); the eyes turn in the shader. The skin is painted per
+  vertex from MakeHuman's skin texture (lips, the skin round the eyes) and
+  tinted to the outfit's skin tone; the brows are painted in the hair's
+  colour.
+- **Hands:** the fingers close round whatever the hand holds (weapon, shield
+  grip, oar) and hang half-curled when empty. The weapon sits where the
+  closed fingers leave room for a shaft.
+- **Severing:** a cut-off arm takes its skin with it (its bone follows the
+  flying arm); a cut-off head leaves the neck on the trunk.
+- **Cost:** meshes are shared by every figure with the same body; the colour
+  of skin and hair is in the material. A figure has about the draw calls it
+  had (skin, head, hair, helmet and its clothes). On a phone or in a browser
+  at Low the lighter sculpted figures below are used instead.
+
+**The sculpted figures** remain for the Cyclops and for phones and browsers
+at Low. They are sculpted in code (`src/actors/figure_mesh.gd` on
 `src/actors/sculpt.gd`): smooth surfaces with computed normals rather than
 faceted boxes. Heads have a modelled face (brow, cheekbones, jaw, chin, a
 separately sculpted nose and lips, eyeballs with irises and lids, ears),
@@ -507,8 +559,11 @@ public domain, and are marked as quotations in the mission data.
 
 ## Technology
 
-Godot 4.6, GDScript, Forward+ renderer, Jolt physics. All geometry, textures
-and sound are generated in code; the repository contains no imported art.
+Godot 4.6, GDScript, Forward+ renderer, Jolt physics. The geometry, textures
+and sound are generated in code, with one exception: the human bodies, baked
+offline from MakeHuman's base mesh and targets by
+`tools/makehuman/bake_bodies.py` into `assets/bodies/` (4.8 MB). The
+repository contains no other imported art.
 
 ## Mobile
 

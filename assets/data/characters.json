@@ -1161,7 +1161,7 @@
       ],
       "long_hair": false
     },
-    "priam": {
+    "priam": {"old": true, 
       "named": true,
       "skin": [
         [
@@ -1553,7 +1553,7 @@
       ],
       "long_hair": true
     },
-    "odysseus_beggar": {
+    "odysseus_beggar": {"old": true, 
       "named": true,
       "skin": [
         [
@@ -1686,7 +1686,7 @@
       "robe": true,
       "female": true
     },
-    "eurycleia": {
+    "eurycleia": {"old": true, 
       "named": true,
       "skin": [
         [
@@ -2311,7 +2311,7 @@
       ],
       "long_hair": true
     },
-    "leodes": {
+    "leodes": {"old": true, 
       "named": true,
       "skin": [
         [

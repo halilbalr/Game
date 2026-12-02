@@ -270,6 +270,10 @@ func apply_settings() -> void:
 		Sculpt.crowd = 1.0 if lite else [1.0, 1.7, 2.2][q]
 		# The named characters and the hero's own arms, seen up close.
 		Sculpt.hero = [1.0, 1.5, 1.7][q] if lite else Sculpt.crowd
+		# People are MakeHuman bodies (see MHBody) everywhere but a phone or a
+		# browser at Low, where the lighter sculpted ones are kept; and the
+		# harness can ask for the sculpted ones (--nomh).
+		MHBody.enabled = not (lite and q == 0) and not args.has("nomh")
 		if lite:
 			# On a phone or in a browser the option trades sharpness for frame rate.
 			vp.msaa_3d = Viewport.MSAA_DISABLED

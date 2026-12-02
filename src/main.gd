@@ -5,6 +5,7 @@ extends Node
 ##   -- --menu=voyage               open the menu on its Voyage Home page
 ##   -- --scene=figures             line-up of outfits
 ##   -- --scene=takedown            a silent takedown, pictured step by step
+##   -- --scene=bodies              the MakeHuman bodies bare (with --pose, --face=<shape>)
 ##   -- --shot=/abs/file.png        save screenshots and quit (with --cams, --frames)
 ##   -- --autoplay                  let the mission script play itself (logic test)
 ##   -- --tour --autoplay           menu, city, menu, mission: tests the transitions
@@ -18,6 +19,8 @@ func _ready() -> void:
 		add_child((load("res://src/debug/figure_stage.gd") as GDScript).new())
 	elif scene == "arena":
 		add_child((load("res://src/debug/arena.gd") as GDScript).new())
+	elif scene == "bodies":
+		add_child((load("res://src/debug/body_stage.gd") as GDScript).new())
 	elif scene == "takedown":
 		add_child((load("res://src/debug/takedown_stage.gd") as GDScript).new())
 	elif Game.args.has("tour"):

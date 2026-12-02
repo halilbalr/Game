@@ -24,6 +24,15 @@ func _drawn_fist(owner: Node, names: Array) -> Node3D:
 	return null
 
 
+## The right hand's axes as drawn: on a MakeHuman body (see MHBody) its
+## skin's hand bone, closed round the grip; else the fist piece.
+func _fist_basis(h: Humanoid) -> Basis:
+	if str(h.get("_mh")) != "":
+		var sk := h.get("_skel") as Skeleton3D
+		return (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("hand_r"))).basis
+	return _drawn_fist(h, ["_grip_fist", "_fist_r"]).global_basis
+
+
 func _angle(a: Vector3, b: Vector3) -> float:
 	return acos(clampf(absf(a.normalized().dot(b.normalized())), 0.0, 1.0))
 
@@ -38,8 +47,7 @@ func test_a_figures_fist_turns_with_his_sword_through_a_blow() -> void:
 	var worst := 0.0
 	for i in 60:
 		await frames(1)
-		var fist := _drawn_fist(h, ["_grip_fist", "_fist_r"])
-		worst = maxf(worst, _angle(fist.global_basis.z, weapon.global_basis.z))
+		worst = maxf(worst, _angle(_fist_basis(h).z, weapon.global_basis.z))
 	# Assert
 	check(worst < STRAY, "the grip stays in his fist all through the blow (worst %.0f degrees off)" % rad_to_deg(worst))
 	h.queue_free()
@@ -52,7 +60,12 @@ func test_a_figure_with_nothing_in_his_hand_keeps_a_straight_wrist() -> void:
 	await frames(5)
 	# Assert: the empty hand hangs on the forearm, not set at a weapon's angle.
 	near((h.get("_wrist_r") as Node3D).rotation.length(), 0.0, 0.001, "the wrist is straight")
-	check(not (h.get("_grip_fist") as Node3D).visible, "no fist is drawn on a hilt that is not there")
+	if str(h.get("_mh")) != "":
+		var sk := h.get("_skel") as Skeleton3D
+		var curl := sk.get_bone_pose_rotation(sk.find_bone("finger3-2_r")).get_angle()
+		check(curl < 0.6, "the hand is not closed on a hilt that is not there (%.2f rad)" % curl)
+	else:
+		check(not (h.get("_grip_fist") as Node3D).visible, "no fist is drawn on a hilt that is not there")
 	h.queue_free()
 
 

@@ -1,0 +1,476 @@
+class_name MHBody
+extends RefCounted
+## Human bodies made from MakeHuman: a whole body of real anatomy (face,
+## neck, arms and hands with fingers, legs and feet), skinned to a skeleton
+## that the figure's own joints drive, so every pose, blow, fall and cut
+## that [Humanoid] plays moves it. Baked offline by
+## tools/makehuman/bake_bodies.py into assets/bodies/ (see NOTICE.md there);
+## the clothes, armour, hair and helmets are still sculpted in code, cut to
+## each body's measurements (see [FigureMesh]).
+##
+## Each body is two meshes: the skin, skinned (the neck and the limbs; the
+## trunk is under the clothes and not drawn), and the head, rigid on the
+## head's joint, with blend shapes for the face (see [constant SHAPES]).
+## Meshes are shared by every figure with that body; the colour of skin
+## and hair comes from the material (see [method material]).
+
+const DIR := "res://assets/bodies/"
+## What each vertex of a head is (the bake's TAG_* values).
+const TAG_SKIN := 0
+const TAG_EYE := 1
+const TAG_TEETH := 2
+const TAG_TONGUE := 3
+const TAG_LASH := 4
+const TAG_CAVITY := 5
+
+static var _manifest: Dictionary = {}
+static var _bytes: Dictionary = {}
+static var _meshes: Dictionary = {}
+static var _skins: Dictionary = {}
+static var _mats: Dictionary = {}
+## Off: every figure is sculpted as before (see [method use]).
+static var enabled: bool = true
+
+
+## The baked manifest (bones, shapes and every body), or empty if the
+## bodies were not shipped.
+static func manifest() -> Dictionary:
+	if _manifest.is_empty() and FileAccess.file_exists(DIR + "bodies.json"):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(DIR + "bodies.json"))
+		if parsed is Dictionary:
+			_manifest = parsed
+	return _manifest
+
+
+## True when MakeHuman bodies are to be drawn.
+static func use() -> bool:
+	return enabled and not manifest().is_empty()
+
+
+## The names of the face's blend shapes, in order.
+static func shapes() -> Array:
+	return manifest().get("shapes", [])
+
+
+## The baked entry of one body: joints, measurements, the head's fit.
+static func info(body: String) -> Dictionary:
+	return manifest().get("bodies", {}).get(body, {})
+
+
+## Which body a look is drawn with: [code]look["body"][/code] if the outfit
+## names one, else one of the pool for its sex and age, by variant.
+static func pick(look: Dictionary) -> String:
+	var bodies: Dictionary = manifest().get("bodies", {})
+	var named := str(look.get("body", ""))
+	if named != "" and bodies.has(named):
+		return named
+	var pool: Array = []
+	var female: bool = look.get("female", false)
+	var old: bool = look.get("old", false)
+	for name: String in bodies:
+		var b: Dictionary = bodies[name]
+		if bool(b.get("female", false)) != female:
+			continue
+		if (float(b.get("age", 0.5)) > 0.8) != old:
+			continue
+		pool.append(name)
+	if pool.is_empty():
+		return ""
+	pool.sort()
+	return pool[posmod(int(look.get("variant", 0)) + str(look.get("id", "")).hash(), pool.size())]
+
+
+## A joint's place (metres, figure space, standing at rest).
+static func joint(body: String, name: String) -> Vector3:
+	var a: Array = info(body).get("joints", {}).get(name, [0.0, 0.0, 0.0])
+	return Vector3(a[0], a[1], a[2])
+
+
+static func _data(file: String) -> PackedByteArray:
+	if not _bytes.has(file):
+		_bytes[file] = FileAccess.get_file_as_bytes(DIR + file)
+	return _bytes[file]
+
+
+static func _slice(file: String, arrays: Dictionary, name: String, width: int) -> PackedByteArray:
+	var at: Array = arrays[name]
+	return _data(file).slice(int(at[0]), int(at[0]) + int(at[1]) * width)
+
+
+static func _topo(name: String, width: int) -> PackedByteArray:
+	var t: Dictionary = manifest()["topology"]
+	return _slice(t["file"], t["arrays"], name, width)
+
+
+static func _own(body: String, name: String, width: int) -> PackedByteArray:
+	var b := info(body)
+	return _slice(b["file"], b["arrays"], name, width)
+
+
+# --- skeleton ------------------------------------------------------------------------
+
+## Each bone's rest, in the skeleton's space (the figure standing, every
+## joint unturned).
+static func _rest(body: String, bone: String) -> Vector3:
+	return joint(body, bone)
+
+
+## The bones' parents: the figure's joints' own (see Humanoid.setup), and
+## each finger from its knuckle and the knuckles from the hand.
+const PARENTS := {"spine": "hips", "head": "spine", "arm_l": "spine", "fore_l": "arm_l", "hand_l": "fore_l",
+	"arm_r": "spine", "fore_r": "arm_r", "hand_r": "fore_r", "thigh_l": "hips", "shin_l": "thigh_l",
+	"thigh_r": "hips", "shin_r": "thigh_r"}
+
+
+static func _parent(bone: String) -> String:
+	if not bone.begins_with("finger"):
+		return PARENTS.get(bone, "")
+	# "finger3-2_r": finger 3, its second joint, the right hand.
+	var side := bone.right(1)
+	var k := int(bone.substr(6, 1))
+	var seg := int(bone.substr(8, 1))
+	if seg == 1:
+		return "hand_" + side
+	return "finger%d-%d_%s" % [k, seg - 1, side]
+
+
+## A skeleton for [param body], at rest: its bones in the same tree as the
+## figure's joints and where they are, so each joint's own transform is its
+## bone's pose (see Humanoid._sync_bones).
+static func skeleton(body: String) -> Skeleton3D:
+	var sk := Skeleton3D.new()
+	sk.name = "Body"
+	var bones: Array = manifest()["bones"]
+	for b: String in bones:
+		sk.add_bone(b)
+	for i in bones.size():
+		var b: String = bones[i]
+		var parent := _parent(b)
+		var at := _rest(body, b)
+		if parent != "":
+			var pi := sk.find_bone(parent)
+			sk.set_bone_parent(i, pi)
+			at -= _rest(body, parent)
+		sk.set_bone_rest(i, Transform3D(Basis.IDENTITY, at))
+	sk.reset_bone_poses()
+	return sk
+
+
+## The binding of the skin to the skeleton: each bone's rest undone.
+static func skin(body: String) -> Skin:
+	if not _skins.has(body):
+		var s := Skin.new()
+		var bones: Array = manifest()["bones"]
+		for i in bones.size():
+			s.add_bind(i, Transform3D(Basis.IDENTITY, -_rest(body, bones[i])))
+		_skins[body] = s
+	return _skins[body]
+
+
+# --- meshes --------------------------------------------------------------------------
+
+static func _paint(bytes: PackedByteArray) -> PackedColorArray:
+	var n := bytes.size() / 3
+	var out := PackedColorArray()
+	out.resize(n)
+	for i in n:
+		# Paint is the skin's own light and dark (lips, the skin round the
+		# eyes, a flush): 0.5 is the figure's skin tone, as the material says.
+		out[i] = Color(bytes[i * 3] / 255.0, bytes[i * 3 + 1] / 255.0, bytes[i * 3 + 2] / 255.0, 0.95)
+	return out
+
+
+static func _with_lods(arrays: Array, blend_shapes: Array = []) -> ArrayMesh:
+	var importer := ImporterMesh.new()
+	importer.set_blend_shape_mode(Mesh.BLEND_SHAPE_MODE_RELATIVE)
+	for s: String in (shapes() if not blend_shapes.is_empty() else []):
+		importer.add_blend_shape(s)
+	importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, blend_shapes)
+	importer.generate_lods(25.0, 60.0, [])
+	return importer.get_mesh()
+
+
+## The skinned skin of [param body]: the neck, both arms with the hands and
+## both legs with the feet. Shared by every figure with this body.
+static func skin_mesh(body: String) -> ArrayMesh:
+	var key := "skin:" + body
+	if not _meshes.has(key):
+		var t0 := Time.get_ticks_msec()
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = _own(body, "body_pos", 4).to_vector3_array()
+		arrays[Mesh.ARRAY_NORMAL] = _own(body, "body_nrm", 4).to_vector3_array()
+		arrays[Mesh.ARRAY_COLOR] = _paint(_own(body, "body_paint", 1))
+		arrays[Mesh.ARRAY_BONES] = _topo("body_bones", 4).to_int32_array()
+		arrays[Mesh.ARRAY_WEIGHTS] = _topo("body_weights", 4).to_float32_array()
+		arrays[Mesh.ARRAY_INDEX] = _topo("body_index", 4).to_int32_array()
+		_meshes[key] = _with_lods(arrays)
+		Humanoid.build_ms += Time.get_ticks_msec() - t0
+	return _meshes[key]
+
+
+## The head of [param body], in its joint's space: face and skull, eyes,
+## teeth, tongue and lashes, with the face's blend shapes.
+static func head_mesh(body: String) -> ArrayMesh:
+	var key := "head:" + body
+	if not _meshes.has(key):
+		var t0 := Time.get_ticks_msec()
+		var b := info(body)
+		var pos := _own(body, "head_pos", 4).to_vector3_array()
+		var nrm := _own(body, "head_nrm", 4).to_vector3_array()
+		var col := _paint(_own(body, "head_paint", 1))
+		var tags := _topo("head_tag", 1)
+		var eyes: Dictionary = b.get("eyes", {})
+		for i in tags.size():
+			match int(tags[i]):
+				TAG_EYE:
+					col[i] = _eye_colour(pos[i], eyes)
+				TAG_TEETH:
+					col[i] = Color(0.86, 0.82, 0.7, 0.35)
+				TAG_TONGUE:
+					col[i] = Color(0.55, 0.26, 0.26, 0.15)
+				TAG_LASH:
+					col[i] = Color(0.5, 0.5, 0.5, 0.85)
+		var brow := _topo("head_brow", 1)
+		var uv2 := PackedVector2Array()
+		uv2.resize(brow.size())
+		for i in brow.size():
+			uv2[i] = Vector2(brow[i] / 255.0, 0.0)
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = pos
+		arrays[Mesh.ARRAY_NORMAL] = nrm
+		arrays[Mesh.ARRAY_COLOR] = col
+		arrays[Mesh.ARRAY_TEX_UV2] = uv2
+		arrays[Mesh.ARRAY_INDEX] = _topo("head_index", 4).to_int32_array()
+		var blend := []
+		for s: String in shapes():
+			var idx := _own(body, "shape_%s_index" % s, 4).to_int32_array()
+			var dp := _own(body, "shape_%s_pos" % s, 4).to_vector3_array()
+			var dn := _own(body, "shape_%s_nrm" % s, 4).to_vector3_array()
+			# Godot's relative blend shapes take positions as offsets from the
+			# base, but whole normals.
+			var sp := PackedVector3Array()
+			sp.resize(pos.size())
+			var sn := nrm.duplicate()
+			for k in idx.size():
+				sp[idx[k]] = dp[k]
+				sn[idx[k]] = (nrm[idx[k]] + dn[k]).normalized()
+			var shape := []
+			shape.resize(Mesh.ARRAY_MAX)
+			shape[Mesh.ARRAY_VERTEX] = sp
+			shape[Mesh.ARRAY_NORMAL] = sn
+			blend.append(shape)
+		_meshes[key] = _with_lods(arrays, blend)
+		Humanoid.build_ms += Time.get_ticks_msec() - t0
+	return _meshes[key]
+
+
+## An eyeball's paint by where on it [param p] is: white, a dark brown iris
+## ringed darker, the pupil black; alpha 0.45 marks it an eye for the
+## shader (which turns it with the gaze).
+static func _eye_colour(p: Vector3, eyes: Dictionary) -> Color:
+	var e: Dictionary = eyes.get("l" if p.x < 0.0 else "r", {})
+	var c: Array = e.get("centre", [0.0, 0.0, 0.0])
+	var d := (p - Vector3(c[0], c[1], c[2])).normalized()
+	var ang := acos(clampf(-d.z, -1.0, 1.0))
+	if ang < 0.2:
+		return Color(0.02, 0.015, 0.012, 0.45)
+	if ang < 0.48:
+		return Color(0.22, 0.13, 0.07, 0.45).darkened(0.4 * smoothstep(0.38, 0.48, ang))
+	return Color(0.9, 0.87, 0.82, 0.45)
+
+
+## The material for a figure's skin and head: the sculpted figures' own
+## skin, tinted to [param skin] (and its brows and lashes to [param hair]).
+## One per body and colouring, shared.
+static func material(body: String, skin_col: Color, hair: Color) -> ShaderMaterial:
+	var key := "%s:%s:%s" % [body, skin_col.to_html(false), hair.to_html(false)]
+	if not _mats.has(key):
+		var m := (Mats.get_mat(&"skin") as ShaderMaterial).duplicate() as ShaderMaterial
+		m.set_shader_parameter("mh", true)
+		m.set_shader_parameter("skin_tint", Vector3(skin_col.r, skin_col.g, skin_col.b))
+		m.set_shader_parameter("hair_tint", Vector3(hair.r, hair.g, hair.b))
+		var e: Dictionary = info(body).get("eyes", {}).get("r", {})
+		var c: Array = e.get("centre", [0.0285, 0.1386, -0.0854])
+		m.set_shader_parameter("eye_at", Vector3(c[0], c[1], c[2]))
+		_mats[key] = m
+	return _mats[key]
+
+
+## Drives bone [param bone] of [param sk] from [param joint], wherever in
+## the scene the joint goes: for a limb cut off and flying (the bone is first
+## loosed from its parent).
+## Both must be in the scene.
+static func drive(sk: Skeleton3D, bone: String, joint_node: Node3D) -> BoneAttachment3D:
+	var ba := BoneAttachment3D.new()
+	ba.name = "Drive_" + bone
+	ba.use_external_skeleton = true
+	joint_node.add_child(ba)
+	ba.external_skeleton = ba.get_path_to(sk)
+	var idx := sk.find_bone(bone)
+	sk.set_bone_parent(idx, -1)
+	ba.bone_idx = idx
+	ba.override_pose = true
+	# Set up, it went to where the bone was; it belongs on the joint.
+	ba.transform = Transform3D.IDENTITY
+	return ba
+
+
+
+## Forgets every mesh and material (for the harness).
+static func reset() -> void:
+	_meshes.clear()
+	_mats.clear()
+	_skins.clear()
+
+
+## Carries a point of this body's head (its joint's space) into the
+## sculpted head's space ([FigureMesh], before Humanoid's 1.15), where
+## hair, beards and helmets are worked out.
+static func to_sculpt(body: String, p: Vector3) -> Vector3:
+	var h: Dictionary = info(body).get("head", {})
+	var s: Array = h.get("scale", [1.0, 1.0, 1.0])
+	var o: Array = h.get("offset", [0.0, 0.0, 0.0])
+	return Vector3((p.x - o[0]) / s[0], (p.y - o[1]) / s[1], (p.z - o[2]) / s[2])
+
+
+## The transform that sets something sculpted for the old head (a helmet,
+## locks of hair) on this body's head.
+static func sculpt_fit(body: String) -> Transform3D:
+	var h: Dictionary = info(body).get("head", {})
+	var s: Array = h.get("scale", [1.0, 1.0, 1.0])
+	var o: Array = h.get("offset", [0.0, 0.0, 0.0])
+	return Transform3D(Basis.from_scale(Vector3(s[0], s[1], s[2])), Vector3(o[0], o[1], o[2]))
+
+
+## Hair on the scalp and, for a bearded look, a beard: shells over this
+## head's own skin, thick where hair grows and sunk under it where none
+## does (the sculpted head's rules for where, see [method FigureMesh._scalp]
+## and [method FigureMesh._beard]). In the head joint's space.
+static func hair_mesh(body: String, look: Dictionary) -> ArrayMesh:
+	var hair: Color = look.get("hair", Color(0.1, 0.07, 0.05))
+	var helmet: String = look.get("helmet", "none")
+	var covered := helmet in ["boar_tusk", "bronze_crest", "bronze_crest_tall", "bronze_gold", "anatolian", "leather"]
+	var long_hair: bool = look.get("long_hair", true)
+	var beard: bool = look.get("beard", false)
+	var key := "hair:%s:%s:%s:%s:%s" % [body, hair.to_html(false), long_hair, covered, beard]
+	if _meshes.has(key):
+		return _meshes[key]
+	var t0 := Time.get_ticks_msec()
+	var pos := _own(body, "head_pos", 4).to_vector3_array()
+	var nrm := _own(body, "head_nrm", 4).to_vector3_array()
+	var tags := _topo("head_tag", 1)
+	var idx := _topo("head_index", 4).to_int32_array()
+	var h: Dictionary = info(body).get("head", {})
+	var s: Array = h.get("scale", [1.0, 1.0, 1.0])
+	var grow := (float(s[0]) + float(s[1]) + float(s[2])) / 3.0 / 1.15
+	var m: Array = h.get("mouth", [0.0, 0.05, -0.14])
+	var mouth := Vector3(m[0], m[1], m[2])
+	# Where the lips sit on the sculpted head's beard map, and where they
+	# are on this one: the beard is shifted to meet them.
+	var mouth_dir := (to_sculpt(body, mouth) - FigureMesh.HEAD_C).normalized()
+	var lift := -0.375 - mouth_dir.y
+	var n := pos.size()
+	var hair_m := PackedFloat32Array()
+	hair_m.resize(n)
+	var beard_m := PackedFloat32Array()
+	beard_m.resize(n)
+	var dirs := PackedVector3Array()
+	dirs.resize(n)
+	for i in n:
+		if int(tags[i]) != TAG_SKIN:
+			continue
+		var d := (to_sculpt(body, pos[i]) - FigureMesh.HEAD_C).normalized()
+		dirs[i] = d
+		hair_m[i] = FigureMesh._scalp(d, long_hair)
+		if beard:
+			# (A little lower than the map alone puts it: clear of the cheekbones.)
+			var db := Vector3(d.x, d.y + lift + 0.05, d.z).normalized()
+			var b := FigureMesh._beard(db)
+			# The lips stay bare.
+			var lip := exp(-pow((pos[i].y - mouth.y) / 0.011, 2.0)) * exp(-pow(pos[i].x / 0.03, 2.0))
+			if pos[i].z < mouth.z + 0.03:
+				b = clampf(b - lip * 1.3, 0.0, 1.0)
+			beard_m[i] = b
+	var out_p := PackedVector3Array()
+	var out_n := PackedVector3Array()
+	var out_c := PackedColorArray()
+	var out_i := PackedInt32Array()
+	for layer in 2:
+		if layer == 1 and not beard:
+			break
+		var amount := hair_m if layer == 0 else beard_m
+		var base := out_p.size()
+		var map := PackedInt32Array()
+		map.resize(n)
+		map.fill(-1)
+		# Black hair still shows grey and brown where the light runs along it.
+		var tone := hair if layer == 0 or hair.get_luminance() >= 0.12 else hair.lightened(0.2)
+		for t in range(0, idx.size(), 3):
+			var a := idx[t]
+			var b := idx[t + 1]
+			var c := idx[t + 2]
+			if maxf(amount[a], maxf(amount[b], amount[c])) < 0.02:
+				continue
+			if int(tags[a]) != TAG_SKIN or int(tags[b]) != TAG_SKIN or int(tags[c]) != TAG_SKIN:
+				continue
+			for v: int in [a, b, c]:
+				if map[v] < 0:
+					var d := dirs[v]
+					var u := atan2(d.x, -d.z) / TAU
+					var k := amount[v]
+					var thick := 0.0
+					if layer == 0:
+						thick = 0.011 + 0.006 * (0.5 + 0.5 * sin(u * TAU * 11.0 + d.y * 7.0)) * (0.6 + 0.4 * sin(u * TAU * 3.0 + 1.3))
+						thick += 0.006 * smoothstep(0.2, 0.9, d.y)
+						if long_hair and d.y < 0.0:
+							thick += 0.016 * smoothstep(0.0, -0.6, d.y)
+						if covered and d.y > -0.2:
+							thick = minf(thick, 0.006)
+					else:
+						thick = 0.0025 + 0.009 * smoothstep(-0.35, -0.92, d.y) + 0.0018 * sin(u * 70.0) * sin(d.y * 28.0)
+						# Curls: never one even depth.
+						thick *= 0.65 + 0.7 * Sculpt.noise(floorf(u * 90.0), floorf(d.y * 40.0))
+					var q := pos[v] + nrm[v] * lerpf(-0.003, thick * grow, smoothstep(0.0, 0.3, k))
+					if layer == 1:
+						# A beard hangs a little below the jaw.
+						q.y -= 0.012 * k * smoothstep(-0.55, -0.95, d.y)
+					map[v] = out_p.size()
+					out_p.append(q)
+					out_n.append(nrm[v])
+					var col := FigureMesh._streak(tone, u * (60.0 if layer == 0 else 64.0), 2.0 if layer == 0 else d.y * 6.0,
+						0.3 if layer == 0 else 0.45)
+					out_c.append(col)
+			out_i.append(map[a])
+			out_i.append(map[b])
+			out_i.append(map[c])
+		if out_p.size() == base:
+			continue
+	var mesh := ArrayMesh.new()
+	if not out_i.is_empty():
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = out_p
+		arrays[Mesh.ARRAY_NORMAL] = out_n
+		arrays[Mesh.ARRAY_COLOR] = out_c
+		arrays[Mesh.ARRAY_INDEX] = out_i
+		mesh = _with_lods(arrays)
+		mesh.surface_set_material(0, Mats.get_mat(&"hair"))
+	_meshes[key] = mesh
+	Humanoid.build_ms += Time.get_ticks_msec() - t0
+	return mesh
+
+
+## Indices of the face's blend shapes (the bake's SHAPES, in order).
+const S_JAW := 0
+const S_SMILE := 1
+const S_FROWN := 2
+const S_WIDE := 3
+const S_ROUND := 4
+const S_BROWS_UP := 5
+const S_BROWS_INNER := 6
+const S_BROWS_DOWN := 7
+const S_BLINK := 8
+const S_EYES_WIDE := 9
+const S_SQUINT := 10

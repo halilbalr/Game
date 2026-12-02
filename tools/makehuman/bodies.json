@@ -1,0 +1,29 @@
+{
+ "about": "The bodies bake_bodies.py makes. Macro values are MakeHuman's (0-1: gender 1 male; age 0.5 is 25 years, 1.0 is 90; muscle, weight, height and proportions 0.5 average). 'targets' adds MakeHuman targets by name at the weight given, for the shape of a face.",
+ "bodies": {
+  "man_a": {"gender": 1.0, "age": 0.56, "muscle": 0.66, "weight": 0.5, "height": 0.48, "proportions": 0.7,
+            "ethnic": {"caucasian": 0.7, "african": 0.15, "asian": 0.15},
+            "targets": {"nose/nose-greek-moregreek": 0.5, "chin/chin-prominent-more": 0.3, "eyebrows/eyebrows-trans-depth-more": 0.3}},
+  "man_b": {"gender": 1.0, "age": 0.62, "muscle": 0.6, "weight": 0.6, "height": 0.42, "proportions": 0.6,
+            "ethnic": {"caucasian": 0.6, "african": 0.25, "asian": 0.15},
+            "targets": {"nose/nose-hump-morehump": 0.6, "nose/nose-scale-vert-incr": 0.3, "head/head-square": 0.4, "chin/chin-width-max": 0.3}},
+  "man_c": {"gender": 1.0, "age": 0.5, "muscle": 0.72, "weight": 0.42, "height": 0.55, "proportions": 0.75,
+            "ethnic": {"caucasian": 0.75, "african": 0.1, "asian": 0.15},
+            "targets": {"nose/nose-point-width-less": 0.4, "cheek/l-cheek-bones-out": 0.4, "cheek/r-cheek-bones-out": 0.4, "head/head-oval": 0.4}},
+  "man_d": {"gender": 1.0, "age": 0.68, "muscle": 0.55, "weight": 0.66, "height": 0.45, "proportions": 0.55,
+            "ethnic": {"caucasian": 0.55, "african": 0.25, "asian": 0.2},
+            "targets": {"nose/nose-volume-potato": 0.4, "mouth/mouth-scale-horiz-incr": 0.3, "head/head-round": 0.4, "eyes/l-eye-bag-max": 0.4, "eyes/r-eye-bag-max": 0.4}},
+  "woman_a": {"gender": 0.0, "age": 0.5, "muscle": 0.5, "weight": 0.45, "height": 0.5, "proportions": 0.8,
+              "ethnic": {"caucasian": 0.7, "african": 0.15, "asian": 0.15},
+              "targets": {"nose/nose-greek-moregreek": 0.4, "mouth/mouth-lowerlip-volume-inflate": 0.3}},
+  "woman_b": {"gender": 0.0, "age": 0.6, "muscle": 0.45, "weight": 0.55, "height": 0.45, "proportions": 0.65,
+              "ethnic": {"caucasian": 0.6, "african": 0.2, "asian": 0.2},
+              "targets": {"head/head-oval": 0.3, "nose/nose-point-up": 0.3}},
+  "old_man": {"gender": 1.0, "age": 0.86, "muscle": 0.4, "weight": 0.48, "height": 0.45, "proportions": 0.6,
+              "ethnic": {"caucasian": 0.7, "african": 0.15, "asian": 0.15},
+              "targets": {"nose/nose-hump-morehump": 0.4, "head/head-rectangular": 0.3}},
+  "old_woman": {"gender": 0.0, "age": 0.88, "muscle": 0.35, "weight": 0.5, "height": 0.35, "proportions": 0.5,
+                "ethnic": {"caucasian": 0.7, "african": 0.15, "asian": 0.15},
+                "targets": {"nose/nose-volume-point": 0.3}}
+ }
+}

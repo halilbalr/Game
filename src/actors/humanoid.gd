@@ -69,7 +69,16 @@ class Pose:
 	## a little and settle, instead of easing in without momentum.
 	## [param w] is the spring's natural speed (rad/s), [param z] its damping
 	## (1 critical, less springs past).
+	## Long frames are taken in steps of at most 1/40 s: one step that long
+	## of a stiff spring (a man bracing behind his shield) would overshoot
+	## further each frame and fling the figure apart below about 25 fps.
 	func spring(to: Pose, v: Pose, w: float, z: float, dt: float) -> void:
+		var steps := maxi(1, ceili(dt / 0.025))
+		var h := dt / steps
+		for i in steps:
+			_spring_step(to, v, w, z, h)
+
+	func _spring_step(to: Pose, v: Pose, w: float, z: float, dt: float) -> void:
 		var k := w * w
 		var c := 2.0 * z * w
 		v.body_y += (k * (to.body_y - body_y) - c * v.body_y) * dt
@@ -176,6 +185,24 @@ var _shin_r: Node3D
 var _shield: Node3D
 var _weapon: MeshInstance3D
 var _head_mesh: MeshInstance3D
+## The MakeHuman body this figure is drawn with (see MHBody), or "" for a
+## figure sculpted whole in code.
+var _mh: String = ""
+var _skel: Skeleton3D
+var _gear: MeshInstance3D
+var _hair: MeshInstance3D
+var _wrist_l: Node3D
+var _hip_height: float = HIP_HEIGHT
+var _upper_arm: float = 0.28
+var _forearm: float = 0.3
+## Where the right hand holds, from the elbow, the arm at rest.
+var _hand_at := Vector3(0.0, -0.3, 0.0)
+## Blend shapes of a MakeHuman face last sent, and whether any is set.
+var _mh_sent := PackedFloat32Array()
+var _mh_live: bool = false
+var _mh_blink: float = 0.0
+## How far each hand's fingers are closed (left, right), as last set.
+var _curl := Vector2(-1.0, -1.0)
 var _cur := Pose.new()
 var _scratch := Pose.new()
 ## How fast each joint is moving (see Pose.spring).
@@ -358,6 +385,10 @@ static func resolve_look(outfit_id: String, outfit: Dictionary, variant: int) ->
 		"blind": false,
 		# A named character, sculpted finer (see Sculpt.hero).
 		"named": bool(outfit.get("named", false)),
+		# Old (for the choice of a MakeHuman body, see MHBody.pick), or the
+		# one body the outfit is always drawn with.
+		"old": bool(outfit.get("old", false)),
+		"body": str(outfit.get("body", "")),
 	}
 
 
@@ -366,18 +397,18 @@ static func resolve_look(outfit_id: String, outfit: Dictionary, variant: int) ->
 ## What each part's shape and paint depend on: two figures whose looks agree
 ## on these share that part's mesh, so a rank of men costs a few builds.
 const PART_INPUTS := {
-	"head": ["id", "face", "skin", "hair", "crest", "helmet", "beard", "female", "long_hair", "blind"],
+	"head": ["id", "face", "skin", "hair", "crest", "helmet", "beard", "female", "long_hair", "blind", "body"],
 	"lids": ["id", "face", "skin", "hair", "female"],
 	"mouth": [],
-	"torso": ["tunic", "skin", "kilt", "armor", "cloak", "female"],
-	"pelvis": ["kilt", "robe", "armor"],
-	"arm_u": ["skin", "robe", "kilt", "tunic"],
-	"arm_f": ["skin", "armor"],
+	"torso": ["tunic", "skin", "kilt", "armor", "cloak", "female", "body"],
+	"pelvis": ["kilt", "robe", "armor", "body"],
+	"arm_u": ["skin", "robe", "kilt", "tunic", "body"],
+	"arm_f": ["skin", "armor", "body"],
 	"arm_f_open": ["skin", "armor"],
 	"arm_f_bare": ["skin", "armor"],
 	"fist": ["skin"],
 	"leg_u": ["skin"],
-	"leg_l": ["skin", "greaves"],
+	"leg_l": ["skin", "greaves", "body"],
 }
 
 ## Sculpts every look of the given outfits now, so that nothing is built
@@ -441,6 +472,11 @@ static func _joint(parent: Node3D, pos: Vector3) -> Node3D:
 func setup(outfit_id: String, outfit: Dictionary, variant: int, weapon: String = "") -> void:
 	look = resolve_look(outfit_id, outfit, variant)
 	_lod_slot = variant
+	# A MakeHuman body where there is one for the look (the Cyclops is no man).
+	var body := "" if look.get("cyclops", false) or not MHBody.use() else MHBody.pick(look)
+	if body != "":
+		_setup_mh(body, weapon, variant)
+		return
 	_body = _joint(self, Vector3(0, HIP_HEIGHT, 0))
 	_part(_body, _cached(look, "pelvis", FigureMesh.pelvis.bind(look, Mats.all())), Vector3.ZERO)
 	_spine = _joint(_body, Vector3(0, 0.02, 0))
@@ -503,6 +539,137 @@ func setup(outfit_id: String, outfit: Dictionary, variant: int, weapon: String =
 	_shadows_on = true
 
 
+## Builds the figure on MakeHuman body [param body] (see MHBody): its
+## joints where the body's are, its skin skinned to them, its clothes cut to
+## it, its face moved by blend shapes.
+func _setup_mh(body: String, weapon: String, variant: int) -> void:
+	_mh = body
+	look["body"] = body
+	look["mh"] = true
+	var mats := Mats.all()
+	var j := func(n: String) -> Vector3:
+		return MHBody.joint(body, n)
+	var hips: Vector3 = j.call("hips")
+	hips.x = 0.0
+	_hip_height = hips.y
+	var info := MHBody.info(body)
+	var fit: Dictionary = (info.get("fit", {}) as Dictionary).duplicate()
+	var sh: Vector3 = j.call("arm_r") - j.call("spine")
+	fit["shoulder"] = [sh.x, sh.y, sh.z]
+	fit["knee_y"] = (j.call("shin_l") as Vector3).y - hips.y
+	fit["ankle_y"] = (j.call("ankle_l") as Vector3).y - hips.y
+	look["fit"] = fit
+	_body = _joint(self, hips)
+	_part(_body, _cached(look, "pelvis", FigureMesh.pelvis.bind(look, mats)), Vector3.ZERO)
+	_spine = _joint(_body, j.call("spine") - hips)
+	_part(_spine, _cached(look, "torso", FigureMesh.torso.bind(look, mats)), Vector3.ZERO)
+	_head = _joint(_spine, j.call("head") - j.call("spine"))
+	var mat := MHBody.material(body, look["skin"], look["hair"])
+	_head_mesh = _part(_head, MHBody.head_mesh(body), Vector3.ZERO)
+	_head_mesh.material_override = mat
+	_hair = _part(_head, MHBody.hair_mesh(body, look), Vector3.ZERO)
+	_gear = _part(_head, _cached(look, "head", FigureMesh.head.bind(look, mats)), Vector3.ZERO)
+	_gear.transform = MHBody.sculpt_fit(body)
+	var m: Array = (info.get("head", {}) as Dictionary).get("mouth", [0.0, 0.05, -0.14])
+	_mouth_rest = Vector3(m[0], m[1], m[2])
+	_mh_sent.resize(MHBody.shapes().size())
+	_mh_sent.fill(0.0)
+	_seed = variant * 2.17 + 0.5
+	_blink_in = 1.0 + fposmod(_seed, 4.0)
+	var sleeve := _cached(look, "arm_u", FigureMesh.arm.bind(look, true, mats))
+	var bracer := _cached(look, "arm_f", FigureMesh.arm.bind(look, false, mats))
+	_arm_l = _joint(_spine, j.call("arm_l") - j.call("spine"))
+	_part(_arm_l, sleeve, Vector3.ZERO, false)
+	_fore_l = _joint(_arm_l, j.call("fore_l") - j.call("arm_l"))
+	_part(_fore_l, bracer, Vector3.ZERO, false)
+	_wrist_l = _joint(_fore_l, j.call("hand_l") - j.call("fore_l"))
+	_arm_r = _joint(_spine, j.call("arm_r") - j.call("spine"))
+	_part(_arm_r, sleeve, Vector3.ZERO, false)
+	_fore_r = _joint(_arm_r, j.call("fore_r") - j.call("arm_r"))
+	_part(_fore_r, bracer, Vector3.ZERO, false)
+	_wrist_r = _joint(_fore_r, j.call("hand_r") - j.call("fore_r"))
+	# Where a closed hand holds a shaft: inside the curled fingers, below the
+	# knuckles and toward the palm; the shaft runs front to back (Z).
+	var knuckles: Vector3 = ((j.call("finger2-1_r") as Vector3) + (j.call("finger5-1_r") as Vector3)) * 0.5 - j.call("hand_r")
+	_hand_r = _joint(_wrist_r, knuckles + Vector3(-0.026, 0.002, 0.0))
+	_upper_arm = ((j.call("fore_r") as Vector3) - j.call("arm_r")).length()
+	# To where the hand holds (see _apply_reach).
+	_hand_at = _wrist_r.position + _hand_r.position
+	_forearm = _hand_at.length()
+	var greave := _cached(look, "leg_l", FigureMesh.leg.bind(look, false, mats))
+	_thigh_l = _joint(_body, j.call("thigh_l") - hips)
+	_shin_l = _joint(_thigh_l, j.call("shin_l") - j.call("thigh_l"))
+	_part(_shin_l, greave, Vector3.ZERO, false)
+	_thigh_r = _joint(_body, j.call("thigh_r") - hips)
+	_shin_r = _joint(_thigh_r, j.call("shin_r") - j.call("thigh_r"))
+	_part(_shin_r, greave, Vector3.ZERO, false)
+	_shield = _joint(_spine, _cur.shield_pos)
+	var shield_kind: String = look["shield"]
+	if shield_kind != "none":
+		_part(_shield, Gear.shield_mesh(shield_kind, look["shield_hide"], mats), Vector3.ZERO)
+	_weapon = MeshInstance3D.new()
+	_weapon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_hand_r.add_child(_weapon)
+	# The skin, on a skeleton whose every bone follows one of the joints.
+	_skel = MHBody.skeleton(body)
+	add_child(_skel)
+	var skin_mi := MeshInstance3D.new()
+	skin_mi.name = "Skin"
+	skin_mi.mesh = MHBody.skin_mesh(body)
+	skin_mi.skin = MHBody.skin(body)
+	skin_mi.material_override = mat
+	_skel.add_child(skin_mi)
+	skin_mi.skeleton = skin_mi.get_path_to(_skel)
+	_bone_nodes = [_body, _spine, _head, _arm_l, _fore_l, _wrist_l, _arm_r, _fore_r, _wrist_r, _thigh_l, _shin_l,
+		_thigh_r, _shin_r]
+	set_weapon(weapon)
+	_phase = variant * 1.37
+	_vel.zero()
+	_set_hands()
+	_apply(_cur)
+	_sync_bones()
+	_casters.clear()
+	_find_casters(self)
+	_shadows_on = true
+
+
+## The joints in the order of the skeleton's first bones (see MHBody.BONES).
+var _bone_nodes: Array[Node3D] = []
+
+
+## Gives each bone of the skin's skeleton its joint's pose. The skeleton's
+## bones are in the same tree as the joints and where they are, so a
+## joint's own transform is its bone's pose: one pass a frame, after the
+## joints have moved. A head or arm cut off is left out (see [method sever]).
+func _sync_bones() -> void:
+	for i in _bone_nodes.size():
+		if (i == 2 and _cut_head) or (i == 3 and _cut_arm_l) or (i == 6 and _cut_arm_r):
+			continue
+		_skel.set_bone_pose(i, _bone_nodes[i].transform)
+
+
+## Closes the fingers of one hand ([param left] or the right) by
+## [param amount]: 0 straight, 1 a fist round a shaft. A MakeHuman body's.
+func _curl_hand(left: bool, amount: float) -> void:
+	var side := "l" if left else "r"
+	# The palm faces the thigh: fingers close toward the body's middle.
+	var sgn := 1.0 if left else -1.0
+	for f in range(1, 6):
+		for k in range(1, 4):
+			var bone := _skel.find_bone("finger%d-%d_%s" % [f, k, side])
+			if bone < 0:
+				continue
+			var q: Quaternion
+			if f == 1:
+				# The thumb folds in across the palm and forward over the fingers.
+				var a: float = [0.5, 0.5, 0.45][k - 1] * amount
+				q = Quaternion(Vector3(0.0, 0.0, 1.0), sgn * a * 1.5) * Quaternion(Vector3(1.0, 0.0, 0.0), -a * 0.4)
+			else:
+				var a: float = [1.25, 1.45, 1.05][k - 1] * amount
+				q = Quaternion(Vector3(0.0, 0.0, 1.0), sgn * a)
+			_skel.set_bone_pose_rotation(bone, q)
+
+
 func _find_casters(n: Node) -> void:
 	for c in n.get_children():
 		if c is MeshInstance3D and (c as MeshInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
@@ -559,6 +726,8 @@ static func find_speaker(who_speaks: String) -> Humanoid:
 ## Puts out the Cyclops's eye.
 func blind() -> void:
 	look["blind"] = true
+	if _mh != "":
+		return
 	_lids.visible = false
 	_head_mesh.mesh = _cached(look, "head", FigureMesh.head.bind(look, Mats.all()))
 
@@ -566,6 +735,10 @@ func blind() -> void:
 ## Bares the head (a helmet struck off or laid aside).
 func remove_helmet() -> void:
 	look["helmet"] = "none"
+	if _mh != "":
+		_gear.mesh = _cached(look, "head", FigureMesh.head.bind(look, Mats.all()))
+		_hair.mesh = MHBody.hair_mesh(_mh, look)
+		return
 	_head_mesh.mesh = _cached(look, "head", FigureMesh.head.bind(look, Mats.all()))
 
 
@@ -590,12 +763,20 @@ func set_weapon(kind: String) -> void:
 ## Closes a hand that holds something (a weapon, a shield's grip, an oar)
 ## and leaves an empty one open and at rest.
 func _set_hands() -> void:
-	if _fist_r == null:
-		return
 	var grip := stance in GRIPPING
 	var armed := weapon_kind != ""
 	var right_open := not armed and not grip
 	var left_open := str(look.get("shield", "none")) == "none" and not grip
+	if _mh != "":
+		# A hand at rest curls a little; one holding something closes on it.
+		var want := Vector2(0.22 if left_open else 1.0, 0.22 if right_open else 1.0)
+		if want != _curl and _skel != null:
+			_curl = want
+			_curl_hand(true, want.x)
+			_curl_hand(false, want.y)
+		return
+	if _fist_r == null:
+		return
 	# Armed, the hand is its own piece set on the weapon's grip.
 	_bare_r.visible = armed
 	_grip_fist.visible = armed
@@ -612,6 +793,9 @@ func hand_transform() -> Transform3D:
 
 ## World positions of the two hands (left, right): where a rower grips his oar.
 func grip_points() -> PackedVector3Array:
+	if _mh != "":
+		var off := _hand_r.position
+		return PackedVector3Array([_wrist_l.global_transform * Vector3(-off.x, off.y, off.z), _hand_r.global_position])
 	# Empty-handed (an oar), the right fist is the one on the forearm.
 	var right := _hand_r.global_position if weapon_kind != "" else _fore_r.global_transform * Vector3(0, -0.3, -0.01)
 	return PackedVector3Array([_fore_l.global_transform * Vector3(0, -0.3, -0.01), right])
@@ -619,7 +803,7 @@ func grip_points() -> PackedVector3Array:
 
 ## World position of the head centre.
 func head_position() -> Vector3:
-	return _head.global_position + Vector3(0, 0.12, 0)
+	return _head.global_position + Vector3(0, 0.1 if _mh != "" else 0.12, 0)
 
 
 # --- animation ---------------------------------------------------------------------
@@ -956,9 +1140,9 @@ func _fall_step(p: Pose, delta: float) -> void:
 	# The hips: up from the pivot (the feet, the knees as they give) along the
 	# tilted body; on the ground the body's own thickness keeps them up.
 	var pivot := _fall_dir * (0.2 * c)
-	var hips := pivot + tip * Vector3(0.0, HIP_HEIGHT - 0.36 * c, 0.0) + Vector3(0.0, 0.12 * s, 0.0)
+	var hips := pivot + tip * Vector3(0.0, _hip_height - 0.36 * c, 0.0) + Vector3(0.0, 0.12 * s, 0.0)
 	p.body_rot = (twist * tip).get_euler()
-	p.body_y = hips.y - HIP_HEIGHT
+	p.body_y = hips.y - _hip_height
 	_fall_shift = Vector3(hips.x, 0.0, hips.z)
 	# Legs: folded as the knees go (more when he falls forward onto them),
 	# straightening out once he lies.
@@ -989,9 +1173,13 @@ func _fall_step(p: Pose, delta: float) -> void:
 func _process(delta: float) -> void:
 	if not profiling:
 		_animate(delta)
+		if _mh != "" and _skipped == 0.0:
+			_sync_bones()
 		return
 	var t0 := Time.get_ticks_usec()
 	_animate(delta)
+	if _mh != "" and _skipped == 0.0:
+		_sync_bones()
 	prof["figures"] += Time.get_ticks_usec() - t0
 
 
@@ -1028,12 +1216,12 @@ func _animate(delta: float) -> void:
 			_cur.blend(target, 1.0)
 			_apply(_cur)
 			_dying = true
-			_lids.visible = not look.get("blind", false)
+			_set_lids(not look.get("blind", false))
 			_shut_mouth()
 			set_process(false)
 		return
 	if _dying:
-		_lids.visible = not look.get("blind", false)
+		_set_lids(not look.get("blind", false))
 		_shut_mouth()
 		_fall_step(target, delta)
 		if _fall_instant:
@@ -1141,6 +1329,9 @@ func _apply_talk(p: Pose, delta: float) -> void:
 ## figure.gdshader), and the inside of the mouth behind the lips, opened as
 ## far as they part.
 func _shape_mouth() -> void:
+	if _mh != "":
+		_shape_mh_face()
+		return
 	if _jaw_mesh != _head_mesh.mesh:
 		_shut_mouth()
 	if _jaw_mats.is_empty():
@@ -1266,11 +1457,85 @@ func _changed(i: int, v: float) -> bool:
 	return absf(v - _sent[i]) > 0.004
 
 
+## A MakeHuman face (see MHBody): the jaw, lips, brows and lids as blend
+## shapes from the same jaw, mouth shape and expression the sculpted face
+## takes (see FaceExpression); the eyes turned by the shader, on a copy of
+## the material of his own while they move.
+func _shape_mh_face() -> void:
+	var f := _face
+	var talk := clampf(_jaw * 3.0, 0.0, 1.0)
+	var spread := (_jaw_wide - 0.5) * 2.0
+	var w := _scratch_shapes
+	w.resize(_mh_sent.size())
+	w.fill(0.0)
+	w[MHBody.S_JAW] = _jaw * 0.5
+	w[MHBody.S_WIDE] = maxf(spread, 0.0) * 0.5 * talk
+	w[MHBody.S_ROUND] = maxf(-spread, 0.0) * 0.6 * talk
+	w[MHBody.S_SMILE] = maxf(f[FaceExpression.SMILE], 0.0)
+	w[MHBody.S_FROWN] = maxf(-f[FaceExpression.SMILE], 0.0)
+	w[MHBody.S_BROWS_UP] = maxf(f[FaceExpression.BROW_RAISE], 0.0)
+	w[MHBody.S_BROWS_INNER] = maxf(f[FaceExpression.BROW_INNER], 0.0)
+	w[MHBody.S_BROWS_DOWN] = clampf(maxf(-f[FaceExpression.BROW_RAISE], 0.0) + 0.7 * maxf(-f[FaceExpression.BROW_INNER], 0.0)
+		+ 0.5 * f[FaceExpression.BROW_KNIT], 0.0, 1.0)
+	w[MHBody.S_EYES_WIDE] = maxf(f[FaceExpression.LID], 0.0)
+	w[MHBody.S_SQUINT] = maxf(-f[FaceExpression.LID], 0.0)
+	w[MHBody.S_BLINK] = _mh_blink
+	_send_shapes(w)
+	if _gaze.length() > 0.01 or not _jaw_mats.is_empty():
+		if _jaw_mats.is_empty():
+			var own := (_head_mesh.material_override as ShaderMaterial).duplicate() as ShaderMaterial
+			_head_mesh.material_override = own
+			_jaw_mats.append(own)
+		if _changed(7, _gaze.x) or _changed(8, _gaze.y):
+			_sent[7] = _gaze.x
+			_sent[8] = _gaze.y
+			_jaw_mats[0].set_shader_parameter("gaze", _gaze)
+
+
+var _scratch_shapes := PackedFloat32Array()
+
+
+## Sends the blend shapes of a MakeHuman face that have changed enough to see.
+func _send_shapes(w: PackedFloat32Array) -> void:
+	var live := false
+	for i in w.size():
+		if absf(w[i] - _mh_sent[i]) > 0.008 or (w[i] == 0.0 and _mh_sent[i] != 0.0):
+			_head_mesh.set_blend_shape_value(i, w[i])
+			_mh_sent[i] = w[i]
+		live = live or w[i] > 0.0
+	_mh_live = live
+
+
+## Shuts or opens the eyes (a blink, sleep, death).
+func _set_lids(shut: bool) -> void:
+	if _mh == "":
+		_lids.visible = shut
+		return
+	var v := 1.0 if shut else 0.0
+	if v != _mh_blink:
+		_mh_blink = v
+		_head_mesh.set_blend_shape_value(MHBody.S_BLINK, v)
+		_mh_sent[MHBody.S_BLINK] = v
+
+
 ## Closes the mouth and gives the head back its shared materials.
 func _shut_mouth() -> void:
 	_jaw = 0.0
 	_jaw_wide = 0.5
 	_flash = 0.0
+	if _mh != "":
+		if _mh_live or not _jaw_mats.is_empty():
+			var w := _scratch_shapes
+			w.resize(_mh_sent.size())
+			w.fill(0.0)
+			w[MHBody.S_BLINK] = _mh_blink
+			_send_shapes(w)
+			if not _jaw_mats.is_empty():
+				_head_mesh.material_override = MHBody.material(_mh, look["skin"], look["hair"])
+				_jaw_mats.clear()
+			_sent[7] = -9.0
+			_sent[8] = 0.0
+		return
 	_mouth.visible = false
 	for i in _jaw_mats.size():
 		if i < _head_mesh.get_surface_override_material_count():
@@ -1286,14 +1551,14 @@ func _shut_mouth() -> void:
 func _face_life(delta: float) -> void:
 	var now := Time.get_ticks_msec() * 0.001
 	if sleeping:
-		_lids.visible = not look.get("blind", false)
+		_set_lids(not look.get("blind", false))
 		_shut_mouth()
 		return
 	_blink_in -= delta
 	if _blink_in < 0.0 and not look.get("blind", false):
-		_lids.visible = true
+		_set_lids(true)
 		if _blink_in < -0.12:
-			_lids.visible = false
+			_set_lids(false)
 			# Every two to six seconds; now and then twice in quick succession.
 			_blink_in = 2.0 + 4.0 * Sculpt.noise(now, _seed) if Sculpt.noise(now * 3.0, _seed) > 0.15 else 0.25
 	var talking := now < _talk_until
@@ -1317,7 +1582,7 @@ func _face_life(delta: float) -> void:
 		_feel(delta, talking, open)
 	if (talking or _jaw > 0.01 or FaceExpression.strength(_face) > 0.02 or _gaze.length() > 0.01) and seen:
 		_shape_mouth()
-	elif not _jaw_mats.is_empty():
+	elif not _jaw_mats.is_empty() or _mh_live:
 		_shut_mouth()
 	var want := Vector2.ZERO
 	# Someone else speaking close by draws the eyes before the hero does.
@@ -1337,7 +1602,7 @@ func _face_life(delta: float) -> void:
 
 
 func _apply(p: Pose) -> void:
-	_body.position.y = HIP_HEIGHT + p.body_y
+	_body.position.y = _hip_height + p.body_y
 	_body.rotation = p.body_rot
 	_spine.rotation = p.spine
 	if not _cut_head:
@@ -1499,6 +1764,10 @@ func sever(part: StringName, push: Vector3) -> void:
 	host.add_child(rb)
 	rb.global_transform = Transform3D(node.global_basis.orthonormalized(), node.global_position)
 	node.reparent(rb, true)
+	if _mh != "" and part != &"head":
+		# An arm's bones go with it, and its skin with them. (The neck's
+		# bone stays on the trunk; the head, drawn on its joint, goes.)
+		MHBody.drive(_skel, str(part), node)
 	var up := 2.6 if part == &"head" else 1.6
 	rb.linear_velocity = push * 0.55 + Vector3(0.0, up, 0.0)
 	rb.angular_velocity = Vector3(randf_range(-8.0, 8.0), randf_range(-5.0, 5.0), randf_range(-8.0, 8.0))
@@ -1586,7 +1855,8 @@ func mouth_anchor() -> Node3D:
 		_mouth_anchor = Node3D.new()
 		_mouth_anchor.name = "Mouth"
 		_head_mesh.add_child(_mouth_anchor)
-		_mouth_anchor.position = FigureMesh.mouth_base(look) + Vector3(0.0, 0.0, -0.012)
+		var lips := _mouth_rest if _mh != "" else FigureMesh.mouth_base(look)
+		_mouth_anchor.position = lips + Vector3(0.0, 0.0, -0.012)
 	return _mouth_anchor
 
 
@@ -1604,12 +1874,17 @@ func _apply_reach() -> void:
 		var arm := _arm_l if left else _arm_r
 		var fore := _fore_l if left else _fore_r
 		var t := _spine.to_local(target) - arm.position
-		var d := clampf(t.length(), 0.08, UPPER_ARM + FOREARM - 0.005)
-		var c := clampf((UPPER_ARM * UPPER_ARM + FOREARM * FOREARM - d * d) / (2.0 * UPPER_ARM * FOREARM), -1.0, 1.0)
+		var ua := _upper_arm
+		var fa := _forearm
+		var d := clampf(t.length(), 0.08, ua + fa - 0.005)
+		var c := clampf((ua * ua + fa * fa - d * d) / (2.0 * ua * fa), -1.0, 1.0)
 		var bend := PI - acos(c)
-		# The chain in the arm's own frame, bent at the elbow about X.
-		var h := Vector3(0.0, -UPPER_ARM - FOREARM * cos(bend), -FOREARM * sin(bend))
-		var e := Vector3(0.0, -UPPER_ARM, 0.0)
+		# The chain in the arm's own frame, bent at the elbow about X, to
+		# where the hand holds (a little off the forearm's line on a
+		# MakeHuman body: see _hand_at).
+		var held := _hand_at * Vector3(-1.0 if left else 1.0, 1.0, 1.0)
+		var h := Vector3(0.0, -ua, 0.0) + Basis(Vector3.RIGHT, bend) * held
+		var e := Vector3(0.0, -ua, 0.0)
 		var a1 := h.normalized()
 		var b1 := (e - a1 * e.dot(a1)).normalized()
 		var a2 := t.normalized()
@@ -1764,11 +2039,11 @@ func _taken_face(delta: float) -> void:
 	var seize_at := Takedown.at(_taken_kind, &"seize")
 	var still_at := Takedown.at(_taken_kind, &"still")
 	if t < seize_at:
-		_lids.visible = sleeping and not look.get("blind", false)
+		_set_lids(sleeping and not look.get("blind", false))
 	else:
 		sleeping = false
 		# Wide open in the struggle; half-lidded once still.
-		_lids.visible = t > still_at + 0.25 and not look.get("blind", false)
+		_set_lids(t > still_at + 0.25 and not look.get("blind", false))
 	var fight := Takedown.struggle(_taken_kind, t)
 	_jaw = lerpf(_jaw, 0.45 * fight * (0.6 + 0.4 * absf(sin(t * 9.0))), 1.0 - exp(-18.0 * delta))
 	if t > seize_at:
@@ -1778,7 +2053,7 @@ func _taken_face(delta: float) -> void:
 		_face = FaceExpression.blend(_face, felt, 1.0 - exp(-8.0 * delta))
 	if _jaw > 0.01 or FaceExpression.strength(_face) > 0.02:
 		_shape_mouth()
-	elif not _jaw_mats.is_empty():
+	elif not _jaw_mats.is_empty() or _mh_live:
 		_shut_mouth()
 
 

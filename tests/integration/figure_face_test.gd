@@ -17,7 +17,13 @@ func _face(h: Humanoid, index: int) -> float:
 	return (h.get("_face") as PackedFloat32Array)[index]
 
 
+## What the head is drawn with shows of [param param]: the speaking
+## materials' setting, or on a MakeHuman face (see MHBody) its blend shape.
 func _shown(h: Humanoid, param: String) -> float:
+	if str(h.get("_mh")) != "":
+		var shape: int = {"brow_inner": MHBody.S_BROWS_INNER, "brow_raise": MHBody.S_BROWS_UP, "smile": MHBody.S_SMILE,
+			"jaw_open": MHBody.S_JAW}[param]
+		return (h.get("_head_mesh") as MeshInstance3D).get_blend_shape_value(shape)
 	for m: Variant in h.get("_jaw_mats") as Array:
 		if m != null:
 			return float((m as ShaderMaterial).get_shader_parameter(param))

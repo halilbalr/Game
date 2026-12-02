@@ -19,6 +19,12 @@ uniform float detail_scale = 1.0;
 uniform float stylize = 1.0;
 // Light let through from behind (one thickness of cloth: a sail, a cloak).
 uniform float translucent = 0.0;
+// A MakeHuman body (see MHBody): its vertex colour is the skin's own light
+// and dark at half strength (lips, the skin round the eyes), tinted here to
+// the figure's skin; hair (the lashes) tinted to his hair.
+uniform bool mh = false;
+uniform vec3 skin_tint = vec3(1.0);
+uniform vec3 hair_tint = vec3(1.0);
 
 // Speech: the jaw drops and the lips part, draw back or round. Only the
 // speaker's head gets these (a copy of its materials, see Humanoid); 0 and
@@ -183,6 +189,13 @@ void fragment() {
 		else { m_rough = 0.8; m_grain = 0.08; m_size = 60.0; }
 	}
 	vec3 col = pow(COLOR.rgb, vec3(2.2));
+	if (mh && kind == 9) {
+		col = pow(clamp(skin_tint * COLOR.rgb * 2.0, vec3(0.0), vec3(1.0)), vec3(2.2));
+		// The brows (their density in UV2.x), in the hair's colour.
+		col = mix(col, pow(hair_tint, vec3(2.2)) * 0.85, clamp(UV2.x, 0.0, 1.0) * 0.6);
+	} else if (mh && kind == 8) {
+		col = pow(clamp(hair_tint * COLOR.rgb * 2.0, vec3(0.0), vec3(1.0)), vec3(2.2));
+	}
 	m_grain *= 1.0 - 0.4 * stylize;
 	if (kind == 9) {
 		// Living skin is never one colour: a blush here, a sallow patch there.
