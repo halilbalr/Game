@@ -55,6 +55,13 @@ var action_drive: float = 0.0
 ## 0 to 1 progress of a hold-to-use interaction.
 var hold_progress: float = 0.0
 var kills: int = 0
+## His prowess, and his day of glory when the meter fills (see Prowess and
+## tuning.json "prowess"). The HUD shows it; the rules live in Prowess.
+var prowess := Prowess.new()
+var _pcfg: Dictionary = {}
+var _rally_wait: float = 0.0
+## Days of glory begun this mission (for the debug results).
+var aristeias: int = 0
 ## Harness only: holds the shield up without input.
 var debug_block: bool = false
 ## Harness only: the bow held drawn this far (see Mission's --fp_draw), or -1.
@@ -152,6 +159,7 @@ func configure(id: String, data: Dictionary) -> void:
 	side = StringName(str(data.get("side", "achaean")))
 	display_name = str(data.get("name", id))
 	_cfg = Data.tuning.get("player", {})
+	_pcfg = Data.tuning.get("prowess", {})
 	max_health = float(data.get("health", _cfg.get("max_health", 100.0)))
 	health = max_health
 	max_stamina = float(_cfg.get("max_stamina", 100.0))
@@ -460,13 +468,17 @@ func _start_attack(throw: bool, heavy: bool = false) -> void:
 		_sprinting, finishing)
 	_move = (Data.moves.get("moves", {}) as Dictionary).get(_move_id, {})
 	var cost := float(w.get("stamina", 10.0)) * (1.3 if throw else float(blow["stamina"]))
-	if stamina < cost * 0.5:
+	# In an aristeia his blows cost him no breath.
+	if prowess.stamina_free():
+		cost = 0.0
+	elif stamina < cost * 0.5:
 		return
 	stamina = maxf(stamina - cost, 0.0)
 	_stamina_wait = float(_cfg.get("stamina_regen_delay", 0.9))
 	_attack_heavy = heavy and not throw
 	_attack_scale = float(blow["damage"])
-	var windup := float(w.get("windup", 0.25)) * (1.5 if throw else float(blow["windup"])) * (1.15 if finishing else 1.0)
+	var windup := float(w.get("windup", 0.25)) * (1.5 if throw else float(blow["windup"])) * (1.15 if finishing else 1.0) \
+		* prowess.windup_scale(_pcfg)
 	var strike := float(w.get("strike", 0.12))
 	var recover := float(w.get("recover", 0.4))
 	_attack_t = 0.0
@@ -621,7 +633,8 @@ func _land_blow(e: Node3D, natural: float, aim: Vector3, w: Dictionary, id: Stri
 	var zone := Combat.hit_zone(height, scale_e)
 	var crit := finisher or randf() < Combat.crit_chance(riposte, _attack_heavy, behind, zone == &"head", cfg)
 	var dmg := float(w.get("damage", 30.0)) * _attack_scale * float(_move.get("damage", 1.0)) \
-		* (float(cfg.get("riposte_damage", 1.5)) if riposte else 1.0) * (float(cfg.get("crit_damage", 2.0)) if crit else 1.0)
+		* (float(cfg.get("riposte_damage", 1.5)) if riposte else 1.0) * (float(cfg.get("crit_damage", 2.0)) if crit else 1.0) \
+		* prowess.damage_scale(_pcfg)
 	var blow := {"crit": crit, "finisher": finisher, "move": _move_id, "from": str(_move.get("from", "")),
 		"sever": Combat.sever_part(_move, zone, finisher, crit, randf(), cfg)}
 	var result: Dictionary = e.receive_hit(self, dmg, height, aim, id, _attack_heavy or finisher, blow)
@@ -637,6 +650,7 @@ func _land_blow(e: Node3D, natural: float, aim: Vector3, w: Dictionary, id: Stri
 		e.stagger(float(_move["stagger"]))
 	if result.get("killed", false):
 		kills += 1
+		_gain_prowess(&"kill")
 	if first:
 		_shake = 0.25 if result.get("blocked", false) else (0.3 if _attack_heavy else 0.18)
 		if not landed:
@@ -648,18 +662,23 @@ func _land_blow(e: Node3D, natural: float, aim: Vector3, w: Dictionary, id: Stri
 				_shake = 0.55
 				_slow_mo(float(cfg.get("slow_mo_seconds", 0.45)))
 				feat.emit(&"finisher")
+				_gain_prowess(&"finisher")
 			elif result.get("crit", false):
 				_shake = 0.4
 				_slow_mo(float(cfg.get("crit_slow_mo_seconds", 0.2)))
 				feat.emit(&"critical")
+				_gain_prowess(&"critical")
 			else:
 				_hit_stop(float(cfg.get("hit_stop", 0.06)) * (1.6 if _attack_heavy else 1.0))
 				if result.get("broken", false):
 					feat.emit(&"guard_broken")
+					_gain_prowess(&"guard_broken")
 				elif riposte:
 					feat.emit(&"riposte")
+					_gain_prowess(&"riposte")
 				elif _combo == 2:
 					feat.emit(&"combo")
+					_gain_prowess(&"combo")
 	struck.emit(e, result)
 
 
@@ -736,6 +755,7 @@ func receive_hit(attacker: Node3D, base_damage: float, height: float, dir: Vecto
 			_shake = 0.2
 			Sfx.play(&"parry", -2.0)
 			feat.emit(&"parry")
+			_gain_prowess(&"parry")
 			return {"blocked": true, "parried": true, "killed": false, "damage": 0.0}
 		var broken := guard == &"broken"
 		stamina = maxf(stamina - float(cfg.get("guard_break_stamina", 40.0) if broken else _cfg.get("block_hit_cost", 16.0)), 0.0)
@@ -764,6 +784,9 @@ func receive_hit(attacker: Node3D, base_damage: float, height: float, dir: Vecto
 func _apply_damage(amount: float, blocked: bool) -> void:
 	health -= amount
 	_regen_wait = float(_cfg.get("regen_delay", 6.0))
+	if not blocked and amount > 0.0:
+		# A wound costs prowess (or, in an aristeia, time): see Prowess.hurt.
+		prowess.hurt(amount / maxf(max_health, 1.0), _pcfg)
 	damaged.emit(amount, blocked)
 	if not blocked:
 		Sfx.play(&"hurt")
@@ -1065,6 +1088,49 @@ func _physics_process(delta: float) -> void:
 	_regen_wait -= delta
 	if _regen_wait <= 0.0 and health < max_health:
 		health = minf(health + float(_cfg.get("regen_rate", 5.0)) * delta, max_health)
+	_tick_prowess(delta)
+
+
+## Gains [param feat] of prowess; the aristeia starts when the meter fills.
+func _gain_prowess(feat_id: StringName) -> bool:
+	if not prowess.gain(feat_id, _pcfg):
+		return false
+	_begin_aristeia()
+	return true
+
+
+## The day of glory begins: a war cry, and the men near him take heart while
+## the men against him falter (see Soldier.shaken and Soldier.rally).
+func _begin_aristeia() -> void:
+	aristeias += 1
+	feat.emit(&"aristeia")
+	Sfx.play(&"roar", -3.0)
+	_shake = maxf(_shake, 0.35)
+	_rally_wait = 0.0
+	if battle == null:
+		return
+	var scare := float(_pcfg.get("scare_range", 9.0))
+	var shock := float(_pcfg.get("scare_nerve", 0.5))
+	for e in battle.enemies_of(side):
+		if e is Soldier and e.global_position.distance_to(global_position) <= scare:
+			(e as Soldier).shaken(shock)
+
+
+## Time passes in his prowess; in an aristeia the men about him are rallied
+## twice a second.
+func _tick_prowess(delta: float) -> void:
+	prowess.tick(delta, _pcfg)
+	if not prowess.active() or battle == null:
+		return
+	_rally_wait -= delta
+	if _rally_wait > 0.0:
+		return
+	_rally_wait = 0.5
+	var reach := float(_pcfg.get("rally_range", 14.0))
+	var nerve := float(_pcfg.get("rally_nerve", 0.35))
+	for s in battle.living(side):
+		if s.global_position.distance_to(global_position) <= reach:
+			s.rally(nerve)
 
 
 ## Puts the hands to [param kind] until told otherwise (see [member action]).

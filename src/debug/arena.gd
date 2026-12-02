@@ -30,6 +30,10 @@ func prepare() -> void:
 	var from := oak + Vector3(-22, 0, -6) if gap <= 0.0 else player.global_position + Vector3(-gap, 0.0, 0.0)
 	_achaeans = spawn_group(["achaean_spearman", "achaean_swordsman", "myrmidon"], size, from, 4.0, 0.0)
 	_start_frame = Engine.get_physics_frames()
+	# --aristeia: the hero starts with his meter full, for the HUD to be seen.
+	if Game.args.has("aristeia"):
+		for i in 9:
+			player._gain_prowess(&"finisher")
 
 
 func _physics_process(_delta: float) -> void:
@@ -68,8 +72,12 @@ func run() -> void:
 	await until(func() -> bool:
 		var over := battle.living(&"achaean").is_empty() or (battle.living(&"trojan").is_empty() and not player.is_alive())
 		return over or Engine.get_physics_frames() - _start_frame > limit)
-	print("ARENA RESULT: achaeans %d, trojans %d, game time %.1f s, player kills %d, health %.0f, spears %d" % [
+	print("ARENA RESULT: achaeans %d, trojans %d, game time %.1f s, player kills %d, health %.0f, spears %d, aristeias %d" % [
 		battle.living(&"achaean").size(), battle.living(&"trojan").size(),
-		(Engine.get_physics_frames() - _start_frame) / 60.0, player.kills, player.health, player.spears])
+		(Engine.get_physics_frames() - _start_frame) / 60.0, player.kills, player.health, player.spears, player.aristeias])
+	if Game.args.has("verbose"):
+		for s in battle.living(&"achaean"):
+			print("ARENA LEFT: %s mood %s nerve %.2f at %.1f m, state %s" % [s.name, s.mood(), s.nerve,
+				s.global_position.distance_to(player.global_position), s.state])
 	if Game.args.has("autoplay"):
 		get_tree().quit(0)

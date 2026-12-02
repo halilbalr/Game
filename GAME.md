@@ -232,6 +232,12 @@ splash land on the view as drops of water.
   blow turns you the last few degrees onto him, and a thrown spear bends a
   few degrees toward a target near the crosshair. It is stronger on a touch
   screen or gamepad than with a mouse.
+- **Aristeia**, the hero's day of glory. Parries, ripostes, finishing blows,
+  critical hits and kills fill a meter under your stamina bar. Getting hurt
+  drains it. When it is full you are in an aristeia for a few seconds: a war
+  cry, the men against you falter where they stand, the men beside you take
+  heart. Your blows hit harder and come faster and cost no stamina, and the
+  meter runs down as you fight. A deep wound ends it.
 - Blows to the head do more. Bronze turns part of a blow to the body.
 - Health comes back slowly when you are out of the fight.
 
@@ -256,6 +262,9 @@ own men do not trail behind you like sheep.
   sides.
 - **Their steps** go the way they move: to the side as they circle, back as
   they give ground.
+- **Coming back:** men who have fought and steadied, but have ended up far
+  off, walk back to the fight. A battle does not end with idle men at the far
+  side of the field.
 
 **Moving.** You walk slower backward and to the side than ahead, take a
 moment to get into a run, and stop quicker than you start.

@@ -254,6 +254,19 @@ bronze cuirass, linen corslet, bronze greaves for the "well-greaved Achaeans".
   - The spear's finishing blow throws the body twice as hard.
   - With the Blood option off, finishing blows still kill but nothing is cut
     off.
+- **Aristeia** (`src/combat/prowess.gd`, `tuning.json` "prowess"; the name
+  is Homer's, for a hero's day of glory, Iliad 5, 11 and 16). Prowess is a
+  meter from 0 to 1 that fills as he fights: a clean parry adds 0.16, a
+  riposte 0.12, a finishing blow 0.12, a critical 0.08, a kill 0.08, a
+  guard broken 0.06, a third blow 0.05. A wound takes 1.2 of it per whole
+  life. A full meter starts the aristeia: 7 s in which his blows hit 35 %
+  harder and come 25 % faster, cost no stamina, and every man within 9 m
+  loses 0.5 of his nerve (`Soldier.shaken`). Men within 14 m of him gain 0.35
+  of nerve twice a second (`Soldier.rally`) while it lasts. It runs down as
+  he fights (the meter shows the time left), gains are ignored in it, and a
+  wound costs it 30 s per whole life. Idle prowess fades 0.02 a second after
+  6 s without a gain or wound. The HUD shows the meter under the stamina bar
+  and writes ARISTEIA beside it while he is in one.
 - **Stamina**: 150, refilling at 36 a second after 0.6 s. Blows cost 8
   (sword), 11 (spear) and 5 (dagger); a sprint 7 a second, a dodge 11, a
   shove 14.
@@ -339,6 +352,14 @@ them five times a second; the numbers are in `tuning.json`, `tactics`.
   and slows into his place rather than stopping dead. His legs swing the way
   he moves (`Humanoid.stride`): out and in as he steps sideways, back as he
   gives ground, leaning back a little over his heels.
+- **Coming back** (`Soldier._rejoin_fight`): a man who has fought
+  (`has_fought`), has steadied, and finds his nearest enemy beyond his reach
+  (`engage_range`, 24 m) walks back to that enemy, and fights when he is
+  within reach. Men who have never fought (watchmen, posted men) do not.
+  Without this, routed men who had steadied far off stood idle, and the
+  battle stalled for minutes: 2 of 6 arena runs hit the time cap before,
+  and none of 6 after (the final version; see
+  `production/qa/evidence/aristeia/README.md`).
 - **The hero** walks at 62 % of his speed backward and 85 % sideways. He
   accelerates at 17 m/s² to a walk and 8 above it into a run, and
   decelerates at 26.

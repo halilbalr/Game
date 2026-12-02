@@ -39,7 +39,8 @@ var _stealth_visible: bool = false
 
 ## Words flashed when the player pulls off a move (see Player.feat).
 const FEATS := {&"parry": "PARRIED", &"guard_broken": "GUARD BROKEN", &"riposte": "RIPOSTE", &"combo": "THIRD BLOW",
-	&"bash": "SHIELD BASH", &"takedown": "SILENCED", &"critical": "CRITICAL HIT", &"finisher": "FINISHING BLOW"}
+	&"bash": "SHIELD BASH", &"takedown": "SILENCED", &"critical": "CRITICAL HIT", &"finisher": "FINISHING BLOW",
+	&"aristeia": "ARISTEIA"}
 
 const VIGNETTE := "
 shader_type canvas_item;
@@ -408,6 +409,17 @@ func _draw_bars() -> void:
 		_bars.draw_rect(Rect2(x - 2, y - 2, w + 4, 16), Ui.BRONZE, false, 1.5)
 		_bars.draw_rect(Rect2(x - 2, y + 20, w * 0.8 + 4, 9), Color(0, 0, 0, 0.5))
 		_bars.draw_rect(Rect2(x, y + 22, w * 0.8 * clampf(player.stamina / player.max_stamina, 0.0, 1.0), 5), Ui.GOLD)
+		# Prowess: it fills in a fight, and a full meter is his day of glory. The
+		# state is written out as well as shown in colour (see Prowess).
+		var pm: Prowess = player.prowess
+		_bars.draw_rect(Rect2(x - 2, y + 30, w * 0.8 + 4, 9), Color(0, 0, 0, 0.5))
+		var fill := Color(0.95, 0.72, 0.25) if pm.active() else Color(0.56, 0.42, 0.2)
+		_bars.draw_rect(Rect2(x, y + 32, w * 0.8 * clampf(pm.meter, 0.0, 1.0), 5), fill)
+		if pm.active():
+			# A dark backing, as the bars have, so the words read on any ground.
+			_bars.draw_rect(Rect2(x + w * 0.8 + 8.0, y + 30.0, 104.0, 18.0), Color(0, 0, 0, 0.55))
+			_bars.draw_string(Ui.display(), Vector2(x + w * 0.8 + 12.0, y + 44.0), "ARISTEIA", HORIZONTAL_ALIGNMENT_LEFT, -1,
+				Ui.fs(15), Ui.GOLD)
 		# Aim point; none while the hands are busy at something.
 		var c := vp * 0.5
 		if player.action == &"" and not player.is_taking_down():

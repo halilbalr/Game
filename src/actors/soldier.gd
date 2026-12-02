@@ -43,6 +43,13 @@ var follow_offset: Vector3 = Vector3.ZERO
 var patrol: Array[Vector3] = []
 var idle_stance: StringName = &"guard"
 var engage_range: float = 24.0
+## True once he has had a man to fight in this battle. A man who has fought,
+## steadied and found himself out of reach of it walks back to it (see
+## _rejoin_fight): a battle is not left to idle men far off.
+var has_fought: bool = false
+## True while he walks back to a fight by his own choice (see _rejoin_fight):
+## his goal is then re-chosen as the fight moves, and dropped when he is in it.
+var _rejoining: bool = false
 var damage_scale: float = 1.0
 var throws_left: int = 0
 var body_scale: float = 1.0
@@ -276,13 +283,49 @@ func _think(dt: float) -> void:
 	if target != null:
 		state = State.COMBAT
 		figure.stance = &"guard"
+		has_fought = true
 		_tactics(dt)
 		_maybe_throw()
+	elif _rejoin_fight():
+		state = State.MOVE
 	elif has_goal or leader != null or not patrol.is_empty():
 		state = State.MOVE
 	else:
 		state = State.IDLE
 		figure.stance = idle_stance
+
+
+## A man who has fought, and has steadied out of reach of the fight, walks
+## back to his nearest enemy, re-choosing it as the fight moves; once within
+## reach he drops the walk, finds a target and fights. Men who have never
+## fought (watchmen, posted men), and men sent somewhere by a mission, stay
+## as they are.
+func _rejoin_fight() -> bool:
+	var fit := has_fought and not hero and not civilian and not asleep and _mood == &"steady"
+	if not fit or (has_goal and not _rejoining):
+		_stop_rejoining()
+		return false
+	var here := global_position
+	var best: Node3D = null
+	var best_d := INF
+	for e in battle.enemies_of(side):
+		var d := here.distance_to(e.global_position)
+		if d < best_d:
+			best_d = d
+			best = e
+	if best == null or best_d <= engage_range:
+		_stop_rejoining()
+		return false
+	_rejoining = true
+	set_goal(best.global_position, engage_range * 0.8)
+	return true
+
+
+## Drops a walk back to a fight, once he is in it or no longer fit for it.
+func _stop_rejoining() -> void:
+	if _rejoining:
+		_rejoining = false
+		clear_goal()
 
 
 ## Picks the enemy to go for: the nearest, unless several of his side are
@@ -396,6 +439,22 @@ func panic(seconds: float) -> void:
 	nerve = 0.0
 	_mood = &"rout"
 	_mood_t = seconds
+
+
+## The hero, in his aristeia, is near (see Player): his nerve gives by
+## [param amount]. A hero-named man of the story is not moved by it.
+func shaken(amount: float) -> void:
+	if state == State.DEAD or hero or invulnerable or civilian:
+		return
+	nerve = maxf(nerve - amount, 0.0)
+
+
+## The hero, in his aristeia, is near (see Player): his men's nerve steadies
+## by [param amount].
+func rally(amount: float) -> void:
+	if state == State.DEAD or civilian:
+		return
+	nerve = minf(nerve + amount, 1.0)
 
 
 ## A comrade has fallen near him (see Battlefield): his nerve takes the blow.

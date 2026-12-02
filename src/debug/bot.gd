@@ -31,9 +31,10 @@ func _physics_process(_delta: float) -> void:
 		if Game.args.has("verbose"):
 			for e in mission.battle.enemies_of(p.side):
 				var s := e as Soldier
-				if s != null and s.global_position.distance_to(p.global_position) < 45.0:
-					print("   enemy %s at %s d=%.1f aware=%s asleep=%s state=%d hold=%s" % [s.name, str(s.global_position.round()),
-						s.global_position.distance_to(p.global_position), str(s.aware), str(s.asleep), s.state, str(s.hold)])
+				if s != null:
+					print("   enemy %s at %s d=%.1f aware=%s state=%d fought=%s mood=%s nerve=%.2f goal=%s hold=%s" % [s.name,
+						str(s.global_position.round()), s.global_position.distance_to(p.global_position), str(s.aware),
+						s.state, str(s.has_fought), str(s.mood()), s.nerve, str(s.goal) if s.has_goal else "-", str(s.hold)])
 	Input.action_release(&"attack")
 	Input.action_release(&"throw")
 	if p.focus != null:
