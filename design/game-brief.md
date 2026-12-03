@@ -162,7 +162,9 @@ his life he is spent and cannot rise: the hero takes him by the helmet strap
 (a held Use). If he is not taken, he rises after six seconds with 12 per cent
 of his life back and the fight goes on. Taken, his helmet comes off, the mist
 rolls in, and he is gone (`Soldier.vanish`): no death, no kill, nothing left
-for the fight to count (Iliad 3.380-382).
+for the fight to count (Iliad 3.380-382). A blow that kills Paris before he is
+spent ends the duel on his death ("PARIS IS SLAIN"). The poem does not give
+that outcome; it is the one way the scene can end with him dead.
 - The hero cannot strike during the speeches: both moves and blows are locked
   until the duel begins. A bot run found that the first version let the hero
   walk up and kill Paris while the herald's lines were still being spoken.

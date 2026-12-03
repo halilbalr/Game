@@ -92,15 +92,15 @@ func run() -> void:
 	await until(func() -> bool:
 		return not paris.is_alive() or paris.health <= paris.max_health * SPENT_AT or autoplay)
 	if not paris.is_alive():
-		# Paris struck dead outright: the duel is lost to a god's mercy (it does not
-		# happen in the poem, so the scene plays as a fall before the wall).
+		# Paris is struck dead before he is spent. The poem does not give this
+		# (Aphrodite saves him), so the scene ends on his death before the wall.
 		hud.set_boss(null)
 		objective("")
 		scene_begin()
 		await speak("menelaus_2")
 		scene_end()
 		await hud.fade(1.0, 2.0)
-		complete(text("end_title"), text("end_text"))
+		complete(text("slain_title"), text("slain_text"))
 		return
 
 	# Spent: Paris cannot rise from the ground by his own strength, unless
@@ -143,7 +143,7 @@ func run() -> void:
 		hud.set_boss(null)
 		objective("")
 		await hud.fade(1.0, 2.0)
-		complete(text("end_title"), text("end_text"))
+		complete(text("slain_title"), text("slain_text"))
 		return
 
 	# Menelaus takes him by the helmet strap; the strap breaks, and the mist
