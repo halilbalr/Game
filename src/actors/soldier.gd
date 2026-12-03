@@ -243,8 +243,11 @@ func eye_position() -> Vector3:
 	return global_position + Vector3(0, 1.55 * body_scale, 0)
 
 
-func _valid(t: Node3D) -> bool:
-	return t != null and is_instance_valid(t) and t.has_method("is_alive") and t.is_alive()
+## Untyped on purpose: a target the battlefield has freed (a corpse cleared
+## past the corpse limit) must reach is_instance_valid, not fail the call's
+## type check and log a script error.
+func _valid(t) -> bool:
+	return is_instance_valid(t) and t.has_method("is_alive") and t.is_alive()
 
 
 func _forward() -> Vector3:
