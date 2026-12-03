@@ -1,0 +1,52 @@
+{
+  "loading": "The plain before the Scaean Gate, under the truce...",
+  "text": {
+    "title": "THE DUEL OF PARIS AND MENELAUS",
+    "intro": "The tenth year of the war. Both hosts are weary, and Menelaus offers the one way the armies may stop: that he and Paris, for whose sake all the war was made, fight alone, and the winner take Helen and her wealth. Both sides swear the truce, and the men sit down upon the plain to watch.",
+    "death_title": "MENELAUS HAS FALLEN",
+    "death_text": "He came out before the wall for his wife's sake, and the plain of Troy kept him.",
+    "end_title": "PARIS IS CARRIED OFF",
+    "end_text": "Aphrodite took him up in a cloud of mist, as a mother lifts a child from its play, and set him down in his perfumed chamber. Menelaus was left with the helmet in his hand, and the Achaeans with their oath, which Troy had broken before them all."
+  },
+  "objectives": {
+    "challenge": "Face Paris on the open plain",
+    "challenge_sub": "Under the truce, before both hosts",
+    "fight": "Fight Paris",
+    "fight_sub": "Wear him down. He is the man who took Helen",
+    "seize": "Take Paris by the helmet",
+    "seize_sub": "He is spent. Hold to take him before he rises"
+  },
+  "lines": {
+    "menelaus_1": [
+      "Menelaus",
+      "Paris, you handsome seducer, you women's man! Come out and fight me, if you dare. You took my wife and the wealth of my house, and you will pay for it with your life."
+    ],
+    "paris_1": [
+      "Paris",
+      "Menelaus, you are right to be angry. Let us decide it here: whoever wins takes Helen and the goods, and the rest make a lasting peace between our peoples."
+    ],
+    "paris_2": [
+      "Paris",
+      "I am beaten. Take me, then, and let it end."
+    ],
+    "menelaus_2": [
+      "Menelaus",
+      "The thing is done. Helen goes home, and you go down under the ground."
+    ],
+    "aphrodite_1": [
+      "",
+      "The strap of the helmet broke in his hand. Aphrodite took him up in a cloud of mist, as a mother lifts a child from its play, and set him down in his perfumed chamber."
+    ],
+    "menelaus_3": [
+      "Menelaus",
+      "He is gone into the mist, as a coward goes. The gods keep him, as they kept his shame. Let the Achaeans go home."
+    ]
+  },
+  "moods": {
+    "menelaus_1": "angry",
+    "paris_1": "stern",
+    "paris_2": "afraid",
+    "menelaus_2": "stern",
+    "menelaus_3": "sad"
+  }
+}

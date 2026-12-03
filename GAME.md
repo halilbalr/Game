@@ -4,7 +4,7 @@ A first-person telling of the siege of Troy, after Homer. Play an Achaean
 attacker or a Trojan defender in a Late Bronze Age city rebuilt from the
 excavations at Hisarlik.
 
-This is a vertical slice: the whole city, two story missions and a free walk,
+This is a vertical slice: the whole city, five story missions at Troy and a free walk,
 and two episodes of Odysseus' voyage home at sea.
 Everything in it (buildings, clothes and armour, weapons, textures, sound) is
 generated in code. The one exception is the people's bodies, which are made
@@ -154,6 +154,9 @@ has been heard.
 |---|---|---|
 | **The Wooden Horse** | Odysseus, attacker | Keep the men silent inside the horse while Helen calls to them by their wives' names. Climb down at night. Go through the sleeping city without rousing the watch. Kill the guard at the Scaean Gate, lift the bar, and let the army in. Then fight with Menelaus to the house of Deiphobus. |
 | **The Scaean Gate** | Hector, defender | Find Andromache and your son at the gate. Lead the sortie to the oak. Hold the ground against two Achaean attacks. Then the Myrmidons come, led by a man in the armour of Achilles. |
+| **The Duel** | Menelaus, under the truce | Walk out before the Scaean Gate while both hosts sit to watch. Wear Paris down with your spear. When he is spent, take him by the helmet strap. If you let him rise, the fight goes on. Taken, he is carried off in the mist. |
+| **Diomedes' Day** | Diomedes, with Athena's gift | Athena fills your strength: the men on the plain give way before you. Pandarus shoots at you from the Trojan line; kill him. Take on Aeneas until Aphrodite carries her son out of the fight. Athena bids you not fight the gods. Go back to the lines. |
+| **The Night Raid on Rhesus** | Odysseus, with Diomedes | After the heron has flown on your right, go through the dark to the Thracian camp. Take the men in their sleep, and Rhesus last, in the middle of them. If the camp wakes, fight in the firelight. Untie the white horses and lead them home. |
 | **Walk the City** | Hector, at peace | Walk Troy by daylight. Near a place of note, press **Tab** to read what is known about it. |
 
 Under **The Voyage Home** on the title screen:
@@ -304,9 +307,9 @@ were.
 
 ## Text and sources
 
-The missions follow *Iliad* 6.237-529 and 16.684-867, *Odyssey* 4.271-289,
-8.492-520, 9.105-566 and 12.37-259, and the summaries of the *Little Iliad* and
-*Sack of Ilium*.
+The missions follow *Iliad* 3.1-382, 5.1-432, 6.237-529, 10.274-500 and
+16.684-867, *Odyssey* 4.271-289, 8.492-520, 9.105-566 and 12.37-259, and the
+summaries of the *Little Iliad* and *Sack of Ilium*.
 Dialogue was written for the game and keeps close to Homer. The one direct
 quotation, on the title screen, is from Samuel Butler's translation of 1900,
 which is in the public domain.

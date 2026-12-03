@@ -2377,6 +2377,9 @@
     }
   },
   "roles": {
+    "rhesus": {"name": "Rhesus", "epithet": "son of Eioneus", "side": "trojan", "outfit": "hector", "health": 150, "skill": 0.9, "weapons": ["sword"], "scale": 1.03},
+    "aeneas": {"name": "Aeneas", "epithet": "son of Anchises", "side": "trojan", "outfit": "deiphobus", "health": 300, "skill": 0.85, "weapons": ["spear", "sword"], "scale": 1.03},
+    "pandarus": {"name": "Pandarus", "epithet": "son of Lycaon", "side": "trojan", "outfit": "trojan", "health": 110, "skill": 0.5, "weapons": ["spear"], "scale": 1.0},
     "odysseus": {
       "name": "Odysseus",
       "epithet": "son of Laertes",

@@ -198,6 +198,11 @@ func apply_options(opts: Dictionary) -> void:
 	figure.sleeping = asleep
 	hold = opts.get("hold", false)
 	invulnerable = opts.get("invulnerable", false)
+	# A spectator (see Battlefield): he is in the field, but no one fights him
+	# and he fights no one.
+	if opts.has("civilian"):
+		civilian = bool(opts["civilian"])
+		figure.stance = &"idle" if civilian else &"guard"
 	if opts.has("health"):
 		max_health = opts["health"]
 		health = max_health
@@ -782,6 +787,20 @@ func finish_takedown(by: Node3D) -> void:
 
 
 ## Leaves the soldier reeling for [param seconds], unable to act.
+## Taken out of the field by a god, without a wound (Iliad 3.380-382, Aphrodite
+## takes Paris in mist; 5.311-317, Aeneas carried off). He is not dead: no
+## fall, no kill counted, no nerve lost by the men about him. He is gone.
+func vanish() -> void:
+	if state == State.DEAD:
+		return
+	state = State.DEAD
+	health = 0.0
+	collision_layer = 0
+	collision_mask = 0
+	velocity = Vector3.ZERO
+	visible = false
+
+
 func stagger(seconds: float) -> void:
 	_stun = maxf(_stun, seconds)
 	_reel = maxf(_reel, seconds)

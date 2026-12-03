@@ -1,0 +1,63 @@
+{
+  "loading": "Athena's gift, on the plain before the Scaean Gate...",
+  "text": {
+    "title": "DIOMEDES' DAY",
+    "intro": "The tenth year of the war. Athena takes the mist from the eyes of Diomedes, son of Tydeus, so that he can tell a god from a man, and she fills him with her strength. Pandarus shoots at him from the Trojan line. Aeneas comes out to stand over the dead. The hero fights on until a goddess comes for her son.",
+    "gift": "Athena's gift: his prowess starts half full",
+    "death_title": "DIOMEDES HAS FALLEN",
+    "death_text": "He held the plain while his spear would hold, and the Trojans took the ground he had won.",
+    "end_title": "THE GODS ARE NOT FOR MEN",
+    "end_text": "Diomedes went back to his lines with Athena's warning in his ears. She had shown him the difference between gods and men, and he had spent his day on men."
+  },
+  "objectives": {
+    "fight": "Hold the plain against the Trojans",
+    "fight_sub": "Stand with your men. The day is yours",
+    "pandarus": "Kill Pandarus, who shoots from the line",
+    "pandarus_sub": "His arrows wound. Close with him",
+    "aeneas": "Take on Aeneas",
+    "aeneas_sub": "He stands over Pandarus's body",
+    "withdraw": "Go back to our lines",
+    "withdraw_sub": "Do not fight the gods"
+  },
+  "lines": {
+    "athena_1": [
+      "Athena",
+      "Diomedes, son of Tydeus, I have taken the mist from your eyes, so that you may know a god from a man. Be bold. Do not fight the gods, except as I bid you."
+    ],
+    "diomedes_1": [
+      "Diomedes",
+      "Then let them come. I will not give the plain to the men of Troy while I have a spear in my hand."
+    ],
+    "pandarus_1": [
+      "Pandarus",
+      "Men of Troy, a bold fellow stands before our line! I have an arrow for him. Watch me send him down."
+    ],
+    "diomedes_2": [
+      "Diomedes",
+      "Pandarus, you boasted of your bow. Your bow has not saved you."
+    ],
+    "aeneas_1": [
+      "Aeneas",
+      "Diomedes, son of Tydeus, come no further. I will stand over my man, and you will answer for him."
+    ],
+    "aphrodite_1": [
+      "",
+      "Aphrodite wrapped her son in her robe and carried him out of the fight in a cloud of mist. Diomedes had cut her hand, and she could not hold him."
+    ],
+    "athena_2": [
+      "Athena",
+      "Diomedes, do not fight the gods. Aphrodite has taken her son away. Let him go, and go back to your men."
+    ],
+    "diomedes_3": [
+      "Diomedes",
+      "I will go back to the men I lead, and leave the Trojans their plain for now."
+    ]
+  },
+  "moods": {
+    "diomedes_1": "stern",
+    "pandarus_1": "scornful",
+    "diomedes_2": "stern",
+    "aeneas_1": "fierce",
+    "diomedes_3": "stern"
+  }
+}

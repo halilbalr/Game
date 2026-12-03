@@ -1,0 +1,59 @@
+{
+  "loading": "The Thracian camp on the open plain, in the dark...",
+  "text": {
+    "title": "THE NIGHT RAID ON RHESUS",
+    "intro": "The tenth year of the war, and the Achaeans cannot sleep for fear of the Thracians. Rhesus came in last night with his white horses, the finest team that anyone has seen. Odysseus and Diomedes go out in the dark, after a heron has flown over on their right hand, the sign that Athena is with them. They go to the camp to take the men in their sleep, and the king last of all.",
+    "alarm": "The camp is awake!",
+    "gift": "Athena's sign: the heron flew on the right",
+    "death_title": "ODYSSEUS HAS FALLEN",
+    "death_text": "He went into the Thracian camp in the dark, and the dark kept him.",
+    "end_title": "THE HORSES ARE GONE OVER THE PLAIN",
+    "end_text": "Odysseus and Diomedes drove Rhesus's white horses back to the Achaean lines. Rhesus lay dead among his men, and the Thracians did not sleep again that night."
+  },
+  "objectives": {
+    "approach": "Go through the dark to the Thracian camp",
+    "approach_sub": "The heron flew on your right",
+    "sleepers": "Take the Thracians in their sleep",
+    "sleepers_sub": "Quietly. Rhesus is in the middle",
+    "fight": "Fight in the firelight",
+    "fight_sub": "The camp is awake. Take the king",
+    "horses": "Untie the white horses",
+    "horses_sub": "Hold the picket line until they are free",
+    "home": "Lead the horses back to our lines",
+    "home_sub": "The Trojans will be after you"
+  },
+  "lines": {
+    "odysseus_1": [
+      "Odysseus",
+      "Diomedes. A heron went over on our right hand, out of the dark. Athena has sent it. We go on, and we go quietly."
+    ],
+    "diomedes_1": [
+      "Diomedes",
+      "Then let us go to the Thracians. The king and his horses are worth the walk."
+    ],
+    "odysseus_2": [
+      "Odysseus",
+      "Each man in his sleep, and none of them waking. Rhesus is last, in the middle of them, and his team stands at the picket line."
+    ],
+    "odysseus_3": [
+      "Odysseus",
+      "They are awake! Forget the sleepers. Take the king, Diomedes, and I will see to the horses."
+    ],
+    "diomedes_2": [
+      "Diomedes",
+      "The horses are ours. Lead them off the picket line before the camp finds its wits."
+    ],
+    "odysseus_4": [
+      "Odysseus",
+      "Lead them home. The Trojans will not sleep easily tonight."
+    ]
+  },
+  "moods": {
+    "odysseus_1": "stern",
+    "diomedes_1": "fierce",
+    "odysseus_2": "stern",
+    "odysseus_3": "urgent",
+    "diomedes_2": "fierce",
+    "odysseus_4": "warm"
+  }
+}

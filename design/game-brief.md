@@ -27,15 +27,18 @@ excavations at Hisarlik.
 |---|---|---|---|
 | **The Wooden Horse** (attacker) | Odysseus | *Odyssey* 4.271-289, 8.492-520; *Little Iliad*; *Sack of Ilium* | Keep the men silent inside the horse while Helen calls to them, climb down at night, slip through the sleeping city, kill the gate watch, unbar the Scaean Gate, then fight with Menelaus to the house of Deiphobus. |
 | **The Scaean Gate** (defender) | Hector | *Iliad* 6.237-529, 16.684-867 | Part from Andromache and the child at the gate tower, lead the sortie, hold the ground before the gate against the Achaean assault, and meet Patroclus in Achilles' armour when he storms the wall. |
+| **The Duel** (Troy, the truce) | Menelaus | *Iliad* 3.1-382 | Under the truce, go out before the Scaean Gate to fight Paris while both hosts watch. Wear him down until he is spent, take him by the helmet strap, and let Aphrodite carry him off in the mist. |
+| **Diomedes' Day** (Troy, the plain) | Diomedes | *Iliad* 5.1-432 | With Athena's gift the day is his: his prowess meter starts half full. Hold the plain, kill Pandarus, who shoots at him from the Trojan line, take on Aeneas until Aphrodite lifts her son away, and go back to the lines when Athena bids him not fight the gods. |
+| **The Night Raid on Rhesus** (Troy, the Thracian camp) | Odysseus, with Diomedes | *Iliad* 10.274-500 | After the heron has flown on the right, take the Thracians in their sleep and Rhesus last. Untie his white horses and lead them back to the Achaean lines. |
 | **Walk the City** | — | Excavation record | Free exploration of Troy by day with a chronicle of what is known about each place. |
 | **The Cicones** (the voyage home) | Odysseus | *Odyssey* 9.39-66 | At dawn on the strand of Ismarus, rouse the six men lying drunk by the fires, form the line before the ships, hold it through the morning against the Cicones of the inland, and as the sun goes down fall back to the ship and row out under their spears. |
 | **The Cyclops** (the voyage home) | Odysseus | *Odyssey* 9.105-566 | Row to the land of the Cyclopes, climb to the cave with twelve men, be shut in by Polyphemus, cut and harden a stake from his club, make him drunk and give your name as Nobody, blind him in his sleep, get out under the rams, and row away under the boulders he throws. |
 | **The Sirens** (the voyage home) | Odysseus | *Odyssey* 12.37-259 | Stop the crew's ears with wax, be bound to the mast and resist the song as the ship passes the Sirens' meadow, then take the steering oar through the strait between Charybdis and Scylla, who takes six men from the benches. |
 | **The Bow** (Ithaca) | Odysseus, as a beggar | *Odyssey* 21-22 | In the hall on Ithaca, watch the suitors fail to string the bow, string it, send an arrow through the rings of twelve axes, shoot Antinous from the threshold, and fight the suitors with Telemachus, Eumaeus and Philoetius until Athena's aegis breaks them. |
 
-Later missions (roadmap, not built): the duel of Paris and Menelaus, Diomedes'
-day, the night raid on Rhesus, the fight at the ships, Achilles and Hector,
-Priam's ransom.
+Later missions (roadmap, not built): the fight at the ships, Achilles and Hector,
+Priam's ransom. The duel, Diomedes' day and the night raid on Rhesus are built
+(see *The duel, Diomedes' day and the night raid* below).
 
 ## The voyage home
 
@@ -148,6 +151,49 @@ at the tables as civilians until Antinous is shot.
   the line (3.5 on a touch screen), standing at the stool
   (`Hall.through_rings`). Then the camera follows the arrow down the line.
   A miss draws the suitors' jeers.
+
+## The duel, Diomedes' day and the night raid
+
+**The Duel** (`src/missions/mission_duel.gd`, `assets/data/missions/duel.json`).
+Menelaus walks out before the Scaean Gate under the truce, and the hosts sit
+on either side to watch (`civilian` spawns: they are not enemies, and they
+cannot be struck). Paris fights with a damage share of 0.55. At 40 per cent of
+his life he is spent and cannot rise: the hero takes him by the helmet strap
+(a held Use). If he is not taken, he rises after six seconds with 12 per cent
+of his life back and the fight goes on. Taken, his helmet comes off, the mist
+rolls in, and he is gone (`Soldier.vanish`): no death, no kill, nothing left
+for the fight to count (Iliad 3.380-382).
+- The hero cannot strike during the speeches: both moves and blows are locked
+  until the duel begins. A bot run found that the first version let the hero
+  walk up and kill Paris while the herald's lines were still being spoken.
+
+**Diomedes' Day** (`src/missions/mission_diomedes.gd`, `assets/data/missions/diomedes.json`).
+Athena takes the mist from his eyes and fills his prowess meter to half
+(`ATHENA_GIFT`), so the first few kills can start an aristeia. Pandarus is a
+scripted archer: every 4.5 seconds, while he lives and is within 60 m, he
+looses an arrow at the hero (`Battlefield.shoot_arrow` on a ballistic arc).
+Shields can stop them. Aeneas comes out with a guard to stand over the body;
+at 35 per cent he is lifted away in Aphrodite's mist, and Athena's warning
+follows. The day ends when the hero reaches the point behind the Achaean
+lines.
+
+**The Night Raid on Rhesus** (`src/missions/mission_rhesus.gd`, `src/world/team_horse.gd`).
+Odysseus goes out with Diomedes (a leader-follower ally) after the heron's
+sign. The Thracian camp sits on flat ground west of the walls, inside the
+navigation bake box (x >= -480, `TroyWorld.ensure_navigation`): a camp
+outside that box cannot be pathed to. The barrow of Ilus is avoided: its
+mound is solid to the feet and the hero cannot climb it. Twelve men lie asleep
+round the fire and Rhesus in the middle. If any of them wakes, the whole camp
+is alerted and the fight is in the firelight. Once the camp is quiet, the
+horses can be untied (a held Use at the picket line). A freed horse walks
+behind Odysseus at 4.6 m/s and keeps 2.6 m. The horses are built in code from
+lathed tubes (`TeamHorse.build`), not from a model.
+
+**What is not verified.** The new lines have no voice: no speech model is
+available in this environment, so they show as text. The bot cannot take men
+silently, so the bot runs reach the alarm branch of the raid, not the quiet
+one. Autoplay covers the quiet branch's script, not its play. Nobody has played
+these missions yet; the numbers in their data files are a first pass.
 
 ## The city
 
