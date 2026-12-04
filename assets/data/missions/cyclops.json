@@ -11,7 +11,9 @@
     "end_text": "So we came back to the goat island, glad to have escaped death, though we had lost dear comrades, and we shared out the Cyclops's sheep. But the Earth-shaker had heard his son's prayer. Ten years would pass before Odysseus saw Ithaca, alone, in another man's ship.\n\nAfter Odyssey 9.105-566.",
     "hint_sail": "W and S row harder or back water; A and D steer. Shift to pull with all your strength.",
     "hint_sail_touch": "Push the stick forward to row, back to back water, sideways to steer.",
-    "hint_dodge": "Watch for the shadow on the water where the rock will fall, and steer clear of it."
+    "hint_dodge": "Watch for the shadow on the water where the rock will fall, and steer clear of it.",
+    "hint_grope": "A hand comes in from one side of the fleece. Slide under the belly to the other side.",
+    "grope_hit": "His fingers close on the fleece. You hang still until they open."
   },
   "objectives": {
     "land": "Row to the beach below the cave",

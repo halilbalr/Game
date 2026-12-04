@@ -10,6 +10,22 @@ const CAVE_FLOOR := 14.0
 const HILLTOP := Vector2(-95.0, 168.0)
 const GOAT_ISLAND := Vector2(-420.0, 640.0)
 const START := Vector3(70.0, 0.0, 520.0)
+## The stake is driven in by turning the stick side to side this many times.
+const TWIST_TURNS := 6
+## The stick turned past this (from -1 to 1) counts as a turn to that side.
+const TWIST_DEAD := 0.6
+## The walk out under the ram: its length in seconds, the rider's lane speed,
+## and the half-width of his lane in metres.
+const RAM_WALK := 6.0
+const RAM_LANE_SPEED := 2.5
+const RAM_LANE := 1.2
+## A rider in a lane clear of a hand must be this far to its far side (-1 to 1).
+const RAM_CLEAR := 0.5
+## The giant's hands grope in from one side: [second of the walk, side (-1 left, 1 right)].
+const RAM_GROPES := [[1.0, -1], [2.2, 1], [3.4, -1], [4.6, 1]]
+## Seconds a hand takes to sweep in, and the stop when it catches him.
+const RAM_SWEEP := 0.9
+const RAM_STALL := 1.2
 
 var cave: Cave
 var giant: Humanoid
@@ -17,6 +33,8 @@ var men: Array[Soldier] = []
 var sheep: Array[Node3D] = []
 var stake: MeshInstance3D
 var _rock_hit: bool = false
+## True while the stake is being turned in the eye (read by the harness bot).
+var twisting: bool = false
 
 
 func _init() -> void:
@@ -124,6 +142,41 @@ func _flock_inside() -> void:
 		var a := -0.9 + i * 0.2
 		var p := _cave_point(Vector3(sin(a) * 6.0, 0, cos(a) * 6.0 - 1.0))
 		sheep.append(Flock.place(self, p, a + PI, i % 3 == 0))
+
+
+## Which way the stick is turned, for the twist at the eye: -1 left, 1 right,
+## 0 while it stands near the middle.
+static func twist_side(axis: float) -> int:
+	if axis <= -TWIST_DEAD:
+		return -1
+	if axis >= TWIST_DEAD:
+		return 1
+	return 0
+
+
+## Whether a hand sweeping in from [param side] (-1 left, 1 right) catches a rider
+## at [param lane] (-1 far left, 1 far right). He is clear only on its far side.
+static func grope_hits(lane: float, side: int) -> bool:
+	return lane * float(side) > -RAM_CLEAR
+
+
+## A giant's hand sweeping in across the path under the ram from [param side],
+## closing on the place where the rider hangs at [param at].
+func _sweep_hand(side: int, at: Vector3, across: Vector3) -> void:
+	var hand := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(1.8, 0.5, 1.4)
+	var skin := StandardMaterial3D.new()
+	skin.albedo_color = Color(0.45, 0.36, 0.30)
+	skin.roughness = 0.9
+	box.material = skin
+	hand.mesh = box
+	add_child(hand)
+	var high := Vector3(0.0, 1.1, 0.0)
+	hand.global_position = at + across * float(side) * 3.0 + high
+	var tw := create_tween()
+	tw.tween_property(hand, "global_position", at + high, RAM_SWEEP)
+	tw.tween_callback(hand.queue_free)
 
 
 func _shake(amount: float) -> void:
@@ -291,10 +344,30 @@ func run() -> void:
 	player.set_action(&"stake")
 	objective("eye", giant.head_position())
 	mark("eye")
-	var eye := add_interactable(giant.head_position(), "Drive the stake into his eye", 2.4, 4.5, 0.0)
+	var eye := add_interactable(giant.head_position(), "Drive the stake into his eye", 0.8, 4.5, 0.0)
 	eye.action = &"stake"
 	await used(eye)
 	eye.queue_free()
+	# Driving it in is a turn of the wrist: the stick side to side, again and again.
+	player.move_enabled = false
+	twisting = true
+	var turns := 0
+	var last_side := 0
+	var eye_title := str((data.get("objectives", {}) as Dictionary).get("eye", ""))
+	hud.set_objective(eye_title, giant.head_position(), "Turn it: 0 of %d" % TWIST_TURNS)
+	while turns < TWIST_TURNS and not autoplay:
+		var side := twist_side(Input.get_axis(&"move_left", &"move_right"))
+		if side != 0 and side != last_side:
+			if last_side != 0:
+				turns += 1
+				player.viewmodel.progress = float(turns) / TWIST_TURNS
+				Sfx.play(&"rope", -6.0)
+				hud.set_objective(eye_title, giant.head_position(), "Turn it: %d of %d" % [turns, TWIST_TURNS])
+			last_side = side
+		await get_tree().process_frame
+	twisting = false
+	player.move_enabled = true
+	hud.set_objective("")
 	giant.sleeping = false
 	giant.blind()
 	Sfx.play(&"hiss", 0.0)
@@ -339,11 +412,36 @@ func run() -> void:
 	player.move_enabled = false
 	var from := ram.global_position
 	var door := _cave_point(Vector3(0.6, 0.0, Cave.R - 1.0))
-	var walk := 0.0
-	while walk < 1.0 and not autoplay:
-		walk = minf(walk + get_process_delta_time() / 5.0, 1.0)
-		ram.global_position = from.lerp(door, walk)
-		player.global_position = ram.global_position + Vector3(0.0, 0.1, 0.0)
+	# Across the path under the belly: he slides his lane with the stick, and
+	# a hand that sweeps in from one side catches him only if he is still there.
+	var across := (door - from).normalized().cross(Vector3.UP).normalized()
+	var lane := 0.0
+	var elapsed := 0.0
+	var stall := 0.0
+	var next_grope := 0
+	var pending_side := 0
+	var pending_at := 0.0
+	hud.toast(text("hint_grope"), 6.0)
+	while elapsed < RAM_WALK and not autoplay:
+		var dt := get_process_delta_time()
+		lane = clampf(lane + Input.get_axis(&"move_left", &"move_right") * RAM_LANE_SPEED * dt, -1.0, 1.0)
+		if stall > 0.0:
+			stall -= dt
+		else:
+			elapsed += dt
+		if next_grope < RAM_GROPES.size() and elapsed >= float(RAM_GROPES[next_grope][0]):
+			pending_side = int(RAM_GROPES[next_grope][1])
+			pending_at = elapsed + RAM_SWEEP
+			next_grope += 1
+			_sweep_hand(pending_side, ram.global_position, across)
+		if pending_side != 0 and elapsed >= pending_at:
+			if grope_hits(lane, pending_side):
+				stall = RAM_STALL
+				_shake(0.7)
+				hud.toast(text("grope_hit"), 2.0)
+			pending_side = 0
+		ram.global_position = from.lerp(door, minf(elapsed / RAM_WALK, 1.0))
+		player.global_position = ram.global_position + across * lane * RAM_LANE + Vector3(0.0, 0.1, 0.0)
 		ram.look_at(door + (door - from), Vector3.UP)
 		await get_tree().process_frame
 	player.move_enabled = true

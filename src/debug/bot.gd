@@ -44,6 +44,16 @@ func _physics_process(_delta: float) -> void:
 	if p.riding:
 		_sail(p)
 		return
+	# A stake turned in an eye: the stick goes side to side, a while to each side.
+	if mission.get("twisting") == true:
+		Input.action_release(&"move_forward")
+		if (_tick / 12) % 2 == 0:
+			Input.action_press(&"move_left")
+			Input.action_release(&"move_right")
+		else:
+			Input.action_release(&"move_left")
+			Input.action_press(&"move_right")
+		return
 	var here := p.global_position
 	var enemy := mission.battle.nearest_enemy(here, p.side, 40.0)
 	var goal := mission.hud.marker_position()
