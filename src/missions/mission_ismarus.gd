@@ -25,12 +25,18 @@ const BOARD := Vector2(30.0, 110.0)
 const OUT := Vector3(60.0, 0.0, 380.0)
 ## Men to rouse, and where each stands in the line.
 const SLEEPERS := 6
+## The men awake by the ships at the start: with the sleepers, the whole crew.
+const CREW := 4
 ## How long the men last: they must hold through a morning, and most of
 ## them still be standing to fall back at evening.
 const MAN_HEALTH := 170.0
 
 var _sleepers: Array[Soldier] = []
 var _men: Array[Soldier] = []
+## The objective the count of men is shown under, kept up to date while it stands.
+var _men_text := ""
+var _men_marker: Variant = null
+var _men_t := 0.0
 var _roused: int = 0
 
 
@@ -142,7 +148,7 @@ func prepare() -> void:
 		var s := spawn("achaean_swordsman" if i % 2 == 0 else "achaean_spearman", _g(at.x, at.y, 0.05), a + PI,
 			{"asleep": true, "aware": false, "stance": &"lie", "hold": true, "invulnerable": true, "variant": i * 3 + 1})
 		_sleepers.append(s)
-	for i in 4:
+	for i in CREW:
 		var p := _g(LINE.x - 9.0 + i * 6.0, LINE.y + 14.0, 0.1)
 		_men.append(spawn("achaean_spearman" if i % 2 == 0 else "achaean_swordsman", p, PI,
 			{"hold": true, "damage_scale": 0.8, "engage_range": 12.0, "stance": &"guard", "health": MAN_HEALTH}))
@@ -182,6 +188,39 @@ func _form_line() -> void:
 	for i in living.size():
 		living[i].hold = false
 		living[i].set_goal(_line_spot(i, living.size()), 1.5)
+
+
+## The men of the crew still on their feet.
+func _standing() -> int:
+	var n := 0
+	for m in _men:
+		if is_instance_valid(m) and m.is_alive():
+			n += 1
+	return n
+
+
+## Shows an objective with the men still standing under it, and keeps that count
+## up to date while the objective stands.
+func _men_objective(key: String, marker: Variant = null) -> void:
+	var objectives: Dictionary = data.get("objectives", {})
+	_men_text = str(objectives.get(key, key))
+	_men_marker = marker
+	_men_t = 0.0
+	hud.set_objective(_men_text, marker, _men_sub())
+
+
+func _men_sub() -> String:
+	return text("men_standing") % [_standing(), CREW + SLEEPERS]
+
+
+func _process(delta: float) -> void:
+	# Only while our objective is the one on screen: the script moves on by itself.
+	if ended or _men_text == "" or hud.objective_text() != _men_text:
+		return
+	_men_t -= delta
+	if _men_t <= 0.0:
+		_men_t = 0.5
+		hud.set_objective(_men_text, _men_marker, _men_sub())
 
 
 ## A body of Cicones coming down from the hills toward the line.
@@ -263,7 +302,7 @@ func run() -> void:
 
 	# The line before the ships.
 	_form_line()
-	objective("line", _g(LINE.x, LINE.y))
+	_men_objective("line", _g(LINE.x, LINE.y))
 	await reach(_g(LINE.x, LINE.y), 7.0)
 	mark("line")
 	Sfx.music(&"battle")
@@ -272,7 +311,7 @@ func run() -> void:
 	for s in host:
 		s.hold = false
 		s.set_goal(_g(LINE.x + randf_range(-10.0, 10.0), LINE.y + randf_range(-4.0, 6.0)), 4.0)
-	objective("hold")
+	_men_objective("hold")
 	hud.toast(text("hint_line"), 8.0)
 	await all_dead(host)
 
@@ -286,7 +325,7 @@ func run() -> void:
 	mark("morning")
 	var wave := _wave(["cicone_swordsman", "cicone_spearman"], 6, FLANK_W)
 	wave.append_array(_wave(["cicone_spearman", "cicone_swordsman"], 5, FLANK_E, true))
-	objective("hold2")
+	_men_objective("hold2")
 	await speak("more")
 	await all_dead(wave)
 	hud.set_boss(null)
@@ -307,12 +346,13 @@ func run() -> void:
 		if is_instance_valid(m) and m.is_alive():
 			m.set_goal(_g(BOARD.x + randf_range(-8.0, 8.0), BOARD.y + randf_range(-3.0, 3.0)), 2.0)
 	var board_at := _g(BOARD.x, BOARD.y, 0.1)
-	objective("ship", board_at)
+	_men_objective("ship", board_at)
 	await reach(board_at, 6.0)
 	hud.set_boss(null)
 
 	# Away: the men who reached her at the oars.
 	await hud.fade(1.0, 0.7 if not autoplay else 0.05)
+	var home := _standing()
 	for m in _men:
 		if is_instance_valid(m):
 			battle.soldiers.erase(m)
@@ -331,7 +371,7 @@ func run() -> void:
 	board(ship.helm, true)
 	hud.fade(0.0, 0.7 if not autoplay else 0.05)
 	Sfx.music(&"odyssey")
-	objective("row", OUT)
+	hud.set_objective(str((data.get("objectives", {}) as Dictionary).get("row", "")), OUT, text("men_home") % [home, CREW + SLEEPERS])
 	hud.toast(text("hint_row"), 7.0)
 	mark("launch")
 	for v in 3:

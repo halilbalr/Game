@@ -8,7 +8,9 @@
     "end_title": "AWAY FROM ISMARUS",
     "end_text": "Six men were lost from every ship. Of all the people of Ismarus, Odysseus had spared one man, Maron, priest of Apollo, with his wife and child; and Maron had given him twelve jars of sweet dark wine, unmixed, fit for the gods. A skin of it would go with him into the cave of the Cyclops.\n\nAfter Odyssey 9.39-66 and 9.196-211.",
     "hint_line": "Keep near your men. A man struck from behind cannot block.",
-    "hint_row": "Row out of the bay before their spears find you."
+    "hint_row": "Row out of the bay before their spears find you.",
+    "men_standing": "%d of %d men standing",
+    "men_home": "%d of %d men aboard"
   },
   "objectives": {
     "rouse": "Rouse the men sleeping by the fires",
