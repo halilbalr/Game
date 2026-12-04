@@ -5,6 +5,9 @@ extends Mission
 
 ## Apollo strikes Patroclus back from the wall this many times (Iliad 16.702-711).
 const APOLLO_PUSHES := 3
+## Each strike also comes when Patroclus has lost this share of his health, so
+## the strikes follow the fight even where it is not at the wall.
+const APOLLO_HEALTH := [0.7, 0.5, 0.35]
 ## How near the wall he must come to be struck back, and how far he must fall
 ## back to the oak before he can come on again (metres from the gate).
 const WALL_REACH := 34.0
@@ -214,6 +217,7 @@ func run() -> void:
 		await until(func() -> bool:
 			clock[0] += 0.15
 			return not patroclus.is_alive() or patroclus.global_position.distance_to(_gp) < WALL_REACH \
+				or patroclus.health < patroclus.max_health * float(APOLLO_HEALTH[push]) \
 				or clock[0] > 90.0 or autoplay)
 		if not patroclus.is_alive():
 			break
