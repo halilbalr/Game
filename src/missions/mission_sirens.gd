@@ -15,6 +15,10 @@ const SUN_ISLE := Vector2(80.0, -2000.0)
 ## Seconds in each turn of the whirlpool: sucking down, then spewing out.
 const SUCK := 13.0
 const SPEW := 7.0
+## The song's drift on the ship, toward the Sirens' shore: metres a second at
+## full longing. Nothing until his longing passes [constant PULL_FROM].
+const SONG_PULL := 1.4
+const PULL_FROM := 0.4
 
 var _whirl_on: bool = false
 var _whirl_t: float = 0.0
@@ -84,6 +88,8 @@ func _cave_mouth() -> Vector3:
 
 func prepare() -> void:
 	ship.place(START, 0.0)
+	# If the song drags her onto the shore, she breaks there.
+	ship.struck_rock.connect(_on_struck_rock)
 	board(ship.helm, true)
 	var mouth := MeshInstance3D.new()
 	var dark := SphereMesh.new()
@@ -99,6 +105,13 @@ func prepare() -> void:
 	mouth.scale = Vector3(0.4, 1.0, 1.0)
 
 
+## The drift the song puts on the ship: sideways toward the Sirens' shore, and
+## stronger the longer he listens. Nothing until [constant PULL_FROM].
+static func song_pull(longing: float, ship_x: float) -> Vector3:
+	var toward := signf(SIRENS.x - ship_x)
+	return Vector3(toward * SONG_PULL * smoothstep(PULL_FROM, 1.0, longing), 0.0, 0.0)
+
+
 func _physics_process(delta: float) -> void:
 	if ended or ship == null:
 		return
@@ -109,6 +122,8 @@ func _physics_process(delta: float) -> void:
 		player.add_look(clampf(err.x, -1.0, 1.0) * 0.5 * delta, 0.0)
 		var looking := absf(err.x) < 0.45
 		_longing = clampf(_longing + (0.22 if looking else -0.12) * delta, 0.0, 1.0)
+		# The song bends the ship toward the meadow, and the rocks wait there.
+		ship.current = song_pull(_longing, ship.global_position.x)
 		hud.set_meter("THE SONG", _longing)
 		# The longer he listens, the harder he strains at the ropes.
 		player.action_drive = maxf(player.action_drive - delta * 0.8, smoothstep(0.35, 1.0, _longing))
@@ -228,6 +243,7 @@ func run() -> void:
 			await speak("tighter")
 			_longing = 0.3
 	_resisting = false
+	ship.current = Vector3.ZERO
 	hud.set_meter("", -1.0)
 	hud.set_objective("")
 	Sfx.music(&"sea")
@@ -277,6 +293,13 @@ func run() -> void:
 	scene_end()
 	await hud.fade(1.0, 2.5)
 	complete(text("end_title"), text("end_text"))
+
+
+## The song has the ship: she struck the Sirens' shore while he listened, and
+## breaks on the rocks there.
+func _on_struck_rock(_strength: float) -> void:
+	if _resisting and not ended and not autoplay and not Game.args.has("god"):
+		fail(text("rocks_title"), text("rocks_text"))
 
 
 ## Six necks dart down from the cave and each takes a man from his bench.
