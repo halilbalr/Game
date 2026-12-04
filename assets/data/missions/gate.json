@@ -7,6 +7,8 @@
     "death_text": "The Achaeans drag his armour from him before the gate. On the tower a woman has seen it.",
     "end_title": "THE ARMOUR OF ACHILLES",
     "end_text": "Hector stripped the armour of Achilles from the body of Patroclus and put it on. He would wear it to his death. By the ships, a man who had sworn not to fight heard the news and rose.\n\nAfter Iliad 6.237-529 and 16.684-867.",
+    "paris_wounded": "Paris is wounded. He falls back through the gate.",
+    "strip_prompt": "Strip the armour of Achilles",
     "hint_block": "Hold the right mouse button to raise your shield. Raise it just as a blow lands and you turn it aside: strike back while he reels.",
     "hint_throw": "Hold Strike for a heavy blow that breaks a guard. Strike with the shield up to shove him. Jump while stepping aside to dodge. [G] throws your spear.",
     "hint_block_touch": "Hold SHIELD to raise your shield. Raise it just as a blow lands and you turn it aside: strike back while he reels.",
@@ -14,6 +16,9 @@
     "apollo_push": "A blow from the cloud. He falls back toward the oak."
   },
   "objectives": {
+    "strip": "Strip the armour of Achilles from Patroclus",
+    "strip_sub": "Hold Use over the body",
+    "body": "Hold the body against the Achaeans",
     "find": "Find Andromache at the Scaean Gate",
     "helmet": "Take off your helmet",
     "sortie": "Go out through the gate to the men at the oak",
@@ -124,6 +129,14 @@
     "hector_5": [
       "Hector",
       "Why prophesy my death, Patroclus? Who knows but Achilles may be struck first, by my spear?"
+    ],
+    "strip": [
+      "",
+      "Hector stripped the glorious armour from Patroclus, the armour the gods had given Peleus, and Achilles had lent his friend."
+    ],
+    "menelaus_comes": [
+      "",
+      "But Menelaus saw that Patroclus had fallen, and came through the front ranks with the Achaeans behind him to stand over the body."
     ]
   },
   "moods": {
@@ -145,5 +158,9 @@
     "patroclus_2": "angry",
     "patroclus_3": "stern",
     "hector_5": "stern"
+  },
+  "feats": {
+    "paris": "Paris never wounded",
+    "steady": "Never below half your strength"
   }
 }

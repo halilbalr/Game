@@ -13,11 +13,20 @@ const APOLLO_HEALTH := [0.7, 0.5, 0.35]
 const APOLLO_GAP := 12.0
 ## How near the wall he must come to be struck back (metres from the gate).
 const WALL_REACH := 34.0
+## Paris fights at Hector's side until he has lost this share of his health;
+## then he is wounded and goes back through the gate.
+const PARIS_WOUNDED := 0.35
+## Seconds the hero must kneel at Patroclus's body to strip the armour, and the
+## Achaeans who come through the front ranks to take the body back.
+const STRIP_HOLD := 2.4
+const BODY_FIGHT := 4
 
 var andromache: Soldier
 var nurse: Soldier
 var paris: Soldier
 var patroclus: Soldier
+## True once Paris has been wounded and gone back through the gate.
+var paris_out: bool = false
 var _allies: Array[Soldier] = []
 var _gp: Vector3
 var _inward: Vector3
@@ -110,6 +119,48 @@ func _reinforce(count: int) -> void:
 		_allies.append(s)
 
 
+## Paris fights beside Hector until he is badly hurt. Then he is wounded out of
+## the fight: he goes back through the gate and takes no more part in it.
+func _watch_paris() -> void:
+	await until(func() -> bool:
+		return not is_instance_valid(paris) or paris.health < paris.max_health * PARIS_WOUNDED or ended, 0.3)
+	if ended or not is_instance_valid(paris) or not paris.is_alive():
+		return
+	paris_out = true
+	feat_fail("paris")
+	paris.invulnerable = true
+	paris.leader = null
+	paris.engage_range = 0.0
+	paris.stagger(1.2)
+	paris.set_goal(_g(_gp + _inward * 10.0), 2.0)
+	hud.toast(text("paris_wounded"), 5.0)
+	_trace("paris wounded")
+
+
+## Hector kneels and strips the armour of Achilles from the body; then the
+## Achaeans come through the front ranks to take the body back (Iliad 16.828-17.122).
+func _strip_armour() -> void:
+	var body := patroclus.global_position if is_instance_valid(patroclus) else _g(_oak)
+	var strip := add_interactable(body + Vector3(0, 0.3, 0), text("strip_prompt"), STRIP_HOLD, 3.0, 0.0)
+	objective("strip", strip)
+	await used(strip)
+	strip.queue_free()
+	hud.set_objective("")
+	Sfx.play(&"helmet")
+	_trace("armour stripped")
+	await speak("strip")
+	var from := _g(body + _out * 28.0)
+	var men := spawn_group(["achaean_spearman", "achaean_swordsman"], BODY_FIGHT, from, 3.0, yaw_to(from, body))
+	for m in men:
+		m.set_goal(_g(body), 2.0)
+	Sfx.play(&"horn", -4.0)
+	objective("body", null)
+	mark("body")
+	await speak("menelaus_comes")
+	await all_dead(men)
+	hud.set_objective("")
+
+
 func _wave(roles: Array, count: int, offset: Vector3) -> Array[Soldier]:
 	var from := _g(_oak + _out * 88.0 + offset)
 	var wave := spawn_group(roles, count, from, 7.0, yaw_to(from, _oak))
@@ -159,7 +210,9 @@ func run() -> void:
 	await speak("parting")
 	# Paris comes down from the citadel in his armour (Iliad 6.503-529).
 	var from := _way(46.0)
-	paris = spawn("paris", from, yaw_to(from, _gp), {"invulnerable": true, "damage_scale": 0.6})
+	paris = spawn("paris", from, yaw_to(from, _gp), {"damage_scale": 0.6})
+	# He cannot die here; wounded, he falls back (see _watch_paris).
+	paris.invulnerable = true
 	paris.set_goal(player.global_position + _inward * 2.0, 2.0)
 	await wait(4.0)
 	await speak("paris_1")
@@ -168,6 +221,8 @@ func run() -> void:
 	paris.clear_goal()
 	paris.leader = player
 	paris.follow_offset = Vector3(-2.0, 0, 1.5)
+	paris.invulnerable = false
+	_watch_paris()
 	player.move_enabled = true
 	player.combat_enabled = true
 
@@ -274,5 +329,6 @@ func run() -> void:
 	await speak("patroclus_3")
 	await speak("hector_5")
 	scene_end()
+	await _strip_armour()
 	await hud.fade(1.0, 2.5)
 	complete(text("end_title"), text("end_text"))
