@@ -50,5 +50,8 @@
     "paris_2": "afraid",
     "menelaus_2": "stern",
     "menelaus_3": "sad"
+  },
+  "feats": {
+    "steady": "Never below half your strength"
   }
 }

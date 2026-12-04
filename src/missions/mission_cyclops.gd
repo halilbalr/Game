@@ -437,6 +437,7 @@ func run() -> void:
 		if pending_side != 0 and elapsed >= pending_at:
 			if grope_hits(lane, pending_side):
 				stall = RAM_STALL
+				feat_fail("unfelt")
 				_shake(0.7)
 				hud.toast(text("grope_hit"), 2.0)
 			pending_side = 0

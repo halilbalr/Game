@@ -87,5 +87,8 @@
     "siren_1": "warm",
     "siren_2": "warm",
     "siren_3": "warm"
+  },
+  "feats": {
+    "unswayed": "The song never drew the ship off her course"
   }
 }

@@ -353,6 +353,8 @@ func run() -> void:
 	# Away: the men who reached her at the oars.
 	await hud.fade(1.0, 0.7 if not autoplay else 0.05)
 	var home := _standing()
+	if home < CREW + SLEEPERS:
+		feat_fail("all_home")
 	for m in _men:
 		if is_instance_valid(m):
 			battle.soldiers.erase(m)

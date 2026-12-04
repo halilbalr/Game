@@ -37,7 +37,13 @@ func _physics_process(_delta: float) -> void:
 						s.state, str(s.has_fought), str(s.mood()), s.nerve, str(s.goal) if s.has_goal else "-", str(s.hold)])
 	Input.action_release(&"attack")
 	Input.action_release(&"throw")
-	if p.focus != null:
+	if mission.rhythm_cue:
+		# A beat of effort: a fresh press on the breath, not a held key.
+		if _tick % 6 < 3:
+			Input.action_press(&"interact")
+		else:
+			Input.action_release(&"interact")
+	elif p.focus != null:
 		Input.action_press(&"interact")
 	else:
 		Input.action_release(&"interact")

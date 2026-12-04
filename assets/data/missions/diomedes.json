@@ -59,5 +59,8 @@
     "diomedes_2": "stern",
     "aeneas_1": "fierce",
     "diomedes_3": "stern"
+  },
+  "feats": {
+    "steady": "Never below half your strength"
   }
 }

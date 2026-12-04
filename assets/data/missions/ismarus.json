@@ -72,5 +72,8 @@
     "more": "afraid",
     "fall_back": "urgent",
     "names": "sad"
+  },
+  "feats": {
+    "all_home": "Every man aboard"
   }
 }

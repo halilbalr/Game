@@ -124,6 +124,8 @@ func _physics_process(delta: float) -> void:
 		_longing = clampf(_longing + (0.22 if looking else -0.12) * delta, 0.0, 1.0)
 		# The song bends the ship toward the meadow, and the rocks wait there.
 		ship.current = song_pull(_longing, ship.global_position.x)
+		if _longing >= PULL_FROM:
+			feat_fail("unswayed")
 		hud.set_meter("THE SONG", _longing)
 		# The longer he listens, the harder he strains at the ropes.
 		player.action_drive = maxf(player.action_drive - delta * 0.8, smoothstep(0.35, 1.0, _longing))

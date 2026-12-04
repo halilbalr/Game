@@ -178,5 +178,8 @@
     "ram_line": "sad",
     "crew_1": "afraid",
     "prayer": "angry"
+  },
+  "feats": {
+    "unfelt": "The giant's hand never found you under the ram"
   }
 }

@@ -55,6 +55,12 @@ var _skipping: bool = false
 var _pause: PauseMenu
 var _started_ms: int = 0
 var _started_frame: int = 0
+## Optional feats, key -> still held. Every key named in the mission data's
+## "feats" table starts held and is lost by [method feat_fail]; "steady" is
+## lost by the mission itself when the hero falls below half his health.
+var feats: Dictionary = {}
+## True on the moment a beat of [method rhythm] asks for Use (the bot reads it).
+var rhythm_cue: bool = false
 
 
 func _ready() -> void:
@@ -104,6 +110,12 @@ func _ready() -> void:
 	_pause.mission = self
 	add_child(_pause)
 	player.died.connect(_on_player_died)
+	for key: String in (data.get("feats", {}) as Dictionary):
+		feats[key] = true
+	if feats.has("steady"):
+		player.damaged.connect(func(_amount: float, _blocked: bool) -> void:
+			if player.health < player.max_health * 0.5:
+				feat_fail("steady"))
 	for gate_id: String in (world.info["gates"] if troy else []):
 		var doors := GateDoors.new()
 		add_child(doors)
@@ -640,9 +652,75 @@ func complete(title: String, body: String, voice: String = "text_end_text") -> v
 	if not autoplay:
 		Sfx.speak(id, voice)
 	_report("MISSION COMPLETE")
-	hud.show_end(title, body, {"Continue": Game.start_menu, "Play again": retry}, true)
+	hud.show_end(title, body + feats_text(), {"Continue": Game.start_menu, "Play again": retry}, true)
 	if autoplay or Game.args.has("bot"):
 		get_tree().quit(0)
+
+
+## Loses an optional feat (see [member feats]).
+func feat_fail(key: String) -> void:
+	if feats.get(key, false):
+		feats[key] = false
+		_trace("feat lost: " + key)
+
+
+## How many feats are still held, out of how many.
+static func feats_score(held: Dictionary) -> Vector2i:
+	var n := 0
+	for key: String in held:
+		if held[key]:
+			n += 1
+	return Vector2i(n, held.size())
+
+
+## The feats as lines for the end card ("" when the mission has none).
+func feats_text() -> String:
+	if feats.is_empty():
+		return ""
+	var names: Dictionary = data.get("feats", {})
+	var score := feats_score(feats)
+	var out := "\n\nFEATS  %d of %d" % [score.x, score.y]
+	for key: String in feats:
+		out += "\n%s: %s" % [str(names.get(key, key)), "done" if feats[key] else "missed"]
+	return out
+
+
+## A beat of effort, [param beats] times: after a rest the hero's breath is the
+## cue, and Use must be pressed within the window. Pressed early, or not at
+## all, the beat is lost and comes again. The objective shows the count.
+func rhythm(label: String, beats: int, marker: Variant = null, rest: float = 0.9, window: float = 0.7) -> void:
+	var done := 0
+	while done < beats and not ended and not autoplay:
+		hud.set_objective(label, marker, "%d of %d" % [done, beats])
+		var early := false
+		var t := 0.0
+		while t < rest:
+			await get_tree().process_frame
+			t += get_process_delta_time()
+			if Input.is_action_just_pressed(&"interact"):
+				early = true
+		if early:
+			hud.toast("Too soon. Wait for the breath.", 1.4)
+			continue
+		rhythm_cue = true
+		Sfx.play(&"effort", -2.0)
+		var hit := false
+		t = 0.0
+		while t < window and not ended:
+			await get_tree().process_frame
+			t += get_process_delta_time()
+			if Input.is_action_just_pressed(&"interact"):
+				hit = true
+				break
+		rhythm_cue = false
+		if hit:
+			done += 1
+			Sfx.play(&"rope", -6.0)
+			if player.viewmodel != null:
+				player.viewmodel.progress = float(done) / beats
+		else:
+			hud.toast("Too slow.", 1.2)
+	hud.set_objective("")
 
 
 func _report(what: String) -> void:
@@ -650,6 +728,9 @@ func _report(what: String) -> void:
 	print("%s: %s after %.1f s wall, %.0f s game time, kills %d, health %.0f" % [what, id,
 		(Time.get_ticks_msec() - _started_ms) * 0.001, (Engine.get_physics_frames() - _started_frame) / 60.0,
 		player.kills, player.health])
+	if not feats.is_empty():
+		var score := feats_score(feats)
+		print("Feats: %s %d of %d %s" % [id, score.x, score.y, str(feats)])
 
 
 ## What a defeat offers: the last checkpoint first, when there is one in
