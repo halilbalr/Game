@@ -208,9 +208,13 @@ func run() -> void:
 	# Three times at the angle of the wall: each time he comes to it, Apollo
 	# strikes him back toward the oak, and he must come on again.
 	for push in APOLLO_PUSHES:
+		# Game-time clocks (one tick per poll) bound each wait, so a man held up on
+		# the way cannot stop the fight for good.
+		var clock := [0.0]
 		await until(func() -> bool:
+			clock[0] += 0.15
 			return not patroclus.is_alive() or patroclus.global_position.distance_to(_gp) < WALL_REACH \
-				or patroclus.health < patroclus.max_health * 0.7 or autoplay)
+				or clock[0] > 90.0 or autoplay)
 		if not patroclus.is_alive():
 			break
 		_trace("apollo push %d of %d" % [push + 1, APOLLO_PUSHES])
@@ -219,12 +223,14 @@ func run() -> void:
 		patroclus.set_goal(_g(_oak), 4.0)
 		if push < APOLLO_PUSHES - 1:
 			hud.toast(text("apollo_push"), 3.0)
-			# Back to the oak before he comes on again; the time limit is a fallback
-			# so that a man held up on the way cannot stop the fight for good.
-			var back_by := Time.get_ticks_msec() + 12000
+			# Back to the oak, then on again toward the wall.
+			var back := [0.0]
 			await until(func() -> bool:
+				back[0] += 0.15
 				return not patroclus.is_alive() or patroclus.global_position.distance_to(_gp) > WALL_RESET \
-					or Time.get_ticks_msec() > back_by or autoplay)
+					or back[0] > 12.0 or autoplay)
+			if patroclus.is_alive():
+				patroclus.set_goal(_g(_gp + _out * 16.0 - _side * 9.0), 4.0)
 		else:
 			await speak("apollo_2")
 			await speak("apollo_1")
