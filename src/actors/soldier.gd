@@ -35,6 +35,9 @@ var detection: float = 0.0
 var invulnerable: bool = false
 ## Holding soldiers keep their post and fight only what comes to them.
 var hold: bool = false
+## An oblivious man does not notice the player at all, however near he stands,
+## until something else alerts him (a champion who has sworn the truce).
+var oblivious: bool = false
 var goal: Vector3 = Vector3.ZERO
 var has_goal: bool = false
 var goal_radius: float = 2.0
@@ -197,6 +200,7 @@ func apply_options(opts: Dictionary) -> void:
 	figure.watching = not asleep and _friendly()
 	figure.sleeping = asleep
 	hold = opts.get("hold", false)
+	oblivious = opts.get("oblivious", false)
 	invulnerable = opts.get("invulnerable", false)
 	# A spectator (see Battlefield): he is in the field, but no one fights him
 	# and he fights no one.
@@ -479,7 +483,7 @@ func mood() -> StringName:
 
 func _perceive(dt: float) -> void:
 	var p := battle.player
-	if p == null or not p.is_alive() or p.side == side:
+	if p == null or not p.is_alive() or p.side == side or oblivious:
 		return
 	var eye := eye_position()
 	var to := p.eye_position() - eye

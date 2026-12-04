@@ -54,7 +54,7 @@ func prepare() -> void:
 	var duel_at := _g(_gp + _out * 26.0 + _side * 1.5)
 	place_player(at, yaw_to(at, duel_at))
 	paris = spawn("paris", duel_at, yaw_to(duel_at, at),
-		{"aware": false, "hold": true, "damage_scale": 0.55, "engage_range": 40.0})
+		{"aware": false, "hold": true, "oblivious": true, "damage_scale": 0.55, "engage_range": 40.0})
 	_spectators(["trojan_spearman", "trojan_swordsman"], 12, _g(_gp + _inward * 7.0), 8.0, _gp + _out * 30.0)
 	_spectators(["achaean_spearman", "achaean_swordsman"], 12, _g(_gp + _out * 66.0), 11.0, _gp)
 
