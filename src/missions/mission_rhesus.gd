@@ -18,6 +18,9 @@ const TEAM_GAP := 2.6
 const CAMP := Vector2(-400.0, 240.0)
 ## The men asleep round the fire, besides Rhesus.
 const SLEEPERS := 12
+## Diomedes works round his side of the fire: one sleeper every this many
+## seconds, never Rhesus, who is left to the hero (Iliad 10.483-488).
+const DIO_EVERY := 8.0
 
 var diomedes: Soldier
 var rhesus: Soldier
@@ -28,6 +31,8 @@ var _camp := Vector3.ZERO
 var _dir := Vector3.FORWARD
 var _side := Vector3.RIGHT
 var _home := Vector3.ZERO
+## Men Diomedes has taken in their sleep.
+var dio_kills: int = 0
 
 
 func _init() -> void:
@@ -130,6 +135,8 @@ func run() -> void:
 	mark("camp")
 	objective("sleepers", rhesus)
 	await speak("odysseus_2")
+	hud.toast(text("dio_works"), 6.0)
+	_diomedes_works()
 	await until(func() -> bool:
 		return _alarmed() or _sleepers_all_dead() or autoplay)
 	if autoplay:
@@ -139,11 +146,13 @@ func run() -> void:
 	elif _alarmed():
 		# The camp is up: every man in it is awake, and the fight is in the firelight.
 		mark("alarm")
+		feat_fail("silent")
 		hud.toast(text("alarm"), 6.0)
 		Sfx.play(&"alarm")
 		for s in _sleepers:
 			if is_instance_valid(s) and s.is_alive():
 				s.alert(player)
+		diomedes.engage_range = 20.0
 		objective("fight", rhesus)
 		hud.set_boss(rhesus)
 		await speak("odysseus_3")
@@ -173,6 +182,47 @@ func run() -> void:
 	hud.set_objective("")
 	await hud.fade(1.0, 2.5)
 	complete(text("end_title"), text("end_text"))
+
+
+## Diomedes takes the sleepers on the far side of the fire from the hero, one
+## at a time, until the camp wakes or none is left to him.
+func _diomedes_works() -> void:
+	while not ended and not autoplay and not _alarmed():
+		await wait(DIO_EVERY)
+		if ended or _alarmed():
+			break
+		var mark_ := _far_sleeper()
+		if mark_ == null:
+			break
+		diomedes.set_goal(mark_.global_position, 1.0)
+		var clock := [0.0]
+		await until(func() -> bool:
+			clock[0] += 0.15
+			return not is_instance_valid(mark_) or not mark_.is_alive() or _alarmed() or clock[0] > 20.0 \
+				or diomedes.global_position.distance_to(mark_.global_position) < 1.6)
+		if is_instance_valid(mark_) and mark_.is_alive() and not _alarmed() and clock[0] <= 20.0:
+			Sfx.play_at(&"stab", mark_.global_position, -10.0)
+			# Quietly: a man taken in his sleep makes no cry (Soldier._die, quiet).
+			mark_._die(diomedes, (mark_.global_position - diomedes.global_position).normalized(), true)
+			dio_kills += 1
+			_trace("diomedes takes a sleeper (%d)" % dio_kills)
+		diomedes.clear_goal()
+	if is_instance_valid(diomedes):
+		diomedes.clear_goal()
+
+
+## The living sleeper, Rhesus aside, farthest from the hero.
+func _far_sleeper() -> Soldier:
+	var best: Soldier = null
+	var best_d := -1.0
+	for s in _sleepers:
+		if s == rhesus or not is_instance_valid(s) or not s.is_alive():
+			continue
+		var d := s.global_position.distance_to(player.global_position)
+		if d > best_d:
+			best_d = d
+			best = s
+	return best
 
 
 func _sleepers_all_dead() -> bool:

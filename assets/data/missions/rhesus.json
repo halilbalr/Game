@@ -1,6 +1,7 @@
 {
   "loading": "The Thracian camp on the open plain, in the dark...",
   "text": {
+    "dio_works": "Diomedes goes round the far side of the fire. Rhesus is yours: leave the king to the last.",
     "title": "THE NIGHT RAID ON RHESUS",
     "intro": "The tenth year of the war, and the Achaeans cannot sleep for fear of the Thracians. Rhesus came in last night with his white horses, the finest team that anyone has seen. Odysseus and Diomedes go out in the dark, after a heron has flown over on their right hand, the sign that Athena is with them. They go to the camp to take the men in their sleep, and the king last of all.",
     "alarm": "The camp is awake!",
@@ -55,5 +56,8 @@
     "odysseus_3": "urgent",
     "diomedes_2": "fierce",
     "odysseus_4": "warm"
+  },
+  "feats": {
+    "silent": "The camp never woke"
   }
 }
