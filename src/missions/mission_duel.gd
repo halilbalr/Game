@@ -100,7 +100,7 @@ func run() -> void:
 		await speak("menelaus_2")
 		scene_end()
 		await hud.fade(1.0, 2.0)
-		complete(text("slain_title"), text("slain_text"))
+		complete(text("slain_title"), text("slain_text"), "text_slain_text")
 		return
 
 	# Spent: Paris cannot rise from the ground by his own strength, unless
@@ -143,7 +143,7 @@ func run() -> void:
 		hud.set_boss(null)
 		objective("")
 		await hud.fade(1.0, 2.0)
-		complete(text("slain_title"), text("slain_text"))
+		complete(text("slain_title"), text("slain_text"), "text_slain_text")
 		return
 
 	# Menelaus takes him by the helmet strap; the strap breaks, and the mist

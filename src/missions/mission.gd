@@ -624,8 +624,9 @@ func fail(title: String, body: String, voice: String = "") -> void:
 		get_tree().quit(1)
 
 
-## Ends the mission in victory.
-func complete(title: String, body: String) -> void:
+## Ends the mission in victory. [param voice] names the narrated recording
+## read over the ending (see [method Sfx.speak]); it must match the body shown.
+func complete(title: String, body: String, voice: String = "text_end_text") -> void:
 	if ended:
 		return
 	ended = true
@@ -635,7 +636,7 @@ func complete(title: String, body: String) -> void:
 	player.invulnerable = true
 	Sfx.music(&"lament")
 	if not autoplay:
-		Sfx.speak(id, "text_end_text")
+		Sfx.speak(id, voice)
 	_report("MISSION COMPLETE")
 	hud.show_end(title, body, {"Continue": Game.start_menu, "Play again": retry}, true)
 	if autoplay or Game.args.has("bot"):

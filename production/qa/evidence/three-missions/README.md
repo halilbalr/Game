@@ -10,9 +10,12 @@ the design brief lists as next on the roadmap, all from the *Iliad*:
 3. **The Night Raid on Rhesus** (Iliad 10): Odysseus and Diomedes through the
    dark to the Thracian camp; the sleepers, the alarm, and the white horses led home.
 
-**No voices.** No speech model is available in this environment, so the new
-lines are text only. Voiced lines would need a speech model that this
-environment does not have.
+**Voices.** Every spoken line of the three missions is rendered with Kokoro v1.0
+(`tools/audio/make_voices.py`), in the same pipeline as the earlier missions.
+The first render left the new missions silent, because no recordings existed;
+the fix is described under "Defects found" below. The recordings were measured
+(sample rate, level, clipping, lip track for every line) but no person has
+listened to them.
 
 | File | What it shows |
 |---|---|
@@ -87,7 +90,10 @@ for a camera 7 m south of the pair. The screenshots were taken before the
 - **By a person.** Nobody has played these three. How they feel, how often
   Pandarus hits, how tough Aeneas is, and how fast the horses follow are all
   first guesses in the data files.
-- **Voices.** None. The new lines are text only.
+- **Voices, by ear.** The recordings are generated and measured, not listened
+  to. The Greek names (Aeneas, Rhesus, Tydeus, Pandarus) are spoken from IPA
+  strings that were checked against the model's vocabulary, not against a
+  recording of a Greek speaker.
 - **The quiet branch of the raid.** The bot does not take men silently, so only
   the alarm branch was played through. Autoplay covers the quiet branch's script,
   not its play.

@@ -57,6 +57,9 @@ CAST = {
     "Companion": ("am_liam", 1.0, 1.0, "dry"),
     "Polyphemus": ("am_onyx", 0.86, 0.74, "giant"),
     "Cyclops": ("am_fenrir", 0.9, 0.78, "field"),
+    # Diomedes' day: two Trojans who must not sound alike.
+    "Pandarus": ("am_eric", 0.96, 1.0, "dry"),
+    "Aeneas": ("am_adam", 0.95, 1.0, "dry"),
     # Ithaca.
     "Penelope": ("bf_lily", 0.9, 1.0, "dry"),
     "Telemachus": ("am_puck", 0.97, 1.0, "dry"),
@@ -71,11 +74,19 @@ CAST = {
 
 # Narrated entries of "text" (the source note after a blank line is not read).
 NARRATED = ["intro", "end_text", "death_text", "alarm_text", "anticlus_text"]
+# Narrated later, rendered after every job in NARRATED. A line's seed is its
+# place in the job list, so these go last and no recording already made moves.
+LATER_NARRATED = ["slain_text"]
 
 # The model's dictionary does not know Homer. Phonemes for the names it gets
 # wrong, in the notation espeak-ng produces for British English.
 LEXICON = {
     "Menelaus": "mˌɛnɪlˈeɪəs",
+    # Diomedes' day and the raid: the model says Aeneas with the stress wrong,
+    # Rhesus with the wrong vowel, and Tydeus with a clipped last syllable.
+    "Aeneas": "ɪnˈiːəs",
+    "Rhesus": "ɹˈiːsəs",
+    "Tydeus": "tˈaɪdiːəs",
     "Diomedes": "dˌaɪəmˈiːdiːz",
     "Aegialeia": "ˌiːdʒɪəlˈaɪə",
     "Anticlus": "ˈantɪkləs",
@@ -370,6 +381,12 @@ def main() -> None:
             body = data.get("text", {}).get(key, "")
             if body:
                 jobs.append((mission, "text_" + key, "", body.split("\n\n")[0]))
+    for path in sorted(MISSIONS.glob("*.json")):
+        data = json.loads(path.read_text(encoding="utf-8"))
+        for key in LATER_NARRATED:
+            body = data.get("text", {}).get(key, "")
+            if body:
+                jobs.append((path.stem, "text_" + key, "", body.split("\n\n")[0]))
 
     total = 0.0
     tracks: dict = {}
