@@ -129,12 +129,22 @@ func _watch_paris() -> void:
 	paris_out = true
 	feat_fail("paris")
 	paris.invulnerable = true
+	# Out of the fight: no longer anyone's enemy, so nobody follows him in.
+	paris.civilian = true
 	paris.leader = null
 	paris.engage_range = 0.0
 	paris.stagger(1.2)
-	paris.set_goal(_g(_gp + _inward * 10.0), 2.0)
+	var inside := _g(_gp + _inward * 10.0)
+	paris.set_goal(inside, 2.0)
 	hud.toast(text("paris_wounded"), 5.0)
 	_trace("paris wounded")
+	var clock := [0.0]
+	await until(func() -> bool:
+		clock[0] += 0.3
+		return not is_instance_valid(paris) or paris.global_position.distance_to(inside) < 3.0 or clock[0] > 30.0, 0.3)
+	if is_instance_valid(paris):
+		battle.soldiers.erase(paris)
+		paris.queue_free()
 
 
 ## Hector kneels and strips the armour of Achilles from the body; then the
