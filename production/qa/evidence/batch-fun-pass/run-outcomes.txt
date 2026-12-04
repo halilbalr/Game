@@ -1,0 +1,29 @@
+===== sirens_pull14_clean.log
+MISSION FAILED (THE SIRENS' SHORE): sirens after 218.4 s wall, 218 s game time, kills 0, health 100
+script errors: 0
+
+===== cyclops_bot_god.log
+MISSION COMPLETE: cyclops after 547.0 s wall, 547 s game time, kills 0, health 100
+script errors: 0
+
+===== gate_apollo_health.log
+Mission gate @162s: all_dead (8)
+Mission gate @214s: all_dead (11)
+Mission gate @293s: apollo push 1 of 3
+Mission gate @294s: apollo push 2 of 3
+Mission gate @296s: apollo push 3 of 3
+Mission gate @319s: all_dead (1)
+Mission gate @320s: speak patroclus_2
+MISSION COMPLETE: gate after 347.7 s wall, 348 s game time, kills 17, health 120
+script errors: 0
+
+===== gate_apollo_gap.log
+Mission gate @162s: all_dead (8)
+Mission gate @211s: all_dead (11)
+Mission gate @301s: apollo push 1 of 3
+Mission gate @313s: apollo push 2 of 3
+Mission gate @314s: all_dead (1)
+Mission gate @315s: speak patroclus_2
+MISSION COMPLETE: gate after 342.4 s wall, 342 s game time, kills 18, health 120
+script errors: 0
+
