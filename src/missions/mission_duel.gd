@@ -59,6 +59,15 @@ func prepare() -> void:
 	_spectators(["achaean_spearman", "achaean_swordsman"], 12, _g(_gp + _out * 66.0), 11.0, _gp)
 
 
+## The wide shot that holds the truce: from beside the plain, over the two men
+## and the wall behind them. It runs until [method cut]; while it holds, the
+## hero's HUD is hidden and his look is not his own.
+func _truce_shot() -> void:
+	var mid := _gp + _out * 35.0
+	roll(_g(mid + _side * 16.0 + _out * 5.0, 3.0), _g(mid, 1.2), _g(mid + _side * 12.0 + _out * 4.0, 3.2), _g(mid, 1.2),
+		60.0, 40.0)
+
+
 func run() -> void:
 	hud.set_fade(1.0)
 	Sfx.music(&"lament")
@@ -67,6 +76,7 @@ func run() -> void:
 	player.move_enabled = false
 	player.combat_enabled = false
 	scene_begin()
+	_truce_shot()
 	await wait(0.5)
 	await card(8.0)
 	scene_end()
@@ -78,6 +88,7 @@ func run() -> void:
 	scene_begin()
 	await speak("menelaus_1")
 	await speak("paris_1")
+	cut()
 	scene_end()
 
 	# The truce holds: only the two of them fight, and the hosts watch.
@@ -150,6 +161,9 @@ func run() -> void:
 	# takes Paris away (Iliad 3.369-382).
 	paris.invulnerable = true
 	paris.figure.remove_helmet()
+	# The taking is a scene now: the hero cannot walk off or strike through the speeches.
+	player.move_enabled = false
+	player.combat_enabled = false
 	hud.set_boss(null)
 	objective("")
 	scene_begin()
