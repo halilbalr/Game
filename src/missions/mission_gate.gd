@@ -8,10 +8,11 @@ const APOLLO_PUSHES := 3
 ## Each strike also comes when Patroclus has lost this share of his health, so
 ## the strikes follow the fight even where it is not at the wall.
 const APOLLO_HEALTH := [0.7, 0.5, 0.35]
-## How near the wall he must come to be struck back, and how far he must fall
-## back to the oak before he can come on again (metres from the gate).
+## Seconds he is kept walking back to the oak after a strike. The next strike
+## cannot come sooner, even when he is already below the health marks.
+const APOLLO_GAP := 12.0
+## How near the wall he must come to be struck back (metres from the gate).
 const WALL_REACH := 34.0
-const WALL_RESET := 46.0
 
 var andromache: Soldier
 var nurse: Soldier
@@ -227,12 +228,11 @@ func run() -> void:
 		patroclus.set_goal(_g(_oak), 4.0)
 		if push < APOLLO_PUSHES - 1:
 			hud.toast(text("apollo_push"), 3.0)
-			# Back to the oak, then on again toward the wall.
+			# Back to the oak for a fixed time, then on again toward the wall.
 			var back := [0.0]
 			await until(func() -> bool:
 				back[0] += 0.15
-				return not patroclus.is_alive() or patroclus.global_position.distance_to(_gp) > WALL_RESET \
-					or back[0] > 12.0 or autoplay)
+				return not patroclus.is_alive() or back[0] >= APOLLO_GAP or autoplay)
 			if patroclus.is_alive():
 				patroclus.set_goal(_g(_gp + _out * 16.0 - _side * 9.0), 4.0)
 		else:
