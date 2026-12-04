@@ -198,7 +198,9 @@ func run() -> void:
 ## `--stop=<label>` so a screenshot shows the mission as it stands.
 func mark(label: String) -> void:
 	var stop_at := resume_at if resume_at != "" else str(Game.args.get("stop", ""))
-	if autoplay and stop_at == label:
+	# A screenshot run (--shot) stops at its mark with or without --autoplay, so a
+	# scene can be seen as the player sees it.
+	if (autoplay or Game.args.has("shot")) and stop_at == label:
 		autoplay = false
 		if resume_at != "":
 			resume_at = ""

@@ -63,9 +63,37 @@ func prepare() -> void:
 ## and the wall behind them. It runs until [method cut]; while it holds, the
 ## hero's HUD is hidden and his look is not his own.
 func _truce_shot() -> void:
-	var mid := _gp + _out * 35.0
-	roll(_g(mid + _side * 16.0 + _out * 5.0, 3.0), _g(mid, 1.2), _g(mid + _side * 12.0 + _out * 4.0, 3.2), _g(mid, 1.2),
-		60.0, 40.0)
+	var mid := _gp + _out * 30.0
+	roll(_g(mid + _side * 24.0 + _out * 2.0, 34.0), _g(mid, 0.0), _g(mid + _side * 18.0 + _out * 2.0, 26.0), _g(mid, 0.0),
+		60.0, 50.0)
+
+
+## Cuts to black and brings up [param picture], a shot that starts with
+## [method roll], so the hero's own view never shows between two shots.
+func _next(picture: Callable) -> void:
+	hud.set_fade(1.0)
+	cut()
+	picture.call()
+	hud.fade(0.0, 0.6)
+
+
+## The hero has no body to film: when he speaks, the camera is his own eyes,
+## held on the man he challenges.
+func _hero_eyes_on_paris(seconds: float) -> void:
+	var eye := player.camera.global_position
+	var head := paris.figure.head_position()
+	roll(eye, head, eye + _side * 0.4, head, seconds, 42.0)
+
+
+## A close-up of Paris as he answers, from the hero's side of him, so the face
+## he turns to the hero is the one filmed.
+func _close_on_paris(seconds: float) -> void:
+	var head := paris.figure.head_position()
+	var toward := player.camera.global_position - head
+	toward.y = 0.0
+	toward = toward.normalized()
+	var aside := Vector3(-toward.z, 0.0, toward.x)
+	roll(head + toward * 2.2 + aside * 0.2, head, head + toward * 1.9 + aside * 0.25, head, seconds, 36.0)
 
 
 func run() -> void:
@@ -75,24 +103,36 @@ func run() -> void:
 	# call: the speeches must not be cut short by a blow (Iliad 3, the oaths of the truce).
 	player.move_enabled = false
 	player.combat_enabled = false
+	# The opening is one scene: the letterbox holds and Skip ends all of it. The
+	# plain is seen only through the film's camera, and the truce is peaceful.
 	scene_begin()
+	Sfx.ambience(&"day")
 	_truce_shot()
 	await wait(0.5)
-	await card(8.0)
-	scene_end()
+	await card(10.0)
 	hud.fade(0.0, 2.5 if not autoplay else 0.1)
-	Sfx.ambience(&"battle_far")
-	objective("challenge", paris)
+	mark("truce")
+	# The hosts sit under the wall as the picture comes up.
+	await wait(3.0)
 	mark("challenge")
-	await wait(1.0)
-	scene_begin()
+	# Menelaus challenges Paris, from his own eyes.
+	_next(_hero_eyes_on_paris.bind(20.0))
 	await speak("menelaus_1")
+	# Paris answers, shot close as he speaks.
+	_next(_close_on_paris.bind(20.0))
+	mark("reply")
 	await speak("paris_1")
+	# Both men before the wall, the hosts watching, before the first blow.
+	_next(_truce_shot)
+	await wait(4.0)
 	cut()
 	scene_end()
+	objective("challenge", paris)
+	await wait(1.5)
 
 	# The truce holds: only the two of them fight, and the hosts watch.
 	mark("duel")
+	Sfx.ambience(&"battle_far")
 	objective("fight", paris)
 	hud.set_boss(paris)
 	paris.hold = false
