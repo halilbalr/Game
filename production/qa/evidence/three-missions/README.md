@@ -85,6 +85,28 @@ for a camera 7 m south of the pair. The screenshots were taken before the
    false). Verified by the full suite and the regression runs, which show zero
    errors. A bot run cannot force this case, so there is no regression test for it.
 
+## Voice fix
+
+The three new missions had no voice recordings, so their lines were silent
+while the mouths moved for the text's length. Two Trojans, Pandarus and
+Aeneas, had no cast and would have been read by the narrator. The duel's
+slain ending read the carried-off narration. All three are fixed in commit
+`f86cd16`: the recordings are rendered with Kokoro, Pandarus and Aeneas have
+their own voices, the slain ending plays `text_slain_text`, and three Greek
+names have lexicon entries.
+
+| Check | Result |
+|---|---|
+| Full suite, `tests/run_tests.gd`, with the voices | 238 tests, 4218 checks, 0 failed, exit 0 |
+| `lip_sync` | 4 tests, 11 checks, 0 failed |
+| The Duel, `--bot --god`, three runs | Each complete: 85 s (0 kills), 58 s (1 kill), 85 s (0 kills). No script errors, no voice errors |
+| Diomedes' Day, `--bot --god` | Complete, 146 s, 9 kills, no script errors |
+| The Night Raid on Rhesus, `--bot --god` | Complete, 140 s, 12 kills, no script errors |
+
+The log does not name the Duel's ending. The 58 s run with one kill probably
+took the slain ending (the earlier slain run was 48 s with one kill), but that
+is an inference from the numbers. The slain line was not heard or screenshotted.
+
 ## Not verified
 
 - **By a person.** Nobody has played these three. How they feel, how often
