@@ -59,13 +59,14 @@ func prepare() -> void:
 	_spectators(["achaean_spearman", "achaean_swordsman"], 12, _g(_gp + _out * 66.0), 11.0, _gp)
 
 
-## The wide shot that holds the truce: from beside the plain, over the two men
-## and the wall behind them. It runs until [method cut]; while it holds, the
-## hero's HUD is hidden and his look is not his own.
+## The wide shot that holds the truce: from the Achaean side, low over the
+## plain, with the two men on open ground and the wall across the frame behind
+## them. It runs until [method cut]; while it holds, the hero's HUD is hidden
+## and his look is not his own.
 func _truce_shot() -> void:
 	var mid := _gp + _out * 30.0
-	roll(_g(mid + _side * 24.0 + _out * 2.0, 34.0), _g(mid, 0.0), _g(mid + _side * 18.0 + _out * 2.0, 26.0), _g(mid, 0.0),
-		60.0, 50.0)
+	roll(_g(_gp + _out * 50.0 + _side * 4.0, 8.0), _g(mid, 2.0),
+		_g(_gp + _out * 50.0 - _side * 8.0, 8.0), _g(mid, 2.0), 60.0, 52.0)
 
 
 ## Cuts to black and brings up [param picture], a shot that starts with

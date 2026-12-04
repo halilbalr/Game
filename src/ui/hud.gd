@@ -363,6 +363,8 @@ func _process(delta: float) -> void:
 	_speech.visible = _speech_left > 0.0
 	_toast.visible = _toast_left > 0.0
 	_skip.visible = not Game.mobile and mission != null and mission.can_skip()
+	# No weapon name over a scene: it is gear, not the story.
+	_weapon.visible = not (mission != null and mission.can_skip())
 	_hurt = maxf(_hurt - delta * 0.9, 0.0)
 	if player != null:
 		_vignette_mat.set_shader_parameter("amount", _hurt)
