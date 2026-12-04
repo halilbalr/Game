@@ -3,6 +3,13 @@ extends Mission
 ## ground before the gate, and meets Patroclus in the armour of Achilles.
 ## Sources: Iliad 6.237-529 and 16.684-867.
 
+## Apollo strikes Patroclus back from the wall this many times (Iliad 16.702-711).
+const APOLLO_PUSHES := 3
+## How near the wall he must come to be struck back, and how far he must fall
+## back to the oak before he can come on again (metres from the gate).
+const WALL_REACH := 34.0
+const WALL_RESET := 46.0
+
 var andromache: Soldier
 var nurse: Soldier
 var paris: Soldier
@@ -198,16 +205,29 @@ func run() -> void:
 	mark("patroclus")
 	objective("myrmidons", patroclus)
 	await speak("patroclus_1")
-	# Three times at the angle of the wall.
-	await until(func() -> bool:
-		return not patroclus.is_alive() or patroclus.global_position.distance_to(_gp) < 34.0 \
-			or patroclus.health < patroclus.max_health * 0.7 or autoplay)
-	if patroclus.is_alive():
+	# Three times at the angle of the wall: each time he comes to it, Apollo
+	# strikes him back toward the oak, and he must come on again.
+	for push in APOLLO_PUSHES:
+		await until(func() -> bool:
+			return not patroclus.is_alive() or patroclus.global_position.distance_to(_gp) < WALL_REACH \
+				or patroclus.health < patroclus.max_health * 0.7 or autoplay)
+		if not patroclus.is_alive():
+			break
+		_trace("apollo push %d of %d" % [push + 1, APOLLO_PUSHES])
 		patroclus.stagger(1.6)
 		Sfx.play(&"thunder")
-		await speak("apollo_2")
-		await speak("apollo_1")
 		patroclus.set_goal(_g(_oak), 4.0)
+		if push < APOLLO_PUSHES - 1:
+			hud.toast(text("apollo_push"), 3.0)
+			# Back to the oak before he comes on again; the time limit is a fallback
+			# so that a man held up on the way cannot stop the fight for good.
+			var back_by := Time.get_ticks_msec() + 12000
+			await until(func() -> bool:
+				return not patroclus.is_alive() or patroclus.global_position.distance_to(_gp) > WALL_RESET \
+					or Time.get_ticks_msec() > back_by or autoplay)
+		else:
+			await speak("apollo_2")
+			await speak("apollo_1")
 	await until(func() -> bool:
 		var left := 0
 		for m in myrmidons:

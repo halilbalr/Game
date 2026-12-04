@@ -10,7 +10,8 @@
     "hint_block": "Hold the right mouse button to raise your shield. Raise it just as a blow lands and you turn it aside: strike back while he reels.",
     "hint_throw": "Hold Strike for a heavy blow that breaks a guard. Strike with the shield up to shove him. Jump while stepping aside to dodge. [G] throws your spear.",
     "hint_block_touch": "Hold SHIELD to raise your shield. Raise it just as a blow lands and you turn it aside: strike back while he reels.",
-    "hint_throw_touch": "Hold STRIKE for a heavy blow that breaks a guard. STRIKE with SHIELD held to shove him. JUMP while stepping aside to dodge."
+    "hint_throw_touch": "Hold STRIKE for a heavy blow that breaks a guard. STRIKE with SHIELD held to shove him. JUMP while stepping aside to dodge.",
+    "apollo_push": "A blow from the cloud. He falls back toward the oak."
   },
   "objectives": {
     "find": "Find Andromache at the Scaean Gate",
