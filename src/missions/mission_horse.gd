@@ -16,6 +16,15 @@ var _fire_level: float = 0.0
 var _fire_sites: Array = []
 var _fire_timer: float = 0.0
 var _sack: bool = false
+## A house near the gate the player may fire to draw the watch away from it,
+## and whether he has.
+var _decoy: Dictionary = {}
+var _decoy_lit: bool = false
+## How far from the gate a decoy house may stand (metres), and how far from the
+## bar a watchman drawn off by it must be for the way to count as clear.
+const DECOY_NEAR := 22.0
+const DECOY_FAR := 55.0
+const DECOY_CLEAR := 18.0
 var _reinforce_timer: float = 0.0
 var _allies_spawned: int = 0
 
@@ -98,6 +107,9 @@ func prepare() -> void:
 	var sp := gp + inward * 3.2 - side * 4.2
 	_gate_watch.append(_sleeper(_g(sp.x, sp.z), yaw_to(Vector3.ZERO, inward)))
 	battle.sentry_alerted.connect(_on_alert)
+	battle.soldier_died.connect(func(s: Soldier, _killer: Node3D) -> void:
+		if s in _gate_watch:
+			feat_fail("spare_watch"))
 	# Houses that will burn, nearest the gate first.
 	for h: Dictionary in world.info["houses"]:
 		var hp: Vector3 = h["pos"]
@@ -126,6 +138,7 @@ func _on_alert(s: Soldier) -> void:
 	if not _alarms.has(s):
 		_alarms[s] = float(Data.tune("stealth.alarm_seconds", 7.0))
 		hud.toast("He has seen you. Silence him before he rouses the city!", 4.0)
+		feat_fail("unseen")
 		Sfx.play(&"alarm")
 
 
@@ -176,6 +189,56 @@ func _ignite(h: Dictionary) -> void:
 	add_child(f)
 	f.global_position = (h["pos"] as Vector3) + Vector3(randf_range(-1.5, 1.5), (h["h"] as float) + 0.2, randf_range(-1.5, 1.5))
 	Sfx.play_at(&"fire", f.global_position)
+
+
+## Offers the house nearest the gate (within reach of it) to be set alight.
+func _offer_decoy(gp: Vector3) -> Interactable:
+	var best_d := INF
+	for h: Dictionary in world.info["houses"]:
+		var d := (h["pos"] as Vector3).distance_to(gp)
+		if d > DECOY_NEAR and d < DECOY_FAR and d < best_d:
+			best_d = d
+			_decoy = h
+	if _decoy.is_empty():
+		return null
+	# At the doorway, the side of the house the street is on.
+	var xf := Transform3D(Basis(Vector3.UP, float(_decoy["yaw"])), _decoy["pos"])
+	var at := xf * Vector3(float(_decoy["door"]), 0.0, float(_decoy["d"]) * 0.5 + 0.6)
+	var it := add_interactable(_g(at.x, at.z) + Vector3(0, 0.4, 0), text("decoy_prompt"), 1.6, 3.2, 0.6)
+	hud.toast(text("hint_decoy"), 9.0)
+	it.used.connect(func(_p: Node3D) -> void: _light_decoy(it))
+	return it
+
+
+## The house goes up; the watchmen awake at the gate leave it to fight the fire.
+func _light_decoy(it: Interactable) -> void:
+	if _decoy_lit:
+		return
+	_decoy_lit = true
+	it.enabled = false
+	var at: Vector3 = _decoy["pos"]
+	_ignite(_decoy)
+	hud.toast(text("decoy_lit"), 5.0)
+	var i := 0
+	for s in _gate_watch:
+		if not is_instance_valid(s) or not s.is_alive() or s.asleep or s.aware:
+			continue
+		# Unaware, they pace about the burning house rather than hunt for him.
+		var a := _g(at.x + 3.0 + i * 1.6, at.z + 2.0)
+		var b := _g(at.x - 3.0 - i * 1.6, at.z - 2.5)
+		s.patrol.assign([a, b])
+		i += 1
+
+
+## True when no watchman awake and alive stands within reach of the bar: all
+## dead, or drawn off to the fire. Sleepers do not count.
+func _gate_clear(bar_at: Vector3) -> bool:
+	for s in _gate_watch:
+		if not is_instance_valid(s) or not s.is_alive() or s.asleep:
+			continue
+		if not _decoy_lit or s.global_position.distance_to(bar_at) < DECOY_CLEAR:
+			return false
+	return true
 
 
 func _reinforce() -> void:
@@ -319,17 +382,26 @@ func run() -> void:
 	objective("watch", gp + inward * 8.0)
 	mark("gate")
 	await speak("at_gate")
-	await all_dead(_gate_watch)
-	await speak("gate_clear")
+	var decoy := _offer_decoy(gp)
+	var bar_at := (gates["scaean_gate"] as GateDoors).bar_position()
+	if autoplay:
+		await all_dead(_gate_watch)
+	else:
+		await until(func() -> bool: return _gate_clear(bar_at))
+	if is_instance_valid(decoy):
+		decoy.queue_free()
+	await speak("gate_clear" if not _decoy_lit else "gate_drawn")
 
 	# The bar.
 	var doors: GateDoors = gates["scaean_gate"]
-	var bar := add_interactable(doors.bar_position() + inward * 0.6, text("hint_bar", "Lift the bar"), 2.6, 3.4, 0.0)
+	var bar := add_interactable(doors.bar_position() + inward * 0.6, text("hint_bar", "Lift the bar"), 0.0, 3.4, 0.0)
 	bar.prompt = "Lift the bar"
 	objective("bar", doors.bar_position())
 	hud.toast(text("hint_bar"), 6.0)
 	await used(bar)
 	bar.queue_free()
+	# The bar is a beam of oak: it comes up a heave at a time.
+	await rhythm(text("heave"), 3, doors.bar_position())
 	_stealth = false
 	_alarms.clear()
 	hud.set_stealth(false)

@@ -11,6 +11,11 @@
     "anticlus_text": "One answering voice was enough. The Trojans piled brushwood round the horse and burned it where it stood.",
     "end_title": "ILIOS HAS FALLEN",
     "end_text": "Menelaus found Helen by the hearth in the house of Deiphobus. He raised his sword, and at the sight of her he let it fall. So the city fell, as it was fated to fall once it had taken in the great horse of wood. For Odysseus the road home would take ten more years.\n\nAfter Odyssey 4.271-289 and 8.492-520, and the Little Iliad.",
+    "hint_decoy": "Or set a house alight further along the wall [hold E]: the watch will leave the gate to fight the fire.",
+    "hint_decoy_touch": "Or set a house alight further along the wall [hold USE]: the watch will leave the gate to fight the fire.",
+    "heave": "Heave the bar up",
+    "decoy_prompt": "Set the house alight",
+    "decoy_lit": "The thatch catches. The watch runs from the gate toward the fire.",
     "hint_stealth": "Crouch [Ctrl] to move quietly. Come up behind a watchman, or over a sleeper, and press [E] to silence him.",
     "hint_bar": "The bar is heavy. Hold [E] to lift it.",
     "hint_stealth_touch": "Tap CROUCH to move quietly. Come up behind a watchman, or over a sleeper, and tap USE to silence him.",
@@ -95,6 +100,10 @@
       "",
       "The watch is dead. Beyond the gate ten thousand men are waiting in the dark."
     ],
+    "gate_drawn": [
+      "",
+      "The watch is at the fire, beating at the flames with their cloaks. Beyond the gate ten thousand men are waiting in the dark."
+    ],
     "opened": [
       "Agamemnon",
       "The gate is open! Achaeans, the city is ours. Leave nothing standing!"
@@ -133,5 +142,9 @@
     "menelaus_3": "urgent",
     "deiphobus_1": "angry",
     "deiphobus_dead": "sad"
+  },
+  "feats": {
+    "unseen": "No watchman saw you",
+    "spare_watch": "The gate opened with the watch alive"
   }
 }
