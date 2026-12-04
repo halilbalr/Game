@@ -1,0 +1,45 @@
+===== b2_ithaca.log
+Mission ithaca @26s: speak footbath
+Mission ithaca @41s: speak scar
+Mission ithaca @49s: speak odysseus_hush
+MISSION COMPLETE: ithaca after 354.2 s wall, 354 s game time, kills 4, health 110
+Feats: ithaca 2 of 2 { "first_shot": true, "steady": true }
+script errors: 0
+
+===== b2_horse.log
+Mission horse @128s: feat lost: unseen
+Mission horse @203s: feat lost: spare_watch
+Mission horse @209s: speak gate_clear
+MISSION COMPLETE: horse after 401.1 s wall, 401 s game time, kills 28, health 100
+Feats: horse 0 of 2 { "unseen": false, "spare_watch": false }
+script errors: 0
+
+===== b2_gate.log
+Mission gate @241s: feat lost: paris
+Mission gate @241s: paris wounded
+script errors: 0
+
+===== b3_gate.log
+Mission gate @215s: feat lost: paris
+Mission gate @215s: paris wounded
+Mission gate @277s: apollo push 1 of 3
+Mission gate @289s: apollo push 2 of 3
+Mission gate @342s: armour stripped
+Mission gate @342s: speak strip
+Mission gate @350s: speak menelaus_comes
+MISSION COMPLETE: gate after 376.8 s wall, 377 s game time, kills 28, health 120
+Feats: gate 1 of 2 { "paris": false, "steady": true }
+script errors: 0
+
+===== b2_rhesus.log
+Mission rhesus @58s: feat lost: silent
+MISSION COMPLETE: rhesus after 158.8 s wall, 159 s game time, kills 13, health 100
+Feats: rhesus 0 of 1 { "silent": false }
+script errors: 0
+
+===== b2_ismarus.log
+Mission ismarus @235s: feat lost: all_home
+MISSION COMPLETE: ismarus after 285.9 s wall, 286 s game time, kills 16, health 100
+Feats: ismarus 0 of 1 { "all_home": false }
+script errors: 0
+
