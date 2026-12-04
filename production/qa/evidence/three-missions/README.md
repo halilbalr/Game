@@ -19,13 +19,17 @@ listened to them.
 
 | File | What it shows |
 |---|---|
-| `01-duel-under-the-truce.png` | Before the duel. Objective "Face Paris on the open plain", Paris standing before the Scaean Gate |
+| `01-duel-under-the-truce.png` | Taken before the opening rework below, so Paris had already walked in. Objective "Face Paris on the open plain" |
 | `02-duel-the-fight.png` | The fight. Paris's boss bar at the top, objective "Fight Paris", Paris's line "Menelaus, you are right to be angry" |
 | `03-diomedes-the-line.png` | The Trojan line on the plain. Pandarus speaking, the "Athena's gift" toast |
 | `04-diomedes-aeneas.png` | Aeneas standing over Pandarus's body (boss bar), objective "Take on Aeneas" |
 | `05-rhesus-the-sleeping-camp.png` | The Thracian camp asleep, the picket line of white horses at right, objective 18 m away |
 | `06-rhesus-horses-at-the-picket-line.png` | Close shot of a team horse at the picket line. The shape reads as a horse (neck, head, tail, four legs). The forms are stylised: lathed tubes built in code, not a modelled mesh |
 | `07-rhesus-leading-the-horses-home.png` | Leading the horses home. Objective "Lead the horses back to our lines", home 42 m away |
+| `08-duel-opening-truce.png` | The duel's truce shot, from the Achaean side. The wall spans the frame, Paris stands on the plain before the gate. No weapon name, "Enter skip" shown |
+| `09-duel-opening-challenge.png` | Menelaus challenges Paris, from the hero's eyes. Paris before the gate, the hosts' ranks at the gate, Menelaus's line on screen |
+| `10-duel-opening-reply.png` | Paris answers, close on his face and chest, his line on screen |
+| `11-duel-fight-start.png` | The fight begins. Paris's boss bar, objective "Fight Paris", Paris still standing before the gate |
 
 Screenshots were taken with `--autoplay --stop=<mark>` (marks `challenge`,
 `duel`, `battle`, `aeneas`, `camp`, `horses`, `home`). Shot 06 used `--cams`
@@ -107,8 +111,39 @@ The log does not name the Duel's ending. The 58 s run with one kill probably
 took the slain ending (the earlier slain run was 48 s with one kill), but that
 is an inference from the numbers. The slain line was not heard or screenshotted.
 
+## Duel opening, second rework
+
+The duel began in the background of its first cutscene. The cause was not the
+duel's start but a walk during the speeches: Paris noticed Menelaus about two
+seconds into the opening. The hero stands 18 m in front of him, inside the
+watchman's view range, so suspicion filled in a few ticks and `alert()` sent
+him in. Measured in a bot run, Paris was alerted at physics frame 132, and at
+the duel mark he stood 2.5 m from the hero.
+
+- Paris is spawned `oblivious` (a new soldier option): perception is skipped
+  until something else alerts him. The same bot run now shows him at one spot
+  from the truce mark (frame 1272) to the duel mark (frame 3198), with no alert
+  before the fight.
+- The truce shot is now from the Achaean side at ground height, looking across
+  the two men at the wall. The old shot was a steep view from high above the
+  plain: it showed bare ground, and the wall was out of frame.
+- The weapon name no longer shows during a scene. The HUD uses the same test
+  as the skip prompt.
+
+| Check | Result |
+|---|---|
+| The Duel, `--bot --god`, after the last code change | Complete, 94 s game time, 0 kills, no script errors |
+| Screenshots 08 to 11, `--stop=<mark> --shot`, no autoplay | Captured and read by eye; the weapon name is gone in 08 to 10 |
+
 ## Not verified
 
+- **The length of the opening.** From the truce mark to the duel mark is frame
+  1272 to frame 3198, about 32 s at the default 60 physics ticks per second.
+  Whether that feels long enough is for a person to judge.
+- **Watched through.** Nobody has watched the opening play from start to end.
+  Frames 08 to 11 were read by eye, not by a person.
+- **Menelaus in the truce shot.** The hero has no body in the film, so the
+  truce shot shows Paris and the wall, not Menelaus.
 - **By a person.** Nobody has played these three. How they feel, how often
   Pandarus hits, how tough Aeneas is, and how fast the horses follow are all
   first guesses in the data files.
