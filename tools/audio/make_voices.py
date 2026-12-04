@@ -68,6 +68,7 @@ CAST = {
     "Eurymachus": ("am_michael", 0.98, 1.0, "dry"),
     "Leodes": ("am_echo", 0.94, 1.0, "dry"),
     "Suitor": ("am_liam", 1.02, 1.0, "dry"),
+    "Eurycleia": ("bf_isabella", 0.86, 1.0, "dry"),
     # Two voices in one: the Sirens sing together ("our two voices").
     "Sirens": ("bf_alice+af_nicole", 0.82, 1.0, "sirens"),
 }
@@ -116,6 +117,7 @@ LEXICON = {
     "Maron": "mˈeəɹɒn",
     "Thrace": "θɹˈeɪs",
     "Ithaca": "ˈɪθəkə",
+    "Parnassus": "pɑːnˈasəs",
     "Penelope": "pɪnˈɛləpi",
     "Telemachus": "tɪlˈɛməkəs",
     "Eumaeus": "juːmˈiːəs",

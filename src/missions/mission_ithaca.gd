@@ -7,6 +7,15 @@ extends Mission
 
 ## Arrows in the quiver Eumaeus brings with the bow.
 const QUIVER := 14
+## Times Telemachus gathers the spent arrows back from the floor at the axes,
+## and how many he finds each time. Out of arrows after that, the trial fails.
+const REFETCH := 1
+const REFETCH_ARROWS := 6
+## Whatever is left at the axes is what he carries to the threshold, but never
+## fewer than this, so that Antinous can always be shot.
+const THRESHOLD_MIN := 3
+## Seconds to silence Eurycleia once she knows the scar, before her cry is heard.
+const SCAR_WINDOW := 4.0
 ## How far from the line of the axes an arrow may be aimed and still pass
 ## (degrees): the rings are a hand's breadth, but a player is not Odysseus.
 const AXE_TOLERANCE_DEG := 2.5
@@ -27,6 +36,8 @@ var leodes: Soldier
 ## Every suitor still to be fought, Antinous aside.
 var suitors: Array[Soldier] = []
 var _fallen: int = 0
+## True when the first arrow at the axes went through.
+var _first_shot: bool = false
 
 
 func _init() -> void:
@@ -125,6 +136,8 @@ func run() -> void:
 	await wait(0.5)
 	hud.fade(0.0, 2.0 if not autoplay else 0.1)
 	await card(9.0)
+	if not await _footbath():
+		return
 	mark("hall")
 	player.look_toward(penelope.figure.head_position())
 	await speak("penelope_1")
@@ -156,12 +169,15 @@ func run() -> void:
 	# Stringing it.
 	mark("string")
 	player.viewmodel.nocked = false
-	var string_it := add_interactable(player.eye_position() + Vector3(0.0, -0.45, -0.7), "String the bow", 3.0, 3.0, 0.0)
+	var string_it := add_interactable(player.eye_position() + Vector3(0.0, -0.45, -0.7), "String the bow", 1.0, 3.0, 0.0)
 	string_it.action = &"bow"
 	objective("string", string_it)
 	hud.toast(text("hint_string"), 6.0)
 	await used(string_it)
+	var bend_at := string_it.global_position
 	string_it.queue_free()
+	# Bent against the knee, a breath at a time, until the loop slips over the horn.
+	await rhythm(text("bend"), 3, bend_at)
 	hud.set_objective("")
 	player.give_bow(QUIVER)
 	Sfx.play(&"bow_draw", -2.0)
@@ -179,17 +195,28 @@ func run() -> void:
 	objective("axes", rings[rings.size() - 1])
 	hud.toast(text("hint_axes"), 8.0)
 	var misses := 0
+	var fetched := 0
+	_arrows_objective()
 	while not autoplay:
 		var shot: Array = await player.loosed
 		if _through_axes(shot[0], shot[1]):
 			break
 		misses += 1
-		if player.arrows <= 2:
-			# Telemachus fetches the arrows back from where they fell.
-			player.arrows = QUIVER
+		feat_fail("first_shot")
+		_arrows_objective()
+		if player.arrows <= 0:
+			if fetched >= REFETCH:
+				fail(text("axes_fail_title"), text("axes_fail_text"))
+				return
+			# Telemachus gathers what he can find of them from the floor.
+			fetched += 1
+			player.arrows = REFETCH_ARROWS
 			player.weapon_changed.emit(player.current_weapon())
+			hud.toast(text("refetch"), 5.0)
+			_arrows_objective()
 		if misses <= 2:
 			await speak("miss_%d" % misses)
+	_first_shot = misses == 0
 	player.bow_assist = true
 	hud.set_objective("")
 	await _arrow_through(rings)
@@ -210,7 +237,7 @@ func run() -> void:
 	philoetius.global_position = threshold + Vector3(2.2, -0.2, -1.6)
 	for s in [telemachus, eumaeus, philoetius]:
 		s.look_at(Vector3(0.0, s.global_position.y, 0.0))
-	player.arrows = QUIVER
+	player.arrows = maxi(player.arrows, THRESHOLD_MIN)
 	player.weapon_changed.emit(player.current_weapon())
 	player.look_toward(antinous.figure.head_position())
 	hud.fade(0.0, 0.8 if not autoplay else 0.05)
@@ -300,6 +327,53 @@ func run() -> void:
 	scene_end()
 	await hud.fade(1.0, 2.5)
 	complete(text("end_title"), text("end_text"))
+
+
+## The washing of his feet: Eurycleia knows the scar the boar gave him on
+## Parnassus, and must be silenced before the hall hears her (Odyssey 19.386-490).
+## False when she was not, and the mission has failed.
+func _footbath() -> bool:
+	mark("footbath")
+	var stool: Vector3 = hall.markers["stool"]
+	var at := stool + Vector3(0.5, 0.0, -0.9)
+	var nurse := _person("eurycleia", at, yaw_to(at, stool))
+	nurse.figure.stance = &"sit"
+	nurse.idle_stance = &"sit"
+	player.look_toward(nurse.figure.head_position())
+	scene_begin()
+	await speak("footbath")
+	await speak("scar")
+	scene_end()
+	var hush := add_interactable(nurse.figure.head_position() + Vector3(0, -0.3, 0), text("hint_scar_prompt"), 0.0, 3.2, 0.0)
+	objective("scar", hush)
+	hud.toast(text("hint_scar"), SCAR_WINDOW)
+	var clock := [0.0]
+	var done := [false]
+	hush.used.connect(func(_p: Node3D) -> void: done[0] = true)
+	await until(func() -> bool:
+		clock[0] += 0.15
+		return done[0] or clock[0] >= SCAR_WINDOW or autoplay, 0.15)
+	var silenced: bool = done[0] or autoplay
+	hush.queue_free()
+	hud.set_objective("")
+	if not silenced:
+		fail(text("scar_fail_title"), text("scar_fail_text"))
+		return false
+	Sfx.play(&"pickup", -6.0)
+	scene_begin()
+	await speak("odysseus_hush")
+	await speak("eurycleia_hush")
+	scene_end()
+	nurse.set_goal(hall.markers["stair_top"], 0.8)
+	get_tree().create_timer(8.0).timeout.connect(func() -> void: _remove(nurse))
+	return true
+
+
+## The axes objective, with the arrows still in the quiver under it.
+func _arrows_objective() -> void:
+	var rings: Array[Vector3] = hall.markers["rings"]
+	hud.set_objective(str((data.get("objectives", {}) as Dictionary).get("axes", "")), rings[rings.size() - 1],
+		text("arrows_left") % player.arrows)
 
 
 ## Takes someone out of the scene (untyped: he may be gone already).

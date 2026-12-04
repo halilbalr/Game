@@ -11,9 +11,20 @@
     "hint_string_touch": "Hold the Use button to bend the bow and slip the string over its horn tip.",
     "hint_axes": "Hold Strike to draw, line the arrow up with the rings of the axes, and let go.",
     "hint_axes_touch": "Hold Strike to draw, line the arrow up with the rings of the axes, and let go.",
-    "hint_fight": "Shoot while the arrows last. The sword and spears Telemachus brought are yours when they run out."
+    "hint_fight": "Shoot while the arrows last. The sword and spears Telemachus brought are yours when they run out.",
+    "bend": "Bend the bow",
+    "arrows_left": "%d arrows left",
+    "refetch": "Telemachus gathers six arrows from the floor. There will be no more.",
+    "axes_fail_title": "THE BOW DEFEATS HIM",
+    "hint_scar": "She knows the scar. Silence her before the hall hears her!",
+    "hint_scar_prompt": "Hold her silent",
+    "scar_fail_title": "THE BEGGAR IS KNOWN",
+    "scar_fail_text": "The old nurse cried out his name, and Penelope turned, and across the hall Antinous set down his cup. The suitors were armed before the bow was ever brought out.",
+    "axes_fail_text": "The quiver was empty, and not one arrow had passed the axes. Antinous laughed, and the suitors laughed with him, and the beggar sat down again on his stool."
   },
   "objectives": {
+    "scar": "Silence Eurycleia",
+    "scar_sub": "Before her cry is heard",
     "take": "Take the bow from Eumaeus",
     "string": "String the bow",
     "axes": "Shoot through the twelve axes",
@@ -23,6 +34,22 @@
     "fight": "Kill the suitors"
   },
   "lines": {
+    "footbath": [
+      "",
+      "The night before, the old nurse Eurycleia washed the beggar's feet by the fire. As she ran her hands over him she knew the scar that the boar had given him on Parnassus, long ago, when he was a boy."
+    ],
+    "scar": [
+      "Eurycleia",
+      "My dear child! You are Odysseus! And I never knew you until I had handled all my master's body!"
+    ],
+    "odysseus_hush": [
+      "Odysseus",
+      "Nurse, would you destroy me, you who nursed me at your own breast? Hold your tongue, and let no one in the house know of it."
+    ],
+    "eurycleia_hush": [
+      "Eurycleia",
+      "My child, you know how firm I am. I will keep it as a stone, or as iron."
+    ],
     "penelope_1": [
       "Penelope",
       "Listen to me, you suitors, who abuse the hospitality of this house because its master has been long away. You say you want to marry me. Then here is the prize you are contending for: the mighty bow of Odysseus."
@@ -137,6 +164,9 @@
     ]
   },
   "moods": {
+    "scar": "afraid",
+    "odysseus_hush": "urgent",
+    "eurycleia_hush": "sad",
     "penelope_1": "stern",
     "penelope_2": "sad",
     "leodes": "afraid",
@@ -155,5 +185,9 @@
     "eurymachus_3": "urgent",
     "melanthius": "urgent",
     "odysseus_6": "stern"
+  },
+  "feats": {
+    "first_shot": "The first arrow through the axes",
+    "steady": "Never below half your strength"
   }
 }
