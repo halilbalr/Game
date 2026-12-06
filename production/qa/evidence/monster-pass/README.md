@@ -29,8 +29,10 @@ iPhone; draw calls and triangles are what the phone's GPU is given.
 
 | Moment | Before this pass | After |
 |---|---|---|
-| Sailing, lighter tier | 441 draw calls, 172k triangles | 242 draw calls, 162k triangles |
-| Sailing, Full detail | 788 draw calls, 525k triangles | 414 draw calls, 440k triangles |
+| Sailing at the helm, lighter tier | 441 draw calls, 172k triangles | 302 draw calls, 182k triangles, the whole Odysseus drawn at the helm among them |
+| Sailing at the helm, Full detail | 788 draw calls, 525k triangles | 384 draw calls, 390k triangles |
+| The song's first shot, lighter tier | (no Sirens were drawn) | 61 draw calls, 91k triangles |
+| The song's first shot, Full detail | (no Sirens were drawn) | 85 draw calls, 223k triangles |
 
 What changed for that:
 
@@ -56,8 +58,62 @@ What changed for that:
 
 ## Pictures
 
-TODO
+The browser's renderer (gl_compatibility) in a phone-shaped window is
+marked "phone"; the rest are Forward+ (a computer). Frames from the
+mission's own camera unless noted.
+
+- `01-phone-full-detail-sky-before.jpg` and `02-phone-full-detail-sky-after.jpg`:
+  sailing to the Sirens with Full detail on. Before, the sky black (the
+  shader that failed to compile); after, blue.
+- `03-phone-helm-two-arms-before.jpg` and `04-phone-helm-whole-odysseus-after.jpg`:
+  the lighter tier at the helm. Before, the owner's two arms on the tiller
+  bar; after, Odysseus himself from over his shoulder, hands on the grips,
+  the fighting buttons gone and VIEW in their place.
+- `05-sirens-song-opens-low.jpg`: the first shot as the song begins, low
+  under the nearer Siren as her wings lift.
+- `06-sirens-behind-their-wings.jpg`: the second, behind them over the
+  bones, both pairs of wings spread toward the sea.
+- `07-sirens-narrowed-view-before-focus-fix.jpg`: the song's narrowed view
+  over his shoulder before the fix: aimed 30 m out, the Sirens up in the
+  corner, their wings seen edge on.
+- `08-sirens-narrowed-view.jpg`: after: in the middle of the view, turned
+  on their crags to face the ship, wings spread.
+- `10-phone-sirens-song-opens.jpg`: the first shot of the song on a phone
+  (the lighter tier).
+- `11-siren-stage-front.jpg` and `12-siren-stage-crag-and-bones.jpg`
+  (`--scene=sirens`, a free camera): a Siren singing on her crag, the
+  plumes down her legs and over her knees, the hawk's feet, the bones
+  about the crag.
+- `13-scylla-necks-down-the-cliff.jpg`, `14-scylla-heads-rear.jpg`,
+  `15-scylla-strike-odysseus-at-helm.jpg`: her necks come down the cliff
+  from the cave, the heads rear over the ship, and strike; Odysseus at
+  the helm, right.
+- `16-charybdis-sucking.jpg` (a free camera): the foam drawn in to her eye.
+- `17-charybdis-spewing-before.jpg` (a free camera): her spray before the
+  change, round white puffs.
 
 ## Runs
 
-TODO
+Raw lines in `run-outcomes.txt`. All bot runs with `--bot --god`,
+headless.
+
+| Run | Result |
+|---|---|
+| `sirens`, computer | complete, 560 s game time, 0 script errors |
+| `sirens`, `--mobile --phone` | complete, 560 s game time, 0 script errors |
+| `sirens`, `--web` | complete, 560 s game time, 0 script errors |
+| `gate`, computer | complete, 370 s game time, 26 kills, 0 script errors |
+| `gate`, `--mobile --phone` | complete, 374 s game time, 21 kills, 0 script errors |
+| Full test suite | 284 tests, 4441 checks, 0 failed |
+
+The bot does not resist the song (it never looks away), so the feat for
+passing unswayed is not won; that is the bot, not the mission.
+
+Tests seen failing before their fix: `sky_shader_test.gd` (on the old sky
+shader: "helpers reading TIME ... stars"), `siren_test.gd`'s phone test
+(her far parts culled at 60 m), `full_detail_test.gd`'s render scale test
+(0.75 from the old table where 0.536 was due), `sirens_pull_test.gd`'s
+narrowest view (they filled 25% of it from 405 m with a fixed 2.5 degree
+floor), `scylla_test.gd`'s neck faces (every one drawn from inside), and
+`helm_view_test.gd`'s far-off test (0.94 half-screens from the middle with
+the camera aimed 30 m out).
