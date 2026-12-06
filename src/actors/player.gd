@@ -610,6 +610,8 @@ func _resolve_attack() -> void:
 		var hit := get_world_3d().direct_space_state.intersect_ray(q)
 		if not hit.is_empty():
 			Sfx.play_at(&"clang", hit["position"], -4.0)
+			if battle != null:
+				Impact.sparks(battle, hit["position"], hit["normal"], 0.5)
 		return
 	hits.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
 	var first := true
@@ -643,6 +645,11 @@ func _land_blow(e: Node3D, natural: float, aim: Vector3, w: Dictionary, id: Stri
 			_combo_left = 0.0
 		return
 	Sfx.strike(e.global_position, current_weapon(), result)
+	if result.get("blocked", false) and battle != null:
+		# His shield takes it: sparks off the bronze, back toward the hero.
+		var back := (global_position - e.global_position).normalized()
+		Impact.sparks(battle, e.global_position + back * 0.45 + Vector3(0, 1.2, 0), back + Vector3(0, 0.3, 0),
+			1.4 if result.get("broken", false) else 1.0)
 	var landed: bool = not result.get("blocked", false) or result.get("broken", false)
 	if landed and e.has_method("knock"):
 		e.knock(aim, float(cfg.get("knockback", 2.4)) * (1.8 if _attack_heavy else 1.0) * float(_move.get("push", 1.0)))
@@ -754,6 +761,7 @@ func receive_hit(attacker: Node3D, base_damage: float, height: float, dir: Vecto
 			viewmodel.flinch()
 			_shake = 0.2
 			Sfx.play(&"parry", -2.0)
+			_shield_sparks(to_att, 1.6)
 			feat.emit(&"parry")
 			_gain_prowess(&"parry")
 			return {"blocked": true, "parried": true, "killed": false, "damage": 0.0}
@@ -769,6 +777,7 @@ func receive_hit(attacker: Node3D, base_damage: float, height: float, dir: Vecto
 		_apply_damage(leak * float(cfg.get("player_damage_taken_scale", 0.4)) * Game.damage_taken_scale(), true)
 		viewmodel.flinch()
 		_shake = 0.3
+		_shield_sparks(to_att, 1.3 if broken else 0.8)
 		return {"blocked": true, "killed": _dead, "damage": leak}
 	var zone := Combat.hit_zone(height, 1.0, crouching)
 	var outfit: Dictionary = Data.characters.get("outfits", {}).get(str(role.get("outfit", role_id)), {})
@@ -1352,3 +1361,13 @@ func _on_work_beat(kind: StringName) -> void:
 func _can_stand() -> bool:
 	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.0, 0), global_position + Vector3(0, 1.85, 0), 1)
 	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## Sparks off his own shield, before his eyes on the left, thrown back toward
+## [param to_att] (where the blow came from).
+func _shield_sparks(to_att: Vector3, amount: float) -> void:
+	if battle == null or camera == null:
+		return
+	var eye := camera.global_basis
+	var at := camera.global_position - eye.z * 0.6 - eye.x * 0.18 - eye.y * 0.22
+	Impact.sparks(battle, at, to_att.normalized() + Vector3(0, 0.4, 0), amount)

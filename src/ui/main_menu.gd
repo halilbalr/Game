@@ -141,7 +141,8 @@ func _ready() -> void:
 	pbox.add_child(Ui.label(OptionsPanel.controls_text(), 17, Ui.DIM, false))
 	if not Game.mobile:
 		pbox.add_child(done)
-	panel.visible = false
+	# Harness: --menu=options opens it, for screenshots.
+	panel.visible = Game.args.get("menu", "") == "options"
 	_options = panel
 
 

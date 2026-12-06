@@ -22,6 +22,9 @@ var _figures: int = 0
 var _awake: int = 0
 var _samples: int = 0
 var _draws: int = 0
+## Bodies falling in the physics engine (see Ragdoll), summed and at most.
+var _rags: int = 0
+var _rags_max: int = 0
 var _tris: int = 0
 
 
@@ -63,6 +66,8 @@ func _process(delta: float) -> void:
 
 func _count() -> void:
 	_samples += 1
+	_rags += Ragdoll.active
+	_rags_max = maxi(_rags_max, Ragdoll.active)
 	for h in Humanoid.everyone:
 		if not is_instance_valid(h):
 			continue
@@ -93,5 +98,6 @@ func _report() -> void:
 	print("BENCH physics ms  %s" % _stats(_physics_ms))
 	print("BENCH figures %.1f (animating %.1f, faces with own materials %.1f), draw calls %.0f, triangles %.0f" % [
 		float(_figures) / m, float(_awake) / m, float(_faces) / m, float(_draws) / n, float(_tris) / n])
+	print("BENCH ragdolls falling %.2f on average, %d at most" % [float(_rags) / m, _rags_max])
 	for k: String in Humanoid.prof:
 		print("BENCH %-10s %.3f ms a frame" % [k, Humanoid.prof[k] / 1000.0 / n])

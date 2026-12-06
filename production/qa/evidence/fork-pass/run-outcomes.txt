@@ -1,0 +1,50 @@
+# Fork pass runs, 2026-12-06 (headless, --bot --god unless noted)
+## diomedes
+MISSION COMPLETE: diomedes after 127.3 s wall, 127 s game time, kills 9, health 380
+Feats: diomedes 1 of 1 { "steady": true }
+script errors: 0
+## ismarus
+MISSION COMPLETE: ismarus after 277.7 s wall, 278 s game time, kills 16, health 100
+Feats: ismarus 0 of 1 { "all_home": false }
+script errors: 0
+## gate
+MISSION COMPLETE: gate after 399.7 s wall, 399 s game time, kills 24, health 120
+Feats: gate 1 of 2 { "paris": false, "steady": true }
+script errors: 0
+## gate_mobile
+MISSION COMPLETE: gate after 382.9 s wall, 383 s game time, kills 19, health 120
+Feats: gate 1 of 2 { "paris": false, "steady": true }
+script errors: 0
+## bench gate battle: ragdoll
+BENCH frames 1200 over 20.0 s
+BENCH frame ms    avg 4.46  p50 4.25  p95 6.59  max 19.10
+BENCH process ms  avg 7.77  p50 5.35  p95 15.81  max 15.81
+BENCH physics ms  avg 7.78  p50 7.62  p95 11.08  max 11.08
+BENCH figures 28.0 (animating 26.8, faces with own materials 0.9), draw calls 0, triangles 0
+BENCH ragdolls falling 0.78 on average, 2 at most
+BENCH figures    1.249 ms a frame
+BENCH faces      0.222 ms a frame
+BENCH soldiers   1.911 ms a frame
+BENCH player     0.000 ms a frame
+## bench gate battle: drawn
+BENCH frames 1200 over 20.0 s
+BENCH frame ms    avg 4.34  p50 4.11  p95 6.33  max 19.72
+BENCH process ms  avg 5.79  p50 4.64  p95 12.39  max 12.39
+BENCH physics ms  avg 8.72  p50 7.12  p95 12.10  max 12.10
+BENCH figures 28.0 (animating 27.6, faces with own materials 0.6), draw calls 0, triangles 0
+BENCH ragdolls falling 0.00 on average, 0 at most
+BENCH figures    1.214 ms a frame
+BENCH faces      0.218 ms a frame
+BENCH soldiers   1.990 ms a frame
+BENCH player     0.000 ms a frame
+## bench gate battle: mobile
+BENCH frames 1200 over 20.0 s
+BENCH frame ms    avg 4.10  p50 3.44  p95 8.97  max 25.01
+BENCH process ms  avg 10.01  p50 8.22  p95 18.68  max 18.68
+BENCH physics ms  avg 9.02  p50 10.18  p95 10.32  max 10.32
+BENCH figures 24.0 (animating 23.4, faces with own materials 1.4), draw calls 0, triangles 0
+BENCH ragdolls falling 0.35 on average, 1 at most
+BENCH figures    0.783 ms a frame
+BENCH faces      0.140 ms a frame
+BENCH soldiers   1.538 ms a frame
+BENCH player     0.000 ms a frame

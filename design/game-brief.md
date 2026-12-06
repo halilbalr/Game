@@ -545,6 +545,22 @@ turns to shade, as light scattered under the skin does.
   takes hold of the arms holding him.
 
 **Falls.**
+- A death is played by the physics engine (Jolt, `Ragdoll`): the body
+  becomes eleven rigid parts (hips, trunk, head, upper arms, forearms,
+  thighs, shins, 72 kg in all) joined by `Generic6DOFJoint3D` limits taken
+  from the body at rest, so a knee or elbow bends only one way whatever pose
+  he died in. The killing blow throws the trunk and head most and the legs
+  hardly, so the knees buckle and he goes over away from it, onto whatever
+  is there: a slope, a step, a wall's foot, another dead man.
+- The parts rest on the world and on other dead men, not on the living.
+  Once still (0.6 s) or after 7 s the parts are freed and the body keeps
+  its pose. The trunk's first touch of the ground raises a puff of dust.
+- At most 8 bodies fall at once (5 on a phone, tablet or browser at its
+  reduced graphics, the same 8 with "Full detail"); past that, and beyond
+  60 m from the eye, the drawn fall below plays. Values: `ragdoll` in
+  `assets/data/tuning.json`.
+
+The drawn fall:
 - The knees give over 0.32 s and drop the hips.
 - The body then topples about its feet (then knees) as a rod: angular
   acceleration 3g sin(tilt) / 2L, away from the killing blow, faster for a

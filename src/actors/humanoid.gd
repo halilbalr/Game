@@ -240,6 +240,13 @@ var _fallen: bool = false
 var _still_t: float = 0.0
 var _fall_shift := Vector3.ZERO
 var _fall_instant: bool = false
+## A death played by the physics engine (see [Ragdoll]): wanted from the
+## next frame (after any part is cut off), then followed until it rests.
+## Off, every death plays the fall above.
+static var ragdolls: bool = true
+var _rag: Ragdoll = null
+var _rag_wanted: bool = false
+var _rag_push := Vector3.ZERO
 ## Gear knocked from dying hands, still tumbling or lying about.
 static var _debris: Array[RigidBody3D] = []
 ## Cut off by a finishing or critical blow (see [method sever]): these parts
@@ -260,6 +267,9 @@ var _shadows_on: bool = true
 ## and those beyond [constant MIDDLE] animate every other frame.
 const SHADOW_NEAR := 18.0
 const MIDDLE := 12.0
+## The most of one frame (s) a falling body's clock counts (see Ragdoll):
+## about what the physics plays in a frame at its cap of steps.
+const RAG_FRAME_MAX := 0.1
 var _lids: MeshInstance3D
 var _mouth: MeshInstance3D
 var _blink_in: float = 0.0
@@ -1223,6 +1233,18 @@ func _animate(delta: float) -> void:
 	if _dying:
 		_set_lids(not look.get("blind", false))
 		_shut_mouth()
+		if _rag_wanted:
+			_rag_wanted = false
+			_rag = _make_ragdoll()
+		if _rag != null and is_instance_valid(_rag):
+			# Counted a frame at a time, as the physics steps are: a stall
+			# while something loads is not seconds of falling.
+			if _rag.settled(minf(delta, RAG_FRAME_MAX)):
+				_rag = null
+				set_process(false)
+			else:
+				_rag.pose()
+			return
 		_fall_step(target, delta)
 		if _fall_instant:
 			_cur.blend(target, 1.0)
@@ -1679,7 +1701,44 @@ func die(forward: bool, push: Vector3 = Vector3.ZERO) -> void:
 	blocking = false
 	stance = &"idle"
 	_start_fall(forward, push)
+	_rag_push = push
+	_rag_wanted = ragdolls and bool(Data.tune("ragdoll.enabled", true))
 	set_process(true)
+
+
+## The body for a death (see [Ragdoll]), or null where the fall is played
+## instead: too many already falling, too far from the eye to matter.
+func _make_ragdoll() -> Ragdoll:
+	var cap := int(Data.tune("ragdoll.max_active_lite", 5) if Game.lite else Data.tune("ragdoll.max_active", 8))
+	if not is_inside_tree() or Ragdoll.active >= cap:
+		return null
+	var cam := get_viewport().get_camera_3d()
+	var far := float(Data.tune("ragdoll.max_distance", 60.0))
+	if cam != null and cam.global_position.distance_squared_to(global_position) > far * far:
+		return null
+	var skip := []
+	if _cut_head:
+		skip.append("head")
+	if _cut_arm_l:
+		skip.append("arm_l")
+	if _cut_arm_r:
+		skip.append("arm_r")
+	var nodes := {"body": _body, "spine": _spine, "head": _head, "arm_l": _arm_l, "fore_l": _fore_l,
+		"arm_r": _arm_r, "fore_r": _fore_r, "thigh_l": _thigh_l, "shin_l": _shin_l, "thigh_r": _thigh_r,
+		"shin_r": _shin_r, "wrist_l": _wrist_l, "wrist_r": _wrist_r}
+	var parts := Ragdoll.parts_of(self, nodes, skip)
+	var push := _rag_push
+	if push.length() < 0.05:
+		push = global_basis.orthonormalized() * _fall_dir * 1.5
+	var carried := _gv.limit_length(6.0)
+	carried.y = 0.0
+	return Ragdoll.build(self, parts, global_basis.get_scale().x,
+		push * float(Data.tune("ragdoll.push_scale", 0.5)), carried)
+
+
+## True while the physics engine is playing his death (see [Ragdoll]).
+func is_ragdoll() -> bool:
+	return _rag != null and is_instance_valid(_rag)
 
 
 func _start_fall(forward: bool, push: Vector3) -> void:

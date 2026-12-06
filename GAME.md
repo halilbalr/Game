@@ -37,7 +37,10 @@ arms with hands whose five fingers close round a spear, a sword, a shield's
 grip or an oar; legs and feet. Clothes, armour, sandals, hair, beards and
 helmets are made in code and cut to each body, so a corslet fits the man
 wearing it. The bodies follow every movement the figures make: walking,
-blows, falls, takedowns. An arm or head cut off takes its own skin.
+blows, falls, takedowns. An arm or head cut off takes its own skin. A man
+struck down falls as a body does, in the physics engine: thrown by the blow,
+limp at the joints, over steps and slopes and onto other dead men. Blades
+ring off shields in sparks.
 
 The bodies were generated from MakeHuman's base mesh and targets by
 `tools/makehuman/bake_bodies.py`; only that output ships. Licence and credit:
@@ -114,6 +117,16 @@ level), and raises it again above 52. This game draws its stone, plaster and
 ground with procedural shaders rather than stored textures, which is heavy
 work for a phone, and how smoothly a given phone runs each level has not been
 measured. If it is slow, choose **Low**.
+
+**Full detail, as on a computer.** On a phone, a tablet or in a browser,
+**Options > Full detail, as on a computer** turns all of the above off: the
+whole crowd (every soldier a computer fields), full detail on stone, ground,
+bodies and armour, every figure moving every frame, the 3D picture at the
+screen's full resolution. It takes effect from the next mission. The frame
+rate watch above still lowers the 3D resolution on a slow device; nothing
+else gives. Everything else is the same on every device at every level:
+the missions, the controls' actions, the bodies that fall in the physics
+engine, the sparks and dust.
 
 To try the touch layout on a desktop, with the mouse standing in for a finger:
 
@@ -387,7 +400,8 @@ python3 tools/audio/make_music.py
 ## Options
 
 Mouse sensitivity, field of view, volume, difficulty, graphics quality, blood
-on or off, inverted look, head bob, fullscreen.
+on or off, inverted look, head bob, fullscreen (on a computer), full detail
+(on a phone, tablet or browser).
 
 - **Aim assist** is described under *How fighting works*.
 - **Difficulty** changes how much a blow hurts you: *Bard's tale* (about half),

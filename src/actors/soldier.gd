@@ -609,6 +609,11 @@ func _resolve_attack() -> void:
 		base *= float(Data.tune("combat.ai_heavy_damage", 1.5))
 	var result: Dictionary = target.receive_hit(self, base, height, to.normalized(), weapon_id, _attack_heavy)
 	Sfx.strike(target.global_position + Vector3(0, 1.2, 0), weapon_id, result)
+	if result.get("blocked", false) and battle != null:
+		# Bronze on the shield's rim, between the two of them.
+		var back := (global_position - target.global_position).normalized()
+		Impact.sparks(battle, target.global_position + back * 0.45 + Vector3(0, 1.15, 0), back + Vector3(0, 0.3, 0),
+			1.4 if result.get("broken", false) else 1.0)
 	if result.get("broken", false) and target.has_method("stagger"):
 		target.stagger(float(Data.tune("combat.guard_break_stagger", 0.9)))
 	if result.get("blocked", false):
@@ -733,7 +738,13 @@ func _die(killer: Node3D, dir: Vector3, quiet: bool, sever: StringName = &"", pu
 		tree.create_timer(0.8).timeout.connect(func() -> void: Sfx.play_at(&"fall", pos, -4.0 if quiet else 0.0))
 		tree.create_timer(0.9).timeout.connect(func() -> void:
 			if is_instance_valid(battle):
-				Blood.pool(battle, pos))
+				# Under him where he came to lie, which a body thrown by the
+				# blow may be a stride from where he stood.
+				var at := pos
+				if is_instance_valid(figure):
+					var hips := figure.body_point(Vector3.ZERO)
+					at = Vector3(hips.x, pos.y, hips.z)
+				Blood.pool(battle, at))
 	var picked := false
 	if weapon_id == "spear" and battle != null and randf() < 0.45:
 		battle.drop_spear(pos + Vector3(randf_range(-0.8, 0.8), 0, randf_range(-0.8, 0.8)))

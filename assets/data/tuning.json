@@ -181,5 +181,26 @@
     "scare_nerve": 0.5,
     "rally_range": 14.0,
     "rally_nerve": 0.35
+  },
+  "ragdoll": {
+    "enabled": true,
+    "max_active": 8,
+    "max_active_lite": 5,
+    "max_distance": 60.0,
+    "max_seconds": 7.0,
+    "mass": 72.0,
+    "angular_damp": 2.5,
+    "push_scale": 0.5,
+    "throw": [
+      0.6,
+      1.0,
+      1.1,
+      0.9,
+      0.25
+    ]
+  },
+  "impact": {
+    "sparks": 22,
+    "dust": 14
   }
 }

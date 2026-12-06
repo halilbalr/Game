@@ -1,0 +1,162 @@
+class_name Impact
+extends RefCounted
+## What a blow or a fall throws into the air: sparks where bronze meets
+## bronze (a blade on a shield, on stone), and a burst of dust where a body
+## strikes the ground. Particles built in code, like [Blood].
+##   Impact.sparks(battle, shield_point, toward_attacker)
+##   Impact.dust(battle, feet, 1.0)
+
+static var _spark_mesh: QuadMesh
+static var _dust_mesh: QuadMesh
+static var _spark_ramp: GradientTexture1D
+static var _dust_ramp: GradientTexture1D
+static var _grow: CurveTexture
+static var _shrink: CurveTexture
+
+
+static func _ensure() -> void:
+	if _spark_mesh != null:
+		return
+	var soft := GradientTexture2D.new()
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 1))
+	g.set_color(1, Color(1, 1, 1, 0))
+	soft.gradient = g
+	soft.fill = GradientTexture2D.FILL_RADIAL
+	soft.fill_from = Vector2(0.5, 0.5)
+	soft.fill_to = Vector2(0.5, 0.0)
+	soft.width = 32
+	soft.height = 32
+	# A spark: a hot point, drawn as light (it lights nothing else). A point,
+	# not a streak along its flight: the sparks a man sees most fly at him,
+	# and a streak seen end on is nothing.
+	var sm := StandardMaterial3D.new()
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	sm.billboard_keep_scale = true
+	sm.vertex_color_use_as_albedo = true
+	sm.albedo_texture = soft
+	sm.disable_receive_shadows = true
+	_spark_mesh = QuadMesh.new()
+	_spark_mesh.size = Vector2(0.04, 0.04)
+	_spark_mesh.material = sm
+	var sg := Gradient.new()
+	sg.set_color(0, Color(1.0, 0.97, 0.8, 1.0))
+	sg.set_color(1, Color(0.9, 0.25, 0.04, 0.0))
+	sg.add_point(0.35, Color(1.0, 0.72, 0.28, 1.0))
+	_spark_ramp = GradientTexture1D.new()
+	_spark_ramp.gradient = sg
+	# Dust: soft, lit like the ground it rose from.
+	var dm := StandardMaterial3D.new()
+	dm.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	dm.billboard_keep_scale = true
+	dm.vertex_color_use_as_albedo = true
+	dm.albedo_texture = soft
+	dm.disable_receive_shadows = true
+	_dust_mesh = QuadMesh.new()
+	_dust_mesh.size = Vector2(0.35, 0.35)
+	_dust_mesh.material = dm
+	var dg := Gradient.new()
+	# Paler than the ground it rose from, as dust in the air is.
+	dg.set_color(0, Color(0.8, 0.74, 0.62, 0.0))
+	dg.set_color(1, Color(0.8, 0.74, 0.62, 0.0))
+	dg.add_point(0.1, Color(0.82, 0.76, 0.64, 0.6))
+	dg.add_point(0.5, Color(0.8, 0.74, 0.63, 0.32))
+	_dust_ramp = GradientTexture1D.new()
+	_dust_ramp.gradient = dg
+	_grow = CurveTexture.new()
+	var gc := Curve.new()
+	gc.add_point(Vector2(0.0, 0.35))
+	gc.add_point(Vector2(1.0, 1.0))
+	_grow.curve = gc
+	_shrink = CurveTexture.new()
+	var sc := Curve.new()
+	sc.add_point(Vector2(0.0, 1.0))
+	sc.add_point(Vector2(1.0, 0.25))
+	_shrink.curve = sc
+
+
+## Sparks at [param pos], thrown back along [param dir] (toward the blow's
+## source) and falling. [param amount] scales how many.
+static func sparks(parent: Node, pos: Vector3, dir: Vector3, amount: float = 1.0) -> GPUParticles3D:
+	if parent == null or not parent.is_inside_tree():
+		return null
+	_ensure()
+	var p := GPUParticles3D.new()
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = dir.normalized() if dir.length() > 0.01 else Vector3.UP
+	pm.spread = 55.0
+	pm.initial_velocity_min = 2.5
+	pm.initial_velocity_max = 6.5
+	pm.gravity = Vector3(0, -9.8, 0)
+	pm.damping_min = 1.0
+	pm.damping_max = 3.0
+	pm.scale_min = 0.6
+	pm.scale_max = 1.3
+	pm.scale_curve = _shrink
+	pm.color_ramp = _spark_ramp
+	p.process_material = pm
+	p.draw_pass_1 = _spark_mesh
+	p.amount = maxi(int(float(Data.tune("impact.sparks", 22)) * amount), 4)
+	p.lifetime = 0.45
+	p.one_shot = true
+	p.explosiveness = 0.95
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(p)
+	p.global_position = pos
+	p.emitting = true
+	p.get_tree().create_timer(1.2).timeout.connect(p.queue_free)
+	return p
+
+
+## A burst of dust at [param pos] (on the ground), as a body strikes it;
+## [param amount] about 1 for a man falling.
+static func dust(parent: Node, pos: Vector3, amount: float = 1.0) -> GPUParticles3D:
+	if parent == null or not parent.is_inside_tree():
+		return null
+	_ensure()
+	var p := GPUParticles3D.new()
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	pm.emission_sphere_radius = 0.35
+	pm.direction = Vector3.UP
+	pm.spread = 80.0
+	pm.initial_velocity_min = 0.4
+	pm.initial_velocity_max = 1.4 * amount
+	pm.gravity = Vector3(0, 0.15, 0)
+	pm.damping_min = 0.8
+	pm.damping_max = 1.6
+	pm.scale_min = 0.8 * amount
+	pm.scale_max = 2.2 * amount
+	pm.scale_curve = _grow
+	pm.color_ramp = _dust_ramp
+	pm.angle_min = 0.0
+	pm.angle_max = 360.0
+	p.process_material = pm
+	p.draw_pass_1 = _dust_mesh
+	p.amount = maxi(int(float(Data.tune("impact.dust", 14)) * amount), 4)
+	p.lifetime = 1.6
+	p.one_shot = true
+	p.explosiveness = 0.9
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(p)
+	p.global_position = pos
+	p.emitting = true
+	p.get_tree().create_timer(2.6).timeout.connect(p.queue_free)
+	return p
+
+
+## Draws each effect once just in front of [param eye], out of the way, so
+## its shaders compile behind the loading screen (see [method Blood.warm_up]).
+static func warm_up(parent: Node, eye: Camera3D) -> void:
+	if eye == null:
+		return
+	var at := eye.global_position - eye.global_basis.z * 1.5
+	# Drawn for a moment only: long enough to compile, too short to be seen.
+	for p: GPUParticles3D in [sparks(parent, at, Vector3.UP, 0.1), dust(parent, at, 0.1)]:
+		if p != null:
+			p.get_tree().create_timer(0.15).timeout.connect(p.queue_free)

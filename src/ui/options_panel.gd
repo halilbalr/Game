@@ -31,6 +31,10 @@ func _init() -> void:
 	_toggle("Invert look", "invert_y")
 	_toggle("Head bob", "head_bob")
 	_toggle("Aim assist", "aim_assist")
+	if Game.mobile or Game.web:
+		# Everything a computer draws: the whole crowd, full detail. From the
+		# next mission on; a slow device keeps its frame rate by sharpness.
+		_toggle("Full detail, as on a computer", "full")
 	if not Game.mobile and not Game.web:
 		_toggle("Fullscreen", "fullscreen")
 

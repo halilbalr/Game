@@ -3,6 +3,7 @@ extends Node
 ## stage when asked on the command line:
 ##   -- --mission=horse|gate|roam|cyclops|sirens   start a mission directly
 ##   -- --menu=voyage               open the menu on its Voyage Home page
+##   -- --menu=options              open the menu with its options shown
 ##   -- --scene=figures             line-up of outfits
 ##   -- --scene=takedown            a silent takedown, pictured step by step
 ##   -- --scene=bodies              the MakeHuman bodies bare (with --pose, --face=<shape>)

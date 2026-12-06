@@ -65,10 +65,13 @@ func test_a_phone_figure_stays_within_its_triangle_budget() -> void:
 
 func test_the_graphics_option_rounds_figures_finer_on_a_desk_and_named_ones_everywhere() -> void:
 	# Arrange
-	var was_lite: bool = Game.lite
+	# (The reduced tier follows the device: a phone without "Full detail".)
+	var was_mobile: bool = Game.mobile
+	var was_full: bool = Game.settings.get("full", false)
 	var was_q: int = int(Game.settings["quality"])
+	Game.settings["full"] = false
 	# Act / Assert
-	Game.lite = true
+	Game.mobile = true
 	Game.settings["quality"] = 2
 	Game.apply_settings()
 	near(Sculpt.crowd, 1.0, 0.0001, "a phone at High: the crowd's bodies as the face is")
@@ -76,7 +79,7 @@ func test_the_graphics_option_rounds_figures_finer_on_a_desk_and_named_ones_ever
 	Game.settings["quality"] = 1
 	Game.apply_settings()
 	check(Sculpt.hero > Sculpt.crowd, "a phone at Medium: named characters finer than the crowd (%.2f against %.2f)" % [Sculpt.hero, Sculpt.crowd])
-	Game.lite = false
+	Game.mobile = false
 	Game.settings["quality"] = 1
 	Game.apply_settings()
 	check(Sculpt.crowd > 1.5, "a desk at Medium: bodies rounded finer (%.2f)" % Sculpt.crowd)
@@ -86,7 +89,8 @@ func test_the_graphics_option_rounds_figures_finer_on_a_desk_and_named_ones_ever
 	near(Sculpt.hero, Sculpt.crowd, 0.0001, "and the named characters with them")
 	near(Sculpt.body, 1.0, 0.0001, "and the world as it was")
 	# Cleanup
-	Game.lite = was_lite
+	Game.mobile = was_mobile
+	Game.settings["full"] = was_full
 	Game.settings["quality"] = was_q
 	Game.apply_settings()
 

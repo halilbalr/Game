@@ -61,6 +61,10 @@ func _physics_process(delta: float) -> void:
 	if best != null and (hit.is_empty() or from.distance_to(hit["position"]) > from.distance_to(to) * best_t):
 		var result: Dictionary = best.receive_hit(thrower, damage, best_height, velocity.normalized(), "spear")
 		Sfx.strike(best.global_position + Vector3(0, best_height, 0), "spear", result)
+		if result.get("blocked", false) and not best is Player:
+			# The point glances off his shield (the hero's own makes its sparks).
+			var back := -velocity.normalized()
+			Impact.sparks(battle, best.global_position + Vector3(0, best_height, 0) + back * 0.4, back + Vector3(0, 0.3, 0), 0.8)
 		if not arrow and (result.get("blocked", false) or randf() < 0.6):
 			battle.drop_spear(best.global_position + Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.6, 0.6)))
 		queue_free()

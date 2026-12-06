@@ -28,7 +28,7 @@ var resume_at: String = ""
 var settings: Dictionary = {
 	"mouse_sensitivity": 1.0, "fov": 75.0, "blood": true, "quality": 1,
 	"master_volume": 0.8, "fullscreen": true, "invert_y": false, "head_bob": true,
-	"difficulty": 1, "aim_assist": true,
+	"difficulty": 1, "aim_assist": true, "full": false,
 }
 ## Bumped when a default changes meaning, so an old saved value is not kept.
 const SETTINGS_VERSION := 2
@@ -48,7 +48,9 @@ const LITE_TIERS := [
 var mobile: bool = false
 ## True when running in a browser (or with `--web` on a desktop, for testing).
 var web: bool = false
-## True wherever the reduced graphics tier applies: phones, tablets, browsers.
+## True wherever the reduced graphics tier applies: phones, tablets and
+## browsers, unless the "full" option asks for everything a computer draws
+## (the whole crowd, full detail, every figure moving every frame).
 var lite: bool = false
 ## True on a phone-sized screen (or with `--phone`): the interface is drawn
 ## larger still and the touch controls closer together.
@@ -97,6 +99,9 @@ func _ready() -> void:
 	get_tree().root.theme = theme
 	if args.has("quality"):
 		settings["quality"] = int(args["quality"])
+	if args.has("full"):
+		# Harness: --full, the "Full detail" option (with --mobile or --web).
+		settings["full"] = true
 	apply_settings()
 
 
@@ -254,6 +259,7 @@ func save_settings() -> void:
 
 ## Applies settings to the window, audio and renderer, and notifies listeners.
 func apply_settings() -> void:
+	lite = (mobile or web) and not bool(settings.get("full", false))
 	AudioServer.set_bus_volume_db(0, linear_to_db(clampf(float(settings["master_volume"]), 0.0001, 1.0)))
 	if not is_harness() and not mobile and not web:
 		var mode := DisplayServer.WINDOW_MODE_FULLSCREEN if settings["fullscreen"] else DisplayServer.WINDOW_MODE_WINDOWED
@@ -277,13 +283,13 @@ func apply_settings() -> void:
 		# browser at Low, where the lighter sculpted ones are kept; and the
 		# harness can ask for the sculpted ones (--nomh).
 		MHBody.enabled = not (lite and q == 0) and not args.has("nomh")
+		if mobile:
+			# Text sized for a desk is too small in the hand.
+			get_tree().root.content_scale_factor = 1.3
 		if lite:
 			# On a phone or in a browser the option trades sharpness for frame rate.
 			vp.msaa_3d = Viewport.MSAA_DISABLED
 			vp.scaling_3d_scale = [0.6, 0.75, 0.9][q]
-			if mobile:
-				# Text sized for a desk is too small in the hand.
-				get_tree().root.content_scale_factor = 1.3
 		else:
 			vp.msaa_3d = Viewport.MSAA_DISABLED if q == 0 else Viewport.MSAA_2X
 			vp.scaling_3d_scale = 0.8 if q == 0 else 1.0
@@ -294,8 +300,9 @@ func apply_settings() -> void:
 
 func _process(delta: float) -> void:
 	# Nobody can know in advance how fast a given phone or browser draws
-	# this: watch the frame rate and trade 3D sharpness for it when needed.
-	if not lite or is_harness() or args.has("noadapt") or get_tree().paused or delta > 0.25:
+	# this: watch the frame rate and trade 3D sharpness for it when needed
+	# (with full detail too: only sharpness gives, never what is in the game).
+	if not (mobile or web) or is_harness() or args.has("noadapt") or get_tree().paused or delta > 0.25:
 		return
 	if _loading != null and _loading.visible:
 		_settle = 3.0
@@ -318,7 +325,7 @@ func _process(delta: float) -> void:
 		next = minf(_res_scale * 1.08, 1.0)
 	if not is_equal_approx(next, _res_scale):
 		_res_scale = next
-		get_viewport().scaling_3d_scale = float(lite_tier()["scale"]) * _res_scale
+		get_viewport().scaling_3d_scale = (float(lite_tier()["scale"]) if lite else 1.0) * _res_scale
 
 
 ## Multiplier on damage the player takes, from the difficulty option.

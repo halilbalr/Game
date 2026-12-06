@@ -8,7 +8,9 @@ extends Mission
 ## `--td_view=side`, from a camera standing off to one side. Then it quits.
 ## `--td_kind=falls` strikes four men down; `--td_kind=sever` does it with
 ## finishing cuts that take a head or an arm (see Humanoid.sever);
-## `--td_kind=finish` has the hero strike a finishing blow on a spent man.
+## `--td_kind=finish` has the hero strike a finishing blow on a spent man;
+## `--td_kind=sparks` rings blows off four men's shields and raises dust at
+## their feet (see Impact), without killing anyone.
 
 var _watchman: Soldier
 var _sleeper: Soldier
@@ -78,16 +80,20 @@ func prepare() -> void:
 		player.look_toward(foe.global_position + Vector3(0, 1.3, 0))
 		_fallers.append(foe)
 		return
-	if Game.args.get("td_kind", "stand") in ["falls", "sever"]:
+	if Game.args.get("td_kind", "stand") in ["falls", "sever", "sparks"]:
 		# Four men struck down from four sides, for the falls (or, with
 		# --td_kind=sever, by finishing cuts that take a head or an arm).
+		# The watchman and the sleeper are not wanted in the picture.
+		for s: Soldier in [_watchman, _sleeper]:
+			battle.soldiers.erase(s)
+			s.queue_free()
 		for i in 4:
 			var at_i := TroyLayout.ground(at.x - 4.5 + i * 3.0, at.z - 6.0)
 			_fallers.append(spawn("trojan_spearman", at_i + Vector3(0, 0.15, 0), 0.0, {"aware": false, "stance": &"guard"}))
 		_side_cam = Camera3D.new()
 		_side_cam.fov = 50.0
 		add_child(_side_cam)
-		_side_cam.global_position = TroyLayout.ground(at.x, at.z - 6.0) + Vector3(0.0, 1.6, 7.5)
+		_side_cam.global_position = TroyLayout.ground(at.x, at.z - 6.0) + Vector3(0.0, 1.5, 6.0)
 		_side_cam.look_at(TroyLayout.ground(at.x, at.z - 6.0) + Vector3(0, 0.6, 0), Vector3.UP)
 		_side_cam.make_current()
 	if Game.args.get("td_view", "fp") == "side":
@@ -107,6 +113,13 @@ func _physics_process(_delta: float) -> void:
 			elif _frame == 46:
 				Input.action_release(&"attack")
 			return
+		if _frame == 40 and Game.args.get("td_kind", "stand") == "sparks":
+			for f: Soldier in _fallers:
+				var to_cam := (_side_cam.global_position - f.global_position) * Vector3(1, 0, 1)
+				Impact.sparks(battle, f.global_position + to_cam.normalized() * 0.45 + Vector3(0, 1.15, 0),
+					to_cam.normalized() + Vector3(0, 0.3, 0))
+				Impact.dust(battle, f.global_position + Vector3(0, 0.05, 0), 1.0)
+			_fall_t = 0.0
 		if _frame == 40 and Game.args.get("td_kind", "stand") in ["falls", "sever"]:
 			# Struck from behind, from the front, from his left, from his right.
 			var dirs := [Vector3(0, 0, -1), Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(-1, 0, 0)]

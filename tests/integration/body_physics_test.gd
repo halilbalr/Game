@@ -48,12 +48,15 @@ func test_a_hand_lands_on_what_it_reaches_for() -> void:
 
 func test_a_man_falls_away_from_the_blow_and_lies_still() -> void:
 	# Arrange: struck from in front (the blow travelling +Z, toward his back).
+	# (The drawn fall: what a phone plays, and any death past the ragdoll cap.)
+	Humanoid.ragdolls = false
 	var h := _figure(Vector3(0, 0, 0))
 	await frames(2)
 	# Act
 	h.die(false, Vector3(0, 0, 4.5))
 	for i in 150:
 		await frames(1)
+	Humanoid.ragdolls = true
 	# Assert: he went over backward (+Z, his back) and lies flat.
 	var hips := (h.get("_body") as Node3D).global_position
 	check(hips.z > 0.5, "the hips are down behind where he stood (z %.2f)" % hips.z)

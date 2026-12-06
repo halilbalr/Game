@@ -128,6 +128,7 @@ func _ready() -> void:
 	_apply_debug_args()
 	if troy or battle != null:
 		Blood.warm_up(self, player.camera)
+		Impact.warm_up(self, player.camera)
 	_started_ms = Time.get_ticks_msec()
 	_started_frame = Engine.get_physics_frames()
 	_begin.call_deferred()
@@ -151,6 +152,8 @@ func _apply_debug_args() -> void:
 		add_child(bot)
 	if Game.args.has("god"):
 		player.invulnerable = true
+	# --noragdoll: every death plays the drawn fall (to compare, or to bench).
+	Humanoid.ragdolls = not Game.args.has("noragdoll")
 	if Game.args.has("die"):
 		# Harness: --die=<seconds> kills the hero then (the defeat screen).
 		get_tree().create_timer(float(Game.args["die"])).timeout.connect(func() -> void:
