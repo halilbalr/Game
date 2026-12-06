@@ -75,15 +75,20 @@ system (`src/sea/`); the Bow is played in the hall on Ithaca.
   - rocks standing out of the sea (`stacks`);
   - cypress and pine among the oak, olive and fig. The cave of Polyphemus is a separate rock shell
   with a door stone that rolls aside.
-- **Gods felt, not seen** holds at sea: the Sirens are a song and a meadow
-  with heaps of bones, never shown. Scylla is shown only as Homer gives her:
-  six long necks out of a cave high in the cliff, each with a head and three
-  rows of teeth.
+- **Gods felt, not seen** holds at sea, but the monsters are shown. Homer
+  never says what the Sirens look like; they are drawn as later Greek art
+  draws them, women with a bird's wings and tail and a hawk's feet, perched
+  on two crags over a meadow with heaps of bones, wings spread while they
+  sing. Scylla is shown only as Homer gives her: six long necks out of a
+  cave high in the cliff, each with a head and three rows of teeth.
 - **The Cyclops** is the one giant in the game: a man's figure at three times
   scale with a single eye, dressed as a herdsman.
 - The song pulls the view toward the island (the meter THE SONG fills while
-  the player looks at it). If it fills, Odysseus strains at the ropes and the
-  crew tie him tighter: it slows the passage, it does not end the mission.
+  the player looks at it), and the longer he looks the more the view narrows
+  on the Sirens, as through a glass, until they fill it (`SONG_FOV`); the
+  player's own turning slows with it. If the meter fills, Odysseus strains at
+  the ropes and the crew tie him tighter: it slows the passage, it does not
+  end the mission.
 - Defeats: the ship drawn under by Charybdis, or broken by a boulder.
 - **Hands on the work.** Whatever Odysseus does, the player sees his hands
   doing it (`Viewmodel.act`): the tiller at the helm, rope at his wrists at

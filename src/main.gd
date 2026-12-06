@@ -6,6 +6,7 @@ extends Node
 ##   -- --menu=options              open the menu with its options shown
 ##   -- --scene=figures             line-up of outfits
 ##   -- --scene=takedown            a silent takedown, pictured step by step
+##   -- --scene=sirens              a Siren singing on her crag (src/debug/siren_stage.gd)
 ##   -- --scene=bodies              the MakeHuman bodies bare (with --pose, --face=<shape>)
 ##   -- --shot=/abs/file.png        save screenshots and quit (with --cams, --frames)
 ##   -- --autoplay                  let the mission script play itself (logic test)
@@ -25,6 +26,8 @@ func _ready() -> void:
 		add_child((load("res://src/debug/body_stage.gd") as GDScript).new())
 	elif scene == "takedown":
 		add_child((load("res://src/debug/takedown_stage.gd") as GDScript).new())
+	elif scene == "sirens":
+		add_child((load("res://src/debug/siren_stage.gd") as GDScript).new())
 	elif Game.args.has("tour"):
 		# Harness: walk every screen in turn to prove the transitions hold.
 		await Game.start_menu()

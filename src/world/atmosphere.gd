@@ -44,6 +44,9 @@ const PRESETS := {
 
 ## How bright the lamplit windows of the town are at night (see dark.gdshader).
 const WINDOW_GLOW := 2.4
+## How far the sun's shadows reach with Full detail in a browser or on a
+## phone (m): beyond it a small screen shows nothing of them.
+const FULL_COMPAT_SHADOW := 140.0
 
 var sun: DirectionalLight3D
 var env: Environment
@@ -183,6 +186,13 @@ func _apply_quality(quality: int) -> void:
 	sun.directional_shadow_max_distance = [120.0, 220.0, 320.0][clampi(quality, 0, 2)]
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if quality == 0 \
 		else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	if _compat and not _mobile:
+		# Full detail in a browser or on a phone: everything a computer
+		# draws, but the sun's shadows in two layers and no farther than a
+		# small screen shows them, or every shadow-throwing surface is drawn
+		# four times over into the shadow map.
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		sun.directional_shadow_max_distance = minf(sun.directional_shadow_max_distance, FULL_COMPAT_SHADOW)
 	if _mobile:
 		env.ssao_enabled = false
 		env.ssil_enabled = false

@@ -162,6 +162,23 @@ func test_drag_on_the_right_turns_the_view() -> void:
 	await _clear(st)
 
 
+func test_drag_through_a_narrowed_view_turns_less() -> void:
+	# Arrange: the view narrowed to a fifth, as the Sirens' song draws it in.
+	var st := _stage()
+	await frames(SETTLE)
+	st.player.look_scale = 0.2
+	var before := st.player.rotation.y
+	# Act
+	_touch(1, LOOK_START, true)
+	_drag(1, LOOK_START, LOOK_START + Vector2(100, 0))
+	await frames(SETTLE)
+	# Assert
+	near(st.player.rotation.y, before - 100.0 * TouchControls.LOOK_SPEED * 0.2, 0.002,
+		"a narrowed view turns a fifth as far")
+	_touch(1, LOOK_START + Vector2(100, 0), false)
+	await _clear(st)
+
+
 func test_drag_to_look_does_not_strike() -> void:
 	var st := _stage()
 	await frames(SETTLE)
@@ -237,10 +254,12 @@ func test_buttons_all_sit_inside_a_phone_screen() -> void:
 		var c := st.touch._button_centre(id)
 		var r: float = TouchControls.BUTTONS[id][1]
 		check(c.x - r >= 0.0 and c.x + r <= size.x and c.y - r >= 0.0 and c.y + r <= size.y, "%s is off screen" % id)
-	# No two buttons may overlap.
+	# No two buttons that can be shown together may overlap.
 	var ids := TouchControls.BUTTONS.keys()
 	for i in ids.size():
 		for j in range(i + 1, ids.size()):
+			if _share_place(ids[i], ids[j]):
+				continue
 			var gap := st.touch._button_centre(ids[i]).distance_to(st.touch._button_centre(ids[j]))
 			check(gap > (TouchControls.BUTTONS[ids[i]][1] as float) + (TouchControls.BUTTONS[ids[j]][1] as float),
 				"%s overlaps %s" % [ids[i], ids[j]])
@@ -274,7 +293,14 @@ func test_phone_buttons_fit_a_phone_held_sideways_without_touching() -> void:
 		check(c.distance_to(pause[0]) > r + (pause[1] as float), "%s sits on Pause" % ids[i])
 		check(not skip.grow(r).has_point(c), "%s sits on Skip" % ids[i])
 		for j in range(i + 1, ids.size()):
+			if _share_place(ids[i], ids[j]):
+				continue
 			check(c.distance_to(circles[ids[j]][0]) > r + (circles[ids[j]][1] as float), "%s overlaps %s" % [ids[i], ids[j]])
+
+
+## True for two buttons that take one place and are never shown together.
+func _share_place(a: String, b: String) -> bool:
+	return TouchControls.SHARES_PLACE.get(a, "") == b or TouchControls.SHARES_PLACE.get(b, "") == a
 
 
 func test_look_drag_with_two_thumbs_down_turns_by_the_distance_moved() -> void:

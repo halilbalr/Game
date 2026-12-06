@@ -60,8 +60,8 @@ const SIDES := 14
 const SIDES_LITE := 9
 ## Hanging over the ship before the strike: how far toward her cliff from
 ## the ship's side and how high over the water (m).
-const POISE_OUT := 17.0
-const POISE_UP := 21.0
+const POISE_OUT := 11.0
+const POISE_UP := 15.0
 ## Her hide (dark back, pale belly), the inside of her mouth, her teeth.
 const BACK := Color(0.1, 0.13, 0.1)
 const BELLY := Color(0.34, 0.29, 0.2)
@@ -134,6 +134,10 @@ func setup(mouth: Vector3, out: Vector3) -> void:
 		add_child(head)
 		var skull := MeshInstance3D.new()
 		skull.mesh = head_mesh()
+		# On a phone only the necks throw shadows: a head's seven surfaces
+		# would each be drawn again into every layer of the shadow map.
+		if Game.lite:
+			skull.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		head.add_child(skull)
 		var jaw := Node3D.new()
 		jaw.name = "Jaw"
@@ -141,6 +145,7 @@ func setup(mouth: Vector3, out: Vector3) -> void:
 		head.add_child(jaw)
 		var lower := MeshInstance3D.new()
 		lower.mesh = jaw_mesh()
+		lower.cast_shadow = skull.cast_shadow
 		jaw.add_child(lower)
 		heads.append(head)
 		_jaws.append(jaw)
@@ -370,7 +375,9 @@ static func tube_mesh(sides: int) -> ArrayMesh:
 		for i in sides:
 			var a := j * (sides + 1) + i
 			var b := a + sides + 1
-			# Clockwise seen from outside, as Godot's front faces are.
+			# Counter-clockwise from outside here; the shader lays the ring
+			# out in a mirrored frame (her right, her back, along her), so as
+			# drawn they run clockwise from outside, as Godot's front faces do.
 			idx.append_array(PackedInt32Array([a, a + 1, b, a + 1, b + 1, b]))
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)

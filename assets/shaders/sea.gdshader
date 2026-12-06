@@ -12,6 +12,8 @@ uniform float swell = 1.0;      // wave height scale: 1 a fair day, 3 a storm
 // Whirlpool: centre x, z, radius of the funnel, depth at its eye.
 uniform vec4 vortex = vec4(0.0, 0.0, 0.0, 0.0);
 uniform float vortex_spin = 0.0;
+// How far out, in funnel radii, the ripples still turn with the whirlpool.
+const float VORTEX_REACH = 4.0;
 // 1 on desktops; 0 on phones, where the fine ripples are dropped.
 uniform float detail_scale = 1.0;
 // The sea floor near the islands (see Sea.set_floor): height as (h + 12) / 16
@@ -114,11 +116,15 @@ void fragment() {
 	float fade = clamp(1.0 - dist / 1800.0, 0.1, 1.0);
 	// Ripples on the swell, swirling in the whirlpool.
 	vec2 q = p;
-	if (vortex.z > 0.0) {
-		vec2 o = p - vortex.xy;
-		float r = length(o);
-		float ang = atan(o.y, o.x) + vortex_spin * sea_time * 3.0 / (1.0 + r * 0.05);
-		q = vortex.xy + vec2(cos(ang), sin(ang)) * r;
+	vec2 vo = p - vortex.xy;
+	float vr = length(vo);
+	// Only within [VORTEX_REACH] of her radius does the sea turn with her:
+	// the rest of it, nearly all of the screen, is spared the sums.
+	if (vortex.z > 0.0 && vr < VORTEX_REACH * vortex.z) {
+		float turn = vortex_spin * sea_time * 3.0 / (1.0 + vr * 0.05)
+			* smoothstep(VORTEX_REACH * vortex.z, 0.5 * VORTEX_REACH * vortex.z, vr);
+		float ang = atan(vo.y, vo.x) + turn;
+		q = vortex.xy + vec2(cos(ang), sin(ang)) * vr;
 	}
 	if (detail_scale > 0.5) {
 		float e = 0.3;
@@ -154,9 +160,9 @@ void fragment() {
 	vec2 lp = vec2(dot(p, along), dot(p, vec2(-along.y, along.x)));
 	float lace = vnoise(lp * vec2(0.35, 1.6) + vec2(sea_time * 0.15, 0.0)) * vnoise(lp * vec2(1.1, 3.4) - sea_time * 0.1);
 	foam = max(foam, smoothstep(0.4, 0.66, lace) * smoothstep(0.0, 0.7, crest) * 0.4 * fade * min(swell, 1.5));
-	if (vortex.z > 0.0) {
-		vec2 vo = p - vortex.xy;
-		float r = length(vo) / vortex.z;
+	// Her foam lies within 1.4 of her radius.
+	if (vortex.z > 0.0 && vr < 1.4 * vortex.z) {
+		float r = vr / vortex.z;
 		if (vortex.w >= 0.0) {
 			// Sucking down: the foam drawn out in arms that wind in toward
 			// her eye, and in the eye the sea floor showing dark with sand

@@ -57,7 +57,10 @@ Same camera, same light, `--scene=bodies` (Forward+), before and after:
   and the eye sockets.
 - `hand-before-after.png`: the crease between thumb and hand.
 - `face-compat-renderer.png`: the browser's renderer (gl_compatibility)
-  draws the figure shader with the change. Its sky is black only in this
-  capture: the virtual display's OpenGL fails to compile the sky shader,
-  which happened before this change too, and with no sky light the shaded
-  side goes darker than in a browser.
+  draws the figure shader with the change. Its sky is black, and the
+  shaded side darker for want of sky light. **Correction (monster pass):**
+  this note first blamed the capture's virtual display. That was wrong. The
+  sky shader itself failed to compile in this renderer, in browsers and on
+  phones with Full detail on as well: a helper function read `TIME`, which
+  that renderer declares only inside `sky()`. Fixed in the monster pass,
+  with `tests/unit/world/sky_shader_test.gd` to keep it fixed.

@@ -33,6 +33,9 @@ const PHONE_OFFSETS := {
 	"use": [Vector2(-92, -418), 54.0],
 	"view": [Vector2(-254, -238), 47.0],
 }
+## Buttons that take another's place and are never shown with it: VIEW is
+## offered only at a post, where he cannot walk and JUMP is hidden.
+const SHARES_PLACE := {"view": "jump"}
 
 var player: Player
 var mission: Mission
@@ -288,7 +291,7 @@ func _input(event: InputEvent) -> void:
 			_stick_vec = ((drag.position - _stick_origin) / STICK_RADIUS).limit_length(1.0)
 			_apply_stick()
 		elif _look_ids.has(drag.index) and player.control_enabled:
-			var sens := LOOK_SPEED * float(Game.settings.get("mouse_sensitivity", 1.0))
+			var sens := LOOK_SPEED * float(Game.settings.get("mouse_sensitivity", 1.0)) * player.look_scale
 			var invert := -1.0 if Game.settings.get("invert_y", false) else 1.0
 			player.add_look(-moved.x * sens, -moved.y * sens * invert)
 

@@ -34,6 +34,10 @@ var weapon_index: int = 0
 var spears: int = 0
 ## When false the player cannot move, look or fight (cutscenes, menus).
 var control_enabled: bool = true
+## Scales the player's own turning (mouse, finger, stick): through a view
+## narrowed to a few degrees, as through a glass, a turn moves the picture
+## no faster than it would at the full field of view. 1.0 is unchanged.
+var look_scale: float = 1.0
 ## Standing on a ship that carries him (see SeaMission.board): he does not
 ## walk, and the movement controls steer the ship instead.
 var riding: bool = false
@@ -419,7 +423,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		# Some browsers report one huge movement at the moment the pointer is captured.
 		if _look_guard > 0.0:
 			return
-		var sens := 0.0022 * float(Game.settings.get("mouse_sensitivity", 1.0))
+		var sens := 0.0022 * float(Game.settings.get("mouse_sensitivity", 1.0)) * look_scale
 		var rel: Vector2 = (event as InputEventMouseMotion).relative.limit_length(160.0)
 		sens *= _friction(Data.tune("aim_assist.friction_mouse", 0.85))
 		_turn(-rel.x * sens, -rel.y * sens * (-1.0 if Game.settings.get("invert_y", false) else 1.0))
@@ -918,16 +922,16 @@ func _physics_process(delta: float) -> void:
 		var vp := get_viewport()
 		var fx := vp.get_mouse_position().x / maxf(vp.get_visible_rect().size.x, 1.0)
 		if fx < 0.14:
-			_turn(2.2 * delta * (0.14 - fx) / 0.14, 0.0)
+			_turn(2.2 * delta * (0.14 - fx) / 0.14 * look_scale, 0.0)
 		elif fx > 0.86:
-			_turn(-2.2 * delta * (fx - 0.86) / 0.14, 0.0)
+			_turn(-2.2 * delta * (fx - 0.86) / 0.14 * look_scale, 0.0)
 	var can_move := active and move_enabled
 
 	# Gamepad look.
 	if active:
 		var look := Input.get_vector(&"look_left", &"look_right", &"look_up", &"look_down")
 		if look.length() > 0.05:
-			var k := _friction(Data.tune("aim_assist.friction_touch", 0.65))
+			var k := _friction(Data.tune("aim_assist.friction_touch", 0.65)) * look_scale
 			_turn(-look.x * 2.6 * delta * k, -look.y * 1.8 * delta * k)
 			_looking = true
 		_aim_assist(delta, look.length() > 0.05)

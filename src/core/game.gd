@@ -288,13 +288,12 @@ func apply_settings() -> void:
 		if mobile:
 			# Text sized for a desk is too small in the hand.
 			get_tree().root.content_scale_factor = 1.3
-		if lite:
-			# On a phone or in a browser the option trades sharpness for frame rate.
-			vp.msaa_3d = Viewport.MSAA_DISABLED
-			vp.scaling_3d_scale = [0.6, 0.75, 0.9][q]
-		else:
-			vp.msaa_3d = Viewport.MSAA_DISABLED if q == 0 else Viewport.MSAA_2X
-			vp.scaling_3d_scale = 0.8 if q == 0 else 1.0
+		# On a phone or in a browser the option trades sharpness for frame
+		# rate. Full detail on a phone draws the same world as on a desk, but
+		# without the multisampling: its pixels are already fine, and in a
+		# phone's browser it costs a whole extra pass.
+		vp.msaa_3d = Viewport.MSAA_DISABLED if lite or q == 0 or mobile else Viewport.MSAA_2X
+		vp.scaling_3d_scale = render_scale()
 	if world != null and world.atmosphere != null:
 		world.atmosphere.apply(world.preset, q, lite, lite_tier() if lite else {})
 	settings_changed.emit()
@@ -321,13 +320,26 @@ func _process(delta: float) -> void:
 	_fps_time = 0.0
 	_fps_frames = 0
 	var next := _res_scale
-	if fps < 26.0:
-		next = maxf(_res_scale * 0.86, 0.5)
+	if fps < 18.0:
+		# Far too slow: give a good deal at once rather than over seconds.
+		next = maxf(_res_scale * 0.75, 0.45)
+	elif fps < 26.0:
+		next = maxf(_res_scale * 0.86, 0.45)
 	elif fps > 52.0:
 		next = minf(_res_scale * 1.08, 1.0)
 	if not is_equal_approx(next, _res_scale):
 		_res_scale = next
-		get_viewport().scaling_3d_scale = (float(lite_tier()["scale"]) if lite else 1.0) * _res_scale
+		get_viewport().scaling_3d_scale = render_scale()
+
+
+## How finely the 3D view is drawn (its scale on the screen's pixels): the
+## graphics option's, on a phone or in a browser its tier's (see
+## [constant LITE_TIERS]) unless Full detail is on, times what the frame rate
+## has allowed there so far (see [method _process]).
+func render_scale() -> float:
+	var q := clampi(int(settings["quality"]), 0, 2)
+	var base := float(lite_tier()["scale"]) if lite else (0.8 if q == 0 else 1.0)
+	return base * (_res_scale if mobile or web else 1.0)
 
 
 ## Multiplier on damage the player takes, from the difficulty option.

@@ -92,5 +92,9 @@ plays an eight-second frame and the body still falls
   as on a computer" switch, off by default.
 - `impact-compat_0..2.png` (the browser's renderer): sparks off two
   shields and dust at the feet, frames before, during and after. The sky
-  is black only in this capture: the virtual display's OpenGL fails to
-  compile the sky shader, as it did before this pass.
+  is black. **Correction (monster pass):** this note first blamed the
+  capture's virtual display. That was wrong: the sky shader failed to
+  compile in this renderer everywhere (browsers, and phones with Full
+  detail on), because a helper function read `TIME`, which that renderer
+  declares only inside `sky()`. Fixed in the monster pass, with
+  `tests/unit/world/sky_shader_test.gd` to keep it fixed.

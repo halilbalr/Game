@@ -331,8 +331,10 @@ quotation, on the title screen, is from Samuel Butler's translation of 1900,
 which is in the public domain.
 
 The gods do not appear. Athena and Apollo are heard, and what Homer gives to a
-god's hand the game gives to mist, thunder and chance. The Sirens are heard and
-never seen. Scylla is shown only as far as Homer shows her.
+god's hand the game gives to mist, thunder and chance. Homer never says what
+the Sirens look like; the game shows them as later Greek art does, women with
+a bird's wings and tail and a hawk's feet, perched on two crags over a meadow
+of bones. Scylla is shown only as far as Homer shows her.
 
 ## Voices and music
 

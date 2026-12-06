@@ -360,7 +360,7 @@ var watching: bool = true
 ## Asleep: the eyes stay shut.
 var sleeping: bool = false
 ## Stances in which a figure is free to turn its head to look at someone.
-const LOOKING := [&"idle", &"sentry", &"sit", &"hold_child", &"pray", &"row", &"tie", &"cheer"]
+const LOOKING := [&"idle", &"sentry", &"sit", &"hold_child", &"pray", &"row", &"tie", &"cheer", &"perch"]
 
 
 static func _pick(options: Variant, variant: int) -> Variant:
@@ -833,6 +833,12 @@ func head_position() -> Vector3:
 	return _head.global_position + Vector3(0, 0.1 if _mh != "" else 0.12, 0)
 
 
+## The head's own mesh bounds in the head joint's space (the face toward
+## -Z): where hair worn long or a wreath goes (see [Siren]).
+func head_bounds() -> AABB:
+	return _head_mesh.get_aabb()
+
+
 # --- animation ---------------------------------------------------------------------
 
 func _stance_pose() -> Pose:
@@ -915,6 +921,23 @@ func _stance_pose() -> Pose:
 			p.arm_r = Vector3(0.7, 0.0, -0.1)
 			p.fore_r = 1.3
 			p.weapon_pitch = 0.3
+		&"perch":
+			# A Siren on her rock, crouched on her talons as a bird sits a
+			# crag: knees drawn up and apart, upright over them, her head
+			# lifted to sing and one hand held out to the sea; she sways
+			# slowly with the song.
+			var t := _stance_t
+			p.body_y = -0.44
+			p.thigh_l = Vector3(1.55, 0.0, -0.25)
+			p.thigh_r = Vector3(1.55, 0.0, 0.25)
+			p.shin_l = -2.3
+			p.shin_r = -2.3
+			p.spine = Vector3(0.1 + 0.04 * sin(t * 0.8), 0.0, 0.05 * sin(t * 0.55))
+			p.head = Vector3(0.18 + 0.05 * sin(t * 0.8 + 0.6), 0.0, 0.0)
+			p.arm_l = Vector3(0.5, 0.0, -0.3)
+			p.fore_l = 0.9
+			p.arm_r = Vector3(1.05 + 0.12 * sin(t * 0.8), 0.0, 0.3)
+			p.fore_r = 0.3
 		&"row":
 			# Seated at an oar (row_phase). At the catch he leans toward the
 			# stern with his arms long; through the drive he lies back and draws
@@ -1025,7 +1048,7 @@ func _stance_pose() -> Pose:
 
 
 func _apply_locomotion(p: Pose, delta: float) -> void:
-	var static_pose := stance == &"sit" or stance == &"lie" or stance == &"hide" or stance == &"stifled"
+	var static_pose := stance in [&"sit", &"lie", &"hide", &"stifled", &"perch"]
 	if static_pose:
 		return
 	var amp := clampf(speed / 4.6, 0.0, 1.0)
@@ -1982,14 +2005,25 @@ func give_voice(seconds: float, feeling: StringName = &"afraid") -> void:
 
 
 ## Hangs [param node] on one of the figure's joints, to move as it does:
-## [param joint] is &"hips", &"spine" (the chest) or &"head". A Siren's
-## wings go on her back this way (see [Siren]).
+## [param joint] is &"hips", &"spine" (the chest), &"head", or a leg's
+## &"thigh_l", &"thigh_r", &"shin_l", &"shin_r" (each runs down its own -Y
+## from the hip or the knee). A Siren's wings and talons go on this way (see
+## [Siren]).
 func attach(joint: StringName, node: Node3D) -> void:
 	var at: Node3D = _spine
-	if joint == &"hips":
-		at = _body
-	elif joint == &"head":
-		at = _head
+	match joint:
+		&"hips":
+			at = _body
+		&"head":
+			at = _head
+		&"thigh_l":
+			at = _thigh_l
+		&"thigh_r":
+			at = _thigh_r
+		&"shin_l":
+			at = _shin_l
+		&"shin_r":
+			at = _shin_r
 	at.add_child(node)
 
 

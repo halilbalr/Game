@@ -23,9 +23,28 @@ const SONG_PULL := 1.4
 const PULL_FROM := 0.4
 ## How slow the world runs while Scylla's heads strike, so it is seen.
 const SCYLLA_SLOW := 0.3
+## Seconds the camera rides up the cliff beside a man she has taken.
+const RIDE_UP := 2.8
 ## The view's field (degrees) when the song has drawn his eyes all the way
-## in to the Sirens on their meadow.
-const SONG_FOV := 14.0
+## in to the Sirens on their meadow, narrow as a glass: so narrow that
+## [constant SONG_FRAME] metres of height about them fill it, from wherever
+## the ship is; never wider than [constant SONG_FOV], abeam of them, nor
+## narrower than [constant SONG_FOV_MIN], far off.
+const SONG_FOV := 6.0
+const SONG_FOV_MIN := 2.0
+const SONG_FRAME := 12.0
+## The least his own turning is slowed to through the song's narrowest view,
+## so a swipe can still tear his eyes away.
+const LOOK_SCALE_MIN := 0.1
+## How far apart the Sirens' crags stand on the shore (m), and how high each
+## is: room between them for both pairs of wings spread.
+const SIREN_APART := 7.0
+const CRAGS := [2.0, 2.6]
+## How quickly a Siren turns on her crag to face the ship as it goes by (1/s).
+const SIREN_TURN := 0.8
+## One sheet of Charybdis's spray, wide by tall (m, before each one's own
+## scale).
+const SPOUT_SHEET := Vector2(0.45, 1.6)
 
 var _whirl_on: bool = false
 ## The spray Charybdis throws up as she spews (see _charybdis_spout).
@@ -36,6 +55,13 @@ var _resisting: bool = false
 var _struggles: int = 0
 ## The two Sirens on their meadow (see [Siren]).
 var _sirens: Array[Humanoid] = []
+## Where the song draws his eyes: between the Sirens, at their faces.
+var _song_at := Vector3(SIRENS.x, 4.0, SIRENS.y)
+## Their bearing from his eyes on the last physics frame (rad, about UP),
+## so the pull on his eyes keeps up with the ship going past them.
+var _song_bearing := INF
+## Where the Sirens sit on their shore: x, and the ground's height there.
+var _shore := Vector2.ZERO
 
 
 func _init() -> void:
@@ -47,11 +73,30 @@ func _init() -> void:
 	outfits = ["odysseus", "achaean", "oarsman"]
 
 
-func build_islands() -> void:
-	# The Sirens' island: a low green meadow.
+## The Sirens' island: a low green meadow.
+static func sirens_meadow() -> Island:
 	var meadow := Island.new(SIRENS, Vector2(95.0, 70.0), 14.0, 21)
 	meadow.meadow = 1.0
 	meadow.coves = 1.0
+	return meadow
+
+
+## Where the Sirens' crags stand on [param meadow]: on the shore toward the
+## ship's course, in from the sea, level with the meadow's middle, to dry
+## ground. Returns x and the ground's height there.
+static func sirens_shore(meadow: Island) -> Vector2:
+	var x := SIRENS.x + 130.0
+	while meadow.height(x, SIRENS.y) < 1.6 and x > SIRENS.x:
+		x -= 1.0
+	x -= 3.0
+	return Vector2(x, meadow.height(x, SIRENS.y))
+
+
+func build_islands() -> void:
+	var meadow := sirens_meadow()
+	# The Sirens' shore, kept clear of trees and scrub about their crags.
+	_shore = sirens_shore(meadow)
+	meadow.flats.append([Vector2(_shore.x - 3.0, SIRENS.y), 10.0, _shore.y])
 	# Black rocks off the far side of the meadow, where ships broke.
 	meadow.stacks.append([SIRENS + Vector2(-120.0, -20.0), 6.0, 11.0])
 	meadow.stacks.append([SIRENS + Vector2(-112.0, 14.0), 4.0, 6.0])
@@ -106,14 +151,17 @@ func prepare() -> void:
 	var dark := SphereMesh.new()
 	dark.radius = 9.0
 	dark.height = 12.0
+	# Her cave: a dark that no daylight reaches, sunk in the cliff so only
+	# its mouth shows, ragged where the rock stands proud of it.
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.02, 0.02, 0.025)
-	m.roughness = 1.0
+	m.albedo_color = Color(0.012, 0.012, 0.016)
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	dark.material = m
 	mouth.mesh = dark
+	mouth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mouth)
-	mouth.global_position = _cave_mouth() + Vector3(-2.0, 0.0, 0.0)
-	mouth.scale = Vector3(0.4, 1.0, 1.0)
+	mouth.global_position = _cave_mouth() + Vector3(2.5, 0.0, 0.0)
+	mouth.scale = Vector3(0.6, 1.0, 1.0)
 
 
 ## The drift the song puts on the ship: sideways toward the Sirens' shore, and
@@ -123,14 +171,36 @@ static func song_pull(longing: float, ship_x: float) -> Vector3:
 	return Vector3(toward * SONG_PULL * smoothstep(PULL_FROM, 1.0, longing), 0.0, 0.0)
 
 
+## The narrowest the song draws his view (degrees) with the Sirens
+## [param away] metres off (see [constant SONG_FRAME]).
+static func song_glass(away: float) -> float:
+	return clampf(rad_to_deg(2.0 * atan(SONG_FRAME * 0.5 / maxf(away, 1.0))), SONG_FOV_MIN, SONG_FOV)
+
+
+## The field of view (degrees) the song draws his eyes to from [param fov],
+## the one he sees through now: from [param base] toward [method song_glass]
+## as [param longing] grows, the further the nearer the middle of that view
+## the Sirens, [param away] metres off, are ([param aim_error]: yaw and pitch
+## off them, radians), so that they stay in it. Looking aside, it narrows
+## only a third of the way.
+static func song_fov(base: float, fov: float, longing: float, aim_error: Vector2, away: float) -> float:
+	var off := aim_error.length() / deg_to_rad(fov * 0.5)
+	var straight := 1.0 - smoothstep(0.25, 0.9, off)
+	return lerpf(base, song_glass(away), smoothstep(0.05, 0.85, longing) * lerpf(0.35, 1.0, straight))
+
+
 func _physics_process(delta: float) -> void:
 	if ended or ship == null:
 		return
 	# The song pulls the eyes toward the island; looking at it feeds the longing.
 	if _resisting:
-		var isle := Vector3(SIRENS.x, 4.0, SIRENS.y)
-		var err := player._aim_error(isle)
-		player.add_look(clampf(err.x, -1.0, 1.0) * 0.5 * delta, 0.0)
+		var err := player._aim_error(_song_at)
+		# As the ship goes by, his eyes are carried round with them.
+		var to := _song_at - player.camera.global_position
+		var bearing := Vector3.FORWARD.signed_angle_to(Vector3(to.x, 0.0, to.z), Vector3.UP)
+		var carried := 0.0 if _song_bearing == INF else wrapf(bearing - _song_bearing, -PI, PI)
+		_song_bearing = bearing
+		player.add_look(clampf(err.x, -1.0, 1.0) * 0.5 * delta + carried, clampf(err.y, -0.5, 0.5) * 0.3 * delta)
 		var looking := absf(err.x) < 0.45
 		_longing = clampf(_longing + (0.22 if looking else -0.12) * delta, 0.0, 1.0)
 		# The song bends the ship toward the meadow, and the rocks wait there.
@@ -139,11 +209,17 @@ func _physics_process(delta: float) -> void:
 			feat_fail("unswayed")
 		hud.set_meter("THE SONG", _longing)
 		# The song draws the eye in: looking at them, the view narrows on
-		# the meadow until the Sirens fill it.
+		# the meadow until the Sirens fill it, and through so narrow a view
+		# his own turning slows with it.
 		var cam := view_camera()
 		var base := float(Game.settings.get("fov", 75.0))
-		var narrow := lerpf(base, SONG_FOV, smoothstep(0.05, 0.85, _longing) * (1.0 if looking else 0.35))
-		cam.fov = lerpf(cam.fov, narrow, 1.0 - exp(-1.5 * delta))
+		var away := Vector2(to.x, to.z).length()
+		cam.fov = lerpf(cam.fov, song_fov(base, cam.fov, _longing, err, away), 1.0 - exp(-1.5 * delta))
+		player.look_scale = maxf(cam.fov / base, LOOK_SCALE_MIN)
+		# Seen over his shoulder they are in the middle of that view too.
+		if helm_view != null:
+			helm_view.focus = to.length()
+		_turn_sirens(delta)
 		# The longer he listens, the harder he strains at the ropes.
 		player.action_drive = maxf(player.action_drive - delta * 0.8, smoothstep(0.35, 1.0, _longing))
 	# Charybdis: sucking down, then spewing out, and drawing the ship in.
@@ -279,8 +355,10 @@ func run() -> void:
 	# The eyes his own again.
 	var fov := float(Game.settings.get("fov", 75.0))
 	player.camera.fov = fov
+	player.look_scale = 1.0
 	if helm_view != null:
 		helm_view.camera.fov = fov
+		helm_view.focus = HelmView.FOCUS
 	hud.set_meter("", -1.0)
 	hud.set_objective("")
 	Sfx.music(&"sea")
@@ -357,8 +435,6 @@ func _charybdis_spout() -> GPUParticles3D:
 	pm.damping_max = 1.0
 	pm.scale_min = 3.0
 	pm.scale_max = 7.0
-	pm.angle_min = 0.0
-	pm.angle_max = 360.0
 	var grow := CurveTexture.new()
 	var gc := Curve.new()
 	gc.add_point(Vector2(0.0, 0.4))
@@ -368,8 +444,8 @@ func _charybdis_spout() -> GPUParticles3D:
 	var fade := Gradient.new()
 	fade.set_color(0, Color(0.95, 0.97, 0.98, 0.0))
 	fade.set_color(1, Color(0.9, 0.93, 0.95, 0.0))
-	fade.add_point(0.08, Color(0.96, 0.98, 1.0, 0.75))
-	fade.add_point(0.6, Color(0.92, 0.95, 0.97, 0.4))
+	fade.add_point(0.08, Color(0.96, 0.98, 1.0, 0.6))
+	fade.add_point(0.6, Color(0.92, 0.95, 0.97, 0.3))
 	var ramp := GradientTexture1D.new()
 	ramp.gradient = fade
 	pm.color_ramp = ramp
@@ -377,13 +453,16 @@ func _charybdis_spout() -> GPUParticles3D:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	# Each a sheet of water flung up, upright and taller than it is wide as
+	# it rises and falls back: from afar the spray reads as jets of water
+	# and their mist, not as puffs.
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
 	m.billboard_keep_scale = true
 	m.vertex_color_use_as_albedo = true
 	m.albedo_texture = Impact.soft_texture()
 	m.disable_receive_shadows = true
 	var quad := QuadMesh.new()
-	quad.size = Vector2.ONE
+	quad.size = SPOUT_SHEET
 	quad.material = m
 	p.draw_pass_1 = quad
 	# Fewer, on a phone: each is a big see-through sheet to fill.
@@ -399,32 +478,33 @@ func _charybdis_spout() -> GPUParticles3D:
 
 
 ## The two Sirens on their meadow, at its shore toward the ship's course:
-## each on a rock, winged, with the bones of men heaped about them.
+## each crouched on a crag, winged, with the bones of men heaped about them.
 func _place_sirens() -> void:
 	var outfit: Dictionary = Data.characters.get("outfits", {}).get("sirens", {})
-	# In from the sea, level with the meadow's middle, to dry ground.
-	var x := SIRENS.x + 130.0
-	while sea_world.ground_height(x, SIRENS.y) < 1.6 and x > SIRENS.x:
-		x -= 1.0
-	x -= 3.0
+	var x := _shore.x
+	var faces := Vector3.ZERO
 	for k in 2:
-		var z := SIRENS.y + (float(k) - 0.5) * 4.6
+		var z := SIRENS.y + (float(k) - 0.5) * SIREN_APART
 		var g := sea_world.ground_height(x, z)
-		var rock := MeshInstance3D.new()
-		rock.mesh = Clutter.stone_mesh()
-		rock.scale = Vector3(2.2, 2.0, 2.2)
-		sea_world.add_child(rock)
-		rock.global_position = Vector3(x - 0.1, g, z)
+		var height: float = CRAGS[k]
+		var crag := MeshInstance3D.new()
+		crag.name = "Crag%d" % k
+		crag.mesh = Siren.crag_mesh(height, 31 + k)
+		sea_world.add_child(crag)
+		crag.global_position = Vector3(x, g, z)
 		var her := Humanoid.new()
 		her.name = "Siren%d" % k
 		sea_world.add_child(her)
 		her.setup("sirens", outfit, k, "")
-		her.global_position = Vector3(x, g + 0.02, z)
+		her.scale = Vector3.ONE * Siren.SIZE
+		her.global_position = Vector3(x, g + Siren.perch_at(height), z)
 		# Facing the sea and the ship's course.
 		her.rotation.y = -PI * 0.5
-		her.stance = &"sit"
+		her.stance = &"perch"
 		Siren.dress(her)
 		_sirens.append(her)
+		faces += her.global_position + Vector3.UP * 1.3 * Siren.SIZE
+	_song_at = faces * 0.5
 	var centre := Vector3(x - 1.5, sea_world.ground_height(x - 1.5, SIRENS.y), SIRENS.y)
 	var bones := MeshInstance3D.new()
 	bones.name = "Bones"
@@ -442,21 +522,40 @@ func _sing(on: bool) -> void:
 		var wings := Siren.of(her)
 		if wings != null:
 			wings.singing = on
+		if not on:
+			her.look_point = null
 
 
-## The Sirens close as their song begins, their faces, and then over their
-## shoulders to the black ship out on the still water.
+## While they sing to him the Sirens turn on their crags to face the ship as
+## it goes by, slowly, as a bird turns on its perch, their eyes on him: so
+## their spread wings are seen whole from the ship, not edge on.
+func _turn_sirens(delta: float) -> void:
+	var eyes := player.camera.global_position
+	for her in _sirens:
+		if not is_instance_valid(her):
+			continue
+		var to := eyes - her.global_position
+		her.rotation.y = lerp_angle(her.rotation.y, atan2(-to.x, -to.z), 1.0 - exp(-SIREN_TURN * delta))
+		her.look_point = eyes
+
+
+## The Sirens close as their song begins: low under the nearer one as her
+## wings lift, drawing back to both on their crags over the bones; then from
+## behind them, between their wings, the black ship out on the still water.
 func _sirens_seen() -> void:
 	if _sirens.size() < 2:
 		return
-	var mid := (_sirens[0].head_position() + _sirens[1].head_position()) * 0.5
+	var her := _sirens[0].head_position()
+	var mid := (her + _sirens[1].head_position()) * 0.5
 	var to_sea := Vector3.RIGHT
 	var along := Vector3.BACK
-	var hull := ship.global_position + Vector3.UP * 3.0
-	await shot(mid + to_sea * 2.6 + along * 0.6, mid + Vector3.DOWN * 0.1,
-		mid + to_sea * 5.5 - along * 1.4 + Vector3.UP * 0.7, mid, 6.0, 40.0)
-	await shot(mid - to_sea * 2.2 + along * 1.6 + Vector3.UP * 0.9, hull,
-		mid - to_sea * 3.0 + along * 0.4 + Vector3.UP * 1.3, hull, 5.0, 36.0)
+	await shot(her + to_sea * 3.0 + along * 0.9 + Vector3.DOWN * 1.4, her + Vector3.DOWN * 0.45,
+		mid + to_sea * 10.0 + Vector3.DOWN * 2.2, mid + Vector3.UP * 0.6, 6.5, 40.0)
+	# Behind them: down on the bones of the men who listened, then up over
+	# their spread wings and out to the sea they sing to.
+	var ground := Vector3(mid.x, sea_world.ground_height(mid.x - 5.0, mid.z), mid.z)
+	await shot(ground - to_sea * 5.0 + Vector3.UP * 1.1, ground - to_sea * 1.5,
+		ground - to_sea * 8.5 + Vector3.UP * 2.6, mid + to_sea * 8.0 + Vector3.UP * 0.3, 5.5, 44.0)
 
 
 ## The song has the ship: she struck the Sirens' shore while he listened, and
@@ -484,6 +583,8 @@ func _scylla() -> void:
 	var bitten := reared + Scylla.STAGGER * (Scylla.NECKS - 1) + Scylla.STRIKE + Scylla.HOLD
 	var filmed := not autoplay and not _skipping and not ended
 	var could := player.control_enabled
+	var taken: Array[Humanoid] = []
+	scylla.seized.connect(func(man: Humanoid) -> void: taken.append(man))
 	# Where the heads hang over the ship before they strike, in her frame
 	# (every shot is: she sails on through it).
 	var poised := Vector3(Scylla.POISE_OUT, Scylla.POISE_UP, -5.0)
@@ -491,19 +592,21 @@ func _scylla() -> void:
 		scene_begin()
 		cinematic = true
 		player.control_enabled = false
+		# Nothing written over her: no line left over from the strait.
+		hud.hush()
 		# Low on the water off her other side: the ship small under the
 		# cliff, the necks pouring out of the dark above and coming down to
 		# hang over her.
-		cinema.shot(Vector3(-16.0, 2.2, 12.0), ship.to_local(mouth), Vector3(-14.0, 3.0, 8.0), poised,
-			Scylla.EMERGE + 0.3, 50.0, ship, 42.0)
+		cinema.shot(Vector3(-18.0, 4.0, 14.0), poised + Vector3(0.0, -5.0, 0.0), Vector3(-15.0, 4.0, 9.0), poised,
+			Scylla.EMERGE + 0.3, 52.0, ship, 44.0)
 	await _scylla_until(scylla, Scylla.EMERGE)
 	if filmed and not _skipping and not ended:
 		Sfx.play_at(&"roar", ship.global_position + Vector3.UP * 20.0, 6.0)
 		# Slowed, so it is seen: from the deck, up at the six heads rearing
 		# back over it, the jaws opening wide.
 		Engine.time_scale = SCYLLA_SLOW
-		cinema.shot(Vector3(-1.5, 1.8, 5.0), poised + Vector3(0.0, 3.0, 0.0), Vector3(-1.3, 1.6, 4.2),
-			poised + Vector3(-3.0, 1.0, 1.0), Scylla.REAR + 0.1, 74.0, ship, 70.0)
+		cinema.shot(Vector3(1.2, 1.7, 4.5), poised + Vector3(0.0, 3.0, 0.0), Vector3(1.1, 1.6, 3.8),
+			poised + Vector3(-1.0, 2.0, 1.0), Scylla.REAR + 0.1, 50.0, ship, 46.0)
 	await _scylla_until(scylla, reared)
 	if filmed and not _skipping and not ended:
 		# The strike, from off her side at the height of the benches: the
@@ -513,10 +616,27 @@ func _scylla() -> void:
 	await _scylla_until(scylla, bitten)
 	Engine.time_scale = 1.0
 	player._shake = 0.8
+	if filmed and not _skipping and not ended and not taken.is_empty():
+		# Up with one of them, alongside him as she lifts him kicking and
+		# crying out his captain's name, the cliff going by behind him.
+		var man: Humanoid = taken[0]
+		var eye := Node3D.new()
+		add_child(eye)
+		eye.global_position = man.global_position
+		var side := ship.global_basis
+		cinema.shot(side * Vector3(-10.0, -0.5, 8.0), Vector3(0.0, 2.2, 0.0), side * Vector3(-8.5, 0.5, 6.5),
+			Vector3(0.0, 2.6, 0.0), RIDE_UP + 0.4, 42.0, eye, 36.0)
+		while scylla.is_running() and scylla.t < bitten + RIDE_UP and not _skipping and not ended:
+			if is_instance_valid(man):
+				eye.global_position = eye.global_position.lerp(man.global_position, 1.0 - exp(-6.0 * get_process_delta_time()))
+			await get_tree().process_frame
+		eye.queue_free()
 	if filmed and not _skipping and not ended:
-		# Up the cliff with them, as they cry out his name.
-		cinema.shot(Vector3(-1.5, 1.8, 6.5), Vector3(5.0, 10.0, -2.0), Vector3(-1.2, 1.6, 5.0), ship.to_local(mouth),
-			Scylla.LIFT + Scylla.WITHDRAW + 0.5, 60.0, ship, 48.0)
+		# From the deck, the rest of the crew under her door as the heads
+		# draw them in.
+		var door := ship.to_local(mouth)
+		cinema.shot(Vector3(-1.5, 1.8, 6.5), door + Vector3(0.0, -14.0, 0.0), Vector3(-1.2, 1.6, 5.0), door,
+			Scylla.LIFT + Scylla.WITHDRAW - RIDE_UP + 0.5, 50.0, ship, 42.0)
 	await _scylla_until(scylla, INF)
 	if filmed:
 		cinema.cut()

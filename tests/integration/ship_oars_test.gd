@@ -68,6 +68,26 @@ func test_lost_rowers_let_their_oars_trail() -> void:
 	ship.queue_free()
 
 
+func test_a_rower_taken_alive_leaves_his_oar_and_the_crew() -> void:
+	# Arrange
+	var ship := _ship()
+	await frames(2)
+	var before := ship.rowers.size()
+	var man: Humanoid = ship.rowers.back()
+	# Act: Scylla's jaws close on him.
+	ship.release_rower(man)
+	await frames(2)
+	# Assert: off the crew and his bench, his hands off the oar, but still
+	# in the world for whatever carries him off.
+	eq(ship.rowers.size(), before - 1, "one man fewer at the oars")
+	check(not ship.rowers.has(man), "he is no longer one of the crew")
+	check(is_instance_valid(man) and man.is_inside_tree(), "he is still there, alive")
+	eq((ship.get("_lost") as Dictionary).size(), 1, "his oar trails alongside")
+	check(not (ship.get("_manned") as Dictionary).values().has(man), "his bench is empty")
+	check(man.reach_l == null and man.reach_r == null, "his hands have let go")
+	ship.queue_free()
+
+
 func test_lens_water_never_holds_more_than_its_drops() -> void:
 	var lens := LensWater.new()
 	tree.root.add_child(lens)

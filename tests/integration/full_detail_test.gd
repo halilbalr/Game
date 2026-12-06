@@ -46,6 +46,26 @@ func test_a_phone_without_it_keeps_the_lighter_tier() -> void:
 	check(float(seen["crowd"]) < 1.0, "a smaller crowd at Low (%.2f)" % float(seen["crowd"]))
 
 
+func test_a_phone_draws_at_its_tier_scale_less_what_a_slow_frame_rate_gave_up() -> void:
+	# Arrange: a phone that has already had to give up a fifth of its sharpness.
+	Game.settings["quality"] = 1
+	var was_scale := Game._res_scale
+	Game._res_scale = 0.8
+	var seen := {}
+	# Act
+	await _as_phone(false, func() -> void:
+		seen["lite"] = Game.get_viewport().scaling_3d_scale)
+	await _as_phone(true, func() -> void:
+		seen["full"] = Game.get_viewport().scaling_3d_scale
+		seen["msaa"] = Game.get_viewport().msaa_3d)
+	Game._res_scale = was_scale
+	Game.apply_settings()
+	# Assert
+	near(float(seen["lite"]), float(Game.LITE_TIERS[1]["scale"]) * 0.8, 0.0001, "the tier's scale, less what was given up")
+	near(float(seen["full"]), 0.8, 0.0001, "full detail too gives up sharpness, never content")
+	eq(int(seen["msaa"]), Viewport.MSAA_DISABLED, "no multisampling pass on a phone")
+
+
 func test_on_a_phone_a_struck_man_still_falls_in_the_physics_engine() -> void:
 	# Arrange
 	var floor_body := StaticBody3D.new()

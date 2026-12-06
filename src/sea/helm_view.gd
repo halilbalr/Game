@@ -26,6 +26,10 @@ const SHOULDER_MAST := Vector3(1.05, 0.55, 2.7)
 const STERN_CLEAR := 9.3
 ## How quickly the camera catches up with where it should be (1/s).
 const FOLLOW := 9.0
+## How far along his look the camera aims (m) unless told otherwise (see
+## [member focus]): what he looks at that far off is in the middle of the
+## screen.
+const FOCUS := 30.0
 ## At the helm he stands this far behind and to the left of the middle of
 ## the two grips (m, in the hull's frame), and walks the bar this much of
 ## the way as it swings.
@@ -37,6 +41,12 @@ const WALK := 0.7
 ## every voyage of the session.
 static var third: bool = true
 
+## How far along his look the camera aims (m). Seen from over his shoulder,
+## a thing on his line of sight much farther off than this shows off the
+## middle of the screen, the more so the narrower the view: a mission that
+## draws his eyes to something far away sets its distance here, as the
+## Sirens' song does (src/missions/mission_sirens.gd).
+var focus: float = FOCUS
 var figure: Humanoid
 var camera: Camera3D
 var _player: Player
@@ -154,7 +164,7 @@ func _follow(delta: float) -> void:
 	else:
 		_cam_at = _cam_at.lerp(want, 1.0 - exp(-FOLLOW * delta))
 	camera.global_position = _cam_at
-	var aim := head + look * 30.0 + Vector3.UP * 0.4
+	var aim := head + look * focus + Vector3.UP * 0.4
 	if not aim.is_equal_approx(_cam_at):
 		camera.look_at(aim, Vector3.UP)
 	if get_viewport().get_camera_3d() == _player.camera:

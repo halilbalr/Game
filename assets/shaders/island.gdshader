@@ -57,10 +57,21 @@ void fragment() {
 	// Sand on the shore, darker where the sea wets it.
 	float shore = smoothstep(2.2, 1.0, y + (n - 0.5) * 0.8);
 	col = mix(col, mix(sand, wet_sand, smoothstep(0.9, 0.1, y)) * (0.9 + 0.2 * fine), shore * (1.0 - steep * 0.6));
-	// Flowers in the meadow.
+	// Wildflowers in the meadow: a round head in one cell in ten, white,
+	// yellow or now and then red, each with a darker eye. Far off, where a
+	// cell is smaller than a pixel, a soft pale speckle in the green instead.
 	if (meadow > 0.0) {
-		float f = step(0.93, hash21(floor(w_pos.xz * 3.0)));
-		col = mix(col, vec3(0.9, 0.85, 0.5), f * meadow * (1.0 - steep) * (1.0 - shore));
+		vec2 cell = w_pos.xz * 3.0;
+		vec2 id = floor(cell);
+		float h = hash21(id);
+		vec2 at = vec2(hash21(id + 1.7), hash21(id + 5.3)) * 0.5 + 0.25;
+		float d = length(fract(cell) - at);
+		vec3 petal = mix(vec3(0.95, 0.93, 0.86), vec3(0.96, 0.8, 0.28), step(0.955, h));
+		petal = mix(petal, vec3(0.78, 0.16, 0.12), step(0.988, h));
+		petal *= mix(0.55, 1.0, smoothstep(0.035, 0.07, d));
+		float far = smoothstep(0.25, 0.8, fwidth(cell.x) + fwidth(cell.y));
+		float bloom = step(0.9, h) * mix(smoothstep(0.22, 0.15, d), 0.35, far);
+		col = mix(col, petal, bloom * meadow * (1.0 - steep) * (1.0 - shore));
 	}
 	ALBEDO = col * mix(0.85 + 0.25 * fine, 1.0, steep);
 	ROUGHNESS = mix(0.95, 0.6, shore * smoothstep(0.9, 0.0, y));
