@@ -16,6 +16,9 @@ const BUTTONS := {
 	"crouch": [Vector2(-555, -95), 48.0, "CROUCH", &"crouch", "toggle"],
 	"weapon": [Vector2(-560, -265), 44.0, "ARMS", &"weapon_next", "tap"],
 	"use": [Vector2(-150, -575), 58.0, "USE", &"interact", "hold"],
+	# At the helm or the mast (where JUMP is never shown): over his
+	# shoulder, or through his own eyes.
+	"view": [Vector2(-345, -325), 48.0, "VIEW", &"toggle_view", "tap"],
 }
 ## The same buttons for a phone held sideways: a short screen drawn at a
 ## larger scale, so they sit closer together. Radii keep every button at
@@ -28,6 +31,7 @@ const PHONE_OFFSETS := {
 	"crouch": [Vector2(-438, -72), 47.0],
 	"weapon": [Vector2(-408, -194), 45.0],
 	"use": [Vector2(-92, -418), 54.0],
+	"view": [Vector2(-254, -238), 47.0],
 }
 
 var player: Player
@@ -144,6 +148,9 @@ func _button_shown(id: String) -> bool:
 			return true
 		"jump", "crouch":
 			return player.move_enabled
+		"view":
+			var sea := mission as SeaMission
+			return sea != null and sea.helm_view != null and sea.helm_view.post() != &""
 	return true
 
 

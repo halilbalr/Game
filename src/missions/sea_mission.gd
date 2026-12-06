@@ -8,6 +8,8 @@ var sea_world: SeaWorld
 var ship: Ship
 ## Water on the eye (spray, splashes).
 var lens: LensWater
+## Odysseus seen at the helm or the mast, over his shoulder (see [HelmView]).
+var helm_view: HelmView
 
 
 func _init() -> void:
@@ -61,6 +63,18 @@ func board(spot: Node3D, steer: bool) -> void:
 	ship.moored = false
 	# At the stern his hands are on the tiller; anywhere else they are free.
 	player.set_action(&"helm" if spot == ship.helm else &"", ship.tiller)
+	if helm_view == null:
+		helm_view = HelmView.new()
+		add_child(helm_view)
+		helm_view.setup(player, ship)
+
+
+## The camera the player sees the voyage through when no shot is rolling:
+## over Odysseus's shoulder at his post, else his own eyes.
+func view_camera() -> Camera3D:
+	if helm_view != null and helm_view.post() != &"" and HelmView.third:
+		return helm_view.camera
+	return player.camera
 
 
 ## Sets the player down on land at [param pos], facing [param yaw].

@@ -374,18 +374,25 @@ func card(seconds: float, crane: bool = false) -> void:
 	if crane and not _skipping:
 		# The eye the crane comes down into: the player cannot turn it meanwhile.
 		player.control_enabled = false
-		var eye := player.camera.global_transform
+		var view := view_camera()
+		var eye := view.global_transform
 		var ahead := -eye.basis.z
 		ahead.y = 0.0
 		ahead = ahead.normalized()
 		var high := eye.origin - ahead * 70.0 + Vector3(0, 48.0, 0)
 		await cinema.shot(high, eye.origin + ahead * 60.0, eye.origin, eye.origin + ahead * 20.0, hold, 38.0, null,
-			player.camera.fov)
+			view.fov)
 		player.control_enabled = true
 	else:
 		await wait(hold)
 	await hud.hide_card(0.3 if _skipping else 1.2)
 	cinematic = false
+
+
+## The camera the player sees through when no shot is rolling: his own
+## eyes, unless the mission shows him from outside (see SeaMission).
+func view_camera() -> Camera3D:
+	return player.camera
 
 
 ## Starts a shot (see [method shot]) and goes on at once, so that lines can
@@ -468,12 +475,15 @@ func _frame_speaker(who: Humanoid, speaker: String, seconds: float) -> void:
 	ahead.y = 0.0
 	ahead = ahead.normalized() if ahead.length() > 0.01 else Vector3.FORWARD
 	# Speaking to the hero, he is filmed along his gaze down (or up) to him:
-	# a giant from below, as the hero sees him.
+	# a giant from below, as the hero sees him. The hero himself, seen at
+	# his post, is filmed from in front.
 	var eye := player.camera.global_position
 	var to_eye := (eye - head).normalized()
 	var flat := Vector3(to_eye.x, 0.0, to_eye.z).normalized()
 	var up := clampf(to_eye.y, -0.6, 0.6)
-	if flat.dot(ahead) > 0.35:
+	if speaker.to_lower() == hero:
+		up = 0.0
+	elif flat.dot(ahead) > 0.35:
 		ahead = flat
 	else:
 		up = 0.0

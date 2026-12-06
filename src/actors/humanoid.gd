@@ -143,7 +143,10 @@ var speed: float = 0.0
 var stride := Vector2(0.0, 1.0)
 var crouching: bool = false
 var blocking: bool = false
-## One of: guard, idle, sentry, sit, lie, hide, hold_child, cheer, pray.
+## One of: guard, idle, sentry, sit, lie, hide, hold_child, cheer, pray,
+## row, tie, helm (both hands on a tiller: see [member reach_l]), bound
+## (lashed to a mast: see [member drive]) and seized (snatched up by the
+## middle and carried off, kicking: see [Scylla]).
 var stance: StringName = &"idle":
 	set(v):
 		if v != stance:
@@ -160,7 +163,7 @@ var _open_l: MeshInstance3D
 var _fist_r: MeshInstance3D
 var _open_r: MeshInstance3D
 ## Stances whose hands hold something whatever he carries.
-const GRIPPING := [&"row", &"tie", &"hold_child", &"stifled", &"guard"]
+const GRIPPING := [&"row", &"tie", &"hold_child", &"stifled", &"guard", &"helm", &"bound"]
 ## Resolved outfit choices for this figure.
 var look: Dictionary = {}
 var weapon_kind: String = ""
@@ -217,6 +220,13 @@ var _yaw_rate: float = 0.0
 var _phase: float = 0.0
 ## Rowing: the angle of the stroke, set by the ship (stance &"row").
 var row_phase: float = 0.0
+## How hard the stance is driven, set by whoever drives it: at &"helm" the
+## turn asked of the tiller (-1 hard to port .. 1 hard to starboard), at
+## &"bound" the strain against the ropes (0 .. 1).
+var drive: float = 0.0
+## Where his eyes go, overriding whoever he would watch (a world point, or
+## null): Odysseus seen at his post looks where the player looks.
+var look_point: Variant = null
 var _attack_kind: StringName = &""
 var _attack_t: float = -1.0
 var _attack_times := Vector3(0.3, 0.12, 0.5)
@@ -570,9 +580,9 @@ func _setup_mh(body: String, weapon: String, variant: int) -> void:
 	fit["ankle_y"] = (j.call("ankle_l") as Vector3).y - hips.y
 	look["fit"] = fit
 	_body = _joint(self, hips)
-	_part(_body, _cached(look, "pelvis", FigureMesh.pelvis.bind(look, mats)), Vector3.ZERO)
+	var kilt := _part(_body, _cached(look, "pelvis", FigureMesh.pelvis.bind(look, mats)), Vector3.ZERO)
 	_spine = _joint(_body, j.call("spine") - hips)
-	_part(_spine, _cached(look, "torso", FigureMesh.torso.bind(look, mats)), Vector3.ZERO)
+	var tunic := _part(_spine, _cached(look, "torso", FigureMesh.torso.bind(look, mats)), Vector3.ZERO)
 	_head = _joint(_spine, j.call("head") - j.call("spine"))
 	var mat := MHBody.material(body, look["skin"], look["hair"])
 	_head_mesh = _part(_head, MHBody.head_mesh(body), Vector3.ZERO)
@@ -580,6 +590,12 @@ func _setup_mh(body: String, weapon: String, variant: int) -> void:
 	_hair = _part(_head, MHBody.hair_mesh(body, look), Vector3.ZERO)
 	_gear = _part(_head, _cached(look, "head", FigureMesh.head.bind(look, mats)), Vector3.ZERO)
 	_gear.transform = MHBody.sculpt_fit(body)
+	if Game.mobile or Game.web:
+		# On a phone or in a browser only the body, the head and what is worn
+		# on it cast a shadow: the clothes and hair lie within the body's own,
+		# and every part that casts is drawn once more for each shadow split.
+		for within: MeshInstance3D in [kilt, tunic, _hair]:
+			within.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var m: Array = (info.get("head", {}) as Dictionary).get("mouth", [0.0, 0.05, -0.14])
 	_mouth_rest = Vector3(m[0], m[1], m[2])
 	_mh_sent.resize(MHBody.shapes().size())
@@ -719,7 +735,8 @@ static func find_speaker(who_speaks: String) -> Humanoid:
 	var best: Humanoid = null
 	var best_d := INF
 	for h in everyone:
-		if not is_instance_valid(h) or h._dying or h.is_queued_for_deletion():
+		# A figure not drawn (Odysseus's own, seen through his eyes) has no face to film.
+		if not is_instance_valid(h) or h._dying or h.is_queued_for_deletion() or not h.is_visible_in_tree():
 			continue
 		var id := str(h.look.get("id", ""))
 		if id == who:
@@ -932,6 +949,51 @@ func _stance_pose() -> Pose:
 			p.shin_l = -0.35
 			p.shin_r = -0.2
 			p.body_y = -0.08
+		&"helm":
+			# At the tiller: feet set apart against the roll, leaning into
+			# the bar, turned a little toward it on his right; the hands are
+			# on it (reach_l, reach_r) and the body goes with each push and
+			# pull of the steering (drive).
+			var t := _stance_t
+			p.body_y = -0.05
+			p.thigh_l = Vector3(0.16 + 0.08 * drive, 0.0, -0.13)
+			p.thigh_r = Vector3(-0.12 - 0.08 * drive, 0.0, 0.13)
+			p.shin_l = -0.22
+			p.shin_r = -0.1
+			p.spine = Vector3(-0.2 - 0.06 * absf(drive), -0.22 - 0.12 * drive, 0.03 * sin(t * 0.9))
+			p.head = Vector3(0.12, 0.18 + 0.08 * drive, 0.0)
+			reach_weight = 1.0
+		&"bound":
+			# Lashed upright to the mast with his back to it, arms pinned to
+			# his sides. Against the song he strains at the ropes (drive):
+			# shoulders wrenching, fists clenched, the head thrown about.
+			var t := _stance_t
+			var s := clampf(drive, 0.0, 1.0)
+			p.thigh_l = Vector3(0.02 + 0.1 * s * maxf(sin(t * 3.1), 0.0), 0.0, -0.05)
+			p.thigh_r = Vector3(0.02 + 0.1 * s * maxf(sin(t * 3.1 + PI), 0.0), 0.0, 0.05)
+			p.shin_l = -0.05 - 0.15 * s * maxf(sin(t * 3.1), 0.0)
+			p.shin_r = -0.05 - 0.15 * s * maxf(sin(t * 3.1 + PI), 0.0)
+			p.spine = Vector3(-0.14 * s * (0.6 + 0.4 * sin(t * 2.7)), 0.2 * s * sin(t * 1.9), 0.07 * s * sin(t * 4.3))
+			p.arm_l = Vector3(-0.1 - 0.12 * s * (0.5 + 0.5 * sin(t * 5.3)), 0.0, -0.08)
+			p.arm_r = Vector3(-0.1 - 0.12 * s * (0.5 + 0.5 * sin(t * 4.7 + 1.0)), 0.0, 0.08)
+			p.fore_l = 0.12 + 0.55 * s * (0.5 + 0.5 * sin(t * 6.1))
+			p.fore_r = 0.12 + 0.55 * s * (0.5 + 0.5 * sin(t * 5.9 + 2.0))
+			p.head = Vector3(0.1 * s * sin(t * 3.7), 0.0, 0.12 * s * sin(t * 2.9))
+		&"seized":
+			# Snatched up by the middle and lifted away: legs kicking, arms
+			# flung out to his shipmates (Odyssey 12.248), the back arched
+			# and the head thrown back as he cries out.
+			var t := _stance_t
+			p.thigh_l = Vector3(0.35 + 0.45 * sin(t * 5.3), 0.0, -0.1)
+			p.thigh_r = Vector3(0.35 + 0.45 * sin(t * 5.3 + PI), 0.0, 0.1)
+			p.shin_l = -0.3 - 0.6 * maxf(sin(t * 5.3 + 0.8), 0.0)
+			p.shin_r = -0.3 - 0.6 * maxf(sin(t * 5.3 + PI + 0.8), 0.0)
+			p.spine = Vector3(0.2 + 0.15 * sin(t * 2.1), 0.18 * sin(t * 1.7), 0.12 * sin(t * 2.9))
+			p.arm_l = Vector3(1.5 + 0.5 * sin(t * 4.1), 0.0, -0.35 - 0.2 * sin(t * 3.3))
+			p.arm_r = Vector3(1.6 + 0.5 * sin(t * 3.7 + 1.3), 0.0, 0.35 + 0.2 * sin(t * 2.9))
+			p.fore_l = 0.2 + 0.3 * maxf(sin(t * 4.1 + 1.0), 0.0)
+			p.fore_r = 0.2 + 0.3 * maxf(sin(t * 3.7 + 2.0), 0.0)
+			p.head = Vector3(0.3 + 0.15 * sin(t * 3.1), 0.25 * sin(t * 1.9), 0.0)
 		&"hold_child":
 			p.arm_l = Vector3(0.75, 0.0, 0.2)
 			p.fore_l = 1.5
@@ -1612,7 +1674,11 @@ func _face_life(delta: float) -> void:
 	if speaker != null and speaker != self and is_instance_valid(speaker) and now < speaker._talk_until \
 			and speaker.global_position.distance_to(global_position) < 9.0 * maxf(speaker.scale.x, 1.0):
 		target = speaker._head
-	if watching and target != null and is_instance_valid(target) and stance in LOOKING and _attack_t < 0.0:
+	if look_point is Vector3:
+		var to := global_transform.basis.inverse() * ((look_point as Vector3) - _head.global_position)
+		var flat := maxf(Vector2(to.x, to.z).length(), 0.01)
+		want = Vector2(clampf(atan2(-to.x, -to.z), -1.1, 1.1), clampf(atan2(to.y, flat), -0.5, 0.45))
+	elif watching and target != null and is_instance_valid(target) and stance in LOOKING and _attack_t < 0.0:
 		var to := global_transform.basis.inverse() * (target.global_position - _head.global_position)
 		var flat := Vector2(to.x, to.z).length()
 		var yaw := atan2(-to.x, -to.z)
@@ -1905,6 +1971,26 @@ func taken(kind: StringName) -> void:
 	watching = false
 	speed = 0.0
 	set_process(true)
+
+
+## Raises his (or her) voice for [param seconds], a cry or a song: the
+## mouth works and the face shows [param feeling] (see [FaceExpression]).
+## The sound is the caller's to play.
+func give_voice(seconds: float, feeling: StringName = &"afraid") -> void:
+	_talk_until = Time.get_ticks_msec() * 0.001 + seconds
+	mood = feeling
+
+
+## Hangs [param node] on one of the figure's joints, to move as it does:
+## [param joint] is &"hips", &"spine" (the chest) or &"head". A Siren's
+## wings go on her back this way (see [Siren]).
+func attach(joint: StringName, node: Node3D) -> void:
+	var at: Node3D = _spine
+	if joint == &"hips":
+		at = _body
+	elif joint == &"head":
+		at = _head
+	at.add_child(node)
 
 
 ## A point just in front of his lips that moves with his head: where a hand

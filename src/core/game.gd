@@ -232,6 +232,8 @@ func _register_inputs() -> void:
 	_action(&"pause", [_key(KEY_ESCAPE), _key(KEY_P), _pad(JOY_BUTTON_START)])
 	_action(&"chronicle", [_key(KEY_TAB), _pad(JOY_BUTTON_BACK)])
 	_action(&"skip", [_key(KEY_ENTER), _key(KEY_KP_ENTER), _pad(JOY_BUTTON_RIGHT_STICK)])
+	# At the helm or the mast: over his shoulder, or through his own eyes.
+	_action(&"toggle_view", [_key(KEY_V), _pad(JOY_BUTTON_DPAD_UP)])
 
 
 # --- settings -------------------------------------------------------------------

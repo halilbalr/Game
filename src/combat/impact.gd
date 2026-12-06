@@ -7,6 +7,8 @@ extends RefCounted
 ##   Impact.dust(battle, feet, 1.0)
 
 static var _spark_mesh: QuadMesh
+## A soft round puff, white at its heart (for any billowing spray or dust).
+static var _soft: GradientTexture2D
 static var _dust_mesh: QuadMesh
 static var _spark_ramp: GradientTexture1D
 static var _dust_ramp: GradientTexture1D
@@ -27,6 +29,7 @@ static func _ensure() -> void:
 	soft.fill_to = Vector2(0.5, 0.0)
 	soft.width = 32
 	soft.height = 32
+	_soft = soft
 	# A spark: a hot point, drawn as light (it lights nothing else). A point,
 	# not a streak along its flight: the sparks a man sees most fly at him,
 	# and a streak seen end on is nothing.
@@ -150,13 +153,17 @@ static func dust(parent: Node, pos: Vector3, amount: float = 1.0) -> GPUParticle
 	return p
 
 
+## The soft round puff the dust is drawn with, for other spray and mist.
+static func soft_texture() -> Texture2D:
+	_ensure()
+	return _soft
+
+
 ## Draws each effect once just in front of [param eye], out of the way, so
 ## its shaders compile behind the loading screen (see [method Blood.warm_up]).
 static func warm_up(parent: Node, eye: Camera3D) -> void:
 	if eye == null:
 		return
 	var at := eye.global_position - eye.global_basis.z * 1.5
-	# Drawn for a moment only: long enough to compile, too short to be seen.
-	for p: GPUParticles3D in [sparks(parent, at, Vector3.UP, 0.1), dust(parent, at, 0.1)]:
-		if p != null:
-			p.get_tree().create_timer(0.15).timeout.connect(p.queue_free)
+	# Drawn under the loading screen only: long enough to compile, never seen.
+	Blood.free_after_cover([sparks(parent, at, Vector3.UP, 0.1), dust(parent, at, 0.1)])

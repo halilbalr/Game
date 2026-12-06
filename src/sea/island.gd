@@ -28,6 +28,11 @@ var cliffs: float = 0.0
 ## True for ground the player climbs: it keeps its full detail on phones,
 ## where a coarser grid can leave a step too steep to walk up.
 var walked: bool = false
+## The side, in metres, of the pieces the ground, scrub and boulders of an
+## island walked on are drawn in, so those behind the eye are left out. One
+## seen only from the sea is drawn whole: each piece is a draw call, and a
+## phone pays dearly for those.
+const WALKED_TILE := 128.0
 ## 0 rounded hills; 1 sharp ridges and the gullies between them, as on the
 ## limestone mountains of the Ionian and Aegean islands.
 var ridges: float = 0.0
@@ -139,7 +144,7 @@ func build(parent: Node3D) -> void:
 		for i in nx + 1:
 			hs[j * (nx + 1) + i] = height(center.x - half.x + i * step, center.y - half.y + j * step)
 	var gb := GeoBuilder.new()
-	gb.chunk_size = 64.0
+	gb.chunk_size = WALKED_TILE if walked else 0.0
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://assets/shaders/island.gdshader")
 	mat.set_shader_parameter("meadow", meadow)
@@ -226,10 +231,14 @@ func dress(parent: Node3D) -> void:
 		if not list.is_empty():
 			var mmi := Props._multimesh(parent, Props.tree_mesh(kind, seed_value + kind.length()), list, "Trees_" + kind, 1400.0)
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if lite else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	# In pieces as the ground is (see WALKED_TILE). A piece is dropped by
+	# the distance to its middle, so its reach grows with its size.
+	var tile := WALKED_TILE if walked else 0.0
+	var reach := tile * 0.5 if walked else maxf(radii.x, radii.y)
 	if not scrub.is_empty():
-		Clutter._scatter(parent, Clutter.scrub_mesh(), scrub, "Maquis", 500.0 if lite else 900.0, false)
+		Clutter._scatter(parent, Clutter.scrub_mesh(), scrub, "Maquis", (500.0 if lite else 900.0) + reach, false, tile)
 	if not rocks.is_empty():
-		Clutter._scatter(parent, Clutter.stone_mesh(), rocks, "Boulders", 900.0, not lite)
+		Clutter._scatter(parent, Clutter.stone_mesh(), rocks, "Boulders", 900.0 + reach, not lite, tile)
 
 
 func _in_flat(x: float, z: float) -> bool:

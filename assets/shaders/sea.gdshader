@@ -155,8 +155,25 @@ void fragment() {
 	float lace = vnoise(lp * vec2(0.35, 1.6) + vec2(sea_time * 0.15, 0.0)) * vnoise(lp * vec2(1.1, 3.4) - sea_time * 0.1);
 	foam = max(foam, smoothstep(0.4, 0.66, lace) * smoothstep(0.0, 0.7, crest) * 0.4 * fade * min(swell, 1.5));
 	if (vortex.z > 0.0) {
-		float r = length(p - vortex.xy) / vortex.z;
-		foam = max(foam, smoothstep(1.2, 0.2, r) * (0.4 + 0.6 * vnoise(q * 0.8)));
+		vec2 vo = p - vortex.xy;
+		float r = length(vo) / vortex.z;
+		if (vortex.w >= 0.0) {
+			// Sucking down: the foam drawn out in arms that wind in toward
+			// her eye, and in the eye the sea floor showing dark with sand
+			// (Odyssey 12.242-243).
+			float pull = clamp(vortex.w / 8.0, 0.0, 1.0);
+			float arms = 0.5 + 0.5 * sin(atan(vo.y, vo.x) * 3.0 + log(max(r, 0.02)) * 7.0 - sea_time * 2.4 * vortex_spin);
+			float drawn = mix(0.35, 1.0, smoothstep(0.35, 0.9, arms)) * (0.5 + 0.5 * vnoise(q * 0.8));
+			foam = max(foam, smoothstep(1.3, 0.25, r) * drawn * (0.4 + 0.6 * pull));
+			float eye = smoothstep(0.22, 0.06, r) * pull;
+			col = mix(col, vec3(0.09, 0.08, 0.06), eye);
+			foam *= 1.0 - eye;
+		} else {
+			// Spewing out: the water seethes like a cauldron on a great fire.
+			float up = clamp(-vortex.w / 4.5, 0.0, 1.0);
+			float boil = vnoise(p * 0.35 + sea_time * 1.4) * 0.6 + vnoise(p * 1.1 - sea_time * 2.1) * 0.4;
+			foam = max(foam, smoothstep(1.4, 0.3, r) * clamp(0.35 + boil, 0.0, 1.0) * up);
+		}
 	}
 	// Her wake: white water churned along her sides and from her stern, and
 	// the two arms of the V spreading behind her at the angle every ship's

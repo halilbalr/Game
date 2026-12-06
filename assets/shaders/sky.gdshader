@@ -50,7 +50,10 @@ float fbm(vec2 p) {
 	return s;
 }
 
-float stars(vec3 dir) {
+// [t] is TIME, passed in: the Compatibility renderer (phones, browsers)
+// does not declare TIME inside a sky shader's own functions, and the whole
+// sky then fails to compile and draws black.
+float stars(vec3 dir, float t) {
 	vec3 p = dir * 190.0;
 	vec3 cell = floor(p);
 	vec3 f = fract(p) - 0.5;
@@ -59,7 +62,7 @@ float stars(vec3 dir) {
 	vec3 off = vec3(hash31(cell + 3.1), hash31(cell + 7.7), hash31(cell + 13.3)) - 0.5;
 	float d = length(f - off * 0.6);
 	float size = mix(0.035, 0.11, hash31(cell + 21.0));
-	float twinkle = 0.75 + 0.25 * sin(TIME * (1.5 + h * 4.0) + h * 40.0);
+	float twinkle = 0.75 + 0.25 * sin(t * (1.5 + h * 4.0) + h * 40.0);
 	return present * smoothstep(size, 0.0, d) * (0.4 + 1.6 * hash31(cell + 5.0)) * twinkle;
 }
 
@@ -82,7 +85,7 @@ void sky() {
 
 	if (star_intensity > 0.0 && h > -0.02) {
 		float fade = smoothstep(-0.02, 0.25, h);
-		col += vec3(0.85, 0.9, 1.0) * stars(dir) * star_intensity * fade;
+		col += vec3(0.85, 0.9, 1.0) * stars(dir, TIME) * star_intensity * fade;
 		// The river of the sky: a faint band of unresolved stars.
 		vec3 axis = normalize(vec3(0.35, 0.5, 0.8));
 		float band = exp(-pow(dot(dir, axis) * 5.0, 2.0));

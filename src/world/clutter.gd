@@ -487,14 +487,16 @@ static func spent_arms(density: float) -> Array[Transform3D]:
 	return arms
 
 
-## Draws [param xforms] as one batch per 64 m tile, each dropped beyond
-## [param range_end]: one batch over the whole plain would be "near" from
-## anywhere on it and never culled.
+## Draws [param xforms] as one batch per [param tile] metres square, each
+## dropped beyond [param range_end]: one batch over the whole plain would be
+## "near" from anywhere on it and never culled. A [param tile] of 0 draws
+## them all as one batch, for something seen only from afar (an island
+## from the sea): each batch is a draw call, and a phone pays dearly for those.
 static func _scatter(world: Node3D, mesh: Mesh, xforms: Array[Transform3D], node_name: String, range_end: float,
-		shadow: bool) -> void:
+		shadow: bool, tile: float = 64.0) -> void:
 	var tiles: Dictionary = {}
 	for xf in xforms:
-		var key := Vector2i(floori(xf.origin.x / 64.0), floori(xf.origin.z / 64.0))
+		var key := Vector2i(floori(xf.origin.x / tile), floori(xf.origin.z / tile)) if tile > 0.0 else Vector2i.ZERO
 		if not tiles.has(key):
 			tiles[key] = [] as Array[Transform3D]
 		(tiles[key] as Array[Transform3D]).append(xf)

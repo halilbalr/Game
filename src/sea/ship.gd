@@ -155,14 +155,25 @@ static func station_z(k: int) -> float:
 func lose_rowers(n: int) -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	for i in mini(n, rowers.size()):
-		var h: Humanoid = rowers.pop_back()
+		var h: Humanoid = rowers.back()
 		out.append(h.global_position)
-		for st: int in _manned.keys():
-			if _manned[st] == h:
-				_manned.erase(st)
-				_lost[st] = true
+		release_rower(h)
 		h.queue_free()
 	return out
+
+
+## Takes [param h] off his bench, still in the scene, for whatever carries
+## him off (Scylla): his station is left unmanned and its oar trails
+## alongside; his hands let go of it.
+func release_rower(h: Humanoid) -> void:
+	rowers.erase(h)
+	for st: int in _manned.keys():
+		if _manned[st] == h:
+			_manned.erase(st)
+			_lost[st] = true
+	h.reach_l = null
+	h.reach_r = null
+	h.reach_weight = 0.0
 
 
 ## Shows the first [param n] turns of rope binding a man to the mast (0 for none).

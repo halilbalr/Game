@@ -15,17 +15,27 @@ const SUN_ISLE := Vector2(80.0, -2000.0)
 ## Seconds in each turn of the whirlpool: sucking down, then spewing out.
 const SUCK := 13.0
 const SPEW := 7.0
+## How high the sea heaves over her as she spews it out (m).
+const SPEW_RISE := 4.5
 ## The song's drift on the ship, toward the Sirens' shore: metres a second at
 ## full longing. Nothing until his longing passes [constant PULL_FROM].
 const SONG_PULL := 1.4
 const PULL_FROM := 0.4
+## How slow the world runs while Scylla's heads strike, so it is seen.
+const SCYLLA_SLOW := 0.3
+## The view's field (degrees) when the song has drawn his eyes all the way
+## in to the Sirens on their meadow.
+const SONG_FOV := 14.0
 
 var _whirl_on: bool = false
+## The spray Charybdis throws up as she spews (see _charybdis_spout).
+var _spout: GPUParticles3D
 var _whirl_t: float = 0.0
 var _longing: float = 0.0
 var _resisting: bool = false
 var _struggles: int = 0
-var _necks: Array = []
+## The two Sirens on their meadow (see [Siren]).
+var _sirens: Array[Humanoid] = []
 
 
 func _init() -> void:
@@ -91,6 +101,7 @@ func prepare() -> void:
 	# If the song drags her onto the shore, she breaks there.
 	ship.struck_rock.connect(_on_struck_rock)
 	board(ship.helm, true)
+	_place_sirens()
 	var mouth := MeshInstance3D.new()
 	var dark := SphereMesh.new()
 	dark.radius = 9.0
@@ -127,6 +138,12 @@ func _physics_process(delta: float) -> void:
 		if _longing >= PULL_FROM:
 			feat_fail("unswayed")
 		hud.set_meter("THE SONG", _longing)
+		# The song draws the eye in: looking at them, the view narrows on
+		# the meadow until the Sirens fill it.
+		var cam := view_camera()
+		var base := float(Game.settings.get("fov", 75.0))
+		var narrow := lerpf(base, SONG_FOV, smoothstep(0.05, 0.85, _longing) * (1.0 if looking else 0.35))
+		cam.fov = lerpf(cam.fov, narrow, 1.0 - exp(-1.5 * delta))
 		# The longer he listens, the harder he strains at the ropes.
 		player.action_drive = maxf(player.action_drive - delta * 0.8, smoothstep(0.35, 1.0, _longing))
 	# Charybdis: sucking down, then spewing out, and drawing the ship in.
@@ -134,8 +151,13 @@ func _physics_process(delta: float) -> void:
 		_whirl_t += delta
 		var cycle := fposmod(_whirl_t, SUCK + SPEW)
 		var sucking := cycle < SUCK
-		var depth := 8.0 * sin(PI * minf(cycle / SUCK, 1.0)) if sucking else 0.0
+		# Sucking, the water draws down into a funnel; spewing, it heaves up
+		# in a seething mound and spray is flung high over it.
+		var spew := clampf((cycle - SUCK) / SPEW, 0.0, 1.0)
+		var depth := 8.0 * sin(PI * minf(cycle / SUCK, 1.0)) if sucking else -SPEW_RISE * sin(PI * spew)
 		sea_world.sea.vortex = Vector4(WHIRL.x, WHIRL.y, 42.0, depth)
+		if _spout != null:
+			_spout.emitting = not sucking and spew > 0.08 and spew < 0.75
 		var to := Vector3(WHIRL.x, 0.0, WHIRL.y) - ship.global_position
 		to.y = 0.0
 		var d := to.length()
@@ -223,17 +245,24 @@ func run() -> void:
 	cut()
 	scene_end()
 
-	# The song.
+	# The song. First the Sirens themselves, among the bones, as it begins.
 	Sfx.music(&"sirens")
+	_sing(true)
+	mark("song")
+	if not autoplay:
+		scene_begin()
+		await _sirens_seen()
+		scene_end()
 	objective("resist")
 	hud.toast(text("hint_resist"), 8.0)
-	mark("song")
 	_resisting = true
 	var lines := ["siren_1", "siren_2", "siren_3"]
 	var i := 0
 	while ship.global_position.z > -330.0 and not autoplay:
 		if i < lines.size():
 			await speak(lines[i])
+			# The one whose lips followed the line sings on with her sister.
+			_sing(true)
 			i += 1
 		else:
 			await wait(0.5)
@@ -245,7 +274,13 @@ func run() -> void:
 			await speak("tighter")
 			_longing = 0.3
 	_resisting = false
+	_sing(false)
 	ship.current = Vector3.ZERO
+	# The eyes his own again.
+	var fov := float(Game.settings.get("fov", 75.0))
+	player.camera.fov = fov
+	if helm_view != null:
+		helm_view.camera.fov = fov
 	hud.set_meter("", -1.0)
 	hud.set_objective("")
 	Sfx.music(&"sea")
@@ -274,11 +309,15 @@ func run() -> void:
 	scene_end()
 	objective("strait", Vector3(20.0, 0.0, -760.0))
 	hud.toast(text("hint_strait"), 9.0)
+	_spout = _charybdis_spout()
 	_whirl_on = true
 	await sail_to(Vector3(20.0, 0.0, -760.0), 50.0)
 	objective("scylla", Vector3(SCYLLA.x - 190.0, 0.0, SCYLLA.y + 40.0))
 	mark("strait")
 	await speak("charybdis")
+	if autoplay:
+		# Self-playing: abreast of her cave, where the player steers to.
+		await sail_to(Vector3(SCYLLA.x - 190.0, 0.0, SCYLLA.y + 25.0), 5.0)
 	await until(func() -> bool: return ship.global_position.z < SCYLLA.y + 30.0 or autoplay)
 	await _scylla()
 	await speak("scylla")
@@ -286,6 +325,7 @@ func run() -> void:
 	objective("through", EXIT)
 	await sail_to(EXIT, 60.0)
 	_whirl_on = false
+	_spout.emitting = false
 	ship.current = Vector3.ZERO
 	sea_world.sea.vortex = Vector4.ZERO
 	hud.set_objective("")
@@ -297,6 +337,128 @@ func run() -> void:
 	complete(text("end_title"), text("end_text"))
 
 
+## The sea Charybdis throws up as she spews it out: spray in a seething
+## ring and a column over her, falling back (Odyssey 12.237-239).
+func _charybdis_spout() -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.name = "Spout"
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
+	pm.emission_ring_axis = Vector3.UP
+	pm.emission_ring_radius = 16.0
+	pm.emission_ring_inner_radius = 2.0
+	pm.emission_ring_height = 1.0
+	pm.direction = Vector3.UP
+	pm.spread = 14.0
+	pm.initial_velocity_min = 12.0
+	pm.initial_velocity_max = 26.0
+	pm.gravity = Vector3(0.0, -9.8, 0.0)
+	pm.damping_min = 0.4
+	pm.damping_max = 1.0
+	pm.scale_min = 3.0
+	pm.scale_max = 7.0
+	pm.angle_min = 0.0
+	pm.angle_max = 360.0
+	var grow := CurveTexture.new()
+	var gc := Curve.new()
+	gc.add_point(Vector2(0.0, 0.4))
+	gc.add_point(Vector2(1.0, 1.0))
+	grow.curve = gc
+	pm.scale_curve = grow
+	var fade := Gradient.new()
+	fade.set_color(0, Color(0.95, 0.97, 0.98, 0.0))
+	fade.set_color(1, Color(0.9, 0.93, 0.95, 0.0))
+	fade.add_point(0.08, Color(0.96, 0.98, 1.0, 0.75))
+	fade.add_point(0.6, Color(0.92, 0.95, 0.97, 0.4))
+	var ramp := GradientTexture1D.new()
+	ramp.gradient = fade
+	pm.color_ramp = ramp
+	p.process_material = pm
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.billboard_keep_scale = true
+	m.vertex_color_use_as_albedo = true
+	m.albedo_texture = Impact.soft_texture()
+	m.disable_receive_shadows = true
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE
+	quad.material = m
+	p.draw_pass_1 = quad
+	# Fewer, on a phone: each is a big see-through sheet to fill.
+	p.amount = 70 if Game.lite else 180
+	p.lifetime = 3.5
+	p.local_coords = false
+	p.emitting = false
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.visibility_aabb = AABB(Vector3(-45.0, -5.0, -45.0), Vector3(90.0, 75.0, 90.0))
+	sea_world.add_child(p)
+	p.global_position = Vector3(WHIRL.x, 0.5, WHIRL.y)
+	return p
+
+
+## The two Sirens on their meadow, at its shore toward the ship's course:
+## each on a rock, winged, with the bones of men heaped about them.
+func _place_sirens() -> void:
+	var outfit: Dictionary = Data.characters.get("outfits", {}).get("sirens", {})
+	# In from the sea, level with the meadow's middle, to dry ground.
+	var x := SIRENS.x + 130.0
+	while sea_world.ground_height(x, SIRENS.y) < 1.6 and x > SIRENS.x:
+		x -= 1.0
+	x -= 3.0
+	for k in 2:
+		var z := SIRENS.y + (float(k) - 0.5) * 4.6
+		var g := sea_world.ground_height(x, z)
+		var rock := MeshInstance3D.new()
+		rock.mesh = Clutter.stone_mesh()
+		rock.scale = Vector3(2.2, 2.0, 2.2)
+		sea_world.add_child(rock)
+		rock.global_position = Vector3(x - 0.1, g, z)
+		var her := Humanoid.new()
+		her.name = "Siren%d" % k
+		sea_world.add_child(her)
+		her.setup("sirens", outfit, k, "")
+		her.global_position = Vector3(x, g + 0.02, z)
+		# Facing the sea and the ship's course.
+		her.rotation.y = -PI * 0.5
+		her.stance = &"sit"
+		Siren.dress(her)
+		_sirens.append(her)
+	var centre := Vector3(x - 1.5, sea_world.ground_height(x - 1.5, SIRENS.y), SIRENS.y)
+	var bones := MeshInstance3D.new()
+	bones.name = "Bones"
+	bones.mesh = Siren.bones_mesh(centre, 6.5, sea_world.ground_height, 12)
+	sea_world.add_child(bones)
+	bones.global_position = centre
+
+
+## The Sirens sing ([param on]), wings lifted, or fall silent.
+func _sing(on: bool) -> void:
+	for her in _sirens:
+		if not is_instance_valid(her):
+			continue
+		her.give_voice(600.0 if on else 0.0, &"warm" if on else &"neutral")
+		var wings := Siren.of(her)
+		if wings != null:
+			wings.singing = on
+
+
+## The Sirens close as their song begins, their faces, and then over their
+## shoulders to the black ship out on the still water.
+func _sirens_seen() -> void:
+	if _sirens.size() < 2:
+		return
+	var mid := (_sirens[0].head_position() + _sirens[1].head_position()) * 0.5
+	var to_sea := Vector3.RIGHT
+	var along := Vector3.BACK
+	var hull := ship.global_position + Vector3.UP * 3.0
+	await shot(mid + to_sea * 2.6 + along * 0.6, mid + Vector3.DOWN * 0.1,
+		mid + to_sea * 5.5 - along * 1.4 + Vector3.UP * 0.7, mid, 6.0, 40.0)
+	await shot(mid - to_sea * 2.2 + along * 1.6 + Vector3.UP * 0.9, hull,
+		mid - to_sea * 3.0 + along * 0.4 + Vector3.UP * 1.3, hull, 5.0, 36.0)
+
+
 ## The song has the ship: she struck the Sirens' shore while he listened, and
 ## breaks on the rocks there.
 func _on_struck_rock(_strength: float) -> void:
@@ -304,93 +466,71 @@ func _on_struck_rock(_strength: float) -> void:
 		fail(text("rocks_title"), text("rocks_text"))
 
 
-## Six necks dart down from the cave and each takes a man from his bench.
+## Six necks pour out of her cave and hang over the deck, then dart down one
+## after another; each takes a man from his bench and lifts him, crying out
+## to his shipmates, up to her door. Filmed: wide from the water as she
+## comes, from the deck up at the heads as they rear, the strike slowed and
+## seen from off the ship's side, and the men carried up from the deck.
 func _scylla() -> void:
 	var mouth := _cave_mouth()
-	var victims := ship.rowers.slice(maxi(ship.rowers.size() - 6, 0))
-	for k in victims.size():
-		var neck := _neck()
-		add_child(neck)
-		_necks.append(neck)
+	var scylla := Scylla.new()
+	add_child(scylla)
+	scylla.setup(mouth, Vector3.LEFT)
+	var men := ship.rowers.slice(maxi(ship.rowers.size() - Scylla.NECKS, 0))
+	mark("scylla")
 	Sfx.play_at(&"roar", mouth, 8.0)
-	var t := 0.0
-	var reach_time := 0.9
-	var hold := 0.35
-	var back := 1.3
-	var taken := false
-	while t < reach_time + hold + back:
-		await get_tree().physics_frame
-		t += get_physics_process_delta_time() * (10.0 if autoplay else 1.0)
-		var k := 0.0
-		if t < reach_time:
-			k = smoothstep(0.0, 1.0, t / reach_time)
-		elif t < reach_time + hold:
-			k = 1.0
-			if not taken:
-				taken = true
-				for v in victims:
-					if is_instance_valid(v):
-						Sfx.play_at(&"death", v.global_position + Vector3(0, 1, 0))
-				ship.lose_rowers(victims.size())
-				player._shake = 0.8
-		else:
-			k = 1.0 - smoothstep(0.0, 1.0, (t - reach_time - hold) / back)
-		for n in _necks.size():
-			var bench := ship.global_position + ship.global_transform.basis * Vector3((-0.85 if n % 2 == 0 else 0.85), 1.2, -6.0 + int(n / 2) * 2.4)
-			_pose_neck(_necks[n], mouth + Vector3(0, (n - 2.5) * 1.5, (n - 2.5) * 2.0), bench, k, n)
-	for n in _necks:
-		n.queue_free()
-	_necks.clear()
+	scylla.attack(ship, men, 10.0 if autoplay else 1.0)
+	var reared := Scylla.EMERGE + Scylla.REAR
+	var bitten := reared + Scylla.STAGGER * (Scylla.NECKS - 1) + Scylla.STRIKE + Scylla.HOLD
+	var filmed := not autoplay and not _skipping and not ended
+	var could := player.control_enabled
+	# Where the heads hang over the ship before they strike, in her frame
+	# (every shot is: she sails on through it).
+	var poised := Vector3(Scylla.POISE_OUT, Scylla.POISE_UP, -5.0)
+	if filmed:
+		scene_begin()
+		cinematic = true
+		player.control_enabled = false
+		# Low on the water off her other side: the ship small under the
+		# cliff, the necks pouring out of the dark above and coming down to
+		# hang over her.
+		cinema.shot(Vector3(-16.0, 2.2, 12.0), ship.to_local(mouth), Vector3(-14.0, 3.0, 8.0), poised,
+			Scylla.EMERGE + 0.3, 50.0, ship, 42.0)
+	await _scylla_until(scylla, Scylla.EMERGE)
+	if filmed and not _skipping and not ended:
+		Sfx.play_at(&"roar", ship.global_position + Vector3.UP * 20.0, 6.0)
+		# Slowed, so it is seen: from the deck, up at the six heads rearing
+		# back over it, the jaws opening wide.
+		Engine.time_scale = SCYLLA_SLOW
+		cinema.shot(Vector3(-1.5, 1.8, 5.0), poised + Vector3(0.0, 3.0, 0.0), Vector3(-1.3, 1.6, 4.2),
+			poised + Vector3(-3.0, 1.0, 1.0), Scylla.REAR + 0.1, 74.0, ship, 70.0)
+	await _scylla_until(scylla, reared)
+	if filmed and not _skipping and not ended:
+		# The strike, from off her side at the height of the benches: the
+		# heads darting down out of the sky onto the men.
+		cinema.shot(Vector3(-7.5, 3.6, 6.5), Vector3(1.0, 3.2, 0.0), Vector3(-6.5, 3.2, 4.8), Vector3(1.0, 2.8, 0.0),
+			bitten - reared + 0.5, 64.0, ship, 58.0)
+	await _scylla_until(scylla, bitten)
+	Engine.time_scale = 1.0
+	player._shake = 0.8
+	if filmed and not _skipping and not ended:
+		# Up the cliff with them, as they cry out his name.
+		cinema.shot(Vector3(-1.5, 1.8, 6.5), Vector3(5.0, 10.0, -2.0), Vector3(-1.2, 1.6, 5.0), ship.to_local(mouth),
+			Scylla.LIFT + Scylla.WITHDRAW + 0.5, 60.0, ship, 48.0)
+	await _scylla_until(scylla, INF)
+	if filmed:
+		cinema.cut()
+		cinematic = false
+		player.control_enabled = could
+		scene_end()
+	scylla.queue_free()
 
 
-## A neck: a chain of scaled segments ending in a head with rows of teeth.
-func _neck() -> Node3D:
-	var root := Node3D.new()
-	var seg := SphereMesh.new()
-	seg.radius = 0.5
-	seg.height = 1.0
-	seg.radial_segments = 8
-	seg.rings = 4
-	var skin := StandardMaterial3D.new()
-	skin.albedo_color = Color(0.22, 0.26, 0.22)
-	skin.roughness = 0.45
-	seg.material = skin
-	for i in 22:
-		var mi := MeshInstance3D.new()
-		mi.mesh = seg
-		root.add_child(mi)
-	var head := MeshInstance3D.new()
-	var gb := GeoBuilder.new()
-	gb.chunk_size = 0.0
-	var skull := func(u: float, v: float) -> Vector3:
-		var th := PI * v
-		return Vector3(sin(th) * cos(u * TAU) * 0.7, sin(th) * sin(u * TAU) * 0.55, -cos(th) * 1.6)
-	Sculpt.grid(gb, &"skin", 12, 8, skull, Color(0.22, 0.26, 0.22), true, null)
-	# Three rows of teeth, thick and close set (Odyssey 12.91-92).
-	for row in 3:
-		for j in 9:
-			var a := lerpf(-1.2, 1.2, j / 8.0)
-			var at := Vector3(sin(a) * (0.55 - row * 0.08), -0.08 - row * 0.05, -0.6 - cos(a) * 0.9 + row * 0.25)
-			Sculpt.lathe(gb, &"ivory", Transform3D(Basis(Vector3.RIGHT, PI), at), PackedVector2Array([Vector2(0.07, 0.0), Vector2(0.0, 0.28)]), 5,
-				Color(0.92, 0.88, 0.76), 1.0, 1)
-	head.mesh = gb.build_mesh(Mats.all())
-	head.name = "Head"
-	root.add_child(head)
-	return root
-
-
-func _pose_neck(neck: Node3D, from: Vector3, to: Vector3, k: float, n: int) -> void:
-	var tip := from.lerp(to, k)
-	var ctrl := from + (to - from) * 0.35 + Vector3(0, 25.0 * (1.0 - k * 0.5), 0) + Vector3(0, 0, (n - 2.5) * 3.0)
-	var count := neck.get_child_count() - 1
-	for i in count:
-		var s := float(i) / count
-		var p := from.lerp(ctrl, s).lerp(ctrl.lerp(tip, s), s)
-		var seg := neck.get_child(i) as Node3D
-		seg.global_position = p
-		seg.scale = Vector3.ONE * lerpf(2.4, 1.1, s)
-	var head := neck.get_node("Head") as Node3D
-	head.global_position = tip
-	var dir := (tip - ctrl).normalized()
-	if dir.length_squared() > 0.1:
-		head.look_at(tip + dir, Vector3.UP)
+## Waits until Scylla's strike is [param at] seconds in, or over. Skipped
+## (or the mission over), the rest of it plays out at once.
+func _scylla_until(scylla: Scylla, at: float) -> void:
+	while scylla.is_running() and scylla.t < at:
+		if _skipping or ended:
+			Engine.time_scale = 1.0
+			scylla.speed = 12.0
+		await get_tree().process_frame

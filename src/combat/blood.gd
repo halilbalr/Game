@@ -67,20 +67,32 @@ static func warm_up(parent: Node, eye: Camera3D) -> void:
 	if not Game.settings.get("blood", true) or eye == null:
 		return
 	var at := eye.global_position - eye.global_basis.z * 1.5
-	spray(parent, at, Vector3.UP, 0.1)
+	var drops := spray(parent, at, Vector3.UP, 0.1)
 	var stump := MeshInstance3D.new()
 	stump.mesh = stump_mesh()
 	stump.scale = Vector3.ONE * 0.05
 	parent.add_child(stump)
 	stump.global_position = at
 	fountain(stump, 0.1)
-	parent.get_tree().create_timer(0.6).timeout.connect(stump.queue_free)
+	free_after_cover([drops, stump])
+
+
+## Frees [param nodes] (a warm-up) once the two frames the loading screen
+## still covers have been drawn (see Game.start_mission), so the drops and
+## sparks thrown to compile their shaders are never seen in front of the eye.
+static func free_after_cover(nodes: Array) -> void:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	for i in 2:
+		await tree.process_frame
+	for n: Variant in nodes:
+		if is_instance_valid(n):
+			(n as Node).queue_free()
 
 
 ## A burst of blood at [param pos], thrown along [param dir].
-static func spray(parent: Node, pos: Vector3, dir: Vector3, amount: float = 1.0) -> void:
+static func spray(parent: Node, pos: Vector3, dir: Vector3, amount: float = 1.0) -> GPUParticles3D:
 	if not Game.settings.get("blood", true):
-		return
+		return null
 	_ensure()
 	var p := GPUParticles3D.new()
 	var pm := ParticleProcessMaterial.new()
@@ -103,6 +115,7 @@ static func spray(parent: Node, pos: Vector3, dir: Vector3, amount: float = 1.0)
 	p.global_position = pos
 	p.emitting = true
 	p.get_tree().create_timer(1.6).timeout.connect(p.queue_free)
+	return p
 
 
 ## A pool that spreads on the ground under a body.

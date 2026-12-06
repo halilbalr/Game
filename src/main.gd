@@ -11,6 +11,7 @@ extends Node
 ##   -- --autoplay                  let the mission script play itself (logic test)
 ##   -- --tour --autoplay           menu, city, menu, mission: tests the transitions
 ##   -- --bench=<seconds>           time the frames of a stretch of play (src/debug/bench.gd)
+##   -- --costs                     what each script costs a frame (src/debug/costs.gd)
 
 
 func _ready() -> void:
@@ -41,6 +42,8 @@ func _ready() -> void:
 		await Game.start_menu()
 	if Game.args.has("bench"):
 		add_child((load("res://src/debug/bench.gd") as GDScript).new())
+	if Game.args.has("costs"):
+		add_child((load("res://src/debug/costs.gd") as GDScript).new())
 	if Game.args.has("shot"):
 		await _capture()
 
@@ -51,7 +54,9 @@ func _frames(count: int) -> void:
 
 
 func _capture() -> void:
-	var frames := int(Game.args.get("frames", "30"))
+	# --frames: frames to wait before the first shot; a comma list gives the
+	# wait before each shot in turn (6 for any shot past the list's end).
+	var waits := str(Game.args.get("frames", "30")).split(",")
 	# With --stop, wait for the mission script to reach that point first.
 	var guard := 0
 	while Game.args.has("stop") and not Game.args.has("stopped") and guard < 2000:
@@ -61,9 +66,11 @@ func _capture() -> void:
 	if Game.args.has("cams"):
 		cams = (Game.args["cams"] as String).split(";")
 	var free_cam: Camera3D = null
-	var count := maxi(cams.size(), 1)
+	var scene_cam: Camera3D = null
+	var count := maxi(maxi(cams.size(), waits.size()), 1)
 	for ci in count:
-		if not cams.is_empty():
+		# "-" (or no entry) is the scene's own camera, as a player sees it.
+		if ci < cams.size() and cams[ci] != "-":
 			# "x,y,z,yaw,pitch": a free camera overriding the scene's own.
 			# With a leading "@" the numbers are in the ship's own frame
 			# (a voyage), so a shot can follow her wherever she has sailed.
@@ -81,8 +88,12 @@ func _capture() -> void:
 				var yaw := ship.global_rotation.y
 				free_cam.position = Vector3(ship.global_position.x, 0.0, ship.global_position.z) + Basis(Vector3.UP, yaw) * free_cam.position
 				free_cam.rotation.y += yaw
+			if not free_cam.current:
+				scene_cam = get_viewport().get_camera_3d()
 			free_cam.make_current()
-		for i in (frames if ci == 0 else 6):
+		elif free_cam != null and free_cam.current and is_instance_valid(scene_cam):
+			scene_cam.make_current()
+		for i in (int(waits[ci]) if ci < waits.size() else 6):
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		var img := get_viewport().get_texture().get_image()
