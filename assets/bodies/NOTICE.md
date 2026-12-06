@@ -23,6 +23,13 @@ rebuilt by running that script, never edited by hand.
 None of MakeHuman's code or raw data ships with the game: not the base mesh,
 not the targets, not makehuman-js. Only the baked bodies do.
 
+## The shading in the folds (`ao.bin`, `ao.json`)
+
+The ambient occlusion of every body's vertices, traced from the files above
+by **Blender**'s Cycles renderer, run as Blender's Python module (`bpy`), by
+`tools/blender/bake_ao.py`. Blender is GPL; what it renders from our own
+data is ours, and no part of Blender ships with the game.
+
 ## Licence
 
 MakeHuman's code is under the AGPL 3. Its assets (base mesh, targets,
@@ -52,3 +59,14 @@ python3 -I tools/makehuman/bake_bodies.py <makehuman-data>/package
 
 It needs numpy. The bodies it makes are listed in
 `tools/makehuman/bodies.json`. The same inputs always give the same files.
+
+Then the shading, with Blender's Python module (5.3 was used; it needs the
+Python that build was made for, 3.13 here):
+
+```bash
+python3 -m venv bpyenv && bpyenv/bin/pip install bpy numpy
+bpyenv/bin/python -I tools/blender/bake_ao.py
+```
+
+The test `tests/unit/actors/mh_body_ao_test.gd` fails when the bodies were
+rebaked and the shading was not.

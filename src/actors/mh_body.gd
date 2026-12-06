@@ -24,6 +24,7 @@ const TAG_LASH := 4
 const TAG_CAVITY := 5
 
 static var _manifest: Dictionary = {}
+static var _ao: Dictionary = {}
 static var _bytes: Dictionary = {}
 static var _meshes: Dictionary = {}
 static var _skins: Dictionary = {}
@@ -40,6 +41,32 @@ static func manifest() -> Dictionary:
 		if parsed is Dictionary:
 			_manifest = parsed
 	return _manifest
+
+
+## The baked occlusion's index (see tools/blender/bake_ao.py), or empty if
+## it was not shipped.
+static func ao_manifest() -> Dictionary:
+	if _ao.is_empty() and FileAccess.file_exists(DIR + "ao.json"):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(DIR + "ao.json"))
+		if parsed is Dictionary:
+			_ao = parsed
+	return _ao
+
+
+## How shut in each vertex of [param body]'s [param part] ("body_ao" for
+## the skin, "head_ao" for the head) is, 0 open to the sky to 1 in the
+## mouth, as Blender baked it; empty when there is no bake for it or the
+## bake no longer fits the mesh ([param count] vertices).
+static func occlusion(body: String, part: String, count: int) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	var b: Dictionary = ao_manifest().get("bodies", {}).get(body, {})
+	if not b.has(part) or int((b[part] as Array)[1]) != count:
+		return out
+	var bytes := _slice(str(_ao["file"]), b, part, 1)
+	out.resize(count)
+	for i in count:
+		out[i] = bytes[i] / 255.0
+	return out
 
 
 ## True when MakeHuman bodies are to be drawn.
@@ -201,6 +228,14 @@ static func skin_mesh(body: String) -> ArrayMesh:
 		arrays[Mesh.ARRAY_VERTEX] = _own(body, "body_pos", 4).to_vector3_array()
 		arrays[Mesh.ARRAY_NORMAL] = _own(body, "body_nrm", 4).to_vector3_array()
 		arrays[Mesh.ARRAY_COLOR] = _paint(_own(body, "body_paint", 1))
+		# The occlusion rides in UV2.y, as on the head (where UV2.x is the brows).
+		var occ := occlusion(body, "body_ao", (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
+		if not occ.is_empty():
+			var uv2 := PackedVector2Array()
+			uv2.resize(occ.size())
+			for i in occ.size():
+				uv2[i] = Vector2(0.0, occ[i])
+			arrays[Mesh.ARRAY_TEX_UV2] = uv2
 		arrays[Mesh.ARRAY_BONES] = _topo("body_bones", 4).to_int32_array()
 		arrays[Mesh.ARRAY_WEIGHTS] = _topo("body_weights", 4).to_float32_array()
 		arrays[Mesh.ARRAY_INDEX] = _topo("body_index", 4).to_int32_array()
@@ -232,10 +267,11 @@ static func head_mesh(body: String) -> ArrayMesh:
 				TAG_LASH:
 					col[i] = Color(0.5, 0.5, 0.5, 0.85)
 		var brow := _topo("head_brow", 1)
+		var occ := occlusion(body, "head_ao", brow.size())
 		var uv2 := PackedVector2Array()
 		uv2.resize(brow.size())
 		for i in brow.size():
-			uv2[i] = Vector2(brow[i] / 255.0, 0.0)
+			uv2[i] = Vector2(brow[i] / 255.0, occ[i] if not occ.is_empty() else 0.0)
 		var arrays := []
 		arrays.resize(Mesh.ARRAY_MAX)
 		arrays[Mesh.ARRAY_VERTEX] = pos
@@ -289,6 +325,8 @@ static func material(body: String, skin_col: Color, hair: Color) -> ShaderMateri
 	if not _mats.has(key):
 		var m := (Mats.get_mat(&"skin") as ShaderMaterial).duplicate() as ShaderMaterial
 		m.set_shader_parameter("mh", true)
+		m.set_shader_parameter("ao_strength", float(Data.tune("bodies.ao_strength", 0.85)))
+		m.set_shader_parameter("ao_light", float(Data.tune("bodies.ao_light", 0.35)))
 		m.set_shader_parameter("skin_tint", Vector3(skin_col.r, skin_col.g, skin_col.b))
 		m.set_shader_parameter("hair_tint", Vector3(hair.r, hair.g, hair.b))
 		var e: Dictionary = info(body).get("eyes", {}).get("r", {})

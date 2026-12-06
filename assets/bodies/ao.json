@@ -1,0 +1,96 @@
+{
+ "about": "Baked by tools/blender/bake_ao.py with Blender 5.3.0 (Cycles). Do not edit by hand.",
+ "bodies": {
+  "man_a": {
+   "body_ao": [
+    0,
+    7976
+   ],
+   "head_ao": [
+    7976,
+    4735
+   ],
+   "source_md5": "2b1ad9770364f478479704a5a4de8f00"
+  },
+  "man_b": {
+   "body_ao": [
+    12711,
+    7976
+   ],
+   "head_ao": [
+    20687,
+    4735
+   ],
+   "source_md5": "322632bbf613235117145273cfe3e998"
+  },
+  "man_c": {
+   "body_ao": [
+    25422,
+    7976
+   ],
+   "head_ao": [
+    33398,
+    4735
+   ],
+   "source_md5": "feec574c275f6584ef8f65705fd117b4"
+  },
+  "man_d": {
+   "body_ao": [
+    38133,
+    7976
+   ],
+   "head_ao": [
+    46109,
+    4735
+   ],
+   "source_md5": "94a27c434e290a89aed4eec977e8d245"
+  },
+  "old_man": {
+   "body_ao": [
+    50844,
+    7976
+   ],
+   "head_ao": [
+    58820,
+    4735
+   ],
+   "source_md5": "60853f31196feedc06a49e51803a52c5"
+  },
+  "old_woman": {
+   "body_ao": [
+    63555,
+    7976
+   ],
+   "head_ao": [
+    71531,
+    4735
+   ],
+   "source_md5": "dba5c8c58814fc40a338a454f0c53799"
+  },
+  "woman_a": {
+   "body_ao": [
+    76266,
+    7976
+   ],
+   "head_ao": [
+    84242,
+    4735
+   ],
+   "source_md5": "28873953902b7c788a8fe8a858a0ff77"
+  },
+  "woman_b": {
+   "body_ao": [
+    88977,
+    7976
+   ],
+   "head_ao": [
+    96953,
+    4735
+   ],
+   "source_md5": "539b4513400a64009ee3acee361e967d"
+  }
+ },
+ "distance": 0.06,
+ "file": "ao.bin",
+ "samples": 256
+}

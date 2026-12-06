@@ -455,6 +455,16 @@ under the clothes and not drawn.
   vertex from MakeHuman's skin texture (lips, the skin round the eyes) and
   tinted to the outfit's skin tone; the brows are painted in the hair's
   colour.
+- **Shading in the folds:** ambient occlusion baked by Blender (Cycles) by
+  `tools/blender/bake_ao.py` into `assets/bodies/ao.bin`, one byte a vertex,
+  read into UV2.y and applied by the figure shader as `AO`. Each limb and
+  the head are baked alone (as the game moves them alone), with rays of
+  6 cm: the ear, the nostrils, the eye sockets, the corners of the lips, the
+  gaps between fingers and toes, and the teeth and tongue in the dark of the
+  mouth. The lashes are left out. Strength in `tuning.json` under `bodies`
+  (`ao_strength` of the sky's light, `ao_light` of the sun's). A bake that
+  no longer fits a mesh is ignored, and a test fails when the body files
+  change without a rebake.
 - **Hands:** the fingers close round whatever the hand holds (weapon, shield
   grip, oar) and hang half-curled when empty. The weapon sits where the
   closed fingers leave room for a shaft.
@@ -647,8 +657,9 @@ public domain, and are marked as quotations in the mission data.
 Godot 4.6, GDScript, Forward+ renderer, Jolt physics. The geometry, textures
 and sound are generated in code, with one exception: the human bodies, baked
 offline from MakeHuman's base mesh and targets by
-`tools/makehuman/bake_bodies.py` into `assets/bodies/` (4.8 MB). The
-repository contains no other imported art.
+`tools/makehuman/bake_bodies.py` into `assets/bodies/` (4.8 MB), and their
+ambient occlusion, traced by Blender with `tools/blender/bake_ao.py`
+(0.1 MB). The repository contains no other imported art.
 
 ## Mobile
 

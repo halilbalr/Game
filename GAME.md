@@ -43,7 +43,10 @@ limp at the joints, over steps and slopes and onto other dead men. Blades
 ring off shields in sparks.
 
 The bodies were generated from MakeHuman's base mesh and targets by
-`tools/makehuman/bake_bodies.py`; only that output ships. Licence and credit:
+`tools/makehuman/bake_bodies.py`; only that output ships. Their shading in
+the folds (the ear, the nostrils, the eye sockets, between the fingers, the
+dark of the mouth when a man speaks) was traced by Blender's Cycles renderer
+(`tools/blender/bake_ao.py`) and is stored per vertex. Licence and credit:
 `assets/bodies/NOTICE.md`.
 
 ## On a phone or tablet

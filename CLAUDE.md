@@ -9,7 +9,7 @@ Each agent owns a specific domain, enforcing separation of concerns and quality.
 - **Language**: GDScript (statically typed)
 - **Version Control**: Git with trunk-based development
 - **Build System**: Godot editor export; no separate build step
-- **Asset Pipeline**: none, but for the human bodies. All geometry, textures and sound are generated in code (`src/world/`, `assets/shaders/`); the bodies are baked offline from MakeHuman data by `tools/makehuman/bake_bodies.py` into `assets/bodies/`
+- **Asset Pipeline**: none, but for the human bodies. All geometry, textures and sound are generated in code (`src/world/`, `assets/shaders/`); the bodies are baked offline from MakeHuman data by `tools/makehuman/bake_bodies.py` into `assets/bodies/`, and their ambient occlusion by Blender (`bpy`) with `tools/blender/bake_ao.py`
 
 > **Note**: Engine-specialist agents exist for Godot, Unity, and Unreal with
 > dedicated sub-specialists. Use the set matching your engine.

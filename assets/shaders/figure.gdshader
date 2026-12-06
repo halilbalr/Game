@@ -25,6 +25,12 @@ uniform float translucent = 0.0;
 uniform bool mh = false;
 uniform vec3 skin_tint = vec3(1.0);
 uniform vec3 hair_tint = vec3(1.0);
+// Its ambient occlusion, baked by Blender (tools/blender/bake_ao.py) into
+// UV2.y: how shut in each vertex is. ao_strength is how much of the sky's
+// light that takes away; ao_light, how much of the sun's (the folds of an
+// ear or a nostril are deeper than a shadow map can see).
+uniform float ao_strength = 0.0;
+uniform float ao_light = 0.0;
 
 // Speech: the jaw drops and the lips part, draw back or round. Only the
 // speaker's head gets these (a copy of its materials, see Humanoid); 0 and
@@ -231,6 +237,10 @@ void fragment() {
 	SPECULAR = 0.35;
 	RIM = m_sheen;
 	RIM_TINT = 0.6;
+	if (mh) {
+		AO = 1.0 - ao_strength * clamp(UV2.y, 0.0, 1.0);
+		AO_LIGHT_AFFECT = ao_light;
+	}
 }
 
 

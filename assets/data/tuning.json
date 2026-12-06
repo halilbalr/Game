@@ -202,5 +202,9 @@
   "impact": {
     "sparks": 22,
     "dust": 14
+  },
+  "bodies": {
+    "ao_strength": 0.85,
+    "ao_light": 0.35
   }
 }
