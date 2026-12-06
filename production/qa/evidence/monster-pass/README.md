@@ -89,8 +89,10 @@ mission's own camera unless noted.
   from the cave, the heads rear over the ship, and strike; Odysseus at
   the helm, right.
 - `16-charybdis-sucking.jpg` (a free camera): the foam drawn in to her eye.
-- `17-charybdis-spewing-before.jpg` (a free camera): her spray before the
-  change, round white puffs.
+- `17-charybdis-spewing-before.jpg` and `18-charybdis-spewing-after.jpg`
+  (a free camera, the same moment of the same run): her spray before the
+  change, round white puffs, and after, upright sheets of water flung up
+  over the seething mound.
 
 ## Runs
 
