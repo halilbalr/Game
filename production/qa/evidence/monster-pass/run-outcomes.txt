@@ -1,0 +1,23 @@
+# Monster pass runs, 2026-12-06 (headless, --fixed-fps 60)
+## missionsirensbotgod
+MISSION COMPLETE: sirens after 54.6 s wall, 560 s game time, kills 0, health 100
+Feats: sirens 0 of 1 { "unswayed": false }
+script errors: 0
+## missionsirensbotgodmobilephone
+MISSION COMPLETE: sirens after 45.2 s wall, 560 s game time, kills 0, health 100
+Feats: sirens 0 of 1 { "unswayed": false }
+script errors: 0
+## missionsirensbotgodweb
+MISSION COMPLETE: sirens after 44.9 s wall, 560 s game time, kills 0, health 100
+Feats: sirens 0 of 1 { "unswayed": false }
+script errors: 0
+## missiongatebotgod
+MISSION COMPLETE: gate after 57.5 s wall, 370 s game time, kills 26, health 120
+Feats: gate 1 of 2 { "paris": false, "steady": true }
+script errors: 0
+## missiongatebotgodmobilephone
+MISSION COMPLETE: gate after 46.5 s wall, 374 s game time, kills 21, health 120
+Feats: gate 1 of 2 { "paris": false, "steady": true }
+script errors: 0
+## full test suite
+284 tests, 4441 checks, 0 failed
