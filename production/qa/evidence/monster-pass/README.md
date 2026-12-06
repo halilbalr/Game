@@ -78,6 +78,11 @@ mission's own camera unless noted.
   corner, their wings seen edge on.
 - `08-sirens-narrowed-view.jpg`: after: in the middle of the view, turned
   on their crags to face the ship, wings spread.
+- `09-phone-sirens-view-narrowing.jpg`: on a phone (the lighter tier), a
+  few seconds into the song with nobody resisting: the view narrowing on
+  the Sirens in its middle, the hint to look away below. (Full detail
+  draws the same moment with 114 draw calls, as the lighter tier does,
+  and 185k triangles to its 90k.)
 - `10-phone-sirens-song-opens.jpg`: the first shot of the song on a phone
   (the lighter tier).
 - `11-siren-stage-front.jpg` and `12-siren-stage-crag-and-bones.jpg`
