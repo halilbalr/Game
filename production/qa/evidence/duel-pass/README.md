@@ -44,6 +44,32 @@ Each capture below was read back, and each of these was found in one:
   out of it when he went to his knee. Now a side shot of both men that
   follows him down (`15`, `16`).
 
+Found in the bot runs below, and fixed:
+
+- **Paris's answer was cut off, or never spoken**: on a computer the bot took
+  him from his answer's mark (64 %) past the shatter mark (45 %) in one
+  second, and the sword broke over his line (`paris_4` at 112 s,
+  `sword_breaks` at 113 s; the line is 7.9 s). On a phone both marks went by
+  while Menelaus's taunt was spoken, and Paris's answer was never heard.
+  Now every line of the fight is heard to its end before the sword breaks:
+  past the mark he fights on, held there, until it has been.
+  `tests/unit/missions/duel_swords_test.gd` (seen failing first under the
+  old rule: the fight ended over the line, and he was let fall to 35 % where
+  he should have been held at 45 %).
+
+## Bot runs
+
+`--fixed-fps 60 -- --mission=duel --bot --god --verbose`, headless, after
+the last change. Both complete, no script errors, every line in order:
+
+| Run | Lines of the fight (game seconds) | Sword fight | Mission |
+|---|---|---|---|
+| Computer | `paris_2` 90, `menelaus_4` 104, `paris_4` 115, `sword_breaks` 124 | 34 s | complete, 230 s |
+| Phone (`--mobile --phone`) | `paris_2` 90, `menelaus_4` 101, `paris_4` 112, `sword_breaks` 122 | 32 s | complete, 228 s |
+
+Before this pass the sword fight was two blows; before the last fix it was
+23 s on a computer with Paris's answer cut to one second.
+
 ## Pictures
 
 Forward+ (a computer), the mission's own camera, stopped at a checkpoint so
@@ -52,8 +78,8 @@ the scenes play as a player sees them (`--shot ... --stop=<mark>`).
 The fight, in the order it is played:
 
 - `14-sword-fight-paris-on-guard.jpg`: the swords, from the hero's eyes;
-  Paris on guard behind his shield, his life bar barely touched, his answer
-  to Menelaus's taunt read as they fight. (The spear casts before it are
+  Paris on guard behind his shield, his life bar barely touched, his first
+  line of the sword fight read as they fight. (The spear casts before it are
   played but not pictured: filmed from 18 m they show nothing.)
 - `15-blow-on-the-crest-sword-shatters.jpg`: the side shot: Menelaus's
   blade on the ridge of Paris's helmet, the shards flying off it.

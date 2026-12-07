@@ -356,7 +356,9 @@ func _swords() -> bool:
 	var beats: Array = (data.get("tuning", {}) as Dictionary).get("beats", [])
 	var next := 0
 	var shatter := paris.max_health * _tune("shatter_at", 0.45)
-	while paris.is_alive() and paris.health > shatter and not autoplay:
+	while paris.is_alive() and not autoplay:
+		# Each line is spoken once he is worn down to its mark; all of them
+		# (their marks lie above the shatter mark) before the sword breaks.
 		if next < beats.size() and not _barking and paris.health <= paris.max_health * float(beats[next][0]):
 			var key := str(beats[next][1])
 			_bark(key)
@@ -367,6 +369,8 @@ func _swords() -> bool:
 			else:
 				_cheer(_achaeans)
 			next += 1
+		if _swords_done(shatter):
+			break
 		await wait(0.15)
 	if not paris.is_alive():
 		# Paris is struck dead before the sword breaks. The poem does not give
@@ -378,6 +382,19 @@ func _swords() -> bool:
 		scene_end()
 		await hud.fade(1.0, 2.0)
 		complete(text("slain_title"), text("slain_text"), "text_slain_text")
+		return false
+	return true
+
+
+## Whether the sword fight has run its course: Paris worn down to [param shatter]
+## and no line still being spoken over the fight. While one is, he fights on
+## but is held at the mark, so the line is heard to its end before the sword
+## breaks on his helmet.
+func _swords_done(shatter: float) -> bool:
+	if paris.health > shatter:
+		return false
+	if _barking:
+		paris.health = shatter
 		return false
 	return true
 

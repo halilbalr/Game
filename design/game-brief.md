@@ -176,6 +176,9 @@ poem in four turns, and its numbers are in the `tuning` block of `duel.json`:
    share of `paris_damage`. The `beats` list speaks lines from the poem as his
    life falls past each share; on Paris's own beat he presses harder
    (`pressing_skill`) and the Trojans cheer, on Menelaus's the Achaeans do.
+   Every beat is heard to its end before the sword breaks: a blow that takes
+   him past `shatter_at` while a line is spoken (or before a passed beat has
+   had its turn) leaves him fighting on, held at that mark, until it has been.
 3. **The sword breaks** (3.362-368). At `shatter_at` of his life the hero's
    sword shatters on Paris's helmet in a short scene, and Menelaus's complaint
    to Zeus is spoken. The blow is seen: Menelaus (a stand-in figure, as the
