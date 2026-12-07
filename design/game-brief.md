@@ -178,7 +178,10 @@ poem in four turns, and its numbers are in the `tuning` block of `duel.json`:
    (`pressing_skill`) and the Trojans cheer, on Menelaus's the Achaeans do.
 3. **The sword breaks** (3.362-368). At `shatter_at` of his life the hero's
    sword shatters on Paris's helmet in a short scene, and Menelaus's complaint
-   to Zeus is spoken. The hero fights on with the shield only.
+   to Zeus is spoken. The blow is seen: Menelaus (a stand-in figure, as the
+   hero has no body on screen) chops down on the ridge, `strike_reach` from
+   Paris, and Paris reels down onto his knee. The hero fights on with the
+   shield only.
 4. **The seizing** (3.369-382). Paris is dazed on his knees for `daze_seconds`:
    the hero takes him by the crest (a held Use). If he is not taken he rises
    and fights on, until a shield bash or a parry staggers him (or
@@ -191,12 +194,17 @@ the scene in which he has lost; `tests/integration/duel_yield_test.gd` holds
 the regression.
 
 **The taking** is shown, not told. Menelaus (a stand-in figure during the
-scene) drags Paris backward by the crest toward the Achaeans
-(`drag_metres`, his hand at the crest and Paris's hands at the strap round his
-throat, the `dragged` stance), the strap breaks and the helmet comes away in
-his hand (`Humanoid.take_helmet`), he swings it into the Achaean host, and
-when he comes back with a spear Aphrodite's mist covers Paris and he is gone
+scene, in the `haul` stance) drags Paris backward by the crest toward the
+Achaeans (`drag_metres`; `drag_hold` is near enough for his hand to be on the
+crest, `tests/integration/duel_drag_test.gd`). Paris lets his shield fall and
+claws at the strap round his throat (the `dragged` stance). The strap breaks
+and the helmet comes away in Menelaus's hand (`Humanoid.take_helmet`); he
+holds it up, then flings it to the nearest Achaean, who catches it and holds
+it high while the host cheers. When he comes back with a spear Aphrodite's
+mist rises round Paris, closes thick on him, and when it opens he is gone
 (`Soldier.vanish`): no death, no kill, nothing left for the fight to count.
+Every shot in these scenes lasts as long as the line read over it
+(`_line_seconds`), so the view never drops back to the hero's eyes mid-line.
 Menelaus looks for him through the host, and Agamemnon claims the victory.
 A blow that kills Paris before the sword breaks ends the duel on his death
 ("PARIS IS SLAIN"). The poem does not give that outcome; it is the one way the
