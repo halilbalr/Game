@@ -144,16 +144,19 @@ func _close_on_paris(seconds: float) -> void:
 	roll(head + toward * 2.2 + aside * 0.2, head, head + toward * 1.9 + aside * 0.25, head, seconds, 36.0)
 
 
-## Paris on his knees after the blow on his helmet, from low at his side, the
-## hero's broken sword falling about him, drawing slowly in on the helmet.
-func _close_on_helmet(seconds: float) -> void:
+## The blow that breaks the sword, seen from beside the two men: Menelaus
+## (standing at [param striker]) on the right of the picture with his sword
+## arm toward us, Paris on the left, and the view following Paris down onto
+## his knee over [param seconds].
+func _blow_on_helmet(striker: Vector3, seconds: float) -> void:
 	var head := paris.figure.head_position()
-	var toward := player.global_position - paris.global_position
+	var toward := striker - paris.global_position
 	toward.y = 0.0
 	toward = toward.normalized()
-	var aside := Vector3(-toward.z, 0.0, toward.x)
-	roll(head + (toward * 1.6 + aside * 1.5) + Vector3(0, -0.25, 0), head,
-		head + (toward * 1.1 + aside * 1.0) + Vector3(0, -0.15, 0), head, seconds, 40.0)
+	var side := Vector3(-toward.z, 0.0, toward.x)
+	var mid := head + toward * 0.5
+	roll(mid - side * 3.4 + Vector3(0, -0.15, 0), mid + Vector3(0, -0.1, 0),
+		mid - side * 3.0 + Vector3(0, -0.4, 0), head + toward * 0.3 + Vector3(0, -0.55, 0), seconds, 42.0)
 
 
 ## A scene inside the duel: the hero cannot walk or strike, and Paris strikes
@@ -395,7 +398,7 @@ func _sword_breaks() -> void:
 	paris.rotation.y = yaw_to(paris.global_position, at)
 	var striker := _stand_in(at, paris.global_position)
 	striker.set_weapon("sword")
-	_next(_close_on_helmet.bind(_line_seconds("sword_breaks", 9.0) + 1.0))
+	_next(_blow_on_helmet.bind(at, _line_seconds("sword_breaks", 9.0) + 1.0))
 	# He rises and brings it down on the ridge of the helmet (3.361-362).
 	striker.attack(&"chop", 0.45, 0.12, 0.6)
 	await wait(0.55)
