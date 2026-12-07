@@ -493,7 +493,7 @@ func _process(_delta: float) -> void:
 		var fwd := -holder.global_basis.z
 		fwd.y = 0.0
 		fwd = fwd.normalized()
-		var at := holder.global_position + fwd * _tune("drag_hold", 1.05)
+		var at := holder.global_position + fwd * _tune("drag_hold", 0.62)
 		paris.global_position = _g(at, 0.02)
 		paris.rotation.y = yaw_to(paris.global_position, holder.global_position)
 		var head := paris.figure.head_position()
@@ -530,13 +530,14 @@ func _taken() -> void:
 	toward = toward.normalized()
 	var aside := toward.cross(Vector3.UP)
 	# Menelaus between Paris and the Achaeans, facing him, his hand on the crest.
-	var men_at := _g(start + toward * _tune("drag_hold", 1.05), 0.02)
+	var men_at := _g(start + toward * _tune("drag_hold", 0.62), 0.02)
 	_men = _stand_in(men_at, start)
+	_men.stance = &"haul"
 	var holder := _men.get_parent() as Node3D
 	player.global_position = men_at + Vector3(0, 0.1, 0)
 	_dragging = true
 	# He walks backward, hauling: the man on his knees comes after him.
-	var drag_to := _g(start + toward * (_tune("drag_hold", 1.05) + _tune("drag_metres", 5.5)), 0.02)
+	var drag_to := _g(start + toward * (_tune("drag_hold", 0.62) + _tune("drag_metres", 5.5)), 0.02)
 	_men.speed = 1.1
 	_men.stride = Vector2(0.0, -1.0)
 	var haul := create_tween()
@@ -545,9 +546,10 @@ func _taken() -> void:
 	if not autoplay:
 		hud.set_fade(1.0)
 		cut()
-		# Low at their side, following them over the ground.
-		roll(start + toward * 0.5 + aside * 3.6 + Vector3(0, 0.6, 0), start + toward * 0.6 + Vector3(0, 0.9, 0),
-			mid + aside * 3.0 + Vector3(0, 0.7, 0), mid + toward * 0.8 + Vector3(0, 0.9, 0), 6.0, 46.0)
+		# Low at their side, following them over the ground: on Menelaus's
+		# right, where his hand is on the crest and his shield away from us.
+		roll(start + toward * 0.5 - aside * 3.6 + Vector3(0, 0.6, 0), start + toward * 0.6 + Vector3(0, 0.9, 0),
+			mid - aside * 3.0 + Vector3(0, 0.7, 0), mid + toward * 0.8 + Vector3(0, 0.9, 0), 6.0, 46.0)
 		hud.fade(0.0, 0.5)
 	paris.figure.mood = &"pain"
 	var speaking := {"done": false}

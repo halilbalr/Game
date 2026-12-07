@@ -147,8 +147,9 @@ var blocking: bool = false
 ## row, tie, helm (both hands on a tiller: see [member reach_l]), bound
 ## (lashed to a mast: see [member drive]), seized (snatched up by the
 ## middle and carried off, kicking: see [Scylla]), spent (beaten down on one
-## knee, heaving for breath) and dragged (hauled along on his knees by the
-## helmet, choking on its strap: Paris under Menelaus' hand).
+## knee, heaving for breath), dragged (hauled along on his knees by the
+## helmet, choking on its strap: Paris under Menelaus' hand) and haul
+## (walking backward, leaning against the weight of the man he drags).
 var stance: StringName = &"idle":
 	set(v):
 		if v != stance:
@@ -1098,6 +1099,22 @@ func _stance_pose() -> Pose:
 			p.fore_r = 2.0 + 0.25 * sin(t * 12.0 + 2.0) * fight
 			p.shield_pos = Vector3(-0.4, -0.2, 0.05)
 			p.shield_rot = Vector3(-0.6, 1.2, 0.0)
+		&"haul":
+			# Walking backward, hauling a man along by the head: leaning back
+			# against his weight, the shield arm swung out low for balance,
+			# the eyes down on the man he drags; the right hand is wherever
+			# reach_r holds it (Menelaus, Iliad 3.369).
+			var t := _stance_t
+			p.body_y = -0.06
+			p.body_rot = Vector3(0.16 + 0.03 * sin(t * 5.5), 0.0, 0.0)
+			p.spine = Vector3(0.08, -0.18, 0.0)
+			p.head = Vector3(-0.5, 0.12, 0.0)
+			p.arm_r = Vector3(1.1, 0.0, 0.1)
+			p.fore_r = 0.3
+			p.arm_l = Vector3(0.25, 0.0, -0.7)
+			p.fore_l = 0.55
+			p.shield_pos = Vector3(-0.42, -0.12, 0.12)
+			p.shield_rot = Vector3(0.2, 1.35, 0.0)
 		&"pray":
 			p.arm_l = Vector3(2.3, 0.0, -0.4)
 			p.arm_r = Vector3(2.3, 0.0, 0.4)

@@ -132,7 +132,7 @@
     "daze_seconds": 8,
     "rise_seconds": 14,
     "drag_metres": 5.5,
-    "drag_hold": 1.05,
+    "drag_hold": 0.62,
     "cheer_seconds": 2.6
   },
   "feats": {
