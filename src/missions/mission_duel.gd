@@ -53,8 +53,9 @@ func _g(p: Vector3, lift: float = 0.1) -> Vector3:
 ## adds to his skill when hard pressed); shatter_at (his share of life when
 ## the sword breaks); daze_seconds (how long he stays on his knees to be
 ## seized); rise_seconds (how long, risen, before his breath fails him
-## again); drag_metres, drag_hold (how far he is dragged, and how far
-## Menelaus's feet are from his); cheer_seconds.
+## again); strike_reach (how far from Paris Menelaus stands for the blow that
+## breaks his sword); drag_metres, drag_hold (how far he is dragged, and how
+## far Menelaus's feet are from his); cheer_seconds.
 func _tune(key: String, fallback: float) -> float:
 	return float((data.get("tuning", {}) as Dictionary).get(key, fallback))
 
@@ -98,6 +99,18 @@ func _truce_shot() -> void:
 	var mid := _gp + _out * 30.0
 	roll(_g(_gp + _out * 50.0 + _side * 4.0, 8.0), _g(mid, 2.0),
 		_g(_gp + _out * 50.0 - _side * 8.0, 8.0), _g(mid, 2.0), 60.0, 52.0)
+
+
+## How long the line [param key] holds the screen: its recording's length
+## with the pause after it, or [param fallback] seconds without one. A shot
+## over a line lasts this long, or the view drops back to the hero's eyes
+## while the line is still being read.
+func _line_seconds(key: String, fallback: float) -> float:
+	var path := "res://assets/audio/voice/%s/%s.wav" % [id, key]
+	if not ResourceLoader.exists(path):
+		return fallback
+	var stream := load(path) as AudioStream
+	return stream.get_length() + 0.7 if stream != null else fallback
 
 
 ## Cuts to black and brings up [param picture], a shot that starts with
@@ -272,7 +285,7 @@ func _spears() -> void:
 		if autoplay:
 			paris.health = paris.max_health * (1.0 - _tune("cast_wound", 0.08))
 		_duel_scene_begin(&"guard")
-		_next(_close_on_paris.bind(11.0))
+		_next(_close_on_paris.bind(_line_seconds("menelaus_cast", 11.0) + 0.3))
 		# He twists away from the bronze, his shield pierced.
 		paris.figure.flinch(1.5, 1.0)
 		Sfx.play_at(&"hit_pierce", paris.global_position + Vector3(0, 1.2, 0))
@@ -368,12 +381,26 @@ func _swords() -> bool:
 func _sword_breaks() -> void:
 	mark("shatter")
 	paris.health = minf(paris.health, paris.max_health * _tune("shatter_at", 0.45))
-	_duel_scene_begin(&"spent")
-	_next(_close_on_helmet.bind(9.0))
-	await wait(0.4)
-	# The blow rings on the helmet's ridge: he reels down onto his knee, and
-	# the blade flies about him in pieces.
+	_duel_scene_begin(&"guard")
+	# Menelaus seen from outside, where the hero stands (or near enough for
+	# the blade to reach), his sword raised over the helmet's ridge.
+	var toward := player.global_position - paris.global_position
+	toward.y = 0.0
+	toward = toward.normalized() if toward.length() > 0.1 else -paris.global_basis.z
+	var at := _g(paris.global_position + toward * _tune("strike_reach", 1.15), 0.02)
+	player.global_position = at + Vector3(0, 0.1, 0)
+	paris.rotation.y = yaw_to(paris.global_position, at)
+	var striker := _stand_in(at, paris.global_position)
+	striker.set_weapon("sword")
+	_next(_close_on_helmet.bind(_line_seconds("sword_breaks", 9.0) + 1.0))
+	# He rises and brings it down on the ridge of the helmet (3.361-362).
+	striker.attack(&"chop", 0.45, 0.12, 0.6)
+	await wait(0.55)
+	# The blow rings on the ridge: Paris reels down onto his knee, and the
+	# blade flies about him in pieces, nothing left in the hand that held it.
+	paris.figure.stance = &"spent"
 	paris.figure.flinch(1.5, 0.6)
+	striker.set_weapon("")
 	var crest := paris.figure.head_position() + Vector3(0, 0.24, 0)
 	Sfx.play_at(&"clang", crest, 2.0)
 	Sfx.play_at(&"helmet", crest)
@@ -385,6 +412,7 @@ func _sword_breaks() -> void:
 	player.weapon_changed.emit("")
 	await speak("sword_breaks")
 	# He cries out to the sky, from his own eyes, the broken hilt gone.
+	striker.get_parent().queue_free()
 	cut()
 	await speak("menelaus_5")
 	_duel_scene_end(false)
@@ -529,6 +557,8 @@ func _taken() -> void:
 	toward.y = 0.0
 	toward = toward.normalized()
 	var aside := toward.cross(Vector3.UP)
+	# Both hands at the strap, his shield slips from his arm and falls behind him.
+	paris.figure.drop_gear(-toward * 1.2 - aside * 0.6, false)
 	# Menelaus between Paris and the Achaeans, facing him, his hand on the crest.
 	var men_at := _g(start + toward * _tune("drag_hold", 0.62), 0.02)
 	_men = _stand_in(men_at, start)
@@ -561,7 +591,7 @@ func _taken() -> void:
 		var head := paris.figure.head_position()
 		var p_fwd := -paris.global_basis.z
 		roll(head + p_fwd * 1.2 - aside * 0.9 + Vector3(0, -0.15, 0), head,
-			head + p_fwd * 0.9 - aside * 0.7 + Vector3(0, -0.1, 0), head, 6.0, 38.0)
+			head + p_fwd * 0.9 - aside * 0.7 + Vector3(0, -0.1, 0), head, maxf(6.0, _line_seconds("drag", 12.0) - 4.5), 38.0)
 	await until(func() -> bool: return speaking["done"], 0.05)
 	if haul.is_running():
 		await haul.finished
@@ -583,7 +613,7 @@ func _taken() -> void:
 		var eye := paris.global_position + (paris.global_position - holder.global_position).normalized() * 2.4 \
 			+ aside * 1.2 + Vector3(0, 0.7, 0)
 		roll(eye, holder.global_position + Vector3(0, 1.6, 0), eye + aside * 0.5, holder.global_position + Vector3(0, 1.7, 0),
-			12.0, 44.0)
+			_line_seconds("aphrodite_1", 12.0), 44.0)
 	await speak("aphrodite_1")
 
 	# He whirls it about and flings it among the Achaeans; they catch it up.
@@ -596,11 +626,21 @@ func _taken() -> void:
 	_speak_flag("helmet_flung", flung)
 	if not autoplay:
 		cut()
+		# Behind him as he whirls and casts it...
 		roll(holder.global_position - toward * 3.5 + aside * 2.0 + Vector3(0, 1.4, 0), holder.global_position + Vector3(0, 1.6, 0),
-			holder.global_position - toward * 4.5 + aside * 2.5 + Vector3(0, 2.4, 0), host + Vector3(0, 1.0, 0), 5.0, 50.0)
+			holder.global_position - toward * 4.0 + aside * 2.3 + Vector3(0, 1.8, 0), holder.global_position + toward * 3.0 + Vector3(0, 1.8, 0),
+			3.0, 50.0)
 	await wait(0.55)
 	_throw_helmet(host)
-	await wait(1.6)
+	await wait(0.5)
+	if not autoplay:
+		# ...then after it, down among the Achaeans who catch it up.
+		cut()
+		var land := _g(host - _out * 4.0, 0.3)
+		roll(land - toward * 9.0 + aside * 6.0 + Vector3(0, 3.5, 0), land + Vector3(0, 1.5, 0),
+			land - toward * 7.0 + aside * 5.0 + Vector3(0, 2.2, 0), land + Vector3(0, 0.8, 0),
+			_line_seconds("helmet_flung", 11.0) - 1.0, 48.0)
+	await wait(1.1)
 	_cheer(_achaeans)
 	await until(func() -> bool: return flung["done"], 0.05)
 
@@ -617,7 +657,7 @@ func _taken() -> void:
 		cut()
 		var at := paris.global_position
 		roll(at + aside * 4.5 - toward * 1.5 + Vector3(0, 1.2, 0), at + Vector3(0, 0.9, 0),
-			at + aside * 3.8 - toward * 1.0 + Vector3(0, 1.4, 0), at + Vector3(0, 1.1, 0), 10.0, 44.0)
+			at + aside * 3.8 - toward * 1.0 + Vector3(0, 1.4, 0), at + Vector3(0, 1.1, 0), _line_seconds("mist", 10.0) + 0.6, 44.0)
 	var thicken := create_tween()
 	thicken.tween_property(world.atmosphere.env, "fog_density", 0.05, 2.0)
 	var base_fog := world.atmosphere.env.fog_density
@@ -643,7 +683,7 @@ func _taken() -> void:
 		cut()
 		roll(holder.global_position + aside * 7.0 + toward * 3.0 + Vector3(0, 2.2, 0), holder.global_position + Vector3(0, 1.2, 0),
 			holder.global_position + aside * 9.0 + toward * 5.0 + Vector3(0, 3.0, 0), holder.global_position + Vector3(0, 1.2, 0),
-			12.0, 46.0)
+			_line_seconds("seeks", 12.0), 46.0)
 	await speak("seeks")
 	look_about.kill()
 	if not autoplay:
@@ -707,24 +747,30 @@ func _mist(at: Vector3) -> Node3D:
 	root.global_position = at
 	var p := GPUParticles3D.new()
 	var pm := ParticleProcessMaterial.new()
-	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-	pm.emission_sphere_radius = 0.8
+	# Wide and low, as a bank of mist rolls over the ground, not a ball: thin
+	# wisps that overlap into a veil, thickest round the man it hides.
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(1.5, 0.6, 1.5)
 	pm.direction = Vector3.UP
 	pm.spread = 180.0
-	pm.initial_velocity_min = 0.15
-	pm.initial_velocity_max = 0.6
-	pm.gravity = Vector3(0, 0.3, 0)
-	pm.damping_min = 0.3
-	pm.damping_max = 0.8
-	pm.scale_min = 1.6
-	pm.scale_max = 3.0
+	pm.initial_velocity_min = 0.1
+	pm.initial_velocity_max = 0.4
+	pm.radial_accel_min = 0.1
+	pm.radial_accel_max = 0.3
+	pm.gravity = Vector3(0, 0.12, 0)
+	pm.damping_min = 0.2
+	pm.damping_max = 0.5
+	pm.scale_min = 2.0
+	pm.scale_max = 4.2
 	pm.angle_min = 0.0
 	pm.angle_max = 360.0
+	pm.angular_velocity_min = -12.0
+	pm.angular_velocity_max = 12.0
 	var g := Gradient.new()
 	g.set_color(0, Color(1.0, 0.95, 0.9, 0.0))
 	g.set_color(1, Color(1.0, 0.95, 0.92, 0.0))
-	g.add_point(0.2, Color(1.0, 0.94, 0.88, 0.7))
-	g.add_point(0.7, Color(0.98, 0.95, 0.94, 0.5))
+	g.add_point(0.25, Color(1.0, 0.94, 0.88, 0.34))
+	g.add_point(0.7, Color(0.98, 0.95, 0.94, 0.24))
 	var ramp := GradientTexture1D.new()
 	ramp.gradient = g
 	pm.color_ramp = ramp
@@ -739,12 +785,16 @@ func _mist(at: Vector3) -> Node3D:
 	mat.vertex_color_use_as_albedo = true
 	mat.albedo_texture = Impact.soft_texture()
 	mat.disable_receive_shadows = true
+	if not Game.lite:
+		# Soft where a wisp meets the ground or a body, not a hard line.
+		mat.proximity_fade_enabled = true
+		mat.proximity_fade_distance = 0.8
 	quad.material = mat
 	p.draw_pass_1 = quad
-	p.amount = 28 if Game.lite else 72
-	p.lifetime = 3.0
+	p.amount = 40 if Game.lite else 96
+	p.lifetime = 4.0
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	p.visibility_aabb = AABB(Vector3(-6, -3, -6), Vector3(12, 10, 12))
+	p.visibility_aabb = AABB(Vector3(-8, -3, -8), Vector3(16, 10, 16))
 	root.add_child(p)
 	p.emitting = true
 	# The goddess's light in it, warm, come and gone.

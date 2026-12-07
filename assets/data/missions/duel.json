@@ -130,6 +130,7 @@
     "pressing_skill": 0.1,
     "shatter_at": 0.45,
     "daze_seconds": 8,
+    "strike_reach": 1.15,
     "rise_seconds": 14,
     "drag_metres": 5.5,
     "drag_hold": 0.62,
