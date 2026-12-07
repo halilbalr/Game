@@ -27,7 +27,7 @@ excavations at Hisarlik.
 |---|---|---|---|
 | **The Wooden Horse** (attacker) | Odysseus | *Odyssey* 4.271-289, 8.492-520; *Little Iliad*; *Sack of Ilium* | Keep the men silent inside the horse while Helen calls to them, climb down at night, slip through the sleeping city, kill the gate watch, unbar the Scaean Gate, then fight with Menelaus to the house of Deiphobus. |
 | **The Scaean Gate** (defender) | Hector | *Iliad* 6.237-529, 16.684-867 | Part from Andromache and the child at the gate tower, lead the sortie, hold the ground before the gate against the Achaean assault, and meet Patroclus in Achilles' armour when he storms the wall. |
-| **The Duel** (Troy, the truce) | Menelaus | *Iliad* 3.1-382 | Under the truce, go out before the Scaean Gate to fight Paris while both hosts watch. Wear him down until he is spent, take him by the helmet strap, and let Aphrodite carry him off in the mist. |
+| **The Duel** (Troy, the truce) | Menelaus | *Iliad* 3.1-382 | Under the truce, go out before the Scaean Gate to fight Paris while both hosts watch. Take his spear on the shield and cast your own, fight him with the sword until it breaks on his helmet, seize him by the crest and drag him toward the Achaeans until the strap breaks, and see Aphrodite carry him off in the mist. |
 | **Diomedes' Day** (Troy, the plain) | Diomedes | *Iliad* 5.1-432 | With Athena's gift the day is his: his prowess meter starts half full. Hold the plain, kill Pandarus, who shoots at him from the Trojan line, take on Aeneas until Aphrodite lifts her son away, and go back to the lines when Athena bids him not fight the gods. |
 | **The Night Raid on Rhesus** (Troy, the Thracian camp) | Odysseus, with Diomedes | *Iliad* 10.274-500 | After the heron has flown on the right, take the Thracians in their sleep and Rhesus last. Untie his white horses and lead them back to the Achaean lines. |
 | **Walk the City** | — | Excavation record | Free exploration of Troy by day with a chronicle of what is known about each place. |
@@ -162,17 +162,51 @@ at the tables as civilians until Antinous is shot.
 **The Duel** (`src/missions/mission_duel.gd`, `assets/data/missions/duel.json`).
 Menelaus walks out before the Scaean Gate under the truce, and the hosts sit
 on either side to watch (`civilian` spawns: they are not enemies, and they
-cannot be struck). Paris fights with a damage share of 0.55. At 40 per cent of
-his life he is spent and cannot rise: the hero takes him by the helmet strap
-(a held Use). If he is not taken, he rises after six seconds with 12 per cent
-of his life back and the fight goes on. Taken, his helmet comes off, the mist
-rolls in, and he is gone (`Soldier.vanish`): no death, no kill, nothing left
-for the fight to count (Iliad 3.380-382). A blow that kills Paris before he is
-spent ends the duel on his death ("PARIS IS SLAIN"). The poem does not give
-that outcome; it is the one way the scene can end with him dead.
+cannot be struck). Paris comes out armed (`paris_armed`: bronze helmet with a
+tall horsehair crest, corslet, greaves, round shield). The fight follows the
+poem in four turns, and its numbers are in the `tuning` block of `duel.json`:
+
+1. **The spears** (Iliad 3.340-368). Paris casts first: after `cast_windup`
+   seconds his spear flies at the hero (`cast_damage`), and the objective asks
+   for Block. Menelaus prays to Zeus, then casts his own spear. A hit takes
+   Paris to at most `cast_wound` of his life lost, whatever the blow, so the
+   sword fight is never skipped.
+2. **The swords** (Iliad 3.361, with Menelaus's taunt from 13.620ff). Both
+   fight with the sword. Paris has `paris_health`, `paris_skill` and a damage
+   share of `paris_damage`. The `beats` list speaks lines from the poem as his
+   life falls past each share; on Paris's own beat he presses harder
+   (`pressing_skill`) and the Trojans cheer, on Menelaus's the Achaeans do.
+3. **The sword breaks** (3.362-368). At `shatter_at` of his life the hero's
+   sword shatters on Paris's helmet in a short scene, and Menelaus's complaint
+   to Zeus is spoken. The hero fights on with the shield only.
+4. **The seizing** (3.369-382). Paris is dazed on his knees for `daze_seconds`:
+   the hero takes him by the crest (a held Use). If he is not taken he rises
+   and fights on, until a shield bash or a parry staggers him (or
+   `rise_seconds` pass), and he can be seized again.
+
+**Paris stops fighting whenever a scene is playing** (`Soldier.yield_fight`):
+he neither thinks, strikes, moves nor takes a blow until `resume_fight`. A
+player's report found that the first version let Paris keep attacking during
+the scene in which he has lost; `tests/integration/duel_yield_test.gd` holds
+the regression.
+
+**The taking** is shown, not told. Menelaus (a stand-in figure during the
+scene) drags Paris backward by the crest toward the Achaeans
+(`drag_metres`, his hand at the crest and Paris's hands at the strap round his
+throat, the `dragged` stance), the strap breaks and the helmet comes away in
+his hand (`Humanoid.take_helmet`), he swings it into the Achaean host, and
+when he comes back with a spear Aphrodite's mist covers Paris and he is gone
+(`Soldier.vanish`): no death, no kill, nothing left for the fight to count.
+Menelaus looks for him through the host, and Agamemnon claims the victory.
+A blow that kills Paris before the sword breaks ends the duel on his death
+("PARIS IS SLAIN"). The poem does not give that outcome; it is the one way the
+scene can end with him dead.
 - The hero cannot strike during the speeches: both moves and blows are locked
   until the duel begins. A bot run found that the first version let the hero
   walk up and kill Paris while the herald's lines were still being spoken.
+- All the duel's lines are voiced (Kokoro, `tools/audio/make_voices.py`; the
+  lines added after the first pass are in `LATER_LINES` so the older voices
+  keep their seeds).
 
 **Diomedes' Day** (`src/missions/mission_diomedes.gd`, `assets/data/missions/diomedes.json`).
 Athena takes the mist from his eyes and fills his prowess meter to half
@@ -196,8 +230,7 @@ horses can be untied (a held Use at the picket line). A freed horse walks
 behind Odysseus at 4.6 m/s and keeps 2.6 m. The horses are built in code from
 lathed tubes (`TeamHorse.build`), not from a model.
 
-**What is not verified.** The new lines have no voice: no speech model is
-available in this environment, so they show as text. The bot cannot take men
+**What is not verified.** The bot cannot take men
 silently, so the bot runs reach the alarm branch of the raid, not the quiet
 one. Autoplay covers the quiet branch's script, not its play. Nobody has played
 these missions yet; the numbers in their data files are a first pass.

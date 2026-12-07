@@ -21,9 +21,9 @@ func _ready() -> void:
 	var outfits: Dictionary = Data.characters.get("outfits", {})
 	var ids := ["odysseus", "menelaus", "diomedes", "patroclus", "achaean", "achaean", "achaean", "myrmidon",
 		"hector", "deiphobus", "paris", "trojan", "trojan", "trojan", "trojan_watch", "andromache", "townswoman",
-		"townsman", "priam"]
+		"townsman", "priam", "paris_armed"]
 	var stances: Array[StringName] = [&"guard", &"guard", &"guard", &"guard", &"guard", &"sentry", &"guard", &"guard",
-		&"guard", &"guard", &"idle", &"guard", &"sentry", &"guard", &"sit", &"hold_child", &"idle", &"idle", &"idle"]
+		&"guard", &"guard", &"idle", &"guard", &"sentry", &"guard", &"sit", &"hold_child", &"idle", &"idle", &"idle", &"guard"]
 	for i in ids.size():
 		if Game.args.has("only") and str(i) not in str(Game.args["only"]).split(","):
 			continue
@@ -57,6 +57,9 @@ func _ready() -> void:
 			var w: PackedStringArray = str(Game.args["walk"]).split(",")
 			h.stride = Vector2(float(w[0]), float(w[1])).normalized()
 			h.speed = 1.8
+		if Game.args.has("stance"):
+			# Harness: --stance=spent sets every figure in that stance.
+			h.stance = StringName(str(Game.args["stance"]))
 		if Game.args.has("mood"):
 			# Harness: every face in one mood (see FaceExpression), with --talk
 			# as he speaks.

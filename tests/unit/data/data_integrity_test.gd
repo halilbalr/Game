@@ -97,6 +97,28 @@ func test_chronicle_places_have_a_name_and_text() -> void:
 		check(str(places[key]["name"]) != "" and str(places[key]["text"]).length() > 40, key)
 
 
+func test_the_duel_speaks_its_turns_of_the_fight_from_lines_that_exist() -> void:
+	# Arrange: the lines spoken as the sword fight turns (duel.json "tuning").
+	var duel := _json("missions/duel.json")
+	var lines: Dictionary = duel["lines"]
+	var beats: Array = (duel["tuning"] as Dictionary)["beats"]
+	var at := 1.0
+	# Assert: each names a line, at a share of Paris's life that falls in turn,
+	# above the share at which the sword breaks.
+	check(beats.size() >= 2, "the fight turns at least twice")
+	for beat: Array in beats:
+		check(lines.has(str(beat[1])), "beat line '%s'" % beat[1])
+		check(float(beat[0]) < at, "beat at %.2f comes after the one before" % float(beat[0]))
+		at = float(beat[0])
+	check(at > float(duel["tuning"]["shatter_at"]), "every beat comes before the sword breaks")
+
+
+func test_every_line_of_the_duel_has_its_voice() -> void:
+	var lines: Dictionary = _json("missions/duel.json")["lines"]
+	for key: String in lines:
+		check(FileAccess.file_exists("res://assets/audio/voice/duel/%s.wav" % key), "duel/%s.wav" % key)
+
+
 func test_every_effect_the_scripts_play_has_its_files() -> void:
 	# Arrange: the effects index, and every sound id named in the scripts.
 	var index: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/audio/sfx/index.json"))

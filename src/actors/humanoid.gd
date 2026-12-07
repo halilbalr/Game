@@ -145,8 +145,10 @@ var crouching: bool = false
 var blocking: bool = false
 ## One of: guard, idle, sentry, sit, lie, hide, hold_child, cheer, pray,
 ## row, tie, helm (both hands on a tiller: see [member reach_l]), bound
-## (lashed to a mast: see [member drive]) and seized (snatched up by the
-## middle and carried off, kicking: see [Scylla]).
+## (lashed to a mast: see [member drive]), seized (snatched up by the
+## middle and carried off, kicking: see [Scylla]), spent (beaten down on one
+## knee, heaving for breath) and dragged (hauled along on his knees by the
+## helmet, choking on its strap: Paris under Menelaus' hand).
 var stance: StringName = &"idle":
 	set(v):
 		if v != stance:
@@ -739,7 +741,8 @@ static func find_speaker(who_speaks: String) -> Humanoid:
 		if not is_instance_valid(h) or h._dying or h.is_queued_for_deletion() or not h.is_visible_in_tree():
 			continue
 		var id := str(h.look.get("id", ""))
-		if id == who:
+		# A named man armed for a fight is still himself (Paris, armed for the duel).
+		if id == who or (bool(h.look.get("named", false)) and id == who + "_armed"):
 			best = h
 			break
 		if kinds.has(who) and id in kinds[who] and watched != null:
@@ -767,6 +770,29 @@ func remove_helmet() -> void:
 		_hair.mesh = MHBody.hair_mesh(_mh, look)
 		return
 	_head_mesh.mesh = _cached(look, "head", FigureMesh.head.bind(look, Mats.all()))
+
+
+## Takes the helmet off his head as a thing of its own, left where it was on
+## him and added to [param parent]: the head is bared (see
+## [method remove_helmet]) and the helmet returned for the caller to carry or
+## throw (Menelaus is left with it in his hand, Iliad 3.375-377). Null when he
+## wears none.
+func take_helmet(parent: Node) -> MeshInstance3D:
+	if str(look.get("helmet", "none")) == "none":
+		return null
+	# The sculpted head, as for a MakeHuman body, with no hair or beard of
+	# its own: only the helmet is left.
+	var worn := look.duplicate()
+	worn["mh"] = true
+	worn["long_hair"] = false
+	worn["beard"] = false
+	var mi := MeshInstance3D.new()
+	mi.mesh = FigureMesh.head(worn, Mats.all())
+	parent.add_child(mi)
+	var fit := MHBody.sculpt_fit(_mh) if _mh != "" else Transform3D.IDENTITY
+	mi.global_transform = _head.global_transform * fit
+	remove_helmet()
+	return mi
 
 
 ## True when this figure carries a shield.
@@ -1029,6 +1055,49 @@ func _stance_pose() -> Pose:
 			p.weapon_pitch = 1.3
 			p.arm_l = Vector3(0.5, 0.0, -0.22)
 			p.fore_l = 1.2
+		&"spent":
+			# Beaten down on one knee, the other foot planted: bowed over it,
+			# heaving for breath, the weapon's point on the ground and the
+			# shield arm hung on the raised knee (Paris before Menelaus).
+			var t := _stance_t
+			var heave := sin(t * 2.4)
+			p.body_y = -0.4 + 0.012 * heave
+			p.thigh_l = Vector3(1.4, 0.0, -0.14)
+			p.shin_l = -1.45
+			p.thigh_r = Vector3(-0.1, 0.0, 0.12)
+			p.shin_r = -1.75
+			p.spine = Vector3(-0.32 + 0.05 * heave, 0.04 * sin(t * 0.7), 0.0)
+			p.head = Vector3(-0.38 + 0.06 * heave, 0.12, 0.05)
+			p.arm_r = Vector3(0.18, 0.0, 0.3)
+			p.fore_r = 0.35
+			p.weapon_pitch = -0.5
+			p.arm_l = Vector3(0.55, 0.0, -0.12)
+			p.fore_l = 0.85
+			p.shield_pos = Vector3(-0.28, -0.12, -0.3)
+			p.shield_rot = Vector3(0.35, 0.9, 0.0)
+		&"dragged":
+			# Hauled along on his knees by the helmet's crest, toward the man
+			# who holds it: pulled forward and up by the head, both hands at
+			# the strap under his chin, his knees dragging and his feet
+			# kicking for a hold; the strap chokes him and the fight goes out
+			# of him over some seconds (Iliad 3.369-372).
+			var t := _stance_t
+			var fight := 1.0 - 0.6 * smoothstep(1.0, 7.0, t)
+			reach_weight = 1.0
+			p.body_y = -0.5 + 0.05 * fight * absf(sin(t * 6.0))
+			p.body_rot = Vector3(-0.42 + 0.08 * fight * sin(t * 4.0), 0.1 * fight * sin(t * 2.7), 0.08 * fight * sin(t * 3.3))
+			p.spine = Vector3(0.3 + 0.08 * fight * sin(t * 5.0), 0.12 * fight * sin(t * 3.9), 0.06 * sin(t * 4.6) * fight)
+			p.head = Vector3(0.55 + 0.1 * fight * sin(t * 8.0), 0.15 * fight * sin(t * 5.2), 0.0)
+			p.thigh_l = Vector3(0.25 + 0.3 * fight * maxf(sin(t * 6.5), 0.0), 0.0, -0.14)
+			p.thigh_r = Vector3(0.2 + 0.3 * fight * maxf(sin(t * 6.5 + PI), 0.0), 0.0, 0.14)
+			p.shin_l = -1.85 + 0.5 * fight * maxf(sin(t * 6.5 + 0.6), 0.0)
+			p.shin_r = -1.85 + 0.5 * fight * maxf(sin(t * 6.5 + PI + 0.6), 0.0)
+			p.arm_l = Vector3(1.9 + 0.25 * sin(t * 11.0) * fight, 0.0, -0.3)
+			p.fore_l = 2.0 + 0.25 * sin(t * 13.0) * fight
+			p.arm_r = Vector3(1.85 + 0.25 * sin(t * 10.0 + 1.0) * fight, 0.0, 0.3)
+			p.fore_r = 2.0 + 0.25 * sin(t * 12.0 + 2.0) * fight
+			p.shield_pos = Vector3(-0.4, -0.2, 0.05)
+			p.shield_rot = Vector3(-0.6, 1.2, 0.0)
 		&"pray":
 			p.arm_l = Vector3(2.3, 0.0, -0.4)
 			p.arm_r = Vector3(2.3, 0.0, 0.4)

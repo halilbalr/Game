@@ -7,6 +7,9 @@ extends CharacterBody3D
 
 signal died(soldier: Soldier, killer: Node3D)
 signal alerted(soldier: Soldier)
+## A blow reached him, landed or taken on his shield: [param result] is what
+## [method receive_hit] returned (a spear cast through his shield at the duel).
+signal hit_taken(by: Node3D, result: Dictionary)
 
 enum State { IDLE, MOVE, COMBAT, DEAD }
 
@@ -61,6 +64,9 @@ var player_kill_only: bool = false
 ## True while he is being taken silently (see [method begin_takedown]): he
 ## neither thinks nor moves of his own accord.
 var _taken: bool = false
+## True while he is out of the fight (see [method yield_fight]): he neither
+## thinks, strikes nor moves of his own accord, and takes no blow.
+var yielded: bool = false
 ## How steady he is, 0 to 1 (see [method Tactics.nerve_drift]): low, he gives
 ## ground; lower, he runs. Heroes and the men the story needs keep theirs.
 var nerve: float = 1.0
@@ -636,7 +642,15 @@ func knock(dir: Vector3, speed: float) -> void:
 ## with "broken" when a [param heavy] blow beat his shield aside.
 func receive_hit(attacker: Node3D, base_damage: float, height: float, dir: Vector3, _weapon: String = "",
 		heavy: bool = false, blow: Dictionary = {}) -> Dictionary:
-	if state == State.DEAD or invulnerable or _taken:
+	var result := _take_hit(attacker, base_damage, height, dir, heavy, blow)
+	if not result.is_empty():
+		hit_taken.emit(attacker, result)
+	return result
+
+
+func _take_hit(attacker: Node3D, base_damage: float, height: float, dir: Vector3, heavy: bool,
+		blow: Dictionary) -> Dictionary:
+	if state == State.DEAD or invulnerable or _taken or yielded:
 		return {}
 	# A finishing blow (see Player) is not turned aside and always kills; a
 	# critical one hits harder (the attacker has already counted that). Either,
@@ -710,7 +724,7 @@ func receive_hit(attacker: Node3D, base_damage: float, height: float, dir: Vecto
 ## True when he is open to a finishing blow (see [method Combat.can_finish]):
 ## an aware man in the fight, not one the story needs alive.
 func can_be_finished() -> bool:
-	if state == State.DEAD or invulnerable or _taken or hero or player_kill_only or not aware or asleep:
+	if state == State.DEAD or invulnerable or _taken or yielded or hero or player_kill_only or not aware or asleep:
 		return false
 	return Combat.can_finish(health, max_health, is_reeling(), Data.tuning.get("combat", {}))
 
@@ -824,6 +838,48 @@ func stagger(seconds: float) -> void:
 	_reel = maxf(_reel, seconds)
 	_attack_pending = false
 	figure.flinch(1.5)
+
+
+## Takes [param id] in hand in place of what he held (Paris draws his sword
+## once his spear is cast, Iliad 3.361).
+func arm(id: String) -> void:
+	weapon_id = id
+	weapon = Data.weapons.get(id, {})
+	throws_left = 0
+	figure.set_weapon(id)
+
+
+## Takes him out of the fight (a beaten man the story now handles: Paris
+## spent before Menelaus, then dragged off by the helmet). A blow he has wound
+## up is dropped; he strikes no more, takes no blow and no longer moves of his
+## own accord, however long the scene runs, and his figure takes
+## [param stance]. The mission poses and moves him meanwhile (see
+## [member yielded]). [method resume_fight] gives him back to the fight.
+func yield_fight(stance: StringName = &"spent") -> void:
+	if state == State.DEAD:
+		return
+	yielded = true
+	_attack_pending = false
+	_swing_at = -1.0
+	_step_back = 0.0
+	_knock = Vector3.ZERO
+	velocity = Vector3.ZERO
+	has_goal = false
+	figure.speed = 0.0
+	figure.blocking = false
+	figure.stance = stance
+
+
+## Gives a man taken out by [method yield_fight] back to the fight: he gets to
+## his feet and comes on again.
+func resume_fight() -> void:
+	if not yielded:
+		return
+	yielded = false
+	_stun = 0.0
+	_reel = 0.0
+	_cooldown = maxf(_cooldown, 0.6)
+	figure.stance = &"guard"
 
 
 ## Kills the soldier outright (used by missions for scripted deaths).
@@ -964,7 +1020,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _step(delta: float) -> void:
-	if state == State.DEAD or _taken:
+	if state == State.DEAD or _taken or yielded:
 		return
 	# On a phone a man far from the hero thinks and moves every other step,
 	# taking both steps' time when he does.

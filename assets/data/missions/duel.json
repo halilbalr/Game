@@ -8,15 +8,21 @@
     "slain_title": "PARIS IS SLAIN",
     "slain_text": "The bronze went home before the goddess could come down. Paris lies on the plain before the wall, and the war he began goes on without him.",
     "end_title": "PARIS IS CARRIED OFF",
-    "end_text": "Aphrodite took him up in a cloud of mist, as a mother lifts a child from its play, and set him down in his perfumed chamber. Menelaus was left with the helmet in his hand, and the Achaeans with their oath, which Troy had broken before them all."
+    "end_text": "Aphrodite took him up in a cloud of mist and set him down in his perfumed chamber. Menelaus had won before both hosts, and the Achaeans called for Helen and her treasure; but the oaths would not hold, and the war went on."
   },
   "objectives": {
     "challenge": "Face Paris on the open plain",
     "challenge_sub": "Under the truce, before both hosts",
-    "fight": "Fight Paris",
+    "parry": "Take his spear on your shield",
+    "parry_sub": "Paris casts first. Hold Block",
+    "cast": "Cast your spear at Paris",
+    "cast_sub": "Throw it through his shield",
+    "fight": "Fight Paris with the sword",
     "fight_sub": "Wear him down. He is the man who took Helen",
-    "seize": "Take Paris by the helmet",
-    "seize_sub": "He is spent. Hold to take him before he rises"
+    "seize": "Seize him by the horsehair crest",
+    "seize_sub": "He is dazed on his knees. Hold to take him before he rises",
+    "stagger": "Stagger him with your shield",
+    "stagger_sub": "Your sword is broken. Parry or bash him, then seize him"
   },
   "lines": {
     "menelaus_1": [
@@ -29,7 +35,7 @@
     ],
     "paris_2": [
       "Paris",
-      "I am beaten. Take me, then, and let it end."
+      "Do not cast the gifts of golden Aphrodite in my teeth, son of Atreus. The gifts the gods give of their own will are not to be thrown away."
     ],
     "menelaus_2": [
       "Menelaus",
@@ -37,19 +43,97 @@
     ],
     "aphrodite_1": [
       "",
-      "The strap of the helmet broke in his hand. Aphrodite took him up in a cloud of mist, as a mother lifts a child from its play, and set him down in his perfumed chamber."
+      "And now he would have dragged him off and won glory beyond telling, had not Aphrodite, daughter of Zeus, been quick to see. She broke the strap of slaughtered ox-hide, and the empty helmet came away in his strong hand."
     ],
     "menelaus_3": [
       "Menelaus",
-      "He is gone into the mist, as a coward goes. The gods keep him, as they kept his shame. Let the Achaeans go home."
+      "Lord Zeus, grant me vengeance on the man who wronged me first, godlike Alexandros, and beat him down beneath my hands, so that men yet to be born may shudder to wrong a host who has shown them friendship."
+    ],
+    "paris_cast": [
+      "",
+      "Paris cast first, and struck the round shield of Menelaus; but the bronze did not break through, and its point was bent back in the stout shield."
+    ],
+    "paris_cast_hit": [
+      "",
+      "Paris cast first, and the bronze found him; but Menelaus stood his ground, and lifted his own long spear."
+    ],
+    "paris_cast_miss": [
+      "",
+      "Paris cast first, but Menelaus swerved aside, and the long spear stood quivering in the earth behind him."
+    ],
+    "menelaus_cast": [
+      "",
+      "The heavy spear went through the shining shield, and drove on through the cunning breastplate, and tore the tunic beside his flank; but Paris swerved aside, and escaped black death."
+    ],
+    "menelaus_miss": [
+      "",
+      "The spear flew wide of him and stood in the earth. Then the son of Atreus drew his silver-studded sword."
+    ],
+    "menelaus_4": [
+      "Menelaus",
+      "You dog of Troy! You carried off my wedded wife, and much treasure with her, after she had received you kindly, and you feared no wrath of Zeus, the god of guests!"
+    ],
+    "paris_4": [
+      "Paris",
+      "Athena stands by you today, son of Atreus. Another day I shall beat you. We too have gods on our side."
+    ],
+    "sword_breaks": [
+      "",
+      "Menelaus raised his silver-studded sword and struck the ridge of the helmet; but the blade shattered upon it in three pieces, four, and fell from his hand."
+    ],
+    "menelaus_5": [
+      "Menelaus",
+      "Father Zeus, no god is more cruel than you! I thought to make Alexandros pay for his wickedness, and now my sword is broken in my hands, and my spear flew from my grasp for nothing, and I have not struck him!"
+    ],
+    "drag": [
+      "",
+      "He sprang upon him and caught him by the horsehair crest, and swung him round, and dragged him toward the well-greaved Achaeans; and the embroidered strap under his soft throat, drawn tight beneath his chin, was choking him."
+    ],
+    "helmet_flung": [
+      "",
+      "The hero whirled it about and flung it among the well-greaved Achaeans, and his trusty comrades caught it up. Then he sprang back, eager to slay him with a spear of bronze."
+    ],
+    "mist": [
+      "",
+      "But Aphrodite snatched Paris away, very easily, as a goddess can, and hid him in thick mist, and set him down in his fragrant, vaulted chamber."
+    ],
+    "seeks": [
+      "",
+      "Menelaus ranged through the throng like a wild beast, looking for godlike Alexandros. But none of the Trojans could show him; not for love would they have hidden him, for he was hated among them all like black death."
+    ],
+    "agamemnon_1": [
+      "Agamemnon",
+      "Hear me, Trojans and Dardanians and allies! The victory plainly belongs to Menelaus, dear to Ares. Give back Argive Helen and all her treasure with her, and pay such recompense as is fitting."
     ]
   },
   "moods": {
     "menelaus_1": "angry",
     "paris_1": "stern",
-    "paris_2": "afraid",
+    "paris_2": "scornful",
     "menelaus_2": "stern",
-    "menelaus_3": "sad"
+    "menelaus_3": "stern",
+    "menelaus_4": "fierce",
+    "paris_4": "afraid",
+    "menelaus_5": "angry",
+    "agamemnon_1": "stern"
+  },
+  "tuning": {
+    "paris_health": 520,
+    "paris_skill": 0.72,
+    "paris_damage": 0.55,
+    "cast_windup": 2.4,
+    "cast_damage": 70,
+    "cast_speed": 24,
+    "cast_wait": 30,
+    "cast_wound": 0.08,
+    "beats": [[0.82, "menelaus_4"], [0.64, "paris_4"]],
+    "pressing_skill": 0.1,
+    "shatter_at": 0.45,
+    "daze_seconds": 8,
+    "rise_seconds": 14,
+    "drag_metres": 5.5,
+    "drag_hold": 1.05,
+    "cheer_seconds": 2.6
   },
   "feats": {
     "steady": "Never below half your strength"

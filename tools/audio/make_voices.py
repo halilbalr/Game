@@ -78,6 +78,13 @@ NARRATED = ["intro", "end_text", "death_text", "alarm_text", "anticlus_text"]
 # Narrated later, rendered after every job in NARRATED. A line's seed is its
 # place in the job list, so these go last and no recording already made moves.
 LATER_NARRATED = ["slain_text"]
+# Lines added to a mission after its voices were made: rendered after every
+# other job (see LATER_NARRATED), mission -> keys.
+LATER_LINES = {
+    "duel": ["paris_cast", "paris_cast_hit", "paris_cast_miss", "menelaus_cast", "menelaus_miss",
+             "menelaus_4", "paris_4", "sword_breaks", "menelaus_5", "drag", "helmet_flung", "mist",
+             "seeks", "agamemnon_1"],
+}
 
 # The model's dictionary does not know Homer. Phonemes for the names it gets
 # wrong, in the notation espeak-ng produces for British English.
@@ -378,7 +385,8 @@ def main() -> None:
         data = json.loads(path.read_text(encoding="utf-8"))
         mission = path.stem
         for key, entry in data.get("lines", {}).items():
-            jobs.append((mission, key, entry[0], entry[1]))
+            if key not in LATER_LINES.get(mission, []):
+                jobs.append((mission, key, entry[0], entry[1]))
         for key in NARRATED:
             body = data.get("text", {}).get(key, "")
             if body:
@@ -389,6 +397,11 @@ def main() -> None:
             body = data.get("text", {}).get(key, "")
             if body:
                 jobs.append((path.stem, "text_" + key, "", body.split("\n\n")[0]))
+    for mission, keys in LATER_LINES.items():
+        lines = json.loads((MISSIONS / f"{mission}.json").read_text(encoding="utf-8")).get("lines", {})
+        for key in keys:
+            if key in lines:
+                jobs.append((mission, key, lines[key][0], lines[key][1]))
 
     total = 0.0
     tracks: dict = {}
