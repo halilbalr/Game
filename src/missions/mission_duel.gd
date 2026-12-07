@@ -28,7 +28,10 @@ var _barking: bool = false
 ## drags, and the helmet left in his hand.
 var _men: Humanoid
 var _dragging: bool = false
-var _held_helmet: MeshInstance3D
+var _held_helmet: Node3D
+## Whose fist the helmet hangs from: Menelaus's, then the Achaean who
+## catches it (null while it flies).
+var _helmet_hand: Humanoid
 
 
 func _init() -> void:
@@ -532,9 +535,9 @@ func _process(_delta: float) -> void:
 		paris.figure.reach_r = throat + p_side * 0.05
 		_men.reach_r = _crest()
 		_men.reach_weight = 1.0
-	if _held_helmet != null and is_instance_valid(_held_helmet):
-		# The empty helmet hangs from his fist by its crest.
-		_held_helmet.global_position = _men.hand_transform().origin - Vector3(0, 0.2, 0)
+	if _held_helmet != null and is_instance_valid(_held_helmet) and _helmet_hand != null and is_instance_valid(_helmet_hand):
+		# The empty helmet hangs from a fist by its crest.
+		_held_helmet.global_position = _helmet_hand.hand_transform().origin - Vector3(0, 0.2, 0)
 
 
 ## The taking (Iliad 3.369-382). Menelaus drags Paris by the crest toward the
@@ -586,12 +589,14 @@ func _taken() -> void:
 	_speak_flag("drag", speaking)
 	await wait(5.5)
 	if not autoplay:
-		# Close on his face: the strap under his chin, his hands at it.
+		# Close on his face: the strap under his chin, his hands at it. The
+		# shot is held in his own frame, so it goes with him as he is dragged.
 		cut()
 		var head := paris.figure.head_position()
 		var p_fwd := -paris.global_basis.z
-		roll(head + p_fwd * 1.2 - aside * 0.9 + Vector3(0, -0.15, 0), head,
-			head + p_fwd * 0.9 - aside * 0.7 + Vector3(0, -0.1, 0), head, maxf(6.0, _line_seconds("drag", 12.0) - 4.5), 38.0)
+		roll(paris.to_local(head + p_fwd * 1.2 - aside * 0.9 + Vector3(0, -0.15, 0)), paris.to_local(head),
+			paris.to_local(head + p_fwd * 0.9 - aside * 0.7 + Vector3(0, -0.1, 0)), paris.to_local(head),
+			maxf(6.0, _line_seconds("drag", 12.0) - 4.5), 38.0, paris)
 	await until(func() -> bool: return speaking["done"], 0.05)
 	if haul.is_running():
 		await haul.finished
@@ -602,6 +607,7 @@ func _taken() -> void:
 	paris.figure.reach_l = null
 	paris.figure.reach_r = null
 	_held_helmet = paris.figure.take_helmet(self)
+	_helmet_hand = _men
 	paris.figure.stance = &"sit"
 	paris.figure.flinch(1.5)
 	Sfx.play_at(&"rope", _crest(), -2.0)
@@ -630,16 +636,21 @@ func _taken() -> void:
 		roll(holder.global_position - toward * 3.5 + aside * 2.0 + Vector3(0, 1.4, 0), holder.global_position + Vector3(0, 1.6, 0),
 			holder.global_position - toward * 4.0 + aside * 2.3 + Vector3(0, 1.8, 0), holder.global_position + toward * 3.0 + Vector3(0, 1.8, 0),
 			3.0, 50.0)
+	# The nearest of his comrades catches it.
+	var catcher: Soldier = _achaeans[0]
+	for a in _achaeans:
+		if a.global_position.distance_to(holder.global_position) < catcher.global_position.distance_to(holder.global_position):
+			catcher = a
 	await wait(0.55)
-	_throw_helmet(host)
+	_throw_helmet(catcher)
 	await wait(0.5)
 	if not autoplay:
-		# ...then after it, down among the Achaeans who catch it up.
+		# ...then to the man who catches it, as it comes down to him.
 		cut()
-		var land := _g(host - _out * 4.0, 0.3)
-		roll(land - toward * 9.0 + aside * 6.0 + Vector3(0, 3.5, 0), land + Vector3(0, 1.5, 0),
-			land - toward * 7.0 + aside * 5.0 + Vector3(0, 2.2, 0), land + Vector3(0, 0.8, 0),
-			_line_seconds("helmet_flung", 11.0) - 1.0, 48.0)
+		var c := catcher.global_position
+		roll(c - toward * 5.0 + aside * 3.0 + Vector3(0, 2.0, 0), c + Vector3(0, 1.7, 0),
+			c - toward * 4.0 + aside * 2.4 + Vector3(0, 1.8, 0), c + Vector3(0, 1.9, 0),
+			_line_seconds("helmet_flung", 11.0) - 1.0, 44.0)
 	await wait(1.1)
 	_cheer(_achaeans)
 	await until(func() -> bool: return flung["done"], 0.05)
@@ -656,10 +667,11 @@ func _taken() -> void:
 	if not autoplay:
 		cut()
 		var at := paris.global_position
-		roll(at + aside * 4.5 - toward * 1.5 + Vector3(0, 1.2, 0), at + Vector3(0, 0.9, 0),
-			at + aside * 3.8 - toward * 1.0 + Vector3(0, 1.4, 0), at + Vector3(0, 1.1, 0), _line_seconds("mist", 10.0) + 0.6, 44.0)
+		# From outside the cloud, so the man in it is seen as it takes him.
+		roll(at + aside * 7.0 - toward * 2.0 + Vector3(0, 1.4, 0), at + Vector3(0, 1.0, 0),
+			at + aside * 6.0 - toward * 1.5 + Vector3(0, 1.5, 0), at + Vector3(0, 1.2, 0), _line_seconds("mist", 10.0) + 0.6, 40.0)
 	var thicken := create_tween()
-	thicken.tween_property(world.atmosphere.env, "fog_density", 0.05, 2.0)
+	thicken.tween_property(world.atmosphere.env, "fog_density", 0.012, 2.0)
 	var base_fog := world.atmosphere.env.fog_density
 	Sfx.play(&"thunder", -6.0)
 	var lift := create_tween()
@@ -669,8 +681,13 @@ func _taken() -> void:
 	await wait(1.2)
 	_men.speed = 0.0
 	_men.attack(&"thrust", 0.25, 0.12, 0.5)
-	await wait(0.6)
+	await wait(0.4)
+	# The mist closes on him, and when it opens he is not there.
+	_mist_close(cloud, paris.global_position + Vector3(0, 0.9, 0))
+	await wait(0.5)
 	paris.vanish()
+	await wait(1.0)
+	(cloud.get_child(0) as GPUParticles3D).emitting = false
 	await until(func() -> bool: return mist_line["done"], 0.05)
 
 	# He ranges through the throng for him, and Agamemnon claims the victory.
@@ -706,12 +723,15 @@ func _speak_flag(key: String, state: Dictionary) -> void:
 	state["done"] = true
 
 
-## The empty helmet flung among the Achaeans [param host], turning in its flight.
-func _throw_helmet(host: Vector3) -> void:
+## The empty helmet flung to [param catcher], one of the Achaeans, turning in
+## its flight; he catches it and holds it up for the host to see.
+func _throw_helmet(catcher: Soldier) -> void:
 	if _held_helmet == null or not is_instance_valid(_held_helmet):
 		return
 	var from := _held_helmet.global_position + Vector3(0, 0.6, 0)
-	var land := _g(host - _out * 4.0, 0.3)
+	var toward_thrower := from - catcher.global_position
+	toward_thrower.y = 0.0
+	var land := catcher.global_position + toward_thrower.normalized() * 0.35 + Vector3(0, 1.9, 0)
 	var t := 1.6
 	var rb := RigidBody3D.new()
 	rb.collision_layer = 0
@@ -722,10 +742,11 @@ func _throw_helmet(host: Vector3) -> void:
 	shape.radius = 0.16
 	cs.shape = shape
 	rb.add_child(cs)
-	var mesh := _held_helmet.mesh
+	var mesh := (_held_helmet as MeshInstance3D).mesh
 	var fit := _held_helmet.global_basis
 	_held_helmet.queue_free()
 	_held_helmet = null
+	_helmet_hand = null
 	var vis := MeshInstance3D.new()
 	vis.mesh = mesh
 	# A body is not scaled; the helmet's own shape is, on its mesh.
@@ -736,32 +757,73 @@ func _throw_helmet(host: Vector3) -> void:
 	rb.linear_velocity = (land - from) / t + Vector3(0, 4.9 * t, 0)
 	rb.angular_velocity = Vector3(5.0, 3.0, -4.0)
 	Sfx.play_at(&"whoosh_throw", from, -2.0)
+	get_tree().create_timer(t).timeout.connect(func() -> void:
+		if not is_instance_valid(rb) or not is_instance_valid(catcher):
+			return
+		# Caught up, and held high by its crest.
+		rb.freeze = true
+		rb.angular_velocity = Vector3.ZERO
+		_held_helmet = rb
+		_helmet_hand = catcher.figure
+		catcher.figure.reach_r = catcher.figure.head_position() + Vector3(0, 0.75, 0) + toward_thrower.normalized() * 0.15
+		catcher.figure.reach_weight = 1.0)
 	get_tree().create_timer(60.0).timeout.connect(rb.queue_free)
 
 
-## Aphrodite's thick mist (Iliad 3.380-381): a cloud rising and thickening
-## round [param at], lit warm from within, for as long as the scene needs it.
+## Aphrodite's thick mist (Iliad 3.380-381): a thin veil rising round
+## [param at], lit warm from within, for as long as the scene needs it. Its
+## first child is the veil (stop it emitting and it thins away); see
+## [method _mist_close] for where it closes on him.
 func _mist(at: Vector3) -> Node3D:
 	var root := Node3D.new()
 	add_child(root)
 	root.global_position = at
-	var p := GPUParticles3D.new()
+	# Low and wide, as a bank of mist rolls over the ground: thin wisps that
+	# overlap into a veil the eye still sees into.
+	root.add_child(_mist_emitter(Vector3(1.2, 0.5, 1.2), Vector2(1.4, 2.8), 0.2, 36 if Game.lite else 80, 4.0, false))
+	# The goddess's light in it, warm, come and gone.
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.84, 0.72)
+	light.omni_range = 7.0
+	light.light_energy = 0.0
+	light.shadow_enabled = false
+	light.position = Vector3(0, 0.8, 0)
+	root.add_child(light)
+	var glow := create_tween()
+	glow.tween_property(light, "light_energy", 3.0, 1.2)
+	glow.tween_interval(2.5)
+	glow.tween_property(light, "light_energy", 0.0, 2.5)
+	return root
+
+
+## The mist closing thick round the man it takes, at [param at], for the
+## moment he is gone: a burst, dense at its heart, that thins as it rises.
+func _mist_close(cloud: Node3D, at: Vector3) -> void:
+	var p := _mist_emitter(Vector3(0.3, 0.8, 0.3), Vector2(0.9, 1.9), 0.6, 18 if Game.lite else 40, 2.6, true)
+	cloud.add_child(p)
+	p.global_position = at
+
+
+## Particles of mist from a box of half-size [param extents]: each wisp
+## [param size] metres across (least, most), at most [param alpha] opaque,
+## [param amount] of them living [param life] seconds, all at once when
+## [param burst].
+func _mist_emitter(extents: Vector3, size: Vector2, alpha: float, amount: int, life: float,
+		burst: bool) -> GPUParticles3D:
 	var pm := ParticleProcessMaterial.new()
-	# Wide and low, as a bank of mist rolls over the ground, not a ball: thin
-	# wisps that overlap into a veil, thickest round the man it hides.
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	pm.emission_box_extents = Vector3(1.5, 0.6, 1.5)
+	pm.emission_box_extents = extents
 	pm.direction = Vector3.UP
 	pm.spread = 180.0
-	pm.initial_velocity_min = 0.1
-	pm.initial_velocity_max = 0.4
-	pm.radial_accel_min = 0.1
-	pm.radial_accel_max = 0.3
-	pm.gravity = Vector3(0, 0.12, 0)
+	pm.initial_velocity_min = 0.05
+	pm.initial_velocity_max = 0.3
+	pm.radial_accel_min = 0.03
+	pm.radial_accel_max = 0.12
+	pm.gravity = Vector3(0, 0.15, 0)
 	pm.damping_min = 0.2
 	pm.damping_max = 0.5
-	pm.scale_min = 2.0
-	pm.scale_max = 4.2
+	pm.scale_min = size.x
+	pm.scale_max = size.y
 	pm.angle_min = 0.0
 	pm.angle_max = 360.0
 	pm.angular_velocity_min = -12.0
@@ -769,11 +831,12 @@ func _mist(at: Vector3) -> Node3D:
 	var g := Gradient.new()
 	g.set_color(0, Color(1.0, 0.95, 0.9, 0.0))
 	g.set_color(1, Color(1.0, 0.95, 0.92, 0.0))
-	g.add_point(0.25, Color(1.0, 0.94, 0.88, 0.34))
-	g.add_point(0.7, Color(0.98, 0.95, 0.94, 0.24))
+	g.add_point(0.2, Color(1.0, 0.94, 0.88, alpha))
+	g.add_point(0.65, Color(0.98, 0.95, 0.94, alpha * 0.7))
 	var ramp := GradientTexture1D.new()
 	ramp.gradient = g
 	pm.color_ramp = ramp
+	var p := GPUParticles3D.new()
 	p.process_material = pm
 	var quad := QuadMesh.new()
 	quad.size = Vector2(1.0, 1.0)
@@ -791,22 +854,11 @@ func _mist(at: Vector3) -> Node3D:
 		mat.proximity_fade_distance = 0.8
 	quad.material = mat
 	p.draw_pass_1 = quad
-	p.amount = 40 if Game.lite else 96
-	p.lifetime = 4.0
+	p.amount = amount
+	p.lifetime = life
+	p.one_shot = burst
+	p.explosiveness = 0.85 if burst else 0.0
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.visibility_aabb = AABB(Vector3(-8, -3, -8), Vector3(16, 10, 16))
-	root.add_child(p)
 	p.emitting = true
-	# The goddess's light in it, warm, come and gone.
-	var light := OmniLight3D.new()
-	light.light_color = Color(1.0, 0.84, 0.72)
-	light.omni_range = 7.0
-	light.light_energy = 0.0
-	light.shadow_enabled = false
-	light.position = Vector3(0, 0.8, 0)
-	root.add_child(light)
-	var glow := create_tween()
-	glow.tween_property(light, "light_energy", 3.0, 1.2)
-	glow.tween_interval(2.5)
-	glow.tween_property(light, "light_energy", 0.0, 2.5)
-	return root
+	return p
