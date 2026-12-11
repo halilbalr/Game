@@ -57,7 +57,7 @@ void fragment() {
 	t = mix(t, t * vec3(1.07, 0.98, 0.88), step(0.68, fract(stone_id * 7.31)) * 0.7);
 	vec3 col = photo_tone(a, scan_mean, t, tone_amount);
 	// Settled on the tops, broken up by the stone's own light and dark.
-	float lum = dot(a / max(scan_mean, vec3(0.002)), vec3(0.33));
+	float lum = dot(photo_ratio(a, scan_mean), vec3(0.33));
 	float top = smoothstep(0.45, 0.9, up_nrm.y + (lum - 1.0) * 0.35 + (arm.r - 0.7) * 0.3);
 	// At the foot: soil, ragged with the stone's own light and dark.
 	float foot = 1.0 - smoothstep(0.0, contact, over_ground + (lum - 1.0) * contact * 0.5);

@@ -177,11 +177,31 @@ Photo photo_mix(Photo a, Photo b, float t) {
 	return p;
 }
 
+// A linear colour in sRGB (the standard curve).
+vec3 photo_srgb(vec3 c) {
+	vec3 lo = c * 12.92;
+	vec3 hi = 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055;
+	return mix(hi, lo, 1.0 - step(0.0031308, c));
+}
+
+// A photograph's colour [albedo] over its mean colour [mean] (linear, as the
+// sets store it): its light and dark, 1 on average. Every division by a
+// mean goes through here. The Compatibility renderer (the browser's) hands
+// a shader colour pictures as stored, in sRGB, where Forward+ and Mobile
+// hand them linear, so there the mean is moved into sRGB first; divided by
+// the linear mean, the photographed world drew about 2.5 times too bright.
+vec3 photo_ratio(vec3 albedo, vec3 mean) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	mean = photo_srgb(mean);
+#endif
+	return albedo / max(mean, vec3(0.002));
+}
+
 // The photograph's colour moved onto [tone] by [amount]: its light and
 // dark kept, its mean colour [mean] (linear) swapped for [tone]. 0 leaves
 // the photograph as taken.
 vec3 photo_tone(vec3 albedo, vec3 mean, vec3 tone, float amount) {
-	return mix(albedo, tone * albedo / max(mean, vec3(0.002)), amount);
+	return mix(albedo, tone * photo_ratio(albedo, mean), amount);
 }
 
 // A world normal from a picture's tangent-space normal [nrm], the picture's

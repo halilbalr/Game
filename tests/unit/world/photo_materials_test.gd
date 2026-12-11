@@ -73,3 +73,27 @@ func test_the_islands_are_drawn_from_grass_cliff_and_sand() -> void:
 	for layer in ["grass", "cliff", "sand"]:
 		check(m.get_shader_parameter(layer + "_albedo") is Texture2D, "the islands' %s" % layer)
 	check(m.get_shader_parameter("use_photo") == true, "switched on")
+
+
+## The browser's renderer (Compatibility) hands a shader a colour picture as
+## stored, in sRGB; Forward+ and Mobile hand it linear. The sets' mean colours
+## are linear, so a picture divided by its mean in the browser came out about
+## 2.5 times too bright, and the photographed city drew white. Every division
+## by a mean goes through photo_ratio(), which moves the mean into the space
+## the renderer reads pictures in.
+func test_every_picture_is_divided_by_its_mean_in_the_renderers_colour_space() -> void:
+	var dir := "res://assets/shaders/"
+	var common := FileAccess.get_file_as_string(dir + "world_common.gdshaderinc")
+	var at := common.find("vec3 photo_ratio(")
+	check(at >= 0, "world_common has photo_ratio()")
+	var ratio := common.substr(at, common.find("\n}", at) - at) if at >= 0 else ""
+	check(ratio.contains("#if CURRENT_RENDERER == RENDERER_COMPATIBILITY"), "photo_ratio() treats the browser's renderer apart")
+	check(ratio.contains("photo_srgb(mean)"), "and there moves the mean into sRGB")
+	var tone_at := common.find("vec3 photo_tone(")
+	check(common.substr(tone_at, common.find("\n}", tone_at) - tone_at).contains("photo_ratio("), "photo_tone() divides through photo_ratio()")
+	var direct := RegEx.create_from_string("/\\s*max\\(\\s*\\w*mean")
+	for f in DirAccess.get_files_at(dir):
+		if not (f.ends_with(".gdshader") or f.ends_with(".gdshaderinc")):
+			continue
+		var src := FileAccess.get_file_as_string(dir + f).replace(ratio, "")
+		check(direct.search(src) == null, "%s divides by a mean only through photo_ratio()" % f)

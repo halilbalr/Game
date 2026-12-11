@@ -70,7 +70,7 @@ void fragment() {
 		vec3 pl = photo_tone(ph.albedo, photo_mean, tone, photo_tone_amount);
 		pl = mix(pl, pl * vec3(0.60, 0.55, 0.48), damp * 0.75);
 		pl = mix(pl, pl * vec3(0.72, 0.68, 0.62), streak * 0.5);
-		vec3 detail = ph.albedo / max(photo_mean, vec3(0.002));
+		vec3 detail = photo_ratio(ph.albedo, photo_mean);
 		vec3 br = brick * mix(vec3(1.0), detail, 0.5);
 		vec3 c = mix(pl, br, rv);
 		ALBEDO = mix(c, vec3(0.045, 0.04, 0.035), soot * smoothstep(0.25, 0.85, fbm(uv_m * 0.45 + 7.0) + height * 0.3));
