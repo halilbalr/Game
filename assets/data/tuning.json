@@ -300,5 +300,9 @@
     "flow_strength": 1.0,
     "foam": 1.6,
     "phase_length": 240
+  },
+  "photo": {
+    "_doc": "Photographed world materials (Poly Haven, CC0, assets/polyhaven/): off draws every surface procedurally.",
+    "enabled": true
   }
 }

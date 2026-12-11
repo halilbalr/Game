@@ -1,0 +1,203 @@
+{
+ "boulder_a": {
+  "asset": "namaqualand_boulder_05",
+  "authors": [
+   "Dario Barresi",
+   "Jenelle van Heerden"
+  ],
+  "facing": 0.0,
+  "front": false,
+  "mean_albedo": [
+   0.3786,
+   0.265,
+   0.1535
+  ],
+  "name": "Namaqualand Boulder 05",
+  "role": "boulder",
+  "scan_triangles": 89618,
+  "size_m": [
+   1.36,
+   0.532,
+   0.741
+  ],
+  "sunk": 0.333,
+  "triangles": 2400,
+  "url": "https://polyhaven.com/a/namaqualand_boulder_05"
+ },
+ "boulder_b": {
+  "asset": "namaqualand_boulder_03",
+  "authors": [
+   "Dario Barresi",
+   "Jenelle van Heerden"
+  ],
+  "facing": 0.0,
+  "front": false,
+  "mean_albedo": [
+   0.1657,
+   0.0963,
+   0.0463
+  ],
+  "name": "Namaqualand Boulder 03",
+  "role": "boulder",
+  "scan_triangles": 64826,
+  "size_m": [
+   2.408,
+   1.47,
+   3.06
+  ],
+  "sunk": 0.2,
+  "triangles": 2400,
+  "url": "https://polyhaven.com/a/namaqualand_boulder_03"
+ },
+ "boulder_c": {
+  "asset": "namaqualand_boulder_02",
+  "authors": [
+   "Greg Zaal",
+   "Rico Cilliers"
+  ],
+  "facing": 0.003,
+  "front": false,
+  "mean_albedo": [
+   0.1473,
+   0.0851,
+   0.0447
+  ],
+  "name": "Namaqualand Boulder 02",
+  "role": "boulder",
+  "scan_triangles": 97964,
+  "size_m": [
+   2.518,
+   0.875,
+   1.231
+  ],
+  "sunk": 0.2,
+  "triangles": 2800,
+  "url": "https://polyhaven.com/a/namaqualand_boulder_02"
+ },
+ "crag_a": {
+  "asset": "rock_face_01",
+  "authors": [
+   "Dario Barresi"
+  ],
+  "facing": 0.537,
+  "front": true,
+  "mean_albedo": [
+   0.1633,
+   0.1243,
+   0.0739
+  ],
+  "name": "Rock Face 01",
+  "role": "crag",
+  "scan_triangles": 20174,
+  "size_m": [
+   4.99,
+   3.569,
+   3.901
+  ],
+  "sunk": 0.2,
+  "triangles": 2999,
+  "url": "https://polyhaven.com/a/rock_face_01"
+ },
+ "crag_b": {
+  "asset": "rock_face_02",
+  "authors": [
+   "Dario Barresi",
+   "Rico Cilliers"
+  ],
+  "facing": 0.605,
+  "front": true,
+  "mean_albedo": [
+   0.1839,
+   0.1368,
+   0.0654
+  ],
+  "name": "Rock Face 02",
+  "role": "crag",
+  "scan_triangles": 29566,
+  "size_m": [
+   2.954,
+   2.483,
+   1.925
+  ],
+  "sunk": 0.2,
+  "triangles": 2999,
+  "url": "https://polyhaven.com/a/rock_face_02"
+ },
+ "fieldstone_a": {
+  "asset": "moon_rock_01",
+  "authors": [
+   "Dario Barresi",
+   "Greg Zaal",
+   "Jenelle van Heerden",
+   "Rico Cilliers"
+  ],
+  "facing": 0.0,
+  "front": false,
+  "mean_albedo": [
+   0.241,
+   0.2154,
+   0.1793
+  ],
+  "name": "Moon Rock 01",
+  "role": "field",
+  "scan_triangles": 9958,
+  "size_m": [
+   0.212,
+   0.075,
+   0.111
+  ],
+  "sunk": 0.208,
+  "triangles": 700,
+  "url": "https://polyhaven.com/a/moon_rock_01"
+ },
+ "fieldstone_b": {
+  "asset": "moon_rock_03",
+  "authors": [
+   "Greg Zaal",
+   "Jenelle van Heerden",
+   "Rico Cilliers"
+  ],
+  "facing": 0.0,
+  "front": false,
+  "mean_albedo": [
+   0.2437,
+   0.2201,
+   0.1797
+  ],
+  "name": "Moon Rock 03",
+  "role": "field",
+  "scan_triangles": 5598,
+  "size_m": [
+   0.112,
+   0.058,
+   0.086
+  ],
+  "sunk": 0.2,
+  "triangles": 700,
+  "url": "https://polyhaven.com/a/moon_rock_03"
+ },
+ "fieldstone_c": {
+  "asset": "rock_09",
+  "authors": [
+   "Jenelle van Heerden"
+  ],
+  "facing": 0.0,
+  "front": false,
+  "mean_albedo": [
+   0.0845,
+   0.0504,
+   0.0243
+  ],
+  "name": "Rock 09",
+  "role": "field",
+  "scan_triangles": 12416,
+  "size_m": [
+   0.074,
+   0.033,
+   0.144
+  ],
+  "sunk": 0.2,
+  "triangles": 700,
+  "url": "https://polyhaven.com/a/rock_09"
+ }
+}

@@ -522,6 +522,12 @@ func _throw_rock(size: float) -> void:
 	ring.global_position = target + Vector3(0, 0.3, 0)
 	var rock := MeshInstance3D.new()
 	rock.mesh = Clutter.stone_mesh()
+	# A photoscanned boulder (Scans) where the photographed materials are drawn.
+	var boulders := Scans.sets("boulder") if Scans.wanted() else ([] as Array[String])
+	if not boulders.is_empty():
+		var pick := Scans.pick(boulders, target)
+		rock.mesh = Scans.mesh(pick)
+		rock.material_override = Scans.material(pick, Scans.ISLAND)
 	rock.scale = Vector3.ONE * 7.0 * size
 	add_child(rock)
 	var from := giant.head_position() + Vector3(0, 3, 0)

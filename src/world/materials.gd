@@ -1,9 +1,39 @@
 class_name Mats
 extends RefCounted
-## The game's material library. Everything is procedural: shaders in
-## assets/shaders plus a few standard materials for metal, skin and fire.
+## The game's material library: shaders in assets/shaders plus a few
+## standard materials for metal, skin and fire. The world's stone, plaster,
+## timber and ground are drawn from photographed Poly Haven sets (CC0,
+## assets/polyhaven/, see [method photo_params]); each shader keeps its
+## procedural surface for when they are missing or switched off
+## ("photo.enabled" in tuning.json).
 
 const _SHADER_DIR := "res://assets/shaders/"
+const _PHOTO_DIR := "res://assets/polyhaven/"
+
+## The photographed set each world material is drawn from: material ->
+## {shader slot: [set in assets/polyhaven/sets.json, metres one repeat of the
+## picture covers (0: the size it was photographed at)]}. Courses and planks
+## are scaled to the sizes the procedural walls had; the limestone and ashlar
+## blocks are stone_wall.gdshader's own, their sets the face of each block.
+const PHOTO := {
+	&"limestone": {"photo": ["limestone", 0.0]},
+	&"ashlar": {"photo": ["ashlar", 0.0]},
+	&"mudbrick": {"photo": ["mud", 2.0]},
+	&"plaster": {"photo": ["mud", 2.0]},
+	&"plaster_fine": {"photo": ["mud", 2.5]},
+	&"roof": {"photo": ["mud", 3.0]},
+	&"rubble": {"photo": ["fieldstone", 0.0]},
+	&"paving": {"photo": ["paving", 2.5]},
+	&"wood": {"photo": ["timber", 0.0]},
+	&"wood_dark": {"photo": ["timber", 0.0]},
+	&"wood_pale": {"photo": ["timber", 0.0]},
+	&"wood_red": {"photo": ["timber", 0.0]},
+	&"wood_door": {"photo": ["timber", 0.0]},
+	&"ground": {"grass": ["grass", 0.0], "earth": ["earth", 0.0], "scree": ["scree", 0.0]},
+}
+## The islands' sets (island.gdshader): grass on the slopes, limestone
+## cliffs, beach sand.
+const ISLAND_PHOTO := {"grass": ["grass", 0.0], "cliff": ["cliff", 6.0], "sand": ["sand", 0.0]}
 
 ## Materials of figures and their gear: name -> [shader file, parameters].
 ## Shared with the first-person view (see [Viewmodel.materials]).
@@ -29,6 +59,7 @@ static var _lib: Dictionary = {}
 static var _local: Dictionary = {}
 static var _sooty: Array[ShaderMaterial] = []
 static var _detail: float = 1.0
+static var _sets: Dictionary = {}
 
 
 static func _shader(file: String, params: Dictionary = {}) -> ShaderMaterial:
@@ -59,6 +90,58 @@ static func _std(albedo: Color, metallic: float, roughness: float, vertex_color:
 	m.vertex_color_use_as_albedo = vertex_color
 	m.vertex_color_is_srgb = true
 	return m
+
+
+## The sets on disk, from assets/polyhaven/sets.json: name -> asset, authors,
+## size_m (metres one repeat covers) and mean_albedo (linear).
+static func photo_sets() -> Dictionary:
+	if _sets.is_empty() and FileAccess.file_exists(_PHOTO_DIR + "sets.json"):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_PHOTO_DIR + "sets.json"))
+		if parsed is Dictionary:
+			_sets = parsed
+	return _sets
+
+
+## The shader parameters that draw slot [param prefix] from the set
+## [param set_name], one repeat [param size] metres across (0: the size it
+## was photographed at): its three maps, its size and its mean colour.
+## Empty when the set or one of its maps is not there.
+static func photo_params(prefix: String, set_name: String, size: float = 0.0) -> Dictionary:
+	var info: Dictionary = photo_sets().get(set_name, {})
+	if info.is_empty():
+		return {}
+	var out := {}
+	for map: String in ["albedo", "normal", "arm"]:
+		var path := "%s%s/%s.jpg" % [_PHOTO_DIR, set_name, map]
+		if not ResourceLoader.exists(path):
+			return {}
+		out["%s_%s" % [prefix, map]] = load(path)
+	var mean: Array = info.get("mean_albedo", [0.3, 0.3, 0.3])
+	out[prefix + "_size"] = size if size > 0.0 else float(info.get("size_m", 2.0))
+	out[prefix + "_mean"] = Vector3(float(mean[0]), float(mean[1]), float(mean[2]))
+	return out
+
+
+## Whether the world is drawn from its photographs: "photo.enabled" in
+## tuning.json, and not the harness flag --nophoto (for before/after shots).
+static func photo_wanted() -> bool:
+	return bool(Data.tune("photo.enabled", true)) and not Game.args.has("nophoto")
+
+
+## Draws [param m] from the sets in [param spec] (slot -> [set, size], as in
+## [constant PHOTO]) and switches its photographed surface on. Leaves it
+## procedural, and returns false, when any set is missing.
+static func apply_photo(m: ShaderMaterial, spec: Dictionary) -> bool:
+	var params := {}
+	for prefix: String in spec:
+		var p := photo_params(prefix, spec[prefix][0], float(spec[prefix][1]))
+		if p.is_empty():
+			return false
+		params.merge(p)
+	for k: String in params:
+		m.set_shader_parameter(k, params[k])
+	m.set_shader_parameter("use_photo", true)
+	return true
 
 
 static func _build() -> void:
@@ -96,6 +179,10 @@ static func _build() -> void:
 	_lib[&"cloth_sway"] = _shader("cloth.gdshader", {"sway": 1.0})
 	_lib[&"ground"] = _shader("ground.gdshader")
 	_lib[&"water"] = _shader("water.gdshader")
+
+	if photo_wanted():
+		for key: StringName in PHOTO:
+			apply_photo(_lib[key], PHOTO[key])
 
 	for key: StringName in FIGURE:
 		var spec: Array = FIGURE[key]
@@ -171,6 +258,7 @@ static func set_detail(scale: float) -> void:
 
 ## Drops cached materials so a new session starts clean.
 static func reset() -> void:
+	_sets.clear()
 	_lib.clear()
 	_local.clear()
 	_sooty.clear()

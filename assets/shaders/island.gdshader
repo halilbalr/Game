@@ -1,5 +1,9 @@
 // Aegean islands: wet sand at the waterline, scrub and dry grass on the
 // gentle slopes, pale limestone where it is too steep for anything to hold.
+// With use_photo, grass, cliff and sand are photographed Poly Haven sets
+// (CC0) toned to the colours below, the cliff read on the face itself from
+// two sides; without, procedural noise alone. Targets: Forward+, Mobile and
+// Compatibility; photographed, 15 texture reads a pixel (12 on phones).
 shader_type spatial;
 
 #include "world_common.gdshaderinc"
@@ -10,6 +14,28 @@ uniform vec3 rock : source_color = vec3(0.64, 0.61, 0.55);
 uniform vec3 scrub : source_color = vec3(0.30, 0.34, 0.17);
 uniform vec3 grass : source_color = vec3(0.58, 0.52, 0.30);
 uniform float meadow = 0.0; // 1: green and flowering (the Sirens' meadow)
+
+group_uniforms photo;
+uniform bool use_photo = false;
+// How far each photograph's colour is moved onto the colours above (0 as taken).
+uniform float photo_tone_amount : hint_range(0.0, 1.0) = 0.65;
+uniform float photo_bump : hint_range(0.0, 3.0) = 1.0;
+uniform sampler2D grass_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D grass_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D grass_arm : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float grass_size = 2.0;
+uniform vec3 grass_mean = vec3(0.3);
+uniform sampler2D cliff_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D cliff_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D cliff_arm : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float cliff_size = 6.0;
+uniform vec3 cliff_mean = vec3(0.3);
+uniform sampler2D sand_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D sand_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D sand_arm : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float sand_size = 15.0;
+uniform vec3 sand_mean = vec3(0.3);
+group_uniforms;
 
 void vertex() {
 	WORLD_UV(VERTEX, NORMAL, MODEL_MATRIX)
@@ -73,15 +99,58 @@ void fragment() {
 		float bloom = step(0.9, h) * mix(smoothstep(0.22, 0.15, d), 0.35, far);
 		col = mix(col, petal, bloom * meadow * (1.0 - steep) * (1.0 - shore));
 	}
-	ALBEDO = col * mix(0.85 + 0.25 * fine, 1.0, steep);
-	ROUGHNESS = mix(0.95, 0.6, shore * smoothstep(0.9, 0.0, y));
-	if (detail_scale > 0.5) {
-		float e = 0.15;
-		float h0 = fbm(uv_m * 1.3);
-		vec2 g = vec2(fbm((uv_m + vec2(e, 0.0)) * 1.3) - h0, fbm((uv_m + vec2(0.0, e)) * 1.3) - h0) / e;
-		// The ground's bump is projected per vertex and smears on a curved
-		// cliff: there, only the ledges where the bedding joints cut back.
-		g = g * (1.0 - steep) + vec2(0.0, -0.8 * joint) * steep;
-		NORMAL = bump_normal(g, 0.35 * (0.4 + steep), VIEW_MATRIX);
+	if (use_photo) {
+		// Ground from above (picture x along +x, y along -z) for grass and sand.
+		vec2 g = vec2(w_pos.x, -w_pos.z);
+		Photo pg = photo(grass_albedo, grass_normal, grass_arm, g, grass_size, true);
+		Photo pd = photo(sand_albedo, sand_normal, sand_arm, g, sand_size, true);
+		// The cliff on the face itself: looking along x (picture x along +z)
+		// and along z (picture x along +x), blended as the face turns.
+		Photo pa = photo(cliff_albedo, cliff_normal, cliff_arm, vec2(w_pos.z, y), cliff_size, false);
+		Photo pb = photo(cliff_albedo, cliff_normal, cliff_arm, vec2(w_pos.x, y), cliff_size, false);
+		vec3 cn = normalize(photo_normal_axes(pa.nrm, photo_bump, vec3(0.0, 0.0, 1.0), vec3(0.0, 1.0, 0.0)) * wt.x
+			+ photo_normal_axes(pb.nrm, photo_bump, vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0)) * wt.y);
+		Photo pc = photo_mix(pa, pb, wt.y);
+		vec3 gn = photo_normal_axes(pg.nrm, photo_bump, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, -1.0));
+		vec3 dn = photo_normal_axes(pd.nrm, photo_bump, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, -1.0));
+		vec3 cg = photo_tone(pg.albedo, grass_mean, green, photo_tone_amount);
+		vec3 cc = photo_tone(pc.albedo, cliff_mean, rock * (0.86 + 0.26 * fbm(vec2(w_pos.x + w_pos.z, y) * 0.06)), photo_tone_amount);
+		cc *= 1.0 - 0.16 * smoothstep(0.55, 0.85, fbm(vec2((w_pos.x + w_pos.z) * 0.35, y * 0.03) + 11.0));
+		vec3 cd = photo_tone(pd.albedo, sand_mean, mix(sand, wet_sand, smoothstep(0.9, 0.1, y)), photo_tone_amount);
+		// Grass, then cliff over it where steep, then sand on the shore.
+		float sh = shore * (1.0 - steep * 0.6);
+		vec3 c = mix(mix(cg, cc, steep), cd, sh);
+		if (meadow > 0.0) {
+			vec2 cell = w_pos.xz * 3.0;
+			vec2 id = floor(cell);
+			float h = hash21(id);
+			vec2 at = vec2(hash21(id + 1.7), hash21(id + 5.3)) * 0.5 + 0.25;
+			float d = length(fract(cell) - at);
+			vec3 petal = mix(vec3(0.95, 0.93, 0.86), vec3(0.96, 0.8, 0.28), step(0.955, h));
+			petal = mix(petal, vec3(0.78, 0.16, 0.12), step(0.988, h));
+			petal *= mix(0.55, 1.0, smoothstep(0.035, 0.07, d));
+			float far = smoothstep(0.25, 0.8, fwidth(cell.x) + fwidth(cell.y));
+			float bloom = step(0.9, h) * mix(smoothstep(0.22, 0.15, d), 0.35, far);
+			c = mix(c, petal, bloom * meadow * (1.0 - steep) * (1.0 - shore));
+		}
+		ALBEDO = c;
+		float wet = sh * smoothstep(0.9, 0.0, y);
+		ROUGHNESS = mix(mix(mix(pg.rough, pc.rough, steep), pd.rough, sh), 0.35, wet);
+		AO = mix(mix(pg.ao, pc.ao, steep), pd.ao, sh);
+		AO_LIGHT_AFFECT = 0.3;
+		vec3 wn = normalize(mix(mix(gn, cn, steep), dn, sh));
+		NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
+	} else {
+		ALBEDO = col * mix(0.85 + 0.25 * fine, 1.0, steep);
+		ROUGHNESS = mix(0.95, 0.6, shore * smoothstep(0.9, 0.0, y));
+		if (detail_scale > 0.5) {
+			float e = 0.15;
+			float h0 = fbm(uv_m * 1.3);
+			vec2 g = vec2(fbm((uv_m + vec2(e, 0.0)) * 1.3) - h0, fbm((uv_m + vec2(0.0, e)) * 1.3) - h0) / e;
+			// The ground's bump is projected per vertex and smears on a curved
+			// cliff: there, only the ledges where the bedding joints cut back.
+			g = g * (1.0 - steep) + vec2(0.0, -0.8 * joint) * steep;
+			NORMAL = bump_normal(g, 0.35 * (0.4 + steep), VIEW_MATRIX);
+		}
 	}
 }

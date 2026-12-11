@@ -1,0 +1,160 @@
+{
+  "grass": {
+    "asset": "leafy_grass",
+    "name": "Leafy Grass",
+    "authors": [
+      "Charlotte Baglioni"
+    ],
+    "url": "https://polyhaven.com/a/leafy_grass",
+    "size_m": 2.0,
+    "mean_albedo": [
+      0.3113,
+      0.2295,
+      0.1011
+    ]
+  },
+  "earth": {
+    "asset": "dry_ground_rocks",
+    "name": "Dry Ground Rocks",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "url": "https://polyhaven.com/a/dry_ground_rocks",
+    "size_m": 4.0,
+    "mean_albedo": [
+      0.3021,
+      0.1747,
+      0.0778
+    ]
+  },
+  "scree": {
+    "asset": "rocky_trail",
+    "name": "Rocky Trail",
+    "authors": [
+      "Amal Kumar"
+    ],
+    "url": "https://polyhaven.com/a/rocky_trail",
+    "size_m": 2.0,
+    "mean_albedo": [
+      0.2923,
+      0.2182,
+      0.1468
+    ]
+  },
+  "limestone": {
+    "asset": "rock_05",
+    "name": "Rock 05",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "url": "https://polyhaven.com/a/rock_05",
+    "size_m": 1.5,
+    "mean_albedo": [
+      0.2213,
+      0.1485,
+      0.0923
+    ]
+  },
+  "ashlar": {
+    "asset": "worn_rock_natural_01",
+    "name": "Worn Rock Natural 01",
+    "authors": [
+      "Dimitrios Savva",
+      "Rob Tuytel"
+    ],
+    "url": "https://polyhaven.com/a/worn_rock_natural_01",
+    "size_m": 2.0,
+    "mean_albedo": [
+      0.3946,
+      0.2744,
+      0.1434
+    ]
+  },
+  "fieldstone": {
+    "asset": "stone_wall",
+    "name": "Stone Wall",
+    "authors": [
+      "Charlotte Baglioni",
+      "Dario Barresi"
+    ],
+    "url": "https://polyhaven.com/a/stone_wall",
+    "size_m": 2.0,
+    "mean_albedo": [
+      0.368,
+      0.2921,
+      0.1998
+    ]
+  },
+  "paving": {
+    "asset": "grassy_cobblestone",
+    "name": "Grassy Cobblestone",
+    "authors": [
+      "Charlotte Baglioni",
+      "Dario Barresi"
+    ],
+    "url": "https://polyhaven.com/a/grassy_cobblestone",
+    "size_m": 2.0,
+    "mean_albedo": [
+      0.1929,
+      0.1357,
+      0.084
+    ]
+  },
+  "mud": {
+    "asset": "clay_block_wall",
+    "name": "Clay Block Wall",
+    "authors": [
+      "Amal Kumar"
+    ],
+    "url": "https://polyhaven.com/a/clay_block_wall",
+    "size_m": 2.0,
+    "mean_albedo": [
+      0.2265,
+      0.133,
+      0.0627
+    ]
+  },
+  "timber": {
+    "asset": "weathered_brown_planks",
+    "name": "Weathered Brown Planks",
+    "authors": [
+      "Dimitrios Savva",
+      "Rico Cilliers"
+    ],
+    "url": "https://polyhaven.com/a/weathered_brown_planks",
+    "size_m": 1.8,
+    "mean_albedo": [
+      0.1186,
+      0.0724,
+      0.0428
+    ]
+  },
+  "cliff": {
+    "asset": "marble_cliff_01",
+    "name": "Marble Cliff 01",
+    "authors": [
+      "Amal Kumar"
+    ],
+    "url": "https://polyhaven.com/a/marble_cliff_01",
+    "size_m": 4.299,
+    "mean_albedo": [
+      0.4256,
+      0.2851,
+      0.1902
+    ]
+  },
+  "sand": {
+    "asset": "coast_sand_01",
+    "name": "Coast Sand 01",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "url": "https://polyhaven.com/a/coast_sand_01",
+    "size_m": 15.0,
+    "mean_albedo": [
+      0.2236,
+      0.1706,
+      0.1067
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "_doc": "Poly Haven photoscanned models the world's stones are drawn with: set name -> Poly Haven asset id, the triangles it is reduced to, the texture size it keeps, and its role (where the scatter puts it). tools/polyhaven/models.py builds them into assets/polyhaven/models/.",
+  "fieldstone_a": {"id": "moon_rock_01", "tris": 700, "tex": 512, "role": "field", "for": "grey limestone stones lying on the plain"},
+  "fieldstone_b": {"id": "moon_rock_03", "tris": 700, "tex": 512, "role": "field", "for": "a rounder stone of the plain"},
+  "fieldstone_c": {"id": "rock_09", "tris": 700, "tex": 512, "role": "field", "for": "a flat slab of schist"},
+  "boulder_a": {"id": "namaqualand_boulder_05", "tris": 2400, "tex": 1024, "role": "boulder", "for": "a low weathered boulder on the islands' shores"},
+  "boulder_b": {"id": "namaqualand_boulder_03", "tris": 2400, "tex": 1024, "role": "boulder", "for": "a squarish block, toned to the islands' rock"},
+  "boulder_c": {"id": "namaqualand_boulder_02", "tris": 2800, "tex": 1024, "role": "boulder", "for": "a heap of broken blocks"},
+  "crag_a": {"id": "rock_face_01", "tris": 3000, "tex": 1024, "role": "crag", "for": "layered rock standing out of the steepest slopes"},
+  "crag_b": {"id": "rock_face_02", "tris": 3000, "tex": 1024, "role": "crag", "for": "a broken pillar of layered rock"}
+}

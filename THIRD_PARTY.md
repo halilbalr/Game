@@ -41,3 +41,20 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+# Third-party art
+
+The world's photographed materials and photoscanned stones come from
+[Poly Haven](https://polyhaven.com) and are dedicated to the public domain
+under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). No
+credit is required; each asset and its authors are listed all the same in
+`assets/polyhaven/NOTICE.md` (texture sets) and
+`assets/polyhaven/models/NOTICE.md` (models). They are fetched by
+`tools/polyhaven/fetch.py` and `tools/polyhaven/models.py` from the lists in
+`tools/polyhaven/sets.json` and `tools/polyhaven/models.json`. The models are
+the Poly Haven ones reduced in Blender; nothing else in them is changed.
+
+| What | Poly Haven assets | Where it is |
+|---|---|---|
+| Ground, walls, timber, cliffs and sand (11 texture sets, 1K colour, 512 px normal, occlusion and roughness) | listed in `assets/polyhaven/sets.json` | `assets/polyhaven/<set>/`, drawn by the world shaders in `assets/shaders/` through `Mats.photo_params` |
+| Field stones, boulders and faces of rock (8 models) | listed in `assets/polyhaven/models.json` | `assets/polyhaven/models/<set>/`, drawn by `assets/shaders/scan.gdshader` through `Scans` |

@@ -1,0 +1,14 @@
+{
+  "_doc": "Poly Haven texture sets the world's materials are made of: set name -> Poly Haven asset id and what it is for. tools/polyhaven/fetch.py downloads them into assets/polyhaven/.",
+  "grass": {"id": "leafy_grass", "for": "dry grass of the plain and the islands"},
+  "earth": {"id": "dry_ground_rocks", "for": "trodden earth: streets, paths, bare patches"},
+  "scree": {"id": "rocky_trail", "for": "stony ground on slopes and the scarp"},
+  "limestone": {"id": "rock_05", "for": "the face of each block of the citadel's coursed limestone (the joints are the shader's)"},
+  "ashlar": {"id": "worn_rock_natural_01", "for": "the smoother dressed face of each block of the great houses, palace and temple"},
+  "fieldstone": {"id": "stone_wall", "for": "unworked stone laid in mud: footings and terraces"},
+  "paving": {"id": "grassy_cobblestone", "for": "flagstones of the squares and streets"},
+  "mud": {"id": "clay_block_wall", "for": "mud plaster and mud brick of houses and roofs"},
+  "timber": {"id": "weathered_brown_planks", "for": "beams, doors, decks, the horse"},
+  "cliff": {"id": "marble_cliff_01", "for": "limestone cliffs of the islands"},
+  "sand": {"id": "coast_sand_01", "for": "beaches"}
+}

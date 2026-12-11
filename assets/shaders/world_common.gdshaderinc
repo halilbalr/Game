@@ -121,3 +121,82 @@ float detail_fade(vec2 uv, float feature) {
 	float fw = max(length(dFdx(uv)), length(dFdy(uv)));
 	return clamp(1.5 - fw / (feature * 0.5), 0.0, 1.0);
 }
+
+// --- Photographed materials -------------------------------------------------
+// A Poly Haven set (CC0; see Mats.photo_params): its colour, its OpenGL
+// normal map and its ARM map (ambient occlusion, roughness, metal), read at
+// one point of a surface.
+struct Photo {
+	vec3 albedo;
+	vec2 nrm;
+	float ao;
+	float rough;
+};
+
+// Reads a set at metric coordinates [uv] (u to the right, v up), the
+// picture upright, one repeat every [size] metres. With [vary], two looks
+// from offsets that drift slowly across the surface are cross-faded so the
+// repeat does not show as a grid (Inigo Quilez, "texture repetition",
+// technique 3); for patterned sets (blocks, planks) it is left off, as a
+// cross-fade would double their joints. Phones always take one look.
+Photo photo(sampler2D alb, sampler2D nor, sampler2D arm, vec2 uv, float size, bool vary) {
+	vec2 st = vec2(uv.x, -uv.y) / size;
+	vec2 dx = dFdx(st);
+	vec2 dy = dFdy(st);
+	Photo p;
+	if (!vary || detail_scale < 0.5) {
+		p.albedo = textureGrad(alb, st, dx, dy).rgb;
+		p.nrm = textureGrad(nor, st, dx, dy).rg * 2.0 - 1.0;
+		vec3 m = textureGrad(arm, st, dx, dy).rgb;
+		p.ao = m.r;
+		p.rough = m.g;
+		return p;
+	}
+	float k = vnoise(st * 0.31) * 7.0;
+	float i = floor(k);
+	vec2 oa = sin(vec2(3.0, 7.0) * i);
+	vec2 ob = sin(vec2(3.0, 7.0) * (i + 1.0));
+	vec3 a1 = textureGrad(alb, st + oa, dx, dy).rgb;
+	vec3 a2 = textureGrad(alb, st + ob, dx, dy).rgb;
+	float t = smoothstep(0.2, 0.8, fract(k) - 0.1 * dot(a1 - a2, vec3(1.0)));
+	p.albedo = mix(a1, a2, t);
+	p.nrm = mix(textureGrad(nor, st + oa, dx, dy).rg, textureGrad(nor, st + ob, dx, dy).rg, t) * 2.0 - 1.0;
+	vec3 m = mix(textureGrad(arm, st + oa, dx, dy).rgb, textureGrad(arm, st + ob, dx, dy).rgb, t);
+	p.ao = m.r;
+	p.rough = m.g;
+	return p;
+}
+
+// Mixes two readings.
+Photo photo_mix(Photo a, Photo b, float t) {
+	Photo p;
+	p.albedo = mix(a.albedo, b.albedo, t);
+	p.nrm = mix(a.nrm, b.nrm, t);
+	p.ao = mix(a.ao, b.ao, t);
+	p.rough = mix(a.rough, b.rough, t);
+	return p;
+}
+
+// The photograph's colour moved onto [tone] by [amount]: its light and
+// dark kept, its mean colour [mean] (linear) swapped for [tone]. 0 leaves
+// the photograph as taken.
+vec3 photo_tone(vec3 albedo, vec3 mean, vec3 tone, float amount) {
+	return mix(albedo, tone * albedo / max(mean, vec3(0.002)), amount);
+}
+
+// A world normal from a picture's tangent-space normal [nrm], the picture's
+// x running along [right] and its y along [up] in the world, its slopes
+// made [strength] times as steep.
+vec3 photo_normal_axes(vec2 nrm, float strength, vec3 right, vec3 up) {
+	vec3 n = normalize(w_nrm);
+	vec3 t = normalize(right - n * dot(right, n));
+	vec3 b = normalize(up - n * dot(up, n));
+	vec2 xy = nrm * strength;
+	return normalize(t * xy.x + b * xy.y + n * sqrt(max(1.0 - dot(nrm, nrm), 0.04)));
+}
+
+// The same for a reading made with photo() in the surface's own metric
+// coordinates.
+vec3 photo_surface_normal(vec2 nrm, float strength) {
+	return photo_normal_axes(nrm, strength, w_udir, w_vdir);
+}

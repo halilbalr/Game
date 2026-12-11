@@ -716,12 +716,37 @@ public domain, and are marked as quotations in the mission data.
 
 ## Technology
 
-Godot 4.6, GDScript, Forward+ renderer, Jolt physics. The geometry, textures
-and sound are generated in code, with one exception: the human bodies, baked
+Godot 4.6, GDScript, Forward+ renderer, Jolt physics. The geometry and sound
+are generated in code, with two exceptions: the human bodies, baked
 offline from MakeHuman's base mesh and targets by
 `tools/makehuman/bake_bodies.py` into `assets/bodies/` (4.8 MB), and their
 ambient occlusion, traced by Blender with `tools/blender/bake_ao.py`
-(0.1 MB). The repository contains no other imported art.
+(0.1 MB); and the photographed world (`assets/polyhaven/`, 16 MB), Poly
+Haven's CC0 assets:
+
+- **Eleven texture sets** (1K colour maps; 512 px normal, occlusion and
+  roughness maps, since a normal map takes twice a colour map's room on the
+  graphics card and the web build carries two copies of each), fetched by `tools/polyhaven/fetch.py`: grass, earth and scree
+  for the ground, cobbles for the squares, mud brick and plaster, timber,
+  fieldstone, the faces of the citadel's and the great houses' blocks, and
+  the islands' cliffs and sand. Each is toned to the game's own colour for
+  that surface (the picture's colour divided by its mean, times the
+  surface's colour), so the palette holds. Stochastic ground is read twice
+  and cross-faded so it shows no repeat; the citadel's and houses' blocks
+  stay procedural, each reading the stone picture at its own offset.
+- **Eight photoscanned stones** reduced in Blender by
+  `tools/polyhaven/models.py` from 5,600 to 98,000 triangles to 700
+  (field stones of the plain) and 2,400 to 3,000 (the islands' boulders and
+  faces of rock), which Godot thins further with distance. The faces of
+  rock are turned to look downhill, their open backs in the slope. On the
+  islands' stony slopes three places in ten that would hold maquis hold a
+  boulder instead. Each boulder leans back with the slope, is set down to
+  its waist (a rounded stone shows no undercut) and sits on the ground as
+  it is drawn, not on the smooth height between the grid's corners, and soil
+  climbs its foot.
+
+The procedural surfaces remain as the fallback, drawn when
+`photo.enabled` in `tuning.json` is false or with `--nophoto`.
 
 Code taken from other MIT-licensed Godot projects (the sea's chop, the
 clouds, the river's flow) is listed with its licences in `THIRD_PARTY.md`;

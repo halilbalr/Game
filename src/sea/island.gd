@@ -40,6 +40,21 @@ var ridges: float = 0.0
 var coves: float = 0.5
 ## Rocks standing out of the sea near the shore: [centre Vector2, radius, height].
 var stacks: Array = []
+## How much larger a face of rock on the steepest slopes is drawn than a
+## boulder of the same scale (Scans' crags are as wide as a stone, 0.6 m).
+const CRAG_SCALE := 2.2
+## Slopes steeper than this (rise over run) are stony: there a share
+## [constant ROCKY_SHARE] of the maquis's places hold a boulder instead.
+const ROCKY_SLOPE := 0.45
+const ROCKY_SHARE := 0.3
+## How much wider a boulder on a stony slope is than the bush whose place
+## it takes: big enough to read as rock from the sea, 0.9 to 3 m across.
+const ROCKY_SCALE := 1.2
+## How far a boulder leans with the slope it lies on (0 upright, 1 flat on
+## it), and how deep it is bedded, as a share of its scale: just enough that
+## its downhill edge does not float on the steepest stony slope.
+const BED_TILT := 0.8
+const BED_SINK := 0.06
 
 
 func _init(c: Vector2, r: Vector2, top: float, s: int) -> void:
@@ -129,13 +144,49 @@ func height(x: float, z: float) -> float:
 	return h
 
 
-## Builds the mesh and its collision under [param parent].
-func build(parent: Node3D) -> void:
-	var step := 4.0 if Game.lite and not walked else 2.5
+## The spacing (m) of the drawn ground's grid.
+func _grid_step() -> float:
+	return 4.0 if Game.lite and not walked else 2.5
+
+
+## Half the side (m) of the drawn ground, round [member center].
+func _grid_half() -> Vector2:
 	var half := Vector2(radii.x, radii.y) * 1.3
 	for stack: Array in stacks:
 		var off: Vector2 = (stack[0] as Vector2) - center
 		half = half.max(off.abs() + Vector2.ONE * (float(stack[1]) + 6.0))
+	return half
+
+
+## The height of the ground as [method build] draws it: [method height]
+## taken at the grid's corners and laid flat in its triangles. On rough
+## ground it is a hand above or below [method height] between the corners,
+## and a stone set on it must sit on what is seen.
+func drawn_height(x: float, z: float) -> float:
+	var step := _grid_step()
+	var o := center - _grid_half()
+	var fx := (x - o.x) / step
+	var fz := (z - o.y) / step
+	var i := floorf(fx)
+	var j := floorf(fz)
+	var u := fx - i
+	var w := fz - j
+	var x0 := o.x + i * step
+	var z0 := o.y + j * step
+	var a := height(x0, z0)
+	var c := height(x0 + step, z0 + step)
+	# The cell's two triangles, a-c-b and a-d-c, split along a to c.
+	if u >= w:
+		var b := height(x0 + step, z0)
+		return a + (b - a) * u + (c - b) * w
+	var d := height(x0, z0 + step)
+	return a + (c - d) * u + (d - a) * w
+
+
+## Builds the mesh and its collision under [param parent].
+func build(parent: Node3D) -> void:
+	var step := _grid_step()
+	var half := _grid_half()
 	var nx := int(half.x * 2.0 / step)
 	var nz := int(half.y * 2.0 / step)
 	var hs := PackedFloat32Array()
@@ -149,6 +200,8 @@ func build(parent: Node3D) -> void:
 	mat.shader = load("res://assets/shaders/island.gdshader")
 	mat.set_shader_parameter("meadow", meadow)
 	mat.set_shader_parameter("detail_scale", Game.detail())
+	if Mats.photo_wanted():
+		Mats.apply_photo(mat, Mats.ISLAND_PHOTO)
 	for j in nz:
 		for i in nx:
 			var x0 := center.x - half.x + i * step
@@ -189,6 +242,9 @@ func dress(parent: Node3D) -> void:
 		"cypress": [] as Array[Transform3D], "pine": [] as Array[Transform3D]}
 	var scrub: Array[Transform3D] = []
 	var rocks: Array[Transform3D] = []
+	# The steepest slopes' stone: as procedural boulders, and as faces of rock.
+	var steep: Array[Transform3D] = []
+	var crags: Array[Transform3D] = []
 	var tries := int(area / (260.0 if lite else 120.0))
 	for i in tries:
 		var a := rng.randf() * TAU
@@ -198,20 +254,26 @@ func dress(parent: Node3D) -> void:
 		var h := height(x, z)
 		if h < 0.6 or _in_flat(x, z):
 			continue
-		var slope := Vector2(height(x + 1.5, z) - height(x - 1.5, z), height(x, z + 1.5) - height(x, z - 1.5)).length() / 3.0
+		var grad := Vector2(height(x + 1.5, z) - height(x - 1.5, z), height(x, z + 1.5) - height(x, z - 1.5)) / 3.0
+		var slope := grad.length()
 		var yaw := rng.randf() * TAU
 		var grow := Island._fbm(Vector2(x, z) * 0.02, seed_value + 11.0)
 		if slope > 0.9:
-			# Too steep for anything but bare stone.
+			# Too steep for anything but bare stone: faces of rock turned to
+			# look downhill, their open backs in the slope.
 			if rng.randf() < 0.18:
 				var s := rng.randf_range(2.0, 6.0)
-				rocks.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(s, s * rng.randf_range(0.6, 1.1), s)), Vector3(x, h - 0.3 * s, z)))
+				var tall := rng.randf_range(0.6, 1.1)
+				var downhill := Vector2(height(x - 1.5, z) - height(x + 1.5, z), height(x, z - 1.5) - height(x, z + 1.5))
+				steep.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(s, s * tall, s)), Vector3(x, h - 0.3 * s, z)))
+				var b := crag_basis(downhill, s, yaw - PI) * Basis.from_scale(Vector3(1.0, tall, 1.0))
+				crags.append(Transform3D(b, Vector3(x, h - 0.2 * s * CRAG_SCALE, z)))
 			continue
 		if h < 2.5:
 			# The shore: boulders and a little scrub.
 			if rng.randf() < 0.35:
 				var s := rng.randf_range(1.2, 4.5)
-				rocks.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(s, s * 0.7, s)), Vector3(x, h - 0.25 * s, z)))
+				rocks.append(bed(x, drawn_height(x, z), z, grad, yaw, s, 0.8))
 			continue
 		if grow > 0.5 and slope < 0.55 and rng.randf() < 0.45:
 			var kind: String = "olive" if h < peak * 0.35 else ("oak" if rng.randf() < 0.75 else "fig")
@@ -225,7 +287,13 @@ func dress(parent: Node3D) -> void:
 			(trees[kind] as Array[Transform3D]).append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * s), Vector3(x, h - 0.1, z)))
 		elif rng.randf() < 0.85:
 			var s := rng.randf_range(1.2, 3.2) * (1.3 if grow > 0.45 else 1.0)
-			scrub.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(s, s * rng.randf_range(0.7, 1.2), s)), Vector3(x, h - 0.05, z)))
+			var tall := rng.randf_range(0.7, 1.2)
+			# On a stony slope some of the maquis is bare rock instead: chosen
+			# by where it is, so the draw of everything else is unchanged.
+			if slope > ROCKY_SLOPE and rocky(x, z):
+				rocks.append(bed(x, drawn_height(x, z), z, grad, yaw, s * ROCKY_SCALE, 1.0))
+			else:
+				scrub.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(s, s * tall, s)), Vector3(x, h - 0.05, z)))
 	for kind: String in trees:
 		var list: Array[Transform3D] = trees[kind]
 		if not list.is_empty():
@@ -237,8 +305,41 @@ func dress(parent: Node3D) -> void:
 	var reach := tile * 0.5 if walked else maxf(radii.x, radii.y)
 	if not scrub.is_empty():
 		Clutter._scatter(parent, Clutter.scrub_mesh(), scrub, "Maquis", (500.0 if lite else 900.0) + reach, false, tile)
-	if not rocks.is_empty():
-		Clutter._scatter(parent, Clutter.stone_mesh(), rocks, "Boulders", 900.0 + reach, not lite, tile)
+	# Photoscanned boulders and faces of rock (Scans) where the photographed
+	# materials are drawn; else the procedural stone, the steep ones among
+	# the rest.
+	var range_end := 900.0 + reach
+	if not (Scans.wanted() and Scans.scatter(parent, "crag", crags, "Crags", range_end, not lite, tile, Scans.ISLAND)):
+		rocks.append_array(steep)
+	if not (Scans.wanted() and Scans.scatter(parent, "boulder", rocks, "Boulders", range_end, not lite, tile, Scans.ISLAND)):
+		if not rocks.is_empty():
+			Clutter._scatter(parent, Clutter.stone_mesh(), rocks, "Boulders", range_end, not lite, tile)
+
+
+## A boulder of scale [param r] (a stone's 0.6 m footprint times it) and
+## height [param tall] times that, turned [param yaw] and laid on the ground
+## at ([param x], [param h], [param z]) where it rises [param grad] (along x,
+## along z): leaning back with the slope as a settled stone does
+## ([constant BED_TILT]), and bedded [constant BED_SINK] of its scale deep.
+static func bed(x: float, h: float, z: float, grad: Vector2, yaw: float, r: float, tall: float) -> Transform3D:
+	var n := Vector3(-grad.x * BED_TILT, 1.0, -grad.y * BED_TILT).normalized()
+	var b := Basis(Quaternion(Vector3.UP, n)) * Basis(Vector3.UP, yaw).scaled(Vector3(r, r * tall, r))
+	return Transform3D(b, Vector3(x, h - BED_SINK * r, z))
+
+
+## True for the share [constant ROCKY_SHARE] of places on a stony slope
+## that hold a boulder rather than maquis: a hash of where it is.
+static func rocky(x: float, z: float) -> bool:
+	return fposmod(sin(x * 12.9898 + z * 78.233) * 43758.5453, 1.0) < ROCKY_SHARE
+
+
+## The turn of a face of rock (Scans, which look along +Z) of scale
+## [param s] standing on a slope that falls toward [param downhill] (x, z):
+## its face looks down the slope, give or take [param jitter] / 10 radians.
+static func crag_basis(downhill: Vector2, s: float, jitter: float) -> Basis:
+	var yaw := atan2(downhill.x, downhill.y) + jitter * 0.1
+	return Basis(Vector3.UP, yaw).scaled(Vector3.ONE * s * CRAG_SCALE)
+
 
 
 func _in_flat(x: float, z: float) -> bool:

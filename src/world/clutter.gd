@@ -350,7 +350,9 @@ static func place(world: Node3D, info: Dictionary, density: float) -> void:
 	_scatter(world, grass_mesh(STRAW, 0.45), grass, "GrassDry", 110.0, false)
 	_scatter(world, grass_mesh(OLIVE.lerp(STRAW, 0.3), 0.32), green, "GrassGreen", 110.0, false)
 	_scatter(world, scrub_mesh(), scrub, "Scrub", 260.0, true)
-	_scatter(world, stone_mesh(), stones, "Stones", 160.0, false)
+	# Photoscanned stones (Scans) where the photographed materials are drawn.
+	if not (Scans.wanted() and Scans.scatter(world, "field", stones, "Stones", 160.0, false, 64.0, Scans.PLAIN)):
+		_scatter(world, stone_mesh(), stones, "Stones", 160.0, false)
 
 	# Before the houses: a thing or two against each street front, clear of
 	# the door; washing hung out on the flat roofs.
@@ -493,7 +495,7 @@ static func spent_arms(density: float) -> Array[Transform3D]:
 ## them all as one batch, for something seen only from afar (an island
 ## from the sea): each batch is a draw call, and a phone pays dearly for those.
 static func _scatter(world: Node3D, mesh: Mesh, xforms: Array[Transform3D], node_name: String, range_end: float,
-		shadow: bool, tile: float = 64.0) -> void:
+		shadow: bool, tile: float = 64.0, material: Material = null) -> void:
 	var tiles: Dictionary = {}
 	for xf in xforms:
 		var key := Vector2i(floori(xf.origin.x / tile), floori(xf.origin.z / tile)) if tile > 0.0 else Vector2i.ZERO
@@ -505,6 +507,7 @@ static func _scatter(world: Node3D, mesh: Mesh, xforms: Array[Transform3D], node
 		mmi.visibility_range_end_margin = 10.0
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.material_override = material
 
 
 static var _roads: Array = []
