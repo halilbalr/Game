@@ -123,6 +123,9 @@ Jolt stays.
 
   Headless runs build the river and the sea but draw nothing, so they prove
   the missions still play, not how the water looks.
+- **Run result: OBSERVED**: the web build, now four parts of game data,
+  boots from the packed Artifact page in headless Chromium to the menu with
+  the city behind it, with no console errors (`10-web-build-boots.jpg`).
 - **Run result: OBSERVED**: the river and sea draw without shader errors in
   Forward+ (Vulkan) and in Compatibility (OpenGL); the only error in the
   logs is the missing sound device.
