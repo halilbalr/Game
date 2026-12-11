@@ -75,7 +75,8 @@ which draws the procedural surfaces and stones the game had until now.
 | `16-phone-square.jpg` | Phone (Mobile renderer, `--mobile --phone`): the square, cobbles and blocks photographed |
 | `17-phone-landing.jpg` | Phone: the landing on the Cyclops' island |
 | `18-browser-renderer-white-before-fix.jpg` | The browser's renderer (Compatibility, OpenGL) before the fix below: every photographed surface white |
-| `19-browser-renderer-fixed.jpg` | The same frame after the fix |
+| `19-browser-renderer-fixed.jpg` | The same frame after the fix: cobbles and limestone in their own colours |
+| `19b-browser-renderer-landing-procedural-vs-photo.jpg` | The browser's renderer at the landing, procedural (left) and photographed after the fix (right): the same brightness. Both are paler than under Vulkan (`13`, `14`); that is the renderer's own lighting and was so before this pass |
 | `20-normal-maps-1k-vs-512.jpg` | The square's cobbles with 1K normal maps (left) and 512 px (right): no difference to see at play distance. Halving them took the browser's game data from 113 to 79 MB |
 | `21-web-build.jpg` | The packed browser build, in headless Chromium, in the city |
 
