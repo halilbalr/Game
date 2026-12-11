@@ -115,7 +115,7 @@ which draws the procedural surfaces and stones the game had until now.
 
 ## Run results
 
-- **Run result: OBSERVED**: unit tests, RESULT_TESTS. New:
+- **Run result: OBSERVED**: unit tests, 331 tests, 5,020 checks, 0 failed. New:
   `photo_materials_test.gd` (6) and `scans_test.gd` (12), each check seen
   failing first, by mutation or on the old assets.
 - **Run result: OBSERVED**: fourteen bot playthroughs (`--fixed-fps 60 --
@@ -136,8 +136,29 @@ which draws the procedural surfaces and stones the game had until now.
   missions still play, not how it looks.
 - **Run result: OBSERVED**: every shot above drew with no shader or script
   errors under Forward+ (Vulkan), Mobile (phone) and Compatibility (OpenGL).
-- RESULT_BENCH
-- RESULT_WEB
+- **Run result: OBSERVED**: frame time in the square before the citadel
+  (`--mission=roam --autoplay --bench=10 --bench_wait=6`, Vulkan on
+  llvmpipe, alternating, two rounds each):
+
+  | World | Frame ms (avg, two rounds) | Draw calls | Triangles |
+  |---|---|---|---|
+  | Photographed | 789.6, 754.9 | 1,626 to 1,629 | 1.95 million |
+  | Procedural (`--nophoto`) | 741.4, 711.9 | 1,624 to 1,626 | 1.95 million |
+
+  About 6 % more per frame on a processor drawing every pixel itself, with
+  the same draw calls and triangles. The cost on a graphics card is **not
+  verified**.
+- **Run result: OBSERVED**: all 18 shaders in `assets/shaders/` compile with no errors
+  under Forward+, Mobile and Compatibility, each with its photographs on.
+  A first bench run printed `No matching function found for:
+  'photo_ratio'`: it had started while the fix above was being written and
+  loaded the new plaster shader with the old include. It was stopped and
+  rerun.
+- **Run result: OBSERVED**: the browser build (game data 79.5 MB in seven
+  parts) boots from the packed Artifact page in headless Chromium (WebGL
+  2.0, Compatibility), builds the city and draws the square with its
+  photographed cobbles and limestone (`21-web-build.jpg`), with no console
+  errors.
 - **Run result: NOT VERIFIED**: anything on a real graphics card: the
   frame cost of the photographed surfaces there, and how the 512 px normal
   maps hold up at 4K.
