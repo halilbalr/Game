@@ -66,6 +66,15 @@ static func build(parent: Node3D, tile_cells: int = 32) -> void:
 	_build_fine(parent, tile_cells)
 	_build_far(parent)
 	_build_water(parent)
+	_build_river(parent)
+
+
+## The Scamander flowing down its channel across the walkable plain.
+static func _build_river(parent: Node3D) -> void:
+	var course := River.scamander_course()
+	var river := River.new()
+	river.build(course["points"], course["half_widths"])
+	parent.add_child(river)
 
 
 static func _build_fine(parent: Node3D, tile_cells: int) -> void:

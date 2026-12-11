@@ -1,6 +1,8 @@
 // The open sea: a swell of long waves the game can compute too (see
 // Sea.height), so a ship rides exactly the water that is drawn, and an
 // optional whirlpool (Charybdis) that draws the surface down into a funnel.
+// On desktops the wind's chop is laid over the swell from FFT wave fields
+// (GodotOceanWaves, see Sea.chop); every renderer draws the rest.
 shader_type spatial;
 render_mode cull_back, depth_draw_opaque, specular_schlick_ggx;
 
@@ -32,8 +34,25 @@ uniform float hull_speed = 0.0;
 // size), or it shows through the deepest troughs as dark, flat patches.
 uniform vec3 near_hole = vec3(0.0, 0.0, 0.0);
 
+// The wind's chop (see Sea.chop): one array layer per cascade, worked out on
+// the graphics card; fft_count is 0 where there is none (phones, Low
+// graphics, the browser). fft_disp holds the displacement (x, y, z);
+// fft_norm the slope (x, z), the stretch and the foam (w). fft_scales:
+// 1 / tile length, displacement scale, normal scale. fft_fade: the distance
+// the chop starts to flatten, then how fast its height, slope and foam fade.
+group_uniforms chop;
+uniform int fft_count = 0;
+uniform sampler2DArray fft_disp : filter_linear, repeat_enable;
+uniform sampler2DArray fft_norm : filter_linear, repeat_enable;
+uniform vec4 fft_scales[3];
+uniform vec4 fft_fade = vec4(150.0, 0.007, 0.0175, 0.0075);
+uniform float fft_foam = 0.75;
+group_uniforms;
+
 varying vec3 w_pos;
 varying float crest;
+// Where on the sea the chop's maps are read: the point before the chop moved it.
+varying vec2 chop_uv;
 
 // Keep in step with Sea.WAVES in src/sea/sea.gd: direction x, z, wavelength, amplitude.
 const vec4 W0 = vec4(1.0, 0.25, 46.0, 0.34);
@@ -88,8 +107,20 @@ void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 s = swell_at(wp.xz) + funnel(wp.xz);
 	VERTEX.y += s.x;
-	crest = s.x / max(swell * 0.6, 0.05);
-	w_pos = wp + vec3(0.0, s.x, 0.0);
+	chop_uv = wp.xz;
+	vec3 d = vec3(0.0);
+	if (fft_count > 0) {
+		// Full chop out to fft_fade.x metres, then flattening away.
+		float reach = min(exp(-(length(wp.xz - CAMERA_POSITION_WORLD.xz) - fft_fade.x) * fft_fade.y), 1.0);
+		d = (textureLod(fft_disp, vec3(wp.xz * fft_scales[0].x, 0.0), 0.0).xyz * fft_scales[0].y
+			+ textureLod(fft_disp, vec3(wp.xz * fft_scales[1].x, 1.0), 0.0).xyz * fft_scales[1].y
+			+ textureLod(fft_disp, vec3(wp.xz * fft_scales[2].x, 2.0), 0.0).xyz * fft_scales[2].y) * reach;
+		// The grid is only ever moved, never turned or scaled (Sea._process),
+		// so a shift in the world is the same shift here.
+		VERTEX += d;
+	}
+	crest = (s.x + d.y) / max(swell * 0.6, 0.05);
+	w_pos = wp + vec3(d.x, s.x + d.y, d.z);
 }
 
 void fragment() {
@@ -114,6 +145,24 @@ void fragment() {
 	vec2 grad = s.yz;
 	float dist = length(w_pos - CAMERA_POSITION_WORLD);
 	float fade = clamp(1.0 - dist / 1800.0, 0.1, 1.0);
+	// The chop's slope, strong close by and faded to a trace far off, where
+	// its unfiltered maps would only glitter; and the foam its crests leave
+	// where they break (the maps keep it, growing and dying away).
+	float chop_near = 0.0;
+	float chop_foam = 0.0;
+	if (fft_count > 0) {
+		vec4 n0 = texture(fft_norm, vec3(chop_uv * fft_scales[0].x, 0.0));
+		vec4 n1 = texture(fft_norm, vec3(chop_uv * fft_scales[1].x, 1.0));
+		vec4 n2 = texture(fft_norm, vec3(chop_uv * fft_scales[2].x, 2.0));
+		vec3 g = n0.xyw * vec3(fft_scales[0].zz, 1.0) + n1.xyw * vec3(fft_scales[1].zz, 1.0) + n2.xyw * vec3(fft_scales[2].zz, 1.0);
+		chop_near = exp(-dist * fft_fade.z);
+		grad += g.xy * mix(0.015, 1.0, chop_near);
+		// Close by, the maps are magnified past their texels and the foam
+		// would show as soft blots: fray its edges with fine noise into the
+		// threads and lace real foam breaks into.
+		float fray = (vnoise(chop_uv * 2.3 + sea_time * 0.2) - 0.5) * 0.5 * chop_near;
+		chop_foam = smoothstep(0.15 + 0.2 * chop_near, 0.85, g.z * fft_foam + fray) * exp(-dist * fft_fade.w);
+	}
 	// Ripples on the swell, swirling in the whirlpool.
 	vec2 q = p;
 	vec2 vo = p - vortex.xy;
@@ -132,9 +181,11 @@ void fragment() {
 		float n0 = vnoise(q * 0.9 + vec2(t, t * 0.7)) + 0.5 * vnoise(q * 2.7 - vec2(t * 1.3, t * 0.4));
 		float nx = vnoise((q + vec2(e, 0.0)) * 0.9 + vec2(t, t * 0.7)) + 0.5 * vnoise((q + vec2(e, 0.0)) * 2.7 - vec2(t * 1.3, t * 0.4));
 		float nz = vnoise((q + vec2(0.0, e)) * 0.9 + vec2(t, t * 0.7)) + 0.5 * vnoise((q + vec2(0.0, e)) * 2.7 - vec2(t * 1.3, t * 0.4));
-		grad += vec2(nx - n0, nz - n0) / e * 0.12 * fade * swell;
-		// Cat's-paws: the finest ripples, close by, where the sun glitters.
-		float near = clamp(1.0 - dist / 120.0, 0.0, 1.0);
+		// Where the chop is drawn it is the ripple close by; these carry on beyond it.
+		grad += vec2(nx - n0, nz - n0) / e * 0.12 * fade * swell * (1.0 - chop_near);
+		// Cat's-paws: the finest ripples, close by, where the sun glitters
+		// (the chop's finest cascade is these, where it is drawn).
+		float near = clamp(1.0 - dist / 120.0, 0.0, 1.0) * float(fft_count == 0);
 		float e2 = 0.08;
 		vec2 r = q * 6.5 + vec2(-t * 2.1, t * 1.6);
 		float m0 = vnoise(r);
@@ -160,6 +211,7 @@ void fragment() {
 	vec2 lp = vec2(dot(p, along), dot(p, vec2(-along.y, along.x)));
 	float lace = vnoise(lp * vec2(0.35, 1.6) + vec2(sea_time * 0.15, 0.0)) * vnoise(lp * vec2(1.1, 3.4) - sea_time * 0.1);
 	foam = max(foam, smoothstep(0.4, 0.66, lace) * smoothstep(0.0, 0.7, crest) * 0.4 * fade * min(swell, 1.5));
+	foam = max(foam, chop_foam);
 	// Her foam lies within 1.4 of her radius.
 	if (vortex.z > 0.0 && vr < 1.4 * vortex.z) {
 		float r = vr / vortex.z;

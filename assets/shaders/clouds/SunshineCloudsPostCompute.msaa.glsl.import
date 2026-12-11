@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://c5oewl3j15cxq"
+path="res://.godot/imported/SunshineCloudsPostCompute.msaa.glsl-4ad76c32b36ea493c1610e913eb7578e.res"
+
+[deps]
+
+source_file="res://assets/shaders/clouds/SunshineCloudsPostCompute.msaa.glsl"
+dest_files=["res://.godot/imported/SunshineCloudsPostCompute.msaa.glsl-4ad76c32b36ea493c1610e913eb7578e.res"]
+
+[params]
+

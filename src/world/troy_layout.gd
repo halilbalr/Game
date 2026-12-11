@@ -23,6 +23,10 @@ const LOWER_RZ := 170.0
 ## Level of the Scamander plain relative to the plateau.
 const PLAIN_Y := -17.2
 const SEA_Y := -19.6
+## The Scamander's channel: how far out from its middle the banks rise, and
+## how deep it is cut below the plain.
+const SCAMANDER_HALF_WIDTH := 26.0
+const SCAMANDER_DEPTH := 2.6
 
 ## Angles are measured from +X (east) turning towards +Z (south), in degrees.
 const SOUTH_GATE_DEG := 90.0
@@ -198,9 +202,8 @@ static func height(x: float, z: float) -> float:
 	h -= ditch_depth(x, z)
 
 	# Scamander: a shallow braided channel across the western plain.
-	var river_x := -520.0 + sin(z * 0.006) * 70.0 + sin(z * 0.019 + 1.0) * 18.0
-	var river := 1.0 - _smooth(0.0, 26.0, absf(x - river_x))
-	h -= river * 2.6 * (1.0 - mask)
+	var river := 1.0 - _smooth(0.0, SCAMANDER_HALF_WIDTH, absf(x - scamander_x(z)))
+	h -= river * SCAMANDER_DEPTH * (1.0 - mask)
 
 	# The shore: land falls below sea level to the far north-west.
 	var shore := _smooth(1150.0, 1500.0, -x * 0.75 - z * 0.66)
@@ -210,6 +213,11 @@ static func height(x: float, z: float) -> float:
 	var ida := _smooth(900.0, 3600.0, x * 0.55 + z * 0.83)
 	h += ida * ida * 560.0 * (0.75 + 0.5 * noise(x * 0.0012, z * 0.0012))
 	return h
+
+
+## Where the Scamander's channel runs at [param z]: the x of its middle.
+static func scamander_x(z: float) -> float:
+	return -520.0 + sin(z * 0.006) * 70.0 + sin(z * 0.019 + 1.0) * 18.0
 
 
 ## Ground height as a Vector3 at the given plan position.

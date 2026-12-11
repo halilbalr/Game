@@ -51,6 +51,9 @@ const FULL_COMPAT_SHADOW := 140.0
 var sun: DirectionalLight3D
 var env: Environment
 var sky_material: ShaderMaterial
+## Volumetric clouds where they can be drawn (see [method CloudLayer.wanted]);
+## null elsewhere, where the sky shader paints its own.
+var clouds: CloudLayer
 var _world_env: WorldEnvironment
 var _preset: Dictionary = {}
 var _fire: float = 0.0
@@ -183,6 +186,7 @@ func _apply_quality(quality: int) -> void:
 	# the shapes still lit as real light would light them.
 	env.adjustment_contrast = 1.1
 	env.adjustment_saturation = 1.08 if _compat else 1.2
+	_apply_clouds(quality)
 	sun.directional_shadow_max_distance = [120.0, 220.0, 320.0][clampi(quality, 0, 2)]
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if quality == 0 \
 		else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
@@ -203,6 +207,23 @@ func _apply_quality(quality: int) -> void:
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 		sun.directional_shadow_max_distance = 70.0
 		sun.directional_shadow_blend_splits = false
+
+
+func _apply_clouds(quality: int) -> void:
+	var p := _preset
+	var want := CloudLayer.wanted(bool(Data.tune("clouds.enabled", false)), RenderingServer.get_rendering_device() != null, _compat, _mobile, quality)
+	if want and clouds == null:
+		clouds = CloudLayer.new(sun)
+		add_child(clouds)
+		clouds.attach(_world_env)
+	elif not want and clouds != null:
+		clouds.detach()
+		clouds.queue_free()
+		clouds = null
+	if clouds != null:
+		clouds.look(p["clouds"], p["moon"], p["horizon"], p["zenith"], quality)
+	# One set of clouds: the sky's painted ones give way to the volume.
+	sky_material.set_shader_parameter("cloud_cover", 0.0 if clouds != null else p["clouds"])
 
 
 ## Sets how far the city is alight (0 none, 1 the whole town burning). Tints

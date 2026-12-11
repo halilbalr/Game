@@ -20,6 +20,8 @@ const WAVES := [
 ]
 const NEAR := 360.0
 const STEP := 3.0
+## Most FFT cascades the water's shader reads (fft_scales in sea.gdshader).
+const CHOP_CASCADES := 3
 
 ## Wave height: 1 a fair day, up to 3 in a storm.
 var swell: float = 1.0:
@@ -35,6 +37,15 @@ var vortex := Vector4.ZERO:
 		_mat.set_shader_parameter("vortex", v)
 ## A ship whose hull the water is kept out of (see Ship).
 var hull: Node3D
+## The fine chop on the swell: wind waves from GodotOceanWaves, computed by
+## FFT on the graphics card (see [method chop_wanted]). Null where it is not
+## drawn; the swell alone is the sea there. Drawn only: [method height] is
+## the swell, the chop's few tens of centimetres are not in it.
+var chop: OceanWaveGenerator
+var _cascades: Array[OceanCascade] = []
+var _chop_due := 0.0
+var _chop_disp := Texture2DArrayRD.new()
+var _chop_norm := Texture2DArrayRD.new()
 var _mat: ShaderMaterial
 var _calm: ShaderMaterial
 var _near: MeshInstance3D
@@ -77,8 +88,93 @@ func _init() -> void:
 	add_child(far)
 
 
+func _ready() -> void:
+	if chop_wanted(RenderingServer.get_rendering_device() != null, Game.lite, int(Game.settings["quality"])):
+		_start_chop()
+
+
+## Whether the FFT chop is drawn: only with a RenderingDevice to compute it
+## on (Forward+ or Mobile, not the browser's Compatibility renderer and not
+## headless), never on a phone, and not at Low graphics.
+static func chop_wanted(has_device: bool, lite: bool, quality: int) -> bool:
+	return bool(Data.tune("ocean.enabled", true)) and has_device and not lite and quality >= 1
+
+
+## The chop's wave fields from [param rows] (the "ocean.cascades" rows of
+## tuning.json), each with its own seed drawn from [param seed_base] and its
+## own start time, so no two cascades line up.
+static func make_cascades(rows: Array, seed_base: int) -> Array[OceanCascade]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_base
+	var out: Array[OceanCascade] = []
+	for i in mini(rows.size(), CHOP_CASCADES):
+		var row: Dictionary = rows[i]
+		var c := OceanCascade.new()
+		c.tile_length = Vector2.ONE * float(row.get("tile", 50.0))
+		c.displacement_scale = float(row.get("displacement", 0.0))
+		c.normal_scale = float(row.get("normal", 1.0))
+		c.wind_speed = float(row.get("wind", 5.0))
+		c.wind_direction = float(row.get("direction", 0.0))
+		c.fetch_length = float(row.get("fetch", 150.0))
+		c.swell = float(row.get("swell", 0.8))
+		c.spread = float(row.get("spread", 0.2))
+		c.detail = float(row.get("detail", 1.0))
+		c.whitecap = float(row.get("whitecap", 0.5))
+		c.foam_amount = float(row.get("foam", 0.0))
+		c.spectrum_seed = Vector2i(rng.randi_range(-10000, 10000), rng.randi_range(-10000, 10000))
+		c.time = 120.0 + PI * i
+		out.append(c)
+	return out
+
+
+## What the water's shader needs of each cascade: 1 / tile length, then the
+## displacement and normal scales.
+static func chop_scales(cascades: Array[OceanCascade]) -> PackedVector4Array:
+	var out := PackedVector4Array()
+	out.resize(CHOP_CASCADES)
+	for i in cascades.size():
+		var c := cascades[i]
+		out[i] = Vector4(1.0 / c.tile_length.x, c.displacement_scale, c.normal_scale, 0.0)
+	return out
+
+
+func _start_chop() -> void:
+	_cascades = make_cascades(Data.tune("ocean.cascades", []), int(Data.tune("ocean.seed", 1234)))
+	if _cascades.is_empty():
+		return
+	chop = OceanWaveGenerator.new()
+	chop.name = "Chop"
+	chop.map_size = int(Data.tune("ocean.map_size", 256))
+	add_child(chop)
+	chop.init_gpu(maxi(2, _cascades.size()))
+	_chop_disp.texture_rd_rid = chop.descriptors[&'displacement_map'].rid
+	_chop_norm.texture_rd_rid = chop.descriptors[&'normal_map'].rid
+	_mat.set_shader_parameter("fft_disp", _chop_disp)
+	_mat.set_shader_parameter("fft_norm", _chop_norm)
+	_mat.set_shader_parameter("fft_scales", chop_scales(_cascades))
+	_mat.set_shader_parameter("fft_fade", Vector4(float(Data.tune("ocean.fade_start", 150.0)), float(Data.tune("ocean.fade_rate", 0.007)),
+		float(Data.tune("ocean.normal_fade", 0.0175)), float(Data.tune("ocean.foam_fade", 0.0075))))
+	_mat.set_shader_parameter("fft_foam", float(Data.tune("ocean.foam_strength", 0.75)))
+	_mat.set_shader_parameter("fft_count", _cascades.size())
+	# Every cascade computed once before the first frame draws them.
+	chop.update(0.0, _cascades)
+	chop.update(0.0, _cascades)
+
+
+func _notification(what: int) -> void:
+	# Let go of the generator's textures before it frees them.
+	if what == NOTIFICATION_PREDELETE:
+		_chop_disp.texture_rd_rid = RID()
+		_chop_norm.texture_rd_rid = RID()
+
+
 func _process(delta: float) -> void:
 	time += delta
+	if chop != null:
+		_chop_due += delta
+		if _chop_due >= 1.0 / float(Data.tune("ocean.updates_per_second", 30.0)):
+			chop.update(_chop_due, _cascades)
+			_chop_due = 0.0
 	_mat.set_shader_parameter("sea_time", time)
 	_mat.set_shader_parameter("detail_scale", Game.detail())
 	if hull != null and hull.is_inside_tree():

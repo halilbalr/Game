@@ -206,5 +206,99 @@
   "bodies": {
     "ao_strength": 0.85,
     "ao_light": 0.35
+  },
+  "ocean": {
+    "enabled": true,
+    "map_size": 256,
+    "updates_per_second": 30.0,
+    "seed": 1234,
+    "fade_start": 150.0,
+    "fade_rate": 0.007,
+    "normal_fade": 0.0175,
+    "foam_fade": 0.0075,
+    "foam_strength": 0.75,
+    "cascades": [
+      {
+        "tile": 88.0,
+        "displacement": 0.45,
+        "normal": 0.8,
+        "wind": 7.0,
+        "direction": 14.0,
+        "fetch": 150.0,
+        "swell": 0.8,
+        "spread": 0.25,
+        "detail": 1.0,
+        "whitecap": 0.5,
+        "foam": 5.0
+      },
+      {
+        "tile": 57.0,
+        "displacement": 0.4,
+        "normal": 1.0,
+        "wind": 5.0,
+        "direction": 9.0,
+        "fetch": 150.0,
+        "swell": 0.8,
+        "spread": 0.4,
+        "detail": 1.0,
+        "whitecap": 0.5,
+        "foam": 0.0
+      },
+      {
+        "tile": 16.0,
+        "displacement": 0.0,
+        "normal": 0.3,
+        "wind": 14.0,
+        "direction": 14.0,
+        "fetch": 550.0,
+        "swell": 0.8,
+        "spread": 0.4,
+        "detail": 1.0,
+        "whitecap": 0.3,
+        "foam": 2.0
+      }
+    ]
+  },
+  "clouds": {
+    "enabled": false,
+    "min_quality": 1,
+    "resolution": [
+      3,
+      2,
+      1
+    ],
+    "floor": 1500.0,
+    "ceiling": 15000.0,
+    "density": 0.6,
+    "haze": 0.35,
+    "ground_fog": 0.0,
+    "steps": 160.0,
+    "light_steps": 16.0,
+    "shadow_steps": 12,
+    "coverage_clear": 0.55,
+    "coverage_overcast": 0.95,
+    "wind": 1.0,
+    "wind_speeds": [
+      140.0,
+      100.0,
+      40.0,
+      12.0
+    ],
+    "sun_power": 1.0
+  },
+  "river": {
+    "scamander_from": 520,
+    "scamander_to": -256,
+    "step": 3,
+    "depth": 1.3,
+    "freeboard": 0.35,
+    "margin": 1.5,
+    "wide": 10,
+    "fall_speedup": 60,
+    "repeats_across": 3,
+    "flow_speed": 0.25,
+    "flow_strength": 1.0,
+    "foam": 1.6,
+    "phase_length": 240
   }
 }

@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cr6rl4o3vf2ur"
+path="res://.godot/imported/SunshineCloudsDisplay.msaa.glsl-c1c22d8a85c8f4cbd21bcbda3269d3dc.res"
+
+[deps]
+
+source_file="res://assets/shaders/clouds/SunshineCloudsDisplay.msaa.glsl"
+dest_files=["res://.godot/imported/SunshineCloudsDisplay.msaa.glsl-c1c22d8a85c8f4cbd21bcbda3269d3dc.res"]
+
+[params]
+

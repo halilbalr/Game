@@ -62,7 +62,12 @@ system (`src/sea/`); the Bow is played in the hall on Ithaca.
   shader and in `Sea.height()`, so ships and thrown rocks meet the water
   where it is drawn; a test holds the two tables equal. Whitecaps break
   where drifting gust patches pass, not on every crest. The flat far sea
-  is cut away under the near swell.
+  is cut away under the near swell. On a graphics card at Medium and High,
+  three wind-driven wave fields computed by FFT each frame (88, 57 and 16 m
+  tiles, from GodotOceanWaves, `src/sea/ocean_waves/`) lay real chop on top
+  of the swell, with foam where it folds and fraying out from the crests.
+  They change only how the water looks: `Sea.height()` and the ships still
+  ride the six long waves. Phones, Low and the browser keep the swell alone.
   Charybdis is a funnel sunk into that surface and a current that draws the
   ship in.
 - **Islands** are height functions with levelled places for a beach or a cave
@@ -268,7 +273,12 @@ VIIa (c. 1300-1180 BC), the level most often identified with Homer's war.
   on it are conjecture, and the town is compressed to about a quarter of its
   true area for play.
 - **Outside**: the plain of Scamander, the oak before the Scaean Gate, the wild
-  fig, the washing troughs by the springs, the barrow of Ilus.
+  fig, the washing troughs by the springs, the barrow of Ilus. The Scamander
+  itself runs across the plain to the sea in a channel cut into the ground
+  (`src/world/river.gd`): its surface falls steadily downstream, flows fastest
+  mid-stream and where the bed drops, and foams along its banks and where it
+  narrows. The way it moves is taken from Waterways (two blended flow phases
+  over a normal map). The Simois is not drawn.
 
 `src/world/troy_layout.gd` is the single source for every position.
 
@@ -652,6 +662,9 @@ keeps the hand at that length and lunges the view forward instead (at most
 baskets, jars, benches, woodpiles, ladders and weeds before the houses;
 washing on the flat roofs; stalls and carts in the square. Each kind is one
 mesh drawn many times, batched per 64 m tile so distant tiles drop out.
+Thinning the grass with distance, after Spatial Gardener, was built and
+measured: it saved at most 2.2 % of the triangles and added draw calls, so
+it was left out.
 
 **The plain.**
 - **Meadows** (`Clutter.meadow_spots`): 120 patches of green grass with
@@ -709,6 +722,17 @@ offline from MakeHuman's base mesh and targets by
 `tools/makehuman/bake_bodies.py` into `assets/bodies/` (4.8 MB), and their
 ambient occlusion, traced by Blender with `tools/blender/bake_ao.py`
 (0.1 MB). The repository contains no other imported art.
+
+Code taken from other MIT-licensed Godot projects (the sea's chop, the
+clouds, the river's flow) is listed with its licences in `THIRD_PARTY.md`;
+the noise textures those projects ship as images are made in code here.
+The volumetric clouds from SunshineClouds2 are ported but switched off
+(`clouds.enabled` in `tuning.json`): on the machine the game is built on,
+with no graphics card, they turn the frame black, and they have not yet been
+seen on real hardware. Rapier physics (the Godot Rapier extension) was tried
+in place of Jolt on the gate battle: physics took about 47 % longer, one
+test failed, and a native extension cannot load in the browser, so Jolt
+stays.
 
 ## Mobile
 
@@ -937,6 +961,7 @@ than 9 m from the eye keeps its shared materials and costs nothing extra.
 | Screen transitions | `--tour --autoplay` | Pass |
 | Layout, legibility, presence | Screenshots in `production/qa/evidence/vertical-slice/` | Looked at |
 | Frame rate on real hardware | — | Not verified |
+| Volumetric clouds on a graphics card | — | Not verified; switched off |
 | Feel of combat, difficulty | Human play | Not verified |
 | Sound | Listening | Not verified |
 
