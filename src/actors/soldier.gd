@@ -142,6 +142,8 @@ var _strafe: float = 1.0
 var _patrol_i: int = 0
 var _patrol_wait: float = 0.0
 var _stuck_t: float = 0.0
+## Whether a wall stands between him and the man he fights (see [method _tactics]).
+var _walled: bool = false
 
 
 ## Applies role data. Call before adding to the tree.
@@ -284,7 +286,7 @@ func _face(dir: Vector3, delta: float, rate: float = 10.0) -> void:
 func _path_dir(dest: Vector3, delta: float) -> Vector3:
 	var direct := dest - global_position
 	direct.y = 0.0
-	if battle != null and battle.nav_ready and direct.length() > 2.5:
+	if battle != null and battle.nav_ready and (direct.length() > 2.5 or _walled):
 		_repath -= delta
 		if _repath <= 0.0 or _nav_dest.distance_squared_to(dest) > 9.0:
 			_nav.target_position = dest
@@ -394,6 +396,7 @@ func _choose_target() -> void:
 func _tactics(dt: float) -> void:
 	var cfg: Dictionary = Data.tuning.get("tactics", {})
 	_guard_up -= dt
+	_walled = target.global_position.distance_squared_to(global_position) < 25.0 and not battle.wall_between(self, target).is_empty()
 	if randf() < float(cfg.get("strafe_switch", 0.12)):
 		_strafe = -_strafe
 	if not hero and not invulnerable and not player_kill_only:
@@ -610,6 +613,12 @@ func _resolve_attack() -> void:
 	if dist > reach + 0.5 or (dist > 0.4 and _forward().angle_to(to) > arc):
 		if target.has_method("dodged_clear"):
 			target.dodged_clear(self)
+		return
+	var wall := battle.wall_between(self, target)
+	if not wall.is_empty():
+		# Bronze on stone.
+		Sfx.play_at(&"clang", wall["position"], -6.0)
+		Impact.sparks(battle, wall["position"], wall["normal"], 0.5)
 		return
 	# Where the blow lands: mostly the body; a blow aimed high often the head.
 	var roll := randf()
@@ -1095,6 +1104,9 @@ func _combat_velocity(delta: float) -> Vector3:
 			_cooldown = maxf(_cooldown, 0.4)
 			return -dir * 1.4 if dist < 3.2 else Vector3.ZERO
 		slot = battle.take_player_slot(self)
+	if _walled and not hold:
+		# A corner between them: no blow reaches past it, so round it he goes.
+		return _path_dir(target.global_position, delta) * run * 0.7
 	var move := Vector3.ZERO
 	if hold and dist > reach * 2.4:
 		move = Vector3.ZERO
@@ -1133,7 +1145,7 @@ func _combat_velocity(delta: float) -> Vector3:
 		else:
 			move = across * _strafe * float(cfg.get("circle_speed", 0.9))
 		if dist <= reach * 0.97 and _cooldown <= 0.0 and _stun <= 0.0 and not _attack_pending \
-				and not civilian and not weapon.is_empty() and _step_back <= 0.0:
+				and not civilian and not weapon.is_empty() and _step_back <= 0.0 and not _walled:
 			_begin_attack()
 	return move
 

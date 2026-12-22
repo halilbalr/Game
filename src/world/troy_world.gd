@@ -5,7 +5,7 @@ extends Node3D
 ## only the lighting changes between them.
 
 ## Bump when the walkable geometry changes so cached navigation is rebuilt.
-const NAV_VERSION := 3
+const NAV_VERSION := 4
 
 var atmosphere: Atmosphere
 ## Locations and lists produced by [TroyBuilder] (gates, markers, torches...).
@@ -136,6 +136,7 @@ func ensure_navigation() -> void:
 		var source := NavigationMeshSourceGeometryData3D.new()
 		NavigationServer3D.parse_source_geometry_data(navmesh, source, self)
 		NavigationServer3D.bake_from_source_geometry_data(navmesh, source)
+		Walkable.drop_sealed(navmesh, TroyLayout.height)
 		ResourceSaver.save(navmesh, cache)
 	nav_region = NavigationRegion3D.new()
 	nav_region.name = "Navigation"

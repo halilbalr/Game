@@ -424,11 +424,16 @@ func give_bow(count: int) -> void:
 	equip("bow")
 
 
+## Whether he can carry another spear.
+func has_spear_room() -> bool:
+	return spears < int(_cfg.get("spear_capacity", 2))
+
+
 ## Adds a spear to those carried. Returns false when the hero can hold no more.
 func add_spear() -> bool:
 	if not "spear" in weapons:
 		weapons.append("spear")
-	if spears >= int(_cfg.get("spear_capacity", 2)):
+	if not has_spear_room():
 		return false
 	spears += 1
 	Sfx.play(&"pickup")
@@ -798,7 +803,8 @@ func _bash() -> void:
 	for e in battle.enemies_of(side):
 		var to: Vector3 = e.global_position - global_position
 		to.y = 0.0
-		if to.length() > float(cfg.get("bash_range", 1.8)) or fwd.angle_to(to) > 0.75 or not e.has_method("stagger"):
+		if to.length() > float(cfg.get("bash_range", 1.8)) or fwd.angle_to(to) > 0.75 or not e.has_method("stagger") \
+				or not battle.wall_between(self, e).is_empty():
 			continue
 		e.stagger(float(cfg.get("bash_stagger", 0.9)))
 		e.knock(to.normalized(), float(cfg.get("bash_push", 4.0)))
@@ -845,7 +851,7 @@ func _land_kick() -> void:
 		to.y = 0.0
 		var d := to.length()
 		if d > float(flow.get("kick_range", 1.95)) or (d > 0.3 and fwd.angle_to(to) > float(flow.get("kick_cone", 0.8))) \
-				or not e.has_method("kicked"):
+				or not e.has_method("kicked") or not battle.wall_between(self, e).is_empty():
 			continue
 		if d < best_d:
 			best_d = d
@@ -914,7 +920,8 @@ func _run_slide(delta: float) -> void:
 				continue
 			var to: Vector3 = e.global_position - global_position
 			to.y = 0.0
-			if to.length() > float(flow.get("slide_reach", 1.35)) or (to.length() > 0.4 and _slide_dir.angle_to(to) > 1.1):
+			if to.length() > float(flow.get("slide_reach", 1.35)) or (to.length() > 0.4 and _slide_dir.angle_to(to) > 1.1) \
+					or not battle.wall_between(self, e).is_empty():
 				continue
 			_slid.append(e)
 			if e.knock_down(_slide_dir * 2.5 + to.normalized(), self):
@@ -1049,7 +1056,8 @@ func _update_focus() -> void:
 	var aim := -camera.global_transform.basis.z
 	for node in get_tree().get_nodes_in_group(&"interactables"):
 		var it := node as Interactable
-		if it == null or not it.enabled or not it.is_inside_tree():
+		if it == null or not it.enabled or not it.is_inside_tree() \
+				or (it.wanted_by.is_valid() and not it.wanted_by.call(self)):
 			continue
 		var to := it.focus_point() - origin
 		var dist := to.length()
@@ -1087,7 +1095,7 @@ func _find_finish() -> Node3D:
 		var to: Vector3 = e.global_position - global_position
 		to.y = 0.0
 		var d := to.length()
-		if d > reach or (d > 0.4 and aim.angle_to(to) > 0.6):
+		if d > reach or (d > 0.4 and aim.angle_to(to) > 0.6) or not battle.wall_between(self, e).is_empty():
 			continue
 		if d < best_d:
 			best_d = d
@@ -1107,7 +1115,8 @@ func _find_takedown() -> Soldier:
 		if s == null or not s.can_be_taken():
 			continue
 		var fwd := -s.global_transform.basis.z
-		if not Takedown.can_take(global_position, aim, s.global_position, fwd, s.aware, s.asleep):
+		if not Takedown.can_take(global_position, aim, s.global_position, fwd, s.aware, s.asleep) \
+				or not battle.wall_between(self, s).is_empty():
 			continue
 		var d := global_position.distance_to(s.global_position)
 		if d < best_d:

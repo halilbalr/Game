@@ -18,6 +18,9 @@ var aim_cone: float = 0.35
 var focus_height: float = 1.0
 ## What the hero's hands do while Use is held on this (see [method Viewmodel.act]).
 var action: StringName = &""
+## Whether [param player] has any use for it now, as `func(player) -> bool`;
+## unset, always. What he has no use for is not offered to him.
+var wanted_by: Callable = Callable()
 
 
 func _enter_tree() -> void:

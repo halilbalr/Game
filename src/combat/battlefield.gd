@@ -110,6 +110,15 @@ func living(side: StringName) -> Array[Soldier]:
 	return out
 
 
+## The wall between two people, breast to breast (the hit of a ray), or an
+## empty dictionary if there is none: nobody strikes, kicks or seizes a man
+## round a corner.
+func wall_between(a: Node3D, b: Node3D) -> Dictionary:
+	var up := Vector3(0, 1.2, 0)
+	return get_world_3d().direct_space_state.intersect_ray(
+		PhysicsRayQueryParameters3D.create(a.global_position + up, b.global_position + up, 1))
+
+
 ## Everything hostile to [param side] that can be struck: soldiers and the
 ## player. The list is built once per physics tick and shared: do not modify it.
 func enemies_of(side: StringName) -> Array[Node3D]:
@@ -306,6 +315,7 @@ func _attach_pickup(node: Node3D, focus: float) -> void:
 	it.prompt = "Take spear"
 	it.radius = 2.3
 	it.focus_height = focus
+	it.wanted_by = func(p: Node3D) -> bool: return p is Player and (p as Player).has_spear_room()
 	node.add_child(it)
 	it.used.connect(func(p: Node3D) -> void:
 		if p is Player and (p as Player).add_spear():

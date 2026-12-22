@@ -183,3 +183,86 @@ func test_followers_walk_beside_and_behind_the_hero_not_in_a_file() -> void:
 		moved = maxf(moved, men[i].global_position.distance_to(held[i]))
 	check(moved < 1.2, "turning his head does not swing them round him (moved %.1f m)" % moved)
 	await _clear(st)
+
+
+## A wall four metres long across the way ahead of the hero, and ground to
+## walk on round both its ends.
+func _wall_between(st: Stage) -> void:
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(4.0, 3.0, 0.3)
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	cs.position = Vector3(0, 1.5, -0.75)
+	body.add_child(cs)
+	st.root.add_child(body)
+	var mesh := NavigationMesh.new()
+	var xs := [-10.0, -2.5, 2.5, 10.0]
+	var zs := [-10.0, -1.4, -0.1, 10.0]
+	var points := PackedVector3Array()
+	for z: float in zs:
+		for x: float in xs:
+			points.append(Vector3(x, 0.0, z))
+	mesh.vertices = points
+	for iz in 3:
+		for ix in 3:
+			if ix != 1 or iz != 1:
+				var a := iz * 4 + ix
+				mesh.add_polygon(PackedInt32Array([a, a + 1, a + 5, a + 4]))
+	var region := NavigationRegion3D.new()
+	region.navigation_mesh = mesh
+	st.root.add_child(region)
+
+
+func test_no_man_strikes_through_a_wall() -> void:
+	# Arrange: a Trojan at arm's length, with a house wall between.
+	var st := _stage()
+	_wall_between(st)
+	st.player.invulnerable = false
+	var foe := st.battle.spawn("trojan_swordsman", Vector3(0, 0.1, -1.45), PI, {"aware": true, "engage_range": 30.0})
+	# (He knows no way round, so there he stays.)
+	st.battle.nav_ready = false
+	var whole := st.player.health
+	# Act
+	await frames(300)
+	# Assert
+	check(foe.global_position.z < -0.9, "he is still behind it (%.2f)" % foe.global_position.z)
+	eq(st.player.health, whole, "and the hero has not a scratch")
+	await _clear(st)
+
+
+func test_a_man_kept_off_by_a_corner_walks_round_it() -> void:
+	# Arrange
+	var st := _stage()
+	_wall_between(st)
+	var foe := st.battle.spawn("trojan_swordsman", Vector3(0, 0.1, -1.45), PI, {"aware": true, "engage_range": 30.0})
+	st.battle.nav_ready = true
+	# Act
+	var met := false
+	for i in 48:
+		await frames(10)
+		if foe.global_position.z > -0.4 and foe.global_position.distance_to(st.player.global_position) < 2.6:
+			met = true
+			break
+	# Assert
+	check(met, "he has come round to the hero's side (at %s)" % foe.global_position.snappedf(0.1))
+	await _clear(st)
+
+
+func test_nor_does_the_hero_reach_a_man_through_one() -> void:
+	# Arrange: a sleeping watchman's place taken by one who only stands there.
+	var st := _stage()
+	_wall_between(st)
+	st.battle.nav_ready = false
+	var foe := st.battle.spawn("trojan_sentry", Vector3(0, 0.1, -1.3), 0.0, {"hold": true, "asleep": true})
+	await frames(20)
+	# Act / Assert: no silent hand round his throat, and no boot or shield.
+	check(st.player._find_takedown() == null, "he cannot be taken through the wall")
+	var at := foe.global_position
+	st.player._land_kick()
+	st.player._bash()
+	await frames(20)
+	check(foe.global_position.distance_to(at) < 0.05, "nor kicked, nor shoved (moved %.2f m)" % foe.global_position.distance_to(at))
+	check(foe.asleep, "and he sleeps on")
+	await _clear(st)

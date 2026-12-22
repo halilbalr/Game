@@ -1,4 +1,5 @@
 <title>The Odyssey</title>
+<meta name="claude:search" content="A first-person action game from Homer's two poems, played in the browser. In the Iliad you fight before the walls of Troy with sword, spear and shield; in the Odyssey you leave the wooden horse and sail home to Ithaca. Nine missions with filmed scenes, or a free walk through Bronze Age Troy. Also: Trojan War game, Greek myth 3D sword fighting game.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=GFS+Didot&family=Alegreya+Sans:wght@400;500;700&display=swap">
 <style>
@@ -47,7 +48,6 @@ body {
   inset: 0;
   overflow-y: auto;
   display: flex;
-  align-items: center;
   padding-block: 28px;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
@@ -58,10 +58,12 @@ body {
   background-size: cover;
   background-position: 72% center;
 }
+/* Centred by its margins: taller than the screen, it then begins at the top
+   and scrolls, where align-items: center would push the title out of reach. */
 .inner {
   width: 100%;
   max-width: 1080px;
-  margin-inline: auto;
+  margin: auto;
   display: flex;
   flex-direction: column;
   gap: 18px;

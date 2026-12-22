@@ -13,7 +13,7 @@ var _stuck: int = 0
 
 
 func _release() -> void:
-	for action: StringName in [&"move_forward", &"attack", &"throw", &"block", &"interact", &"sprint", &"move_left", &"kick", &"crouch"]:
+	for action: StringName in [&"move_forward", &"attack", &"throw", &"block", &"interact", &"sprint", &"move_left", &"move_right", &"kick", &"crouch"]:
 		Input.action_release(action)
 
 
@@ -141,10 +141,11 @@ func _physics_process(_delta: float) -> void:
 		_last_pos = here
 	if _stuck >= 2:
 		_repath = 0
+	# To one side, and if that is into a corner, to the other.
+	Input.action_release(&"move_left")
+	Input.action_release(&"move_right")
 	if _stuck >= 4:
-		Input.action_press(&"move_left")
-	else:
-		Input.action_release(&"move_left")
+		Input.action_press(&"move_left" if (_stuck / 4) % 2 == 1 else &"move_right")
 
 
 ## The aim point of the nearest usable thing within reach, else [param fallback].

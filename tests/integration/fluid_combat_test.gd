@@ -273,3 +273,20 @@ func test_a_kick_breaks_off_a_blow_still_being_drawn_back() -> void:
 	await frames(20)
 	check(foe.health >= health - 7.0, "only the kick landed")
 	await _clear(st)
+
+
+func test_a_spear_is_offered_only_to_a_hero_with_room_for_it() -> void:
+	# Arrange: a spear at his feet, before his eyes, and his hands full.
+	var st := _stage()
+	st.player.weapons.append("spear")
+	st.player.spears = int(Data.tuning["player"]["spear_capacity"])
+	st.battle.drop_spear(Vector3(0, 0.0, -1.2))
+	await frames(SETTLE)
+	# Act / Assert
+	st.player.look_toward(Vector3(0, 0.24, -1.2))
+	await frames(40)
+	check(st.player.focus == null, "nothing to take while he carries all he can")
+	st.player.spears -= 1
+	await frames(20)
+	check(st.player.focus != null, "with a hand free it is his to take")
+	await _clear(st)
