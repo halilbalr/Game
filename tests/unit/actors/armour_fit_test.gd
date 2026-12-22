@@ -74,8 +74,10 @@ func test_no_sleeve_comes_through_a_shoulder_guard() -> void:
 			if c is MeshInstance3D and sleeve == null:
 				sleeve = (c as MeshInstance3D).mesh
 		var joint: Vector3 = h._arm_r.position
-		for swing: float in [-35.0, 0.0, 35.0]:
-			var tris := body + _triangles(sleeve, Transform3D(Basis(Vector3.RIGHT, deg_to_rad(swing)), joint))
+		for way: Vector2 in [Vector2(-35.0, 0.0), Vector2.ZERO, Vector2(35.0, 0.0), Vector2(20.0, 25.0), Vector2(75.0, 10.0)]:
+			# Swung forward, and lifted out from his side.
+			var arm := Basis(Vector3.BACK, deg_to_rad(way.y) * signf(joint.x)) * Basis(Vector3.RIGHT, deg_to_rad(way.x))
+			var tris := body + _triangles(sleeve, Transform3D(arm, joint))
 			# Act: looked at from outside and above, all round the shoulder.
 			var cloth := 0
 			for up: float in [5.0, 25.0, 45.0, 70.0]:
@@ -84,10 +86,13 @@ func test_no_sleeve_comes_through_a_shoulder_guard() -> void:
 					var d := Vector3(cos(deg_to_rad(a)) * cos(deg_to_rad(up)), sin(deg_to_rad(up)), sin(deg_to_rad(a)) * cos(deg_to_rad(up)))
 					if joint.x < 0.0:
 						d.x = -d.x
-					if _first(tris, joint + d * 0.6, -d) == 1:
+					d = arm * d
+					# (A hair beside the middle: a ray along the very joint of two
+					# triangles can miss them both.)
+					if _first(tris, joint + d * 0.6 + Vector3(0.0007, 0.0011, 0.0005), -d) == 1:
 						cloth += 1
 			# Assert
-			eq(cloth, 0, "%s, the arm swung %.0f degrees: places where the sleeve shows" % [id, swing])
+			eq(cloth, 0, "%s, the arm swung %.0f degrees and lifted %.0f: places where the sleeve shows" % [id, way.x, way.y])
 		h.free()
 
 
@@ -107,4 +112,31 @@ func test_neither_tunic_nor_kilt_shows_at_a_bronze_waist() -> void:
 					cloth += 1
 		# Assert
 		eq(cloth, 0, "%s: places where cloth shows" % id)
+		h.free()
+
+
+func test_the_cloak_hangs_inside_the_shoulder_guards() -> void:
+	for id: String in BRONZE:
+		# Arrange
+		var h := _man(id)
+		var fit: Dictionary = h.look["fit"]
+		var wide := 0.0
+		for r: Array in fit["sleeve_l"]:
+			if float(r[0]) > -0.05:
+				wide = maxf(wide, float(r[1]))
+		var joint := Vector3(absf(h._arm_r.position.x), h._arm_r.position.y, h._arm_r.position.z)
+		# Act: the wool on his back, up where the guards are.
+		var through := 0
+		var seen := 0
+		for i in h._torso.mesh.get_surface_count():
+			var mat := h._torso.mesh.surface_get_material(i)
+			if mat != Mats.get_mat(&"figure_2s"):
+				continue
+			for v: Vector3 in h._torso.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+				seen += 1
+				if (Vector3(absf(v.x), v.y, v.z) - joint).length() < wide:
+					through += 1
+		# Assert
+		check(seen > 0 or h.look["cloak"] == null or not h.look["cloak"] is Array, "%s: his cloak was looked at" % id)
+		eq(through, 0, "%s: corners of the cloak inside a shoulder guard" % id)
 		h.free()

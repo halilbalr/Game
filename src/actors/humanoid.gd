@@ -469,7 +469,7 @@ const PART_INPUTS := {
 	"mouth": [],
 	"torso": ["tunic", "skin", "kilt", "armor", "cloak", "female", "body"],
 	"pelvis": ["kilt", "robe", "armor", "body"],
-	"arm_u": ["skin", "robe", "kilt", "tunic", "body"],
+	"arm_u": ["skin", "robe", "kilt", "tunic", "armor", "body"],
 	"arm_f": ["skin", "armor", "body"],
 	"arm_f_open": ["skin", "armor"],
 	"arm_f_bare": ["skin", "armor"],
