@@ -952,6 +952,13 @@ The body moves in fixed physics steps (60 a second) while a phone draws at its
 own uneven rate. `Player._process` draws the eye between the body's last two
 steps, so walking does not stutter against the smoothly turning view.
 
+A wall stops bronze as it stops a man: no blow, kick, shield or silent hand
+reaches through one, for the hero or against him (`Battlefield.wall_between`).
+A man with a corner between him and his enemy goes round it. The inside of a
+house that no way leads into is not walkable ground (`Walkable`): men fighting
+close up against such a house took their way from the floor within and stood
+there for good.
+
 A wall turns a man's step and never holds him (`Footing`, for the hero and
 every soldier). The engine's own step stops a body on the ground dead when it
 meets a second wall in one step, and the inside of the citadel's curving wall
@@ -1093,7 +1100,7 @@ than 9 m from the eye keeps its shared materials and costs nothing extra.
 
 | Check | How | State |
 |---|---|---|
-| Rules and formulas, fighting moves, touch controls and layout, figures, faces and clothes, film and light, sounds, sea and islands, walking along walls, horses | 448 tests, `tests/run_tests.gd` | Pass |
+| Rules and formulas, fighting moves, touch controls and layout, figures, faces and clothes, film and light, sounds, sea and islands, walking along walls, walkable ground, horses | 454 tests, `tests/run_tests.gd` | Pass |
 | Whole missions with real walking, fighting and use: all nine, on a computer, a phone and in web mode | `--mission=<id> --bot --god` (`--noalarm` for the horse), also with `--mobile --phone` and with `--web` | Pass: 27 of 27 reach their ending, no script errors |
 | Android package is complete | Debug APK built and signed; a mission finished from its contents on the Linux engine | Pass |
 | The app builds on a real phone or tablet | — | Not verified |

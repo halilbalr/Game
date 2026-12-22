@@ -71,6 +71,10 @@ no graphics card, from the game's own mission cameras or debug stages,
 | Bronze and faces darker at the highest quality than at the middle one | The engine's large bounced light (SDFGI) took the sky's light off whatever moves | Taken out; the highest quality is also cheaper to draw |
 | Two tests of the enemies' tactics failed once in many runs | They threw real dice | The same throws every run; what they ask is unchanged |
 | The web page's front picture missing in a fresh build | It lay only in the build folder | Kept in `tools/web/` |
+| One run in 27 of the bots stood by a house on the Scaean Way until time ran out | Houses are hollow: 618 of their floors counted as walkable ground no way leads to. Close against the wall the nearest ground was the floor within, and the way was looked for from there | Those floors are taken out of the walkable ground (`Walkable`). Of 40,000 standing places in the city 34 were sent into a house before, 1 after |
+| Blows, kicks, shield and the silent takedown went through house walls, both ways | Only the hero's own blade looked for a wall between | Everybody's does; a man kept off by a corner walks round it |
+| "Take spear" shown to a hero who carries all he can | A spear on the ground was offered to anybody | Offered only when there is room for it |
+| The web page's title out of reach above the screen on a phone and in a low window | Content taller than the screen was centred, so that it began above the top | It begins at the top and scrolls; Play is on the first screen at the six sizes looked at |
 | Script errors in one run of Ismarus (12) | The camera asked where the head was of a man who had lost it | Answered from his shoulders |
 | Weapon's name over a scene | The label did not know of scenes | Hidden with the rest |
 
@@ -78,7 +82,7 @@ no graphics card, from the game's own mission cameras or debug stages,
 
 | Check | How | Result |
 |---|---|---|
-| Tests | `tests/run_tests.gd`: 448 tests, 62,969 checks, 0 failed | OBSERVED |
+| Tests | `tests/run_tests.gd`: 454 tests, 62,982 checks, 0 failed | OBSERVED |
 | All nine missions, computer | `--mission=<id> --bot --god --noalarm`: 9 of 9 reach their ending, 0 script errors | OBSERVED |
 | The same on a phone | with `--mobile --phone`: 9 of 9, 0 errors | OBSERVED |
 | The same in web mode | with `--web`: 9 of 9, 0 errors | OBSERVED |
@@ -92,3 +96,12 @@ finished, not that it is fair or fun. In about 2 of 215 bot runs at the
 highest speed during the pass the engine itself crashed in its sound thread
 (signal 11); it has not been seen at normal speed, and not in the 27 runs
 above.
+
+An earlier round of the same 27 had one run that did not reach its ending:
+the horse on a computer, held up on the Scaean Way. Looking for it, 52 starts
+of the sack with a watch on the hero gave three men standing still, none at
+that very spot: two over a spear they had no room for, and one the bot had
+itself pressed into the angle of two walls (a player walks out of it; the bot
+now tries both sides). What held the first was found by standing the hero
+there: the walkable ground nearest to him was the floor within the house. With
+all three mended, 48 of 48 starts went past, and the 27 runs were made again.
