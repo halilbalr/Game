@@ -665,7 +665,11 @@ func _frame_speaker(who: Humanoid, seconds: float, feeling: StringName, key: Str
 			parts = [[StringName(given), 1.0]]
 	if double != null and double.ready_to_film() and not double.visible:
 		double.stand()
-		double.figure._process(0.1)
+		double.figure.settle()
+	for h: Humanoid in [who, hearer]:
+		# One just told to sit is filmed where he sits, not where he stood.
+		if h != null and h.stance in [&"sit", &"wash", &"kneel", &"lie"]:
+			h.settle()
 	var speaker := _cast(who)
 	var other := _cast(hearer) if hearer != null else {}
 	var apart := INF

@@ -56,3 +56,26 @@ func test_a_scene_at_sea_is_not_seen_through_wet_eyes() -> void:
 	check(lens._drops.is_empty() and lens._sheet == 0.0, "wiped dry")
 	lens.queue_free()
 	await frames(1)
+
+
+func test_no_weapon_is_named_over_a_picture() -> void:
+	# Arrange: the film's bars are up, though no scene is there to be skipped.
+	var h := _hud()
+	var m := Mission.new()
+	m.set_process(false)
+	m.cinema = Cinema.new()
+	tree.root.add_child(m.cinema)
+	await tree.process_frame
+	h.mission = m
+	# Act and assert
+	m.cinema._bars = 0.0
+	h._process(0.0)
+	check(h._weapon.visible, "it is read while he plays")
+	m.cinema._bars = 1.0
+	m.cinema._bottom.size = Vector2(1280, 90)
+	h._process(0.0)
+	check(not h._weapon.visible, "and not in the film")
+	h.queue_free()
+	m.cinema.queue_free()
+	m.free()
+	await frames(1)

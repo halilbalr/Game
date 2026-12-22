@@ -258,3 +258,70 @@ func test_a_follower_stands_still_while_he_is_filmed_and_follows_again_after() -
 	st.m.scene_end()
 	check(man._travel_velocity(0.02).length() > 0.5, "and follows again when the scene is over")
 	await _clear(st)
+
+
+func test_the_tellers_voice_is_nobodys_in_the_picture() -> void:
+	# Arrange: Andromache stands there; nobody has given her a name to be called by.
+	var st := _stage()
+	await frames(3)
+	eq(st.other.called, "", "a figure like most")
+	# Act
+	var who := Humanoid.speak_as("", 4.0, false, &"neutral", null, "And so the night went by.")
+	# Assert
+	check(who == null, "no one there speaks the story")
+	check(st.other._talk_until <= Game.clock, "and no mouth moves to it")
+	await _clear(st)
+
+
+func test_the_lamp_stands_between_two_who_talk_close_together() -> void:
+	# Arrange: she looks into his face from less than a metre.
+	var st := _stage(0.9)
+	await frames(3)
+	var me := st.m.hero_figure()
+	st.m.double.stand()
+	var a := st.other.head_position()
+	var b := me.head_position()
+	var lens := b + (b - a).normalized() * 1.0 + Vector3(0.4, 0.1, 0.0)
+	# Act: her face, over his shoulder.
+	st.m.cinema.lamp = 1.0
+	st.m.cinema.sequence([{"from": lens, "to": lens, "look_from": a, "look_to": a, "fov": 40.0, "seconds": 4.0,
+		"follow": st.other, "carry": me}])
+	await tree.process_frame
+	await tree.process_frame
+	# Assert
+	var lamp: OmniLight3D = st.m.cinema._face_light
+	var at := lamp.global_position
+	check(at.distance_to(a) < at.distance_to(b), "%.2f m from her, %.2f m from him" % [at.distance_to(a), at.distance_to(b)])
+	check((at - b).dot(a - b) > 0.0, "before his face, not on the back of his neck")
+	check(lamp.light_energy < 1.0, "and turned down, being so near")
+	# Act: alone in the picture she has the whole lamp again.
+	st.m.cinema.sequence([{"from": lens, "to": lens, "look_from": a, "look_to": a, "fov": 40.0, "seconds": 4.0,
+		"follow": st.other}])
+	await tree.process_frame
+	await tree.process_frame
+	near(lamp.light_energy, 1.0, 0.001, "at its full strength")
+	st.m.cinema.cut()
+	await _clear(st)
+
+
+func test_two_who_sit_down_as_the_scene_opens_are_filmed_where_they_sit() -> void:
+	# Arrange: both told to sit in the very moment the first line is spoken.
+	var st := _stage(1.1)
+	await frames(3)
+	st.other.stance = &"sit"
+	st.m.double.stance = &"sit"
+	st.m.player.set_physics_process(false)  # There is no floor here to stand on.
+	st.m.data = {"shots": {"foot": "two:Andromache"}}
+	# Act
+	st.m._frame_speaker(null, 6.0, &"neutral", "foot")
+	eq(st.m.cinema._shot.get("kind", &""), &"two", "both are in it")
+	for i in 60:
+		await tree.process_frame
+	# Assert
+	var cam := st.m.cinema.camera
+	for h: Humanoid in [st.other, st.m.double.figure]:
+		check(h.head_position().y < 1.1, "%s sits (%.2f m)" % [h.look.get("id", "?"), h.head_position().y])
+		var to := cam.to_local(h.head_position())
+		check(absf(atan2(to.y, -to.z)) < deg_to_rad(cam.fov * 0.5), "%s's head is in the picture (%.1f deg of %.1f)" % [
+			h.look.get("id", "?"), rad_to_deg(atan2(to.y, -to.z)), cam.fov * 0.5])
+	await _clear(st)

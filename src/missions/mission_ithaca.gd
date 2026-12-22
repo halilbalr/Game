@@ -354,13 +354,24 @@ func run() -> void:
 func _footbath() -> bool:
 	mark("footbath")
 	var stool: Vector3 = hall.markers["stool"]
-	var at := stool + Vector3(0.5, 0.0, -0.9)
+	var out := Vector3(0.5, 0.0, -0.9).normalized()
+	var at := stool + out * 1.22
 	var nurse := _person("eurycleia", at, yaw_to(at, stool))
-	nurse.figure.stance = &"sit"
-	nurse.idle_stance = &"sit"
+	nurse.figure.stance = &"wash"
+	nurse.idle_stance = &"wash"
+	var basin := _basin(stool + out * 0.74)
 	player.look_toward(nurse.figure.head_position())
 	scene_begin()
 	await speak("footbath")
+	# Her hand comes to the scar: his foot falls, and the bronze goes over.
+	nurse.figure.stance = &"kneel"
+	nurse.idle_stance = &"kneel"
+	if not autoplay:
+		Sfx.play_at(&"helmet", basin.global_position, -2.0)
+		Sfx.play_at(&"splash", basin.global_position, -10.0)
+	var tip := create_tween().set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	tip.tween_property(basin, "rotation:z", 1.15, 0.7)
+	(basin.get_child(1) as Node3D).visible = false
 	await speak("scar")
 	scene_end()
 	var hush := add_interactable(nurse.figure.head_position() + Vector3(0, -0.3, 0), text("hint_scar_prompt"), 0.0, 3.2, 0.0)
@@ -386,6 +397,38 @@ func _footbath() -> bool:
 	nurse.set_goal(hall.markers["stair_top"], 0.8)
 	get_tree().create_timer(8.0).timeout.connect(func() -> void: _remove(nurse))
 	return true
+
+
+## The bronze basin the beggar's feet are washed in, with the water in it.
+func _basin(at: Vector3) -> Node3D:
+	var basin := Node3D.new()
+	add_child(basin)
+	basin.global_position = at
+	var gb := GeoBuilder.new()
+	gb.chunk_size = 0.0
+	Sculpt.lathe_hard(gb, &"bronze", Transform3D.IDENTITY, PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.15, 0.0),
+		Vector2(0.23, 0.06), Vector2(0.25, 0.13), Vector2(0.27, 0.136)]), 28, Color.WHITE, 1.0, Vector3(0.0, 0.2, 0.0))
+	Sculpt.inward = true
+	Sculpt.lathe_hard(gb, &"bronze", Transform3D.IDENTITY, PackedVector2Array([Vector2(0.27, 0.136), Vector2(0.24, 0.13),
+		Vector2(0.215, 0.062), Vector2(0.14, 0.012), Vector2(0.0, 0.012)]), 28, Color.WHITE, 1.0, Vector3(0.0, 0.2, 0.0))
+	Sculpt.inward = false
+	var bowl := MeshInstance3D.new()
+	bowl.mesh = gb.build_mesh(Mats.all())
+	basin.add_child(bowl)
+	var water := MeshInstance3D.new()
+	var disc := CylinderMesh.new()
+	disc.top_radius = 0.235
+	disc.bottom_radius = 0.235
+	disc.height = 0.004
+	disc.rings = 1
+	water.mesh = disc
+	var wet := StandardMaterial3D.new()
+	wet.albedo_color = Color(0.16, 0.17, 0.15)
+	wet.roughness = 0.06
+	water.material_override = wet
+	water.position.y = 0.1
+	basin.add_child(water)
+	return basin
 
 
 ## The axes objective, with the arrows still in the quiver under it.

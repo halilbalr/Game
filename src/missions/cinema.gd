@@ -63,6 +63,8 @@ var lamp: float = 0.3:
 		lamp = to
 		if _face_light != null:
 			_face_light.light_energy = to
+## How far along the way to whoever stands before the face the lamp may hang.
+const LAMP_SHARE := 0.45
 ## Frames left of lighting the hero's view with the face lamp at the start,
 ## under the black of the opening fade: the browser renderer builds its
 ## shaders for a lamp the first time one lights a thing, and that stall
@@ -303,8 +305,15 @@ func _light_face() -> void:
 	var face := (who as Humanoid).head_position()
 	var size := maxf((who as Humanoid).global_basis.get_scale().x, 0.5)
 	var to_lens := (camera.global_position - face).normalized()
-	_face_light.global_position = face + (to_lens * 0.95 + camera.global_basis.x * 0.5 + Vector3.UP * 0.35) * size
+	# Nearer, and turned down to match, when somebody stands close before him:
+	# else it hangs behind that one's head and burns out the back of his neck.
+	var near := 1.0
+	var by: Variant = _shot.get("carry")
+	if is_instance_valid(by) and by is Humanoid and by != who:
+		near = clampf((by as Humanoid).head_position().distance_to(face) * LAMP_SHARE / (0.95 * size), 0.3, 1.0)
+	_face_light.global_position = face + (to_lens * 0.95 + camera.global_basis.x * 0.5 + Vector3.UP * 0.35) * size * near
 	_face_light.omni_range = 2.6 * size
+	_face_light.light_energy = lamp * near * near
 
 
 func _process(delta: float) -> void:

@@ -75,6 +75,23 @@ func test_he_goes_along_a_curving_wall_when_pressed_into_it() -> void:
 		await frames(1)
 
 
+func test_nearly_straight_into_it_he_still_slips_along() -> void:
+	# Arrange: 80 degrees off the way the wall runs.
+	var y := _yard(9.0)
+	y.player.rotation.y = PI * 0.5 + deg_to_rad(80.0)
+	await frames(12)
+	var from := y.player.global_position
+	# Act
+	Input.action_press(&"move_forward")
+	await frames(90)
+	Input.action_release(&"move_forward")
+	# Assert: a sixth of a walk's pace is left along the wall.
+	var gone := Vector2(y.player.global_position.x - from.x, y.player.global_position.z - from.z).length()
+	check(gone > 0.6, "he went %.2f m in 1.5 s" % gone)
+	y.root.queue_free()
+	await frames(1)
+
+
 func test_a_corner_still_holds_him() -> void:
 	# Arrange: the wall turns back on him.
 	var y := _yard(95.0)

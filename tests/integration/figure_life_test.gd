@@ -91,3 +91,20 @@ func test_a_sleeper_keeps_his_eyes_shut() -> void:
 	else:
 		check((sleeper.get("_lids") as Node3D).visible, "the lids are down")
 	sleeper.queue_free()
+
+
+func test_one_who_kneels_is_on_the_floor_and_not_under_it() -> void:
+	for how: StringName in [&"kneel", &"wash"]:
+		# Arrange
+		var h := Humanoid.new()
+		tree.root.add_child(h)
+		h.setup("eurycleia", Data.characters["outfits"]["eurycleia"], 0, "")
+		# Act
+		h.stance = how
+		h.settle()
+		# Assert
+		for joint: Node3D in [h._shin_l, h._shin_r]:
+			near(joint.global_position.y, 0.07, 0.07, "%s: her knee is at the floor" % how)
+			check(joint.to_global(Vector3(0.0, -0.4, 0.0)).y > -0.02, "%s: her foot is not under it" % how)
+		check(h.head_position().y > 0.75, "%s: she is up on her knees (%.2f)" % [how, h.head_position().y])
+		h.free()

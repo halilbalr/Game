@@ -406,7 +406,7 @@ var watching: bool = true
 ## Asleep: the eyes stay shut.
 var sleeping: bool = false
 ## Stances in which a figure is free to turn its head to look at someone.
-const LOOKING := [&"idle", &"sentry", &"sit", &"hold_child", &"pray", &"row", &"tie", &"cheer", &"perch"]
+const LOOKING := [&"idle", &"sentry", &"sit", &"wash", &"kneel", &"hold_child", &"pray", &"row", &"tie", &"cheer", &"perch"]
 
 
 static func _pick(options: Variant, variant: int) -> Variant:
@@ -880,6 +880,9 @@ static func speak_as(who_speaks: String, seconds: float, voiced: bool = false, f
 
 ## The figure who speaks for [param who_speaks], or null (the hero, the narrator).
 static func find_speaker(who_speaks: String) -> Humanoid:
+	if who_speaks == "":
+		# The teller of the story: none of those in it.
+		return null
 	var who := who_speaks.to_lower()
 	var kinds := {"companion": ["achaean", "oarsman"], "trojan": ["trojan", "trojan_watch"], "cyclops": ["polyphemus"],
 		"suitor": ["suitor", "suitor_armed"]}
@@ -1061,6 +1064,29 @@ func _stance_pose() -> Pose:
 			p.weapon_pitch = 1.2
 			p.shield_pos = Vector3(-0.36, -0.05, 0.0)
 			p.shield_rot = Vector3(0.3, 1.3, 0.0)
+		&"wash", &"kneel":
+			# On his knees, sunk back on his heels.
+			p.body_y = -0.49
+			p.thigh_l = Vector3(0.85, 0.0, -0.1)
+			p.thigh_r = Vector3(0.8, 0.0, 0.1)
+			p.shin_l = -2.4
+			p.shin_r = -2.35
+			p.spine = Vector3(-0.06, 0.0, 0.0)
+			p.head = Vector3(0.12, 0.0, 0.05)
+			p.arm_l = Vector3(0.45, 0.0, -0.08)
+			p.fore_l = 0.7
+			p.arm_r = Vector3(0.4, 0.0, 0.08)
+			p.fore_r = 0.7
+			if stance == &"wash":
+				# Bent over the foot held in one hand, the other going up and
+				# down the shin.
+				var rub := sin(_stance_t * 2.6)
+				p.spine.x = -0.34 + 0.03 * rub
+				p.head.x = -0.12
+				p.arm_l = Vector3(0.62, 0.0, 0.05)
+				p.fore_l = 0.45
+				p.arm_r = Vector3(0.72 + 0.16 * rub, 0.0, -0.08)
+				p.fore_r = 0.5 - 0.2 * rub
 		&"lie":
 			p.body_y = -0.8
 			p.body_rot = Vector3(PI * 0.5 - 0.06, 0.0, 0.0)
@@ -1327,7 +1353,7 @@ func _stance_pose() -> Pose:
 
 
 func _apply_locomotion(p: Pose, delta: float) -> void:
-	var static_pose := stance in [&"sit", &"lie", &"dying", &"hide", &"stifled", &"perch"]
+	var static_pose := stance in [&"sit", &"wash", &"kneel", &"lie", &"dying", &"hide", &"stifled", &"perch"]
 	if static_pose:
 		return
 	var amp := clampf(speed / 4.6, 0.0, 1.0)
@@ -1612,6 +1638,18 @@ func _fall_pose(p: Pose) -> void:
 	p.shield_rot = Vector3(-1.0 * lying, 0.6, 0.0)
 
 
+## Brings him at once into the stance he is taking up, for a camera that is
+## to be set by where his head comes to rest (see [method Mission._frame_speaker]).
+func settle() -> void:
+	if _dying or _taken_t >= 0.0 or _down_t >= 0.0:
+		return
+	for i in 24:
+		var was := _head.global_position
+		_process(0.1)
+		if i > 4 and _head.global_position.distance_squared_to(was) < 1e-6:
+			return
+
+
 func _process(delta: float) -> void:
 	if not profiling:
 		_animate(delta)
@@ -1828,7 +1866,7 @@ func _apply_talk(p: Pose, delta: float) -> void:
 	var k := _talk_k
 	# The head goes with the stresses of the voice, as the brows do.
 	p.head.x -= (0.02 + 0.05 * level + 0.07 * _flash) * k
-	if not stance in [&"idle", &"sit", &"pray", &"cheer", &"sentry", &"guard"] or blocking or _attack_t >= 0.0:
+	if not stance in [&"idle", &"sit", &"wash", &"kneel", &"pray", &"cheer", &"sentry", &"guard"] or blocking or _attack_t >= 0.0:
 		p.spine.x -= 0.05 * k
 		p.head.y += 0.06 * sin(now * 0.7 + _seed) * k
 		return
@@ -1862,7 +1900,7 @@ func _apply_talk(p: Pose, delta: float) -> void:
 	p.fore_l = lerpf(p.fore_l, fore_l + beat * 0.7, left)
 	p.spine += (a[4] as Vector3).lerp(b[4], t) * k
 	p.head += (a[5] as Vector3).lerp(b[5], t) * k
-	if stance != &"sit":
+	if not stance in [&"sit", &"wash", &"kneel"]:
 		var turn := lerpf(a[6], b[6], t) * k
 		p.body_rot.y += turn
 		# His feet stay where they are: the turn is taken up at the hips.
