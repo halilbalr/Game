@@ -1017,6 +1017,9 @@ func grip_points() -> PackedVector3Array:
 
 ## World position of the head centre.
 func head_position() -> Vector3:
+	if not is_instance_valid(_head):
+		# Struck off, and cleared away since: where it sat.
+		return _spine.global_transform * Vector3(0.0, 0.62, 0.0)
 	return _head.global_position + Vector3(0, 0.1 if _mh != "" else 0.12, 0)
 
 

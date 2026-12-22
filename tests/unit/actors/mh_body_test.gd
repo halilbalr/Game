@@ -207,6 +207,20 @@ func test_a_head_cut_off_leaves_the_neck() -> void:
 	host.free()
 
 
+func test_where_his_head_is_can_be_asked_of_a_man_whose_head_is_gone() -> void:
+	# Arrange: his head has been struck off, and has been cleared away since.
+	var h := _figure("trojan")
+	await tree.process_frame
+	var was := h.head_position()
+	h.sever(&"head", Vector3(3.0, 0.0, 0.0))
+	h._head.free()
+	# Act
+	var at: Variant = h.head_position()
+	# Assert
+	check(at is Vector3 and (at as Vector3).distance_to(was) < 0.35, "where it was on his shoulders (%s, was %s)" % [at, was])
+	h.free()
+
+
 func test_an_arm_cut_off_takes_its_skin_with_it() -> void:
 	# Arrange
 	var host := Node3D.new()
