@@ -459,9 +459,31 @@ func _begin_sack(gp: Vector3, inward: Vector3) -> void:
 	player.heal(40.0)
 	mark("sack")
 	scene_begin()
+	# The host pours in between the open doors; then Menelaus, face to face.
+	var in_at := TroyLayout.ground(gp.x + inward.x * 11.0, gp.z + inward.z * 11.0)
+	var across := inward.cross(Vector3.UP)
+	roll(in_at + across * 3.4 + Vector3(0, 0.7, 0), gp + Vector3(0, 2.6, 0),
+		in_at + across * 2.6 + inward * 2.0 + Vector3(0, 1.7, 0), gp + Vector3(0, 1.8, 0), _line_seconds("opened", 6.0) + 0.3, 48.0)
 	await speak("opened")
+	cut()
+	# In the open place within, his men drawn up behind him under the gate.
+	menelaus.global_position = TroyLayout.ground(gp.x + inward.x * 14.0, gp.z + inward.z * 14.0) + Vector3(0, 0.1, 0)
+	player.global_position = menelaus.global_position + inward * 3.0
+	stage_hero(menelaus, 1.8)
+	menelaus.rotation.y = yaw_to(menelaus.global_position, player.global_position)
+	var men: Array[Soldier] = []
+	for s: Soldier in battle.living(&"achaean"):
+		if s != menelaus and not s.hold:
+			var post := gp + inward * (8.5 - 1.7 * float(men.size() / 5)) + across * ((men.size() % 5) - 2.0) * 1.5
+			men.append(s)
+			s.hold = true
+			s.global_position = TroyLayout.ground(post.x, post.z) + Vector3(0, 0.1, 0)
+			s.rotation.y = menelaus.rotation.y
 	await speak("menelaus_2")
 	scene_end()
+	for s in men:
+		if is_instance_valid(s):
+			s.hold = false
 	objective("deiphobus", house)
 	await reach(world.marker("south_gate") + Vector3(0, 0, 8.0), 12.0)
 	await speak("menelaus_3")

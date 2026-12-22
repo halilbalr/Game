@@ -52,6 +52,12 @@ func splash(strength: float) -> void:
 		_sheet = maxf(_sheet, strength)
 
 
+## Wipes the lens dry at once.
+func dry() -> void:
+	_drops.clear()
+	_sheet = 0.0
+
+
 func _process(delta: float) -> void:
 	_sheet = maxf(_sheet - delta * 1.6, 0.0)
 	var packed := PackedVector4Array()

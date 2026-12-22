@@ -497,14 +497,27 @@ func run() -> void:
 	await wait(3.0)
 	await _throw_rock(1.0)
 	await speak("boast")
-	# The curse that costs him ten years: from the rocks at the giant's feet,
-	# his hands up to his father's sky.
+	mark("curse")
+	# The curse that costs him ten years: the giant against the sky with his
+	# hands up to his father, then the blind face that asks for it.
 	scene_begin()
 	g = giant.global_position
 	to_ship = (ship.global_position - g).normalized()
-	roll(g + to_ship * 9.0 + to_ship.cross(Vector3.UP) * 3.0 + Vector3(0, 1.5, 0), g + Vector3(0, 6.0, 0),
-		g + to_ship * 6.5 + to_ship.cross(Vector3.UP) * 1.0 + Vector3(0, 1.2, 0), g + Vector3(0, 6.6, 0), _line_seconds("prayer", 9.0), 46.0)
-	await speak("prayer")
+	var beside := to_ship.cross(Vector3.UP)
+	giant.look_at(Vector3(ship.global_position.x, g.y, ship.global_position.z))
+	giant.stance = &"pray"
+	var spoken := _line_seconds("prayer", 9.0)
+	roll(g + to_ship * 8.0 + beside * 3.0 + Vector3(0, 1.8, 0), g + Vector3(0, 5.0, 0),
+		g + to_ship * 7.0 + beside * 1.6 + Vector3(0, 1.4, 0), g + Vector3(0, 5.4, 0), spoken * 0.4, 58.0)
+	var said := {"done": false}
+	_speak_flag("prayer", said)
+	await wait(spoken * 0.4)
+	var face := giant.head_position()
+	roll(face + to_ship * 3.4 - beside * 1.6 + Vector3(0, -0.9, 0), face,
+		face + to_ship * 2.5 - beside * 1.0 + Vector3(0, -0.6, 0), face + Vector3(0, 0.05, 0), spoken * 0.6, 40.0)
+	while not said["done"]:
+		await wait(0.1)
+	giant.stance = &"idle"
 	cut()
 	scene_end()
 	await _throw_rock(1.6)

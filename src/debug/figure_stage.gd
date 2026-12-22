@@ -34,7 +34,13 @@ func _ready() -> void:
 			weapon = ""
 		elif i % 5 == 2:
 			weapon = "sword"
-		h.setup(ids[i], outfits.get(ids[i], {}), i, weapon)
+		var outfit: Dictionary = (outfits.get(ids[i], {}) as Dictionary).duplicate()
+		if Game.args.has("bare"):
+			# Harness: --bare takes helmet, shield and weapon away.
+			outfit["helmet"] = "none"
+			outfit["shield"] = "none"
+			weapon = ""
+		h.setup(ids[i], outfit, i, weapon)
 		var row := i / 10
 		h.position = Vector3((i % 10) * 1.5 - 6.75, 0, -row * 2.4)
 		h.rotation.y = PI

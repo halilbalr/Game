@@ -74,7 +74,7 @@ static func shader(file: String) -> Shader:
 		return sh
 	if not _plain.has(file):
 		var copy := Shader.new()
-		copy.code = sh.code.replace("instance uniform", "uniform")
+		copy.code = RegEx.create_from_string(" : instance_index\\(\\d+\\)").sub(sh.code, "", true).replace("instance uniform", "uniform")
 		copy.resource_name = file
 		_plain[file] = copy
 	return _plain[file]

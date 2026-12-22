@@ -56,6 +56,13 @@ var _black_for: float = 0.3
 ## A soft lamp carried beside the lens for close-ups, as a film crew lights
 ## a face: it lifts the shadow side without casting shadows of its own.
 var _face_light: OmniLight3D
+## How strong that lamp is: little by day, more by night (see
+## [method Mission._frame_speaker]).
+var lamp: float = 0.3:
+	set(to):
+		lamp = to
+		if _face_light != null:
+			_face_light.light_energy = to
 ## Frames left of lighting the hero's view with the face lamp at the start,
 ## under the black of the opening fade: the browser renderer builds its
 ## shaders for a lamp the first time one lights a thing, and that stall
@@ -101,9 +108,9 @@ func _ready() -> void:
 	add_child(camera)
 	_face_light = OmniLight3D.new()
 	_face_light.position = Vector3(0.45, 0.3, 0.1)
-	_face_light.omni_range = 2.4
+	_face_light.omni_range = 2.6
 	_face_light.omni_attenuation = 1.4
-	_face_light.light_energy = 0.55
+	_face_light.light_energy = lamp
 	_face_light.light_color = Color(1.0, 0.9, 0.78)
 	_face_light.light_specular = 0.2
 	_face_light.shadow_enabled = false
@@ -283,6 +290,21 @@ func _place(k: float) -> void:
 		var up := Vector3.UP if absf((look - pos).normalized().dot(Vector3.UP)) < 0.98 else Vector3.FORWARD
 		camera.look_at(look, up)
 	camera.fov = lerpf(_shot["fov"], _shot["fov_to"], e)
+	if auto:
+		_light_face()
+
+
+## Holds the lamp an arm's length before the face in the picture, up and to
+## the side of the lens, however far off the camera stands.
+func _light_face() -> void:
+	var who: Variant = _shot.get("follow")
+	if not (is_instance_valid(who) and who is Humanoid):
+		return
+	var face := (who as Humanoid).head_position()
+	var size := maxf((who as Humanoid).global_basis.get_scale().x, 0.5)
+	var to_lens := (camera.global_position - face).normalized()
+	_face_light.global_position = face + (to_lens * 0.95 + camera.global_basis.x * 0.5 + Vector3.UP * 0.35) * size
+	_face_light.omni_range = 2.6 * size
 
 
 func _process(delta: float) -> void:

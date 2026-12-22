@@ -11,7 +11,7 @@ uniform float scales = 0.0;   // rows per metre; 0 for plate
 uniform float detail_scale = 1.0;
 // Blood on it (see Blood.stain): its middle in the part's own space, and how
 // far it reaches (m); 0 none. Two noise lookups where there is any.
-instance uniform vec4 stain = vec4(0.0);
+instance uniform vec4 stain : instance_index(1) = vec4(0.0);
 
 varying vec3 lp;
 varying vec3 ln;
@@ -80,8 +80,8 @@ void fragment() {
 	float metal = 1.0;
 	if (stain.w > 0.0) {
 		float blot = n3(lp * 42.0) * 0.6 + n3(lp * 130.0) * 0.4;
-		float b = smoothstep(0.0, 0.07, blot + 0.22 - 0.85 * distance(lp, stain.xyz) / max(stain.w, 0.001));
-		col = mix(col, vec3(0.1, 0.005, 0.004), b * 0.92);
+		float b = smoothstep(0.0, 0.16, blot - 0.15 - 0.6 * distance(lp, stain.xyz) / max(stain.w, 0.001));
+		col = mix(col, mix(vec3(0.16, 0.008, 0.006), vec3(0.035, 0.002, 0.002), b), min(b * 1.8, 0.95));
 		r = mix(r, 0.3, b);
 		metal = 1.0 - b;
 	}

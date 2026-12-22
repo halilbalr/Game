@@ -46,10 +46,10 @@ uniform float ao_light = 0.0;
 // The air a hanging cloak and a horsehair crest feel: wind less the wearer's
 // own movement, in the world (m/s). Set per figure where the renderer allows
 // (see Mats.shader); elsewhere all share the steady wind.
-instance uniform vec4 blown = vec4(1.2, 0.0, 0.5, 0.0);
+instance uniform vec4 blown : instance_index(0) = vec4(1.2, 0.0, 0.5, 0.0);
 // Blood on it (see Blood.stain): its middle in the part's own space, and how
 // far it reaches (m); 0 none. Two noise lookups where there is any.
-instance uniform vec4 stain = vec4(0.0);
+instance uniform vec4 stain : instance_index(1) = vec4(0.0);
 
 // Speech: the jaw drops and the lips part, draw back or round. Only the
 // speaker's head gets these (a copy of its materials, see Humanoid); 0 and
@@ -129,10 +129,11 @@ float n3(vec3 p) {
 		mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), u.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), u.x), u.y), u.z);
 }
 
-// How bloody a point [p] is (0 to 1): thick in the middle, spattered outward.
+// How bloody a point [p] is (0 to 1): in runs and spatters, never a coat;
+// most of them near the middle, single drops at the edge.
 float blood_at(vec3 p) {
-	float blot = n3(p * 42.0) * 0.6 + n3(p * 130.0) * 0.4;
-	return smoothstep(0.0, 0.07, blot + 0.22 - 0.85 * distance(p, stain.xyz) / max(stain.w, 0.001)) * step(0.001, stain.w);
+	float runs = n3(p * vec3(58.0, 15.0, 58.0)) * 0.6 + n3(p * vec3(150.0, 85.0, 150.0)) * 0.4;
+	return smoothstep(0.0, 0.16, runs - 0.4 - 0.42 * distance(p, stain.xyz) / max(stain.w, 0.001)) * step(0.001, stain.w);
 }
 
 // Cloth and horsehair in the air: [air] in the part's own space (-z ahead).
@@ -353,17 +354,20 @@ void fragment() {
 	if (mh && kind <= 3) {
 		col *= kind == 3 ? vec3(0.8, 0.72, 0.6) : vec3(0.8, 0.4, 0.38);
 	}
+	float bled = 0.0;
 	if (stain.w > 0.0) {
 		float b = blood_at(lp);
-		col = mix(col, vec3(0.1, 0.005, 0.004), b * 0.92);
-		m_rough = mix(m_rough, 0.32, b);
+		// Thin at its edges, where the skin shows through; near black where it lies thick.
+		col = mix(col, mix(vec3(0.14, 0.008, 0.006), vec3(0.03, 0.002, 0.002), b), min(b * 1.8, 0.94));
+		m_rough = mix(m_rough, 0.36, b);
+		bled = b;
 	}
 	// Worked out in linear light; the Compatibility renderer takes its colours
 	// in sRGB (and would otherwise darken them twice).
 	ALBEDO = OUTPUT_IS_SRGB ? pow(max(col, vec3(0.0)), vec3(1.0 / 2.2)) : col;
 	ROUGHNESS = m_rough;
 	v_sheen = m_sheen;
-	v_skin = kind == 9 ? 1.0 : 0.0;
+	v_skin = kind == 9 ? 1.0 - bled : 0.0;
 	v_wet = wet;
 	v_hair = min(m_strands, 1.0);
 	SPECULAR = 0.35;

@@ -7,6 +7,10 @@ extends Node3D
 ## Subclasses set [member id], [member hero] and [member preset] in _init,
 ## place things in [method prepare] and tell the story in [method run].
 
+## Where else round a man the film's camera may stand when his front is shut
+## off: turned from it by these angles (radians), the nearest first.
+const ROUND_HIM := [0.6, -0.6, 1.1, -1.1, 1.7, -1.7, 2.4, -2.4]
+
 ## Never emitted: a finished mission parks its script on this.
 signal _never
 ## Emitted when a wait may have ended: its timer ran out, or the player skipped.
@@ -64,6 +68,10 @@ var double: HeroDouble
 var _film_turn: int = 0
 var _film_side: float = 0.0
 var _film_last: Humanoid
+## Men the story had lower their shields to be filmed; they raise them after.
+var _film_eased: Array[Humanoid] = []
+## Followers of the hero who stand still to be filmed; they follow him after.
+var _film_held: Array[Soldier] = []
 ## Bars, grade and the story's own camera (see Cinema).
 var cinema: Cinema
 var _skipping: bool = false
@@ -362,6 +370,14 @@ func scene_end() -> void:
 	if _framed:
 		_framed = false
 		cinematic = false
+	for h in _film_eased:
+		if is_instance_valid(h):
+			h.at_ease = false
+	_film_eased.clear()
+	for man in _film_held:
+		if is_instance_valid(man):
+			man.hold = false
+	_film_held.clear()
 
 
 ## True while a press of Skip would do something.
@@ -610,14 +626,18 @@ func stage_hero(with: Node3D, apart: float = 1.7) -> void:
 	var at := with.global_position + dir.normalized() * apart
 	at.y = ground_y(at.x, at.z) + 0.05
 	place_player(at, yaw_to(at, with.global_position))
+	if double != null and double.ready_to_film():
+		# The next picture is planned from where he stands now.
+		double.stand()
 
 
 ## In a scene, a line spoken by someone who can be seen is filmed: cut into
 ## the pictures [Coverage] plans for it, the hero in them as others see him
 ## (see [HeroDouble]). A line nobody present speaks (the poet's, a god's) is
 ## told over the hero himself. The mission's "shots" entry for the line may
-## say otherwise: "eyes" keeps the player's own, or a kind and a name, as
-## "close:Andromache".
+## say otherwise: "eyes" keeps the player's own, a kind and a name, as
+## "close:Andromache", whom to see while it is told; a kind alone, "close",
+## how to see the speaker himself, in one picture.
 func _frame_speaker(who: Humanoid, seconds: float, feeling: StringName, key: String) -> void:
 	if not _scene or autoplay or _skipping or (cinema.is_rolling() and not cinema.auto):
 		return
@@ -630,8 +650,9 @@ func _frame_speaker(who: Humanoid, seconds: float, feeling: StringName, key: Str
 		who = Humanoid.find_speaker(given.get_slice(":", 1)) if ":" in given else hero_figure()
 		if who == null:
 			return
-		if who.look.get("shield", "none") != "none":
+		if who.look.get("shield", "none") != "none" and not who.at_ease:
 			who.at_ease = true
+			_film_eased.append(who)
 		parts = [[StringName(given.get_slice(":", 0)), 1.0]] if given != "" else Coverage.over_hero(seconds)
 		hearer = _hearer(who) if ":" in given else null
 		if given == "" or hearer == null:
@@ -640,6 +661,8 @@ func _frame_speaker(who: Humanoid, seconds: float, feeling: StringName, key: Str
 		if who != hero_figure() and who.head_position().distance_to(player.global_position) > 22.0 * maxf(who.global_basis.get_scale().x, 1.0):
 			return
 		hearer = _hearer(who)
+		if given != "" and not ":" in given:
+			parts = [[StringName(given), 1.0]]
 	if double != null and double.ready_to_film() and not double.visible:
 		double.stand()
 		double.figure._process(0.1)
@@ -652,6 +675,11 @@ func _frame_speaker(who: Humanoid, seconds: float, feeling: StringName, key: Str
 		_turn_to(who, hearer)
 		_turn_to(hearer, who)
 		who.addressing = hearer
+	for h: Humanoid in [who, hearer]:
+		var man := h.get_parent() as Soldier if h != null else null
+		if man != null and man.leader != null and not man.hold:
+			man.hold = true
+			_film_held.append(man)
 	var giant := float(speaker["scale"]) > 1.6 * float(other.get("scale", 1.0))
 	if parts.is_empty():
 		parts = Coverage.plan(_film_turn, seconds, feeling, apart, giant)
@@ -673,6 +701,7 @@ func _frame_speaker(who: Humanoid, seconds: float, feeling: StringName, key: Str
 		cinema.blink()
 	cinematic = true
 	_framed = true
+	cinema.lamp = float((Data.tune("cinema.lamp", {}) as Dictionary).get(preset, 0.3))
 	cinema.sequence(pictures)
 	if double != null:
 		double.place()
@@ -702,27 +731,64 @@ func _picture(kind: StringName, who: Humanoid, hearer: Humanoid, speaker: Dictio
 			shot["kind"] = k
 			shot["follow"] = subject
 			shot["carry"] = hearer if k in [&"over", &"low"] and hearer != null else subject
-			var shaft := subject.shaft()
-			if not shaft.is_empty():
-				if k in [&"close", &"react"]:
-					# So near that the hand is out of the picture: so is the spear.
+			if k in [&"close", &"react"]:
+				# So near that the hand is out of the picture: so is the spear.
+				if not subject.shaft().is_empty():
 					shot["bare"] = subject
-				elif Coverage.crosses(shaft[0], shaft[1], shot["from"], seen) or Coverage.crosses(shaft[0], shaft[1], shot["to"], seen):
-					if spare.is_empty():
-						spare = shot
-					continue
+			elif _spear_crosses(subject, shot, speaker, other):
+				if spare.is_empty():
+					spare = shot
+				continue
 			return shot
-	return spare
+	if not spare.is_empty():
+		return spare
+	# Shut in from the front (a tree, a wall, a crowd): from wherever round him
+	# there is a clear view, as little off his face as may be.
+	var ahead: Vector3 = speaker["ahead"]
+	if not other.is_empty():
+		ahead = other["head"] - speaker["head"]
+	for turn: float in ROUND_HIM:
+		var turned := speaker.duplicate()
+		turned["ahead"] = Vector3(ahead.x, 0.0, ahead.z).normalized().rotated(Vector3.UP, turn)
+		for k: StringName in [&"close", &"medium"]:
+			var shot := Coverage.frame(k, turned, {}, _film_side)
+			if _in_view(shot["from"], speaker["head"], [who, hearer]) and _in_view(shot["to"], speaker["head"], [who, hearer]):
+				shot["kind"] = k
+				shot["follow"] = who
+				shot["carry"] = who
+				if k == &"close" and not who.shaft().is_empty():
+					shot["bare"] = who
+				return shot
+	return {}
 
 
-## The side of the line between two people with the better room for a camera.
+## True when the spear in [param subject]'s own hand comes before his face in
+## [param shot]: as he holds it now, or as he will to speak.
+func _spear_crosses(subject: Humanoid, shot: Dictionary, speaker: Dictionary, other: Dictionary) -> bool:
+	var head: Vector3 = speaker["head"]
+	var ahead: Vector3 = speaker["ahead"] if other.is_empty() else (other["head"] as Vector3) - head
+	ahead.y = 0.0
+	for shaft: Array[Vector3] in [subject.shaft(), subject.eased_shaft(head, ahead.normalized())]:
+		if not shaft.is_empty() and (Coverage.crosses(shaft[0], shaft[1], shot["from"], head) \
+				or Coverage.crosses(shaft[0], shaft[1], shot["to"], head)):
+			return true
+	return false
+
+
+## The side of the line between two people with the better room for a camera,
+## and no spear before the speaker's face.
 func _best_side(speaker: Dictionary, other: Dictionary, pair: Array) -> float:
+	var fair := 0.0
 	for side: float in [1.0, -1.0]:
 		var close := Coverage.frame(&"close", speaker, other, side)
 		var wide := Coverage.frame(&"two" if not other.is_empty() else &"medium", speaker, other, side)
-		if _in_view(close["from"], speaker["head"], pair) and _in_view(wide["from"], speaker["head"], pair):
+		if not (_in_view(close["from"], speaker["head"], pair) and _in_view(wide["from"], speaker["head"], pair)):
+			continue
+		if not _spear_crosses(pair[0], Coverage.frame(&"medium", speaker, other, side), speaker, other):
 			return side
-	return 1.0
+		if fair == 0.0:
+			fair = side
+	return fair if fair != 0.0 else 1.0
 
 
 ## In a scene people turn to whom they speak with: [param who], standing with
@@ -752,6 +818,22 @@ func speak(key: String) -> void:
 	var entry: Array = lines[key]
 	_trace("speak " + key)
 	await say(str(entry[0]), str(entry[1]), 0.0, key)
+
+
+## Speaks [param key] while the scene goes on: [param state]["done"] turns
+## true once it has been read.
+func _speak_flag(key: String, state: Dictionary) -> void:
+	await speak(key)
+	state["done"] = true
+
+
+## Cuts to black and brings up [param picture], a shot that starts with
+## [method roll], so the hero's own view never shows between two shots.
+func _next(picture: Callable) -> void:
+	hud.set_fade(1.0)
+	cut()
+	picture.call()
+	hud.fade(0.0, 0.6)
 
 
 ## Sets the objective from the mission data: "objectives": {"key": "Text"}.

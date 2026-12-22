@@ -120,15 +120,6 @@ func _truce_shot() -> void:
 		_g(_gp + _out * 50.0 - _side * 8.0, 8.0), _g(mid, 2.0), 60.0, 52.0)
 
 
-## Cuts to black and brings up [param picture], a shot that starts with
-## [method roll], so the hero's own view never shows between two shots.
-func _next(picture: Callable) -> void:
-	hud.set_fade(1.0)
-	cut()
-	picture.call()
-	hud.fade(0.0, 0.6)
-
-
 ## The blow that breaks the sword, seen from beside the two men: Menelaus
 ## (standing at [param striker]) on the right of the picture with his sword
 ## arm toward us, Paris on the left, and the view following Paris down onto
@@ -728,13 +719,6 @@ func _taken() -> void:
 	place_player(holder.global_position + Vector3(0, 0.1, 0), holder.rotation.y)
 	await hud.fade(1.0, 2.5)
 	complete(text("end_title"), text("end_text"))
-
-
-## Speaks [param key] while the scene goes on: [param state]["done"] turns
-## true once it has been read.
-func _speak_flag(key: String, state: Dictionary) -> void:
-	await speak(key)
-	state["done"] = true
 
 
 ## The empty helmet flung to [param catcher], one of the Achaeans, turning in

@@ -50,6 +50,12 @@ func _on_spray(strength: float) -> void:
 		lens.splash(strength * 0.6)
 
 
+## A scene is not seen with his wet eyes.
+func scene_begin() -> void:
+	super()
+	lens.dry()
+
+
 ## Aboard, the hero is seen as the helm's own view shows him.
 func hero_figure() -> Humanoid:
 	if player.riding and helm_view != null and helm_view.showing():

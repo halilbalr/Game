@@ -154,6 +154,10 @@ var stance: StringName = &"idle":
 	set(v):
 		if v != stance:
 			_stance_t = 0.0
+			if stance in [&"dying", &"wounded"]:
+				# The hand comes away from the wound.
+				reach_l = null
+				reach_r = null
 		stance = v
 		_set_hands()
 ## Seconds since [member stance] last changed (a struggle wears out).
@@ -792,6 +796,20 @@ func shaft() -> Array[Vector3]:
 	return [_weapon.global_transform * Vector3(mid.x, mid.y, box.position.z), _weapon.global_transform * Vector3(mid.x, mid.y, box.end.z)]
 
 
+## Where that spear stands once he holds it at ease to speak: its point and
+## its butt from his head, in his own space (metres, front is -Z).
+const EASED_SHAFT := [Vector3(-0.15, 1.2, -0.48), Vector3(0.5, -1.54, -0.36)]
+
+
+## The two ends his spear will have when he has lowered it to speak, with his
+## head at [param head] and facing [param ahead]; [] when he holds none.
+func eased_shaft(head: Vector3, ahead: Vector3) -> Array[Vector3]:
+	if shaft().is_empty() or not stance in [&"idle", &"guard"]:
+		return []
+	var way := Basis(ahead.cross(Vector3.UP), Vector3.UP, -ahead).scaled(global_basis.get_scale())
+	return [head + way * EASED_SHAFT[0], head + way * EASED_SHAFT[1]]
+
+
 ## Leaves what is in his hand out of the picture ([param on] false) or puts it
 ## back: a close-up frames the face, and a spear held upright crosses it. He
 ## goes on holding it: only the cameras do not see it.
@@ -1054,6 +1072,41 @@ func _stance_pose() -> Pose:
 			p.weapon_pitch = 0.2
 			p.shield_pos = Vector3(-0.5, -0.1, -0.1)
 			p.shield_rot = Vector3(-1.3, 0.3, 0.0)
+		&"dying":
+			# Beaten down for good, raised on one elbow, the other hand to the
+			# wound, the head held up to speak and sinking between the words.
+			var t := _stance_t
+			var breath := sin(t * 2.1)
+			var sink := smoothstep(0.55, 1.0, sin(t * 0.55))
+			p.body_y = -0.8
+			p.body_rot = Vector3(PI * 0.5 - 0.06, 0.0, 0.0)
+			p.spine = Vector3(-0.62 + 0.03 * breath + 0.12 * sink, 0.12, -0.06)
+			p.head = Vector3(-0.42 + 0.3 * sink + 0.03 * breath, 0.08 * sin(t * 0.8), 0.06)
+			p.arm_l = Vector3(-0.75, 0.0, -0.5)
+			p.fore_l = 1.35
+			reach_r = body_point(Vector3(0.05, 0.16, -0.17))
+			reach_weight = 1.0
+			p.thigh_l = Vector3(0.55 + 0.04 * breath, 0.0, -0.12)
+			p.shin_l = -1.15
+			p.thigh_r = Vector3(0.08, 0.0, 0.16)
+			p.shin_r = -0.15
+		&"wounded":
+			# On his feet still, bowed over the wound with an arm pressed to it,
+			# lurching on one leg.
+			var t := _stance_t
+			p.body_y = -0.05 + 0.03 * sin(t * 4.2)
+			p.body_rot = Vector3(-0.06, 0.0, 0.07 * sin(t * 2.1))
+			p.spine = Vector3(-0.38 + 0.05 * sin(t * 2.6), 0.12, 0.1 * sin(t * 2.1 + 0.6))
+			p.head = Vector3(0.22 + 0.08 * sin(t * 1.7), -0.1 * sin(t * 1.3), 0.08)
+			p.thigh_l = Vector3(0.1, 0.0, -0.06)
+			p.shin_l = -0.22
+			p.thigh_r = Vector3(0.02, 0.0, 0.1)
+			p.shin_r = -0.3
+			p.arm_r = Vector3(0.12, 0.0, 0.3)
+			p.fore_r = 0.35
+			p.weapon_pitch = -0.35
+			reach_l = body_point(Vector3(-0.03, 0.14, -0.18))
+			reach_weight = 1.0
 		&"stifled":
 			# Pressed down into his crouch by the hands over his mouth: the head
 			# forced back, both hands dragging at the arms that hold him, his
@@ -1255,10 +1308,11 @@ func _stance_pose() -> Pose:
 			p.shield_pos = Vector3(-0.42, -0.12, 0.12)
 			p.shield_rot = Vector3(0.2, 1.35, 0.0)
 		&"pray":
-			p.arm_l = Vector3(2.3, 0.0, -0.4)
-			p.arm_r = Vector3(2.3, 0.0, 0.4)
-			p.fore_l = 0.4
-			p.fore_r = 0.4
+			p.arm_l = Vector3(2.05, 0.0, -0.62)
+			p.arm_r = Vector3(2.05, 0.0, 0.62)
+			p.fore_l = 0.55
+			p.fore_r = 0.55
+			p.spine = Vector3(0.12, 0.0, 0.0)
 			p.head = Vector3(0.35, 0.0, 0.0)
 		_:
 			pass
@@ -1273,7 +1327,7 @@ func _stance_pose() -> Pose:
 
 
 func _apply_locomotion(p: Pose, delta: float) -> void:
-	var static_pose := stance in [&"sit", &"lie", &"hide", &"stifled", &"perch"]
+	var static_pose := stance in [&"sit", &"lie", &"dying", &"hide", &"stifled", &"perch"]
 	if static_pose:
 		return
 	var amp := clampf(speed / 4.6, 0.0, 1.0)
@@ -1784,6 +1838,9 @@ func _apply_talk(p: Pose, delta: float) -> void:
 	var t: float = g["k"]
 	# The hands beat time with the voice.
 	var beat := 0.16 * level
+	if stance == &"pray":
+		# They are held up to the gods, and shake with the words.
+		k *= 0.18
 	var armed := _weapon != null and _weapon.visible and _weapon.mesh != null
 	var right := k * (0.4 if armed else 1.0) * (0.0 if reach_r != null else 1.0)
 	var left := k * (0.25 if has_shield() else 1.0) * (0.0 if reach_l != null else 1.0)
@@ -2413,6 +2470,15 @@ func drop_gear(push: Vector3, weapon_too: bool = true) -> void:
 	elif not weapon_too and _weapon != null:
 		# It lies on the ground to be picked up (see Battlefield.drop_spear).
 		_weapon.visible = false
+	drop_shield(push)
+
+
+## The shield alone slips from his arm, its strap broken or his arm gone weak.
+func drop_shield(push: Vector3) -> void:
+	var host := get_parent().get_parent() if get_parent() != null else null
+	if host == null or not is_inside_tree():
+		return
+	look["shield"] = "none"
 	if _shield.get_child_count() > 0:
 		var shield_mesh := _shield.get_child(0) as MeshInstance3D
 		if shield_mesh != null and shield_mesh.visible:

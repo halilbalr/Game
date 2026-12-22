@@ -84,3 +84,31 @@ func test_the_plain_shaders_lose_only_the_per_instance_values() -> void:
 		var code := (load("res://assets/shaders/" + file) as Shader).code
 		check(code.contains("instance uniform vec4 stain"), "%s carries blood per mesh" % file)
 		check(not code.replace("instance uniform", "uniform").contains("instance uniform"))
+
+
+func test_a_shader_value_of_ones_own_has_the_same_place_in_every_shader() -> void:
+	# A figure's mesh mixes cloth and bronze: a value both shaders know must
+	# lie at the same index in each, or only one of them shows it.
+	var places := {}
+	var pattern := RegEx.create_from_string("instance uniform \\w+ (\\w+)( : instance_index\\((\\d+)\\))?")
+	for file: String in ["figure.gdshader", "metal.gdshader"]:
+		for m in pattern.search_all((load("res://assets/shaders/" + file) as Shader).code):
+			var called := m.get_string(1)
+			check(m.get_string(3) != "", "%s in %s has a place given" % [called, file])
+			eq(places.get(called, m.get_string(3)), m.get_string(3), "%s in %s" % [called, file])
+			places[called] = m.get_string(3)
+	check(places.has("stain") and places.has("blown"))
+
+
+func test_where_there_is_no_room_the_values_are_plain_ones() -> void:
+	# Arrange
+	var was := Mats._per_instance
+	Mats._per_instance = 0
+	Mats._plain.erase("figure.gdshader")
+	# Act
+	var code := Mats.shader("figure.gdshader").code
+	# Assert
+	check(not "instance uniform" in code and not "instance_index" in code, "nothing left of the per-mesh form")
+	check("uniform vec4 stain = vec4(0.0)" in code)
+	Mats._per_instance = was
+	Mats._plain.erase("figure.gdshader")

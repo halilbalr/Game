@@ -149,6 +149,294 @@ func _watch_paris() -> void:
 
 ## Hector kneels and strips the armour of Achilles from the body; then the
 ## Achaeans come through the front ranks to take the body back (Iliad 16.828-17.122).
+## Open ground near [param from], with room on every side for the men of a
+## scene and a camera: clear of the oak, of walls, and of the ranks.
+func _open_ground(from: Vector3) -> Vector3:
+	var space := get_world_3d().direct_space_state
+	var best := _g(from, 0.02)
+	var best_room := 0.0
+	for r: float in [0.0, 5.0, 9.0, 13.0, 18.0]:
+		for i in (1 if r == 0.0 else 8):
+			var at := _g(from + Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 8.0) * r, 0.02)
+			if at.distance_to(_oak) < 11.0:
+				continue
+			var clear := true
+			for j in 8:
+				var to := at + Vector3.FORWARD.rotated(Vector3.UP, TAU * j / 8.0) * 6.5
+				to.y = TroyLayout.height(to.x, to.z)
+				var q := PhysicsRayQueryParameters3D.create(at + Vector3(0, 1.0, 0), to + Vector3(0, 1.0, 0), 1)
+				if absf(to.y - at.y) > 1.2 or not space.intersect_ray(q).is_empty():
+					clear = false
+					break
+			if not clear:
+				continue
+			# How near the nearest man stands; six metres is all the room needed.
+			var room := 6.0
+			for s in battle.soldiers:
+				if is_instance_valid(s) and s != patroclus and s.is_alive():
+					room = minf(room, s.global_position.distance_to(at))
+			if room >= 6.0:
+				return at
+			if room > best_room:
+				best_room = room
+				best = at
+	return best
+
+
+## Apollo's blow (Iliad 16.786-817). Out of the mist something strikes
+## Patroclus between the shoulders: he is thrown to his knee, and the helmet
+## of Achilles leaps from his head and rolls in the dust. Euphorbus runs in,
+## drives a spear into his back and runs for the ranks; Patroclus gets up and
+## staggers toward his own men, and Hector is before him.
+func _struck_by_apollo() -> void:
+	mark("apollo")
+	var him := patroclus.figure
+	Sfx.play(&"thunder")
+	patroclus.skill = 0.3
+	if autoplay:
+		him.remove_helmet()
+	else:
+		patroclus.yield_fight(&"guard")
+		patroclus.invulnerable = true
+		var layer := patroclus.collision_layer
+		patroclus.collision_layer = 0
+		scene_begin()
+		var moves: Array[Tween] = []
+		var env := world.atmosphere.env
+		var base_fog := env.fog_density
+		var mist := create_tween()
+		mist.tween_property(env, "fog_density", 0.03, 1.2)
+		mist.tween_interval(9.0)
+		mist.tween_property(env, "fog_density", base_fog, 5.0)
+		await _the_blow(him, moves)
+		await _euphorbus(him, moves)
+		for tw in moves:
+			tw.kill()
+		# Face to face with Hector, and no way round him.
+		cut()
+		him.speed = 0.0
+		him.stance = &"guard"
+		stage_hero(patroclus, 2.8)
+		patroclus.rotation.y = yaw_to(patroclus.global_position, player.global_position)
+		_film_last = him
+		patroclus.collision_layer = layer
+		patroclus.invulnerable = false
+	patroclus.health = minf(patroclus.health, patroclus.max_health * 0.26)
+	objective("patroclus", patroclus)
+	await speak("hector_4")
+	patroclus.resume_fight()
+	scene_end()
+	player.look_toward(him.head_position())
+
+
+## The first part of [method _struck_by_apollo]: he comes on through the
+## mist, is struck, and the helmet rolls.
+func _the_blow(him: Humanoid, moves: Array[Tween]) -> void:
+	var at := _open_ground(patroclus.global_position)
+	var ahead := _inward
+	var aside := ahead.cross(Vector3.UP)
+	var up := Vector3.UP
+	var line := maxf(_line_seconds("apollo_strike", 12.0), 11.0)
+	patroclus.global_position = _g(at - ahead * 1.9, 0.02)
+	patroclus.rotation.y = yaw_to(at, at + ahead)
+	him.speed = 1.3
+	him.stride = Vector2(0.0, 1.0)
+	var on := create_tween()
+	moves.append(on)
+	on.tween_property(patroclus, "global_position", at, 3.4 + 0.7)
+	_next(func() -> void: roll(at + ahead * 5.6 + aside * 1.5 + up * 0.5, at + up * 1.35,
+		at + ahead * 4.2 + aside * 1.2 + up * 0.6, at + up * 1.45, 3.6, 40.0))
+	var said := {"done": false}
+	_speak_flag("apollo_strike", said)
+	await wait(3.4)
+	# From the side, and then the blow.
+	cut()
+	roll(at + aside * 3.7 + ahead * 1.2 + up * 1.1, at + ahead * 0.5 + up * 1.15,
+		at + aside * 3.3 + ahead * 1.5 + up * 0.8, at + ahead * 0.9 + up * 0.8, 3.6, 42.0)
+	await wait(0.7)
+	him.speed = 0.0
+	him.mood = &"pain"
+	him.flinch(1.5, 0.3, &"body")
+	Sfx.play_at(&"helmet", at + up * 1.6)
+	Sfx.play_at(&"thunder", at, 2.0)
+	Impact.dust(battle, at - ahead * 0.4 + up * 1.2, 1.3)
+	var down := _g(at + ahead * 1.0, 0.02)
+	var thrown := create_tween()
+	moves.append(thrown)
+	thrown.tween_property(patroclus, "global_position", down, 0.38).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	var helmet := _roll_helmet(him, ahead)
+	# The strap breaks, and the shield falls from his shoulders (16.802-803).
+	him.drop_shield(-ahead * 1.0 - aside * 1.4)
+	await wait(0.2)
+	him.stance = &"spent"
+	await wait(0.25)
+	Impact.dust(battle, down + up * 0.1, 1.1)
+	Sfx.play_at(&"fall", down)
+	await wait(2.0)
+	if helmet != null and is_instance_valid(helmet):
+		# Low by the helmet in the dust, and him on his knee behind it.
+		var h := _g(helmet.global_position, 0.0)
+		var back := (down - h).normalized()
+		cut()
+		roll(h - back * 1.9 + back.cross(up) * 0.5 + up * 0.62, h + back * 0.9 + up * 0.36,
+			h - back * 1.6 + back.cross(up) * 0.35 + up * 0.55, h + back * 0.9 + up * 0.42, 2.8, 36.0)
+		await wait(2.6)
+	# His face: the eyes swim.
+	cut()
+	var head := him.head_position()
+	roll(head + ahead * 1.25 + aside * 0.4 - up * 0.42, head - up * 0.03, head + ahead * 1.05 + aside * 0.25 - up * 0.4, head - up * 0.02,
+		maxf(line - 8.0, 3.0), 30.0)
+	await until(func() -> bool: return said["done"], 0.05)
+
+
+## The helmet of Achilles struck from his head: it flies on before him, and
+## bounces and rolls until the dust stops it.
+func _roll_helmet(him: Humanoid, ahead: Vector3) -> RigidBody3D:
+	var worn := him.take_helmet(self)
+	if worn == null:
+		return null
+	var rb := RigidBody3D.new()
+	rb.collision_layer = 0
+	rb.collision_mask = 1
+	rb.mass = 1.5
+	rb.angular_damp = 1.2
+	rb.linear_damp = 0.25
+	var cs := CollisionShape3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = 0.15
+	cs.shape = ball
+	rb.add_child(cs)
+	add_child(rb)
+	var fit := worn.global_transform
+	rb.global_transform = Transform3D(fit.basis.orthonormalized(), him.head_position())
+	# The shape's middle is the helmet's, not the neck it was modelled on.
+	worn.reparent(rb)
+	worn.position -= rb.to_local(worn.to_global(worn.mesh.get_aabb().get_center()))
+	rb.linear_velocity = ahead * 3.4 + Vector3.UP * 2.0
+	rb.angular_velocity = ahead.cross(Vector3.UP) * -9.0 + Vector3.UP * 2.0
+	get_tree().create_timer(120.0).timeout.connect(rb.queue_free)
+	return rb
+
+
+## The second part: Euphorbus, son of Panthous, a spear in the back and away.
+func _euphorbus(him: Humanoid, moves: Array[Tween]) -> void:
+	var at := patroclus.global_position
+	var ahead := _inward
+	var aside := ahead.cross(Vector3.UP)
+	var up := Vector3.UP
+	var line := maxf(_line_seconds("euphorbus", 8.0), 7.5)
+	var holder := Node3D.new()
+	add_child(holder)
+	var from := _g(at - ahead * 9.0 + aside * 1.2, 0.0)
+	var strike := _g(at - ahead * 1.65 + aside * 0.12, 0.0)
+	holder.global_position = from
+	holder.rotation.y = yaw_to(from, at)
+	var man := Humanoid.new()
+	holder.add_child(man)
+	man.setup("trojan", Data.characters["outfits"]["trojan"], 5, "spear")
+	man.stance = &"guard"
+	man.speed = 5.2
+	man.stride = Vector2(0.0, 1.0)
+	var run := create_tween()
+	moves.append(run)
+	run.tween_property(holder, "global_position", strike, 1.7)
+	# Low before Patroclus on his knee, and the man coming up behind him.
+	cut()
+	roll(at + ahead * 2.5 - aside * 1.7 + up * 0.75, at - ahead * 0.7 + up * 1.0,
+		at + ahead * 2.1 - aside * 1.5 + up * 0.8, at - ahead * 0.4 + up * 1.0, 3.9, 44.0)
+	var said := {"done": false}
+	_speak_flag("euphorbus", said)
+	await wait(1.7)
+	man.speed = 0.0
+	man.attack(&"thrust", 0.22, 0.12, 0.5)
+	await wait(0.3)
+	var wound := at - ahead * 0.12 + up * 0.95
+	him.flinch(1.5, 0.0, &"body")
+	him.bloody(wound, 0.3)
+	Blood.spray(battle, wound, -ahead + up * 0.3, 1.5)
+	Sfx.play_at(&"stab", wound)
+	man.bloody_weapon(0.4)
+	await wait(0.55)
+	# He pulls it out and runs.
+	var off := _g(at - ahead * 16.0 - aside * 5.0, 0.0)
+	var away := create_tween()
+	moves.append(away)
+	away.tween_property(holder, "rotation:y", holder.rotation.y + wrapf(yaw_to(strike, off) - holder.rotation.y, -PI, PI), 0.3)
+	away.tween_callback(func() -> void: man.speed = 5.6)
+	away.tween_property(holder, "global_position", off, 2.9)
+	get_tree().create_timer(6.0).timeout.connect(holder.queue_free)
+	await wait(1.1)
+	# Up again, and one foot before the other toward his own men.
+	cut()
+	him.stance = &"wounded"
+	him.stride = Vector2(0.0, 1.0)
+	him.speed = 0.75
+	var home := _g(at + _out * 3.0 + aside * 0.6, 0.02)
+	patroclus.rotation.y = yaw_to(at, home)
+	var stagger := create_tween()
+	moves.append(stagger)
+	stagger.tween_property(patroclus, "global_position", home, 4.2)
+	roll(home + _out * 3.0 + aside * 0.9 + up * 1.15, at + _out * 0.8 + up * 1.35,
+		home + _out * 1.9 + aside * 0.6 + up * 1.3, home + up * 1.5, maxf(line - 3.6, 3.8), 36.0)
+	for i in 3:
+		await wait(1.05)
+		him.flinch(0.45, 0.4 if i % 2 == 0 else -0.4, &"legs")
+	await until(func() -> bool: return said["done"], 0.05)
+
+
+## Patroclus dying at Hector's feet (Iliad 16.843-861): raised on an elbow, he
+## says who killed him and who will come for Hector.
+func _last_words() -> void:
+	mark("last_words")
+	if autoplay:
+		for key: String in ["patroclus_2", "patroclus_3", "hector_5"]:
+			await speak(key)
+		return
+	# He falls, and the picture goes with him.
+	await wait(1.6)
+	hud.set_fade(1.0)
+	scene_begin()
+	var at := _open_ground(patroclus.global_position)
+	var holder := Node3D.new()
+	add_child(holder)
+	holder.global_position = _g(at, 0.0)
+	var toward := player.global_position - at
+	toward.y = 0.0
+	toward = toward.normalized() if toward.length() > 0.5 else _inward
+	# On his back, his feet to the man he looks up at.
+	holder.rotation.y = yaw_to(at, at + toward)
+	var look: Dictionary = (Data.characters["outfits"]["patroclus"] as Dictionary).duplicate(true)
+	look["helmet"] = "none"
+	look["shield"] = "none"
+	var him := Humanoid.new()
+	him.scale = patroclus.figure.scale
+	holder.add_child(him)
+	him.setup("patroclus", look, 0, "")
+	him.stance = &"dying"
+	patroclus.global_position = at
+	patroclus.visible = false
+	place_player(_g(at + toward * 1.9, 0.05), yaw_to(at + toward * 1.9, at))
+	await wait(0.15)
+	him.bloody(him.body_point(Vector3(0.05, 0.16, -0.13)), 0.26)
+	Blood.pool(battle, holder.global_position)
+	hud.fade(0.0, 0.8)
+	await speak("patroclus_2")
+	await speak("patroclus_3")
+	# The head sinks back, and the eyes close.
+	var head := him.head_position()
+	cut()
+	roll(head + toward * 0.5 + toward.cross(Vector3.UP) * 1.5 + Vector3(0, 0.75, 0), head,
+		head + toward * 0.4 + toward.cross(Vector3.UP) * 1.9 + Vector3(0, 1.5, 0), head, 3.4, 34.0)
+	await wait(0.7)
+	him.stance = &"lie"
+	him.sleeping = true
+	await wait(2.3)
+	cut()
+	him.lie_dead(false)
+	await speak("hector_5")
+	scene_end()
+
+
 func _strip_armour() -> void:
 	var body := patroclus.global_position if is_instance_valid(patroclus) else _g(_oak)
 	var strip := add_interactable(body + Vector3(0, 0.3, 0), text("strip_prompt"), STRIP_HOLD, 3.0, 0.0)
@@ -329,40 +617,12 @@ func run() -> void:
 				left += 1
 		return not patroclus.is_alive() or patroclus.health < patroclus.max_health * 0.5 or left <= 2 or autoplay)
 	if patroclus.is_alive():
-		# Apollo, unseen.
-		Sfx.play(&"thunder")
-		var env := world.atmosphere.env
-		var base_fog := env.fog_density
-		var tw := create_tween()
-		tw.tween_property(env, "fog_density", 0.03, 1.2)
-		tw.tween_interval(5.0)
-		tw.tween_property(env, "fog_density", base_fog, 4.0)
-		patroclus.stagger(4.0)
-		patroclus.figure.remove_helmet()
-		patroclus.skill = 0.3
-		patroclus.health = minf(patroclus.health, patroclus.max_health * 0.38)
-		# The blow out of the mist and what it does to him, seen from close by.
-		mark("apollo")
-		scene_begin()
-		await speak("apollo_strike")
-		patroclus.health = minf(patroclus.health, patroclus.max_health * 0.26)
-		Blood.spray(battle, patroclus.global_position + Vector3(0, 1.2, 0), Vector3.UP, 1.5)
-		patroclus.stagger(1.5)
-		await speak("euphorbus")
-		objective("patroclus", patroclus)
-		await speak("hector_4")
-		scene_end()
-		player.look_toward(patroclus.figure.head_position())
+		await _struck_by_apollo()
 	await all_dead([patroclus])
 	hud.set_boss(null)
 	hud.set_objective("")
 	Sfx.music(&"lament")
-	scene_begin()
-	await wait(1.0)
-	await speak("patroclus_2")
-	await speak("patroclus_3")
-	await speak("hector_5")
-	scene_end()
+	await _last_words()
 	await _strip_armour()
 	await hud.fade(1.0, 2.5)
 	complete(text("end_title"), text("end_text"))

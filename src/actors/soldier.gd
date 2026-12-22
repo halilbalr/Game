@@ -1146,6 +1146,8 @@ func _travel_velocity(delta: float) -> Vector3:
 	if has_goal:
 		dest = goal
 	elif leader != null and is_instance_valid(leader):
+		if hold:
+			return Vector3.ZERO
 		# Beside and behind him, the way he is going (not the way he looks),
 		# at his pace: faster only to catch up.
 		var lv: Vector3 = leader.get("velocity") if "velocity" in leader else Vector3.ZERO

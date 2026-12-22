@@ -12,6 +12,9 @@ var _card_tween: Tween
 var _meter: float = -1.0
 var _meter_label: String = ""
 var _root: Control
+## Lines of a speech shown at a time while a scene is filmed.
+const SCENE_LINES := 2
+
 var _bars: Control
 var _objective: Label
 var _objective_sub: Label
@@ -40,6 +43,7 @@ var _marker: Variant = null
 var _marker_label: String = ""
 var _hurt: float = 0.0
 var _speech_left: float = 0.0
+var _speech_long: float = 0.0
 var _toast_left: float = 0.0
 var _detection: float = 0.0
 var _alarm: float = -1.0
@@ -262,6 +266,7 @@ func say(speaker: String, text: String, seconds: float) -> void:
 	_speaker.text = speaker.to_upper()
 	_speech.text = text
 	_speech_left = seconds
+	_speech_long = seconds
 
 
 ## Keeps speech off the faces while a scene is filmed: under the picture, in
@@ -269,15 +274,28 @@ func say(speaker: String, text: String, seconds: float) -> void:
 ## where the bar is too low for it (a phone's wide screen). Out of a scene it
 ## has its own place again.
 func _place_speech(bar: float) -> void:
+	_turn_speech(bar > 0.0)
 	if bar <= 0.0:
 		_stand(_speaker, _speech_home[0], _speech_home[1])
 		_stand(_speech, _speech_home[0], _speech_home[2])
 		return
 	var name_height := _speaker.get_line_height() + 2.0
-	var block := name_height + _speech.get_line_height() * maxi(_speech.get_line_count(), 1)
+	var block := name_height + _speech.get_line_height() * clampi(_speech.get_line_count() - _speech.lines_skipped, 1, SCENE_LINES)
 	var top := -bar + (bar - block) * 0.5 if block + 8.0 <= bar else -bar - block - 10.0
 	_stand(_speaker, 1.0, top)
 	_stand(_speech, 1.0, top + name_height)
+
+
+## A long speech in a scene is read as in a film: [constant SCENE_LINES] lines
+## at a time, the next ones when the voice has come so far.
+func _turn_speech(filmed: bool) -> void:
+	var skipped := 0
+	if filmed and _speech_long > 0.0:
+		var lines := _speech.get_line_count()
+		var spoken := (1.0 - _speech_left / _speech_long) * lines
+		skipped = clampi(int(spoken / SCENE_LINES), 0, maxi(ceili(lines / float(SCENE_LINES)) - 1, 0)) * SCENE_LINES
+	_speech.lines_skipped = skipped
+	_speech.max_lines_visible = SCENE_LINES if filmed else -1
 
 
 ## Sets a line of the interface [param top] pixels from the height
@@ -460,13 +478,15 @@ func _draw_bars() -> void:
 	if player == null:
 		return
 	var vp := _bars.size
-	if _objective.text != "":
+	# Between the film's bars there are no gauges, whoever's eyes we see through.
+	var in_scene := mission != null and mission.cinema != null and mission.cinema.bar_height() > 0.0
+	if _objective.text != "" and not in_scene:
 		# Drawn rather than typed: the bundled faces have no diamond glyph.
 		var d := _objective.position + Vector2(-20.0, _objective.size.y * 0.5 + 2.0)
 		_bars.draw_colored_polygon(PackedVector2Array([d + Vector2(0, -9), d + Vector2(8, 0), d + Vector2(0, 9), d + Vector2(-8, 0)]), Ui.GOLD)
 	var hidden := not player.control_enabled and not player.is_alive()
 	# A film shot is not the hero's eye: no aim point or gauges over a face.
-	hidden = hidden or get_viewport().get_camera_3d() != player.camera
+	hidden = hidden or get_viewport().get_camera_3d() != player.camera or in_scene
 	if not hidden:
 		# Health and stamina: bottom left, or under the objective where thumbs do not cover them.
 		var x := 48.0
@@ -502,7 +522,7 @@ func _draw_bars() -> void:
 	var target := marker_position()
 	if _marker is Node3D and target != Vector3.INF:
 		target += Vector3(0, 2.2, 0)
-	if target != Vector3.INF and player.camera != null and player.is_alive():
+	if target != Vector3.INF and player.camera != null and player.is_alive() and not in_scene:
 		var cam := player.camera
 		var dist := cam.global_position.distance_to(target)
 		# Too close, or level with the lens (it cannot be projected there).
@@ -555,7 +575,7 @@ func _draw_bars() -> void:
 		_bars.draw_rect(Rect2(bx, by + 2, bw * clampf(_meter, 0.0, 1.0), 8), Color(0.75, 0.6, 0.85).lerp(Ui.BLOOD.lightened(0.2), _meter))
 		_bars.draw_rect(Rect2(bx - 2, by, bw + 4, 12), Ui.BRONZE, false, 1.5)
 	# A great enemy's name and strength.
-	if _boss != null and is_instance_valid(_boss) and _boss.is_alive():
+	if _boss != null and is_instance_valid(_boss) and _boss.is_alive() and not in_scene:
 		var bw := 520.0
 		var bx := vp.x * 0.5 - bw * 0.5
 		var by := 112.0 if _stealth_visible else 54.0

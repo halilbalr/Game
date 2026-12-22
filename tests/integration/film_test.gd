@@ -128,3 +128,133 @@ func test_a_close_up_leaves_the_spear_out_and_gives_it_back() -> void:
 	eq(weapon.layers, 1, "and back in his hand after it")
 	man.free()
 	cinema.free()
+
+
+func test_a_man_shut_in_from_the_front_is_filmed_from_where_he_can_be_seen() -> void:
+	# Arrange: a wall a step before her face, wider than a camera steps aside.
+	var st := _stage(6.0)
+	var wall := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(5.0, 6.0, 0.2)
+	cs.shape = box
+	wall.add_child(cs)
+	st.m.player.get_parent().add_child(wall)
+	wall.global_position = st.other.global_position + Vector3(0, 1.5, 0.6)
+	await frames(3)
+	var her: Dictionary = st.m._cast(st.other)
+	st.m._film_side = 1.0
+	# Act
+	var picture: Dictionary = st.m._picture(&"close", st.other, null, her, {})
+	# Assert
+	check(not picture.is_empty(), "she is still filmed")
+	if not picture.is_empty():
+		check(st.m._in_view(picture["from"], her["head"], [st.other]), "with nothing between")
+		eq(picture["follow"], st.other)
+	await _clear(st)
+
+
+func test_a_shield_lowered_for_the_film_is_raised_when_the_scene_ends() -> void:
+	# Arrange: a voice from nowhere tells of an armed man, who eases his shield.
+	var st := _stage()
+	st.other.look["shield"] = "round"
+	st.m.data = {"shots": {"told": "medium:Andromache"}}
+	await frames(3)
+	# Act
+	st.m._frame_speaker(null, 4.0, &"stern", "told")
+	var eased := st.other.at_ease
+	st.m.scene_end()
+	# Assert
+	check(eased, "lowered while he is filmed")
+	check(not st.other.at_ease, "and up again for the fight")
+	await _clear(st)
+
+
+func test_the_lamp_is_held_by_the_face_however_far_the_camera() -> void:
+	# Arrange
+	var st := _stage()
+	await frames(3)
+	var head := st.other.head_position()
+	var far := {"from": head + Vector3(0, 0, 7), "to": head + Vector3(0, 0, 7), "look_from": head, "look_to": head,
+		"fov": 30.0, "seconds": 4.0, "follow": st.other}
+	# Act
+	st.m.cinema.sequence([far])
+	await tree.process_frame
+	await tree.process_frame
+	# Assert
+	var lamp: OmniLight3D = st.m.cinema._face_light
+	check(lamp.visible)
+	check(lamp.global_position.distance_to(head) < 1.5, "%.2f m from her face" % lamp.global_position.distance_to(head))
+	st.m.cinema.cut()
+	await _clear(st)
+
+
+func test_the_hero_set_down_for_a_scene_is_filmed_where_he_now_stands() -> void:
+	# Arrange: he is already in the picture, somewhere else.
+	var st := _stage(30.0)
+	st.m.world = null
+	st.m.double.visible = true
+	st.m.double.stand()
+	await frames(2)
+	# Act
+	st.m.player.global_position = st.other.global_position + Vector3(0, 0, 1.7)
+	st.m.stage_hero(st.other.get_parent() as Node3D, 1.7)
+	# Assert
+	var off := st.m.hero_figure().head_position() - st.other.global_position
+	check(Vector2(off.x, off.z).length() < 2.6, "face to face (%.1f m)" % Vector2(off.x, off.z).length())
+	await _clear(st)
+
+
+func test_a_speakers_line_can_be_given_one_kind_of_picture() -> void:
+	# Arrange: a line long enough for three.
+	var st := _stage()
+	st.m.data = {"shots": {"plea": "close"}}
+	await frames(3)
+	# Act
+	st.m._frame_speaker(st.other, 9.0, &"sad", "plea")
+	# Assert
+	eq(st.m.cinema._queue.size(), 0, "one picture, and no cut")
+	eq(st.m.cinema._shot.get("kind"), &"close")
+	st.m.cinema.cut()
+	await _clear(st)
+
+
+func test_a_spearman_is_filmed_from_the_side_his_spear_leaves_free() -> void:
+	# Arrange: he has yet to raise the spear upright, as he does to speak.
+	var st := _stage(6.0)
+	var man := Humanoid.new()
+	st.other.get_parent().add_child(man)
+	st.other.visible = false
+	man.setup("menelaus", (Data.characters["outfits"]["menelaus"] as Dictionary).duplicate(), 0, "spear")
+	man.stance = &"guard"
+	await frames(3)
+	var him: Dictionary = st.m._cast(man)
+	# Act
+	st.m._film_side = st.m._best_side(him, {}, [man, null])
+	var picture: Dictionary = st.m._picture(&"medium", man, null, him, {})
+	man.at_ease = true
+	for i in 60:
+		man._process(1.0 / 30.0)
+	# Assert
+	var shaft := man.shaft()
+	eq(picture["kind"], &"medium")
+	check(not Coverage.crosses(shaft[0], shaft[1], picture["from"], man.head_position()), "nothing before his face as it opens")
+	check(not Coverage.crosses(shaft[0], shaft[1], picture["to"], man.head_position()), "nor as it ends")
+	await _clear(st)
+
+
+func test_a_follower_stands_still_while_he_is_filmed_and_follows_again_after() -> void:
+	# Arrange
+	var st := _stage(4.0)
+	var man := st.m.battle.spawn("menelaus", Vector3(3.0, 0.0, -4.0), 0.0, {"leader": st.m.player})
+	st.m.player.global_position = Vector3(0.0, 0.0, 6.0)
+	st.other.visible = false
+	await frames(2)
+	check(man._travel_velocity(0.02).length() > 0.5, "he follows his leader")
+	# Act
+	st.m._frame_speaker(man.figure, 4.0, &"calm", "")
+	# Assert
+	check(man._travel_velocity(0.02).length() < 0.01, "he stands where he speaks")
+	st.m.scene_end()
+	check(man._travel_velocity(0.02).length() > 0.5, "and follows again when the scene is over")
+	await _clear(st)

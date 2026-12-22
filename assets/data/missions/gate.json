@@ -30,8 +30,8 @@
     "patroclus": "Face Patroclus"
   },
   "shots": {
-    "apollo_strike": "medium:Patroclus",
-    "euphorbus": "close:Patroclus",
+    "patroclus_3": "close",
+    "hector_5": "close",
     "child": "medium:Nurse",
     "laugh": "two:Andromache",
     "parting": "medium:Andromache"
