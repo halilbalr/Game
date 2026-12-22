@@ -21,6 +21,24 @@ excavations at Hisarlik.
    swords when the spear is gone, shields that matter.
 4. **Gods felt, not seen.** Omens, voices and luck. The world stays grounded.
 
+## Two poems
+
+The missions are divided between the two poems they come from
+(`assets/data/campaigns.json`, `Campaign`). The title screen offers THE ILIAD
+and THE ODYSSEY; each has its own page, its own view, its quotation and its
+episodes in Homer's order, by book. A mission that has been finished is
+marked and remembered, a page opens on the first one that is not, and a
+victory offers the next of the same poem.
+
+| Poem | Episodes, in order |
+|---|---|
+| **The Iliad** | The Duel (3), Diomedes' Day (5), The Night Raid (10), The Scaean Gate (6 and 16) |
+| **The Odyssey** | The Wooden Horse (4 and 8), The Cicones (9), The Cyclops (9), The Sirens (12), The Bow (21 and 22) |
+
+The Wooden Horse is Troy's end, but it is in the *Odyssey* that it is told
+(by Helen and Menelaus, and by Demodocus), so it opens the second poem. Walk
+the City stands outside both.
+
 ## Scope of this slice
 
 | Mode | Hero | Source | Summary |
@@ -303,8 +321,8 @@ bronze cuirass, linen corslet, bronze greaves for the "well-greaved Achaeans".
 - **Health** regenerates slowly out of combat. **Stamina** pays for sprinting,
   striking and holding a block.
 - **Melee**: a strike has a wind-up, a hit moment and a recovery. A tapped
-  Strike is a light blow; light blows that land inside a short window chain
-  into a combo of three (each faster, the last harder). A held Strike is a
+  Strike is a light blow; light blows chain into a combo of four (see *Blows
+  that run together*). A held Strike is a
   heavy blow: slower, costlier, harder, and it breaks a guard. A shield
   raised within the parry window turns a blow aside and leaves the attacker
   reeling; a blow on a reeling man is a riposte. Strike with the shield up is
@@ -314,15 +332,38 @@ bronze cuirass, linen corslet, bronze greaves for the "well-greaved Achaeans".
   often the more skilled they are. Hits to the head do more; armour reduces
   body hits. The rules are pure functions in `src/combat/combat.gd`
   (`is_heavy`, `combo_step`, `blow`, `guard`), unit-tested.
+- **Blows that run together** (`tuning.json` "flow", `src/combat/blow_path.gd`).
+  - A blow asked for during another is kept (0.45 s) and struck as soon as
+    the arm is round: a common blow may follow after 36 % of the recovery, a
+    held one after 62 %.
+  - Each blow is a path of the weapon through four places (drawn back,
+    landing, carried past, spent). It starts wherever the hand is, and each
+    chain is laid out so that one blow ends near where the next is drawn.
+  - The first blow follows his feet: stepping right opens with the backhand,
+    stepping back with the point.
+  - He steps in (at most 1.7 m) at a man just out of reach.
+- **The body as a weapon.** The kind of movement is that of modern
+  first-person parkour fighting; the numbers, art and names are the game's
+  own.
+  - **Kick** (F, left shoulder button, KICK; 12 stamina): breaks a guard and
+    throws a man back at 7 m/s. A man thrown into a wall at more than 2.6 m/s
+    is stunned for 1.5 s and hurt; thrown into another man, both stumble.
+    It breaks off the hero's own blow. Struck running, it fells him.
+  - **Slide** (Crouch while running; 14 stamina, 0.75 s): takes the legs from
+    under those it meets.
+  - **A dodge from under a blow** leaves the striker reeling for 1 s and
+    slows the world for 0.4 s of real time.
+  - **A felled man** lies for 1.9 s and can be finished with the point
+    downward; otherwise he gets up in 0.9 s and fights on.
 - **Blows with their own shapes** (`assets/data/combat_moves.json`). Each
-  weapon has a chain of three light blows, a heavy blow, a running blow and a
+  weapon has a chain of four light blows, a heavy blow, a running blow and a
   finishing blow (`Combat.move_for`):
 
   | Weapon | Chain | Heavy | Running | Finishing |
   |---|---|---|---|---|
-  | Sword | slash, backhand, chop | cleave (two men) | lunge | behead |
-  | Spear | thrust, thrust at the face, sweep (up to three men) | drive | charge | impale |
-  | Dagger | stab, cut, stab | stab | stab | throat |
+  | Sword | slash, backhand, rising cut, chop | cleave (two men) | lunge | behead |
+  | Spear | thrust, low thrust, sweep (up to three men), thrust at the face | drive | charge | impale |
+  | Dagger | stab, cut, rising stab, stab from above | stab from above | stab | throat |
 
   A blow's entry in `moves` sets:
   - its animation (`anim`) and its reach (`reach`, times the weapon's);
@@ -698,6 +739,23 @@ it was left out.
 
 All of it is in the cave's own surfaces, so it costs no more to draw.
 
+**A field that moves** (`tuning.json` "meadow", "wind", "air", "blood").
+- **Grass underfoot** (`Meadow`): a carpet of tufts that follows the eye over
+  the plain, 3,600 to 18,000 of them by quality on a computer and 700 to
+  2,800 on a phone or in a browser. It thins out toward its edge,
+  is thin where the ground is trodden, and does not grow in the town, on the
+  roads or in the river.
+- **Wind:** one wind moves the grass, scrub, crowns of trees, cloaks and
+  crests, in gusts that cross the plain. Grass and scrub are parted by whoever
+  walks through them.
+- **In the air** (`Air`): dust and down turning in the sun, or sparks and ash
+  over the burning city; not on phones or in browsers.
+- **Blood** lies in runs and spatters on the hero's blade and fist and on the
+  man who was struck, near black where it is thick, and dries off the blade
+  in 110 s. The Blood option turns it off.
+- **Dust** rises under running feet.
+- **The grade** follows the hour of the day, and each scene.
+
 **What it costs on a phone** (`--bench`, gate battle, phone path): draw
 calls 379 to 391 and triangles 524,000 to 538,000. On a phone or in a browser
 the meadows are half as many, and they, the spent arms, the pots and the
@@ -706,7 +764,8 @@ vines are drawn only within 32 m (`Clutter.LITE_NEAR`).
 ## Tone and content
 
 Blood on hit, on the ground and on the screen edge when wounded; bodies stay
-where they fall. Blood can be switched off in the options. No dismemberment.
+where they fall. Blood can be switched off in the options, and with it the severing
+of a finishing blow.
 
 ## Text
 
@@ -882,6 +941,14 @@ The body moves in fixed physics steps (60 a second) while a phone draws at its
 own uneven rate. `Player._process` draws the eye between the body's last two
 steps, so walking does not stutter against the smoothly turning view.
 
+A wall turns a man's step and never holds him (`Footing`, for the hero and
+every soldier). The engine's own step stops a body on the ground dead when it
+meets a second wall in one step, and the inside of the citadel's curving wall
+is a second wall at every seam: a man who pressed slantwise along it stood
+there as if held. The walls just met are remembered for a moment and the pace
+into them is taken off before the step, so he goes on along them. A corner
+still stops him.
+
 ## Checkpoints
 
 Each `mark()` in a mission script that the player reaches in play is a
@@ -902,19 +969,38 @@ button) ends every line, wait and title card until the scene closes. Anything
 the player must do stays outside a scene, so a skip always lands on the next
 thing to do. Title cards are narrated and are scenes too.
 
-**Dialogue camera.** Inside a scene, a line spoken by a figure within 22 m
-(scaled for a giant) and not under a scripted shot is filmed as a close-up
-(`Mission._frame_speaker`): from 1.45 to 1.0 head-lengths out along the line
-the speaker looks down toward the hero, a little to one side, FOV 36, with a
-soft lamp beside the lens. A giant bending to the hero is shot low from
-beside the hero, looking up. The camera is never put behind a wall (a ray
-from the face, both sides tried). The close-up holds until the next speaker;
-the hero answering cuts back to his own eyes; the scene's end cuts too. The
-same speaker going on keeps the same shot: it drifts in without stopping
-(1 - e^(-t / 4 s) of the way), so there is no cut or jump between his
-sentences. The hero's hands, shield and the HUD are hidden whenever the view
-is not his own. However a close-up ends (the next speaker, Skip, a scripted
-shot), the scene's end gives the controls back (`Mission._framed`).
+**Filmed like a scene in a film** (`src/missions/coverage.gd`, `cinema.gd`,
+`Mission._frame_speaker`). A line spoken by a figure within 22 m (scaled for
+a giant) and not under a scripted shot is cut into the pictures `Coverage`
+plans for it:
+- **The cutting:** a scene opens on both people, goes over the listener's
+  shoulder to the speaker, in close as the line goes on, and across to the
+  listener's face for his answer. A strong feeling goes straight in close. A
+  giant is taken from beside the one he speaks to, looking up. The camera
+  stays on one side of the line between two people the whole scene through.
+- **The lens:** long (23 degrees for a face), with the background out of
+  focus on a computer, and the focus drawn from the shoulder to the face.
+  Every picture moves a little.
+- **The hero is in the picture** (`HeroDouble`): a figure of him stands where
+  he stands, is filmed as the others are, listens, answers and plays the
+  scenes that need him.
+- **Nothing before the face** (`Mission._picture`): a picture is taken only
+  where a wall, a tree, a bystander or the man's own spear does not cross the
+  line to the head. If the front is shut off the camera goes round him; in a
+  close-up his spear is left out. Shields are lowered to speak, and
+  followers stand still while they are filmed.
+- **The light:** a soft lamp stays an arm's length from the face, by the
+  mission's hour (`cinema.lamp` in `tuning.json`).
+- **What is read:** the name and the words stand in the lower bar, two lines
+  at a time, turned with the voice. No gauges, objective, notices or water
+  on the lens are drawn over a scene.
+- A mission's `"shots"` entry for a line may ask for one kind of picture,
+  whom to see while a voice is heard, or the hero's own eyes. The turns of
+  the story are staged shot by shot in the mission scripts: the dragging of
+  Paris by the crest, Apollo's blow and Patroclus' last words, the opened
+  gate of Troy, Penelope in the hall, the Cyclops' curse.
+
+The scene's end gives the controls back (`Mission._framed`).
 
 **Acting a line.** `make_voices.py` writes a lip track beside each mission's
 voices (`lips.json`, 30 steps a second, two channels "open|wide"). Open is
@@ -927,21 +1013,35 @@ its materials, and `figure.gdshader` swings the face below the lips down
 on the jaw (up to 0.09 rad, about 10 mm at the lips). It also draws the lips
 back or pushes them out, and the dark of the mouth with upper and lower
 teeth fills the gap. He leans in and
-nods on the loud syllables and gestures with one hand or both, after his
-stance; figures standing near turn their heads to whoever is speaking
+nods on the loud syllables; figures standing near turn their heads to whoever is speaking
 before they look at the hero. Lines ending in "!" are spoken 5 % faster and
 1.5 dB louder, questions 3 % slower.
 
-**Faces with feeling.** Each line has a mood: the mission's `"moods"`
-entry for its key, or, failing that, one read from its words
-(`FaceExpression.guess`: grief, fear, anger, pleading, scorn, gladness,
-kinship, sternness; then "!" for urgent and "?" for surprise). A mood is
-five numbers (`FaceExpression.MOODS`):
-- brows raised or lowered;
-- their inner ends up (sorrow, fear) or down (anger);
-- the brows drawn together;
-- the mouth's corners up and back or down;
-- the eyes wide or narrowed.
+**Hands** (`src/actors/gesture.gd`). A speaker has a handful of gestures for
+each mood (an open hand, both hands out, the arm straight at the man, a fist
+before the chest, a hand to the heart, and so on), one flowing into the next
+about every 2.3 s and beating time with the voice. A man with a weapon
+speaks with the free hand; one holding a child or an oar keeps his hands
+where they are.
+
+**Faces with feeling** (`src/actors/face_acting.gd`, `face_expression.gd`).
+Each line has a mood: the mission's `"moods"` entry for its key, or, failing
+that, one read from its words (`FaceExpression.guess`). Within the line the
+face changes phrase by phrase (`FaceActing.phrases`): a phrase whose own
+words name a feeling wears it, one that cries out or asks bears harder, and
+the joins are moved to where the voice rests. A man who shouts, begs for his
+life or is in pain keeps that through the line. A mood is eleven numbers
+(`FaceExpression.MOODS`), each a movement of the face:
+- the brows raised or lowered, their inner ends up or down, drawn together;
+- the mouth's corners, one corner alone (scorn), the lips pressed, stretched
+  or bared, the chin bunched;
+- the lids wide or narrowed, the nose wrinkled.
+
+The MakeHuman faces have 21 baked shapes for them; the sculpted ones are
+moved by the shader as below. Folds deepen across the forehead, between the
+brows, beside the mouth and over the nose as the face makes them. A beard
+goes with its jaw. Grief, pain and fear shake the chin and brows a little,
+and strong grief brings tears (Andromache, Penelope).
 
 `figure.gdshader` moves the face from them, on the face's own copy of its
 materials:
@@ -957,8 +1057,11 @@ On top of the mood:
 - **Speaking:** a brow flash on each stress (the voice jumping above 0.6
   after a dip below 0.3); a blink at a pause of 0.2 s; the eyes going off
   and a little down now and then, as a man does who thinks what to say.
-- **Listening:** a figure within 9 m of the speaker takes a third of his
-  mood.
+- **Where the eyes go:** the angry stare a man down, grief looks at the
+  ground, the afraid look about them (`FaceActing.EYES`).
+- **Listening:** one who is spoken to answers with his own face
+  (`FaceActing.ANSWERS`: anger is met sternly, pleading with pity, fear with
+  alarm), nods now and then, and shifts his weight.
 - **Fighting:** set hard while he strikes or blocks; pain when struck.
 - **A man taken by the throat:** terror, then pain when the knife goes in.
 - **Always:** the eyes dart every 0.35 to 3 s.

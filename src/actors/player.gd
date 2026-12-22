@@ -80,6 +80,8 @@ var bot_control: bool = false
 var _cfg: Dictionary = {}
 var _head: Node3D
 var _shape: CapsuleShape3D
+## Carries him along the walls he walks into (see [Footing]).
+var _footing := Footing.new()
 var _collider: CollisionShape3D
 var _pitch: float = 0.0
 var _look_delta := Vector2.ZERO
@@ -1257,7 +1259,7 @@ func _physics_process(delta: float) -> void:
 		# Carried by the ship: its node moves him, not his legs.
 		velocity = Vector3.ZERO
 	else:
-		move_and_slide()
+		_footing.step(self, delta)
 
 	# Footsteps.
 	var flat := move_speed()

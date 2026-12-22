@@ -45,7 +45,7 @@ func _physics_process(_delta: float) -> void:
 			Input.action_press(&"interact")
 		else:
 			Input.action_release(&"interact")
-	elif p.focus != null:
+	elif p.focus != null and _stuck < 4:
 		Input.action_press(&"interact")
 	else:
 		Input.action_release(&"interact")
@@ -90,7 +90,9 @@ func _physics_process(_delta: float) -> void:
 		_repath = 24
 		_path = NavigationServer3D.map_get_path(p.get_world_3d().navigation_map, here, dest, true)
 		_path_i = 1
-	while _path_i < _path.size() and Vector2(here.x - _path[_path_i].x, here.z - _path[_path_i].z).length() < 1.1:
+	# Wedged at a corner he turned too early for, he goes right up to it first.
+	var near := 1.1 if _stuck < 2 else 0.35
+	while _path_i < _path.size() and Vector2(here.x - _path[_path_i].x, here.z - _path[_path_i].z).length() < near:
 		_path_i += 1
 	var next := dest
 	if _path_i < _path.size():
@@ -100,7 +102,7 @@ func _physics_process(_delta: float) -> void:
 	var ranged := bool(Data.weapons.get(p.current_weapon(), {}).get("ranged", false))
 	if fight and (dist < 3.4 or ranged):
 		p.look_toward(enemy.global_position + Vector3(0, 1.2, 0))
-	elif p.focus != null:
+	elif p.focus != null and _stuck < 4:
 		p.look_toward(p.focus.focus_point())
 	elif not fight and dist < 3.0:
 		# Close by: look at the thing to use (at one's feet, or held up to
@@ -138,8 +140,9 @@ func _physics_process(_delta: float) -> void:
 			_stuck = 0
 		_last_pos = here
 	if _stuck >= 2:
-		Input.action_press(&"move_left")
 		_repath = 0
+	if _stuck >= 4:
+		Input.action_press(&"move_left")
 	else:
 		Input.action_release(&"move_left")
 

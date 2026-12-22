@@ -38,6 +38,8 @@ var detection: float = 0.0
 var invulnerable: bool = false
 ## Holding soldiers keep their post and fight only what comes to them.
 var hold: bool = false
+## Carries him along the walls he walks into (see [Footing]).
+var _footing := Footing.new()
 ## An oblivious man does not notice the player at all, however near he stands,
 ## until something else alerts him (a champion who has sworn the truce).
 var oblivious: bool = false
@@ -1271,7 +1273,10 @@ func _step(delta: float) -> void:
 	else:
 		# move_and_slide moves by one physics step: a step taken for two goes twice as far.
 		velocity *= stretch
-		move_and_slide()
+		if _thrown == Vector3.ZERO:
+			_footing.step(self, delta)
+		else:
+			move_and_slide()
 		velocity /= stretch
 		_meet_thrown()
 		if state == State.DEAD:
