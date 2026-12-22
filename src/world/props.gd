@@ -330,6 +330,17 @@ static func hut_mesh() -> ArrayMesh:
 	return gb.build_mesh(Mats.all())
 
 
+## The way to the sea from the city, and how far off the ships are drawn up.
+const CAMP_SEAWARD := Vector2(-0.75, -0.66)
+const CAMP_DISTANCE := 1168.0
+
+
+## The middle of the line of ships on the strand (see [method build_camp]).
+static func strand() -> Vector3:
+	var p := CAMP_SEAWARD.normalized() * CAMP_DISTANCE
+	return Vector3(p.x, maxf(TroyLayout.height(p.x, p.y), TroyLayout.SEA_Y), p.y)
+
+
 ## The Achaean camp on the shore of the Hellespont: ships drawn up stern to
 ## land, huts behind them, and the wall and ditch of Iliad 7. Scenery only.
 static func build_camp(world: Node3D) -> Node3D:
@@ -338,9 +349,9 @@ static func build_camp(world: Node3D) -> Node3D:
 	world.add_child(camp)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1250
-	var sea := Vector2(-0.75, -0.66).normalized()
+	var sea := CAMP_SEAWARD.normalized()
 	var along := Vector2(sea.y, -sea.x)
-	var base := sea * 1168.0
+	var base := sea * CAMP_DISTANCE
 	var yaw := atan2(-sea.x, -sea.y)
 	var black: Array[Transform3D] = []
 	var red: Array[Transform3D] = []

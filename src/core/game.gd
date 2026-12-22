@@ -4,6 +4,7 @@ extends Node
 signal settings_changed
 
 const SETTINGS_PATH := "user://settings.cfg"
+const PROGRESS_PATH := "user://progress.cfg"
 const MISSIONS := {
 	"horse": "res://src/missions/mission_horse.gd",
 	"gate": "res://src/missions/mission_gate.gd",
@@ -22,6 +23,11 @@ var args: Dictionary = {}
 ## The last checkpoint reached: {"mission": id, "mark": label}, or empty.
 ## A named point in a mission's script (see Mission.mark) is a checkpoint.
 var checkpoint: Dictionary = {}
+## The episodes told to their end, mission id -> {"feats", "of"}: the most
+## optional feats held in one telling (see [method tell]).
+var told: Dictionary = {}
+## The page the menu opens on (see [method start_menu]).
+var menu_page: String = ""
 ## Set by [method start_mission] for the mission it starts: the checkpoint it
 ## should catch up to (see Mission.resume_at), or "".
 var resume_at: String = ""
@@ -92,6 +98,7 @@ func _ready() -> void:
 	if mobile:
 		_prepare_for_touch()
 	_load_settings()
+	_load_progress()
 	# Stock controls (drop-downs, switches) take their face and size from here.
 	var theme := Theme.new()
 	theme.default_font = Ui.sans()
@@ -259,6 +266,29 @@ func save_settings() -> void:
 	cf.save(SETTINGS_PATH)
 
 
+func _load_progress() -> void:
+	var cf := ConfigFile.new()
+	if is_harness() or args.has("bot") or cf.load(PROGRESS_PATH) != OK:
+		return
+	for id: String in MISSIONS:
+		if cf.has_section_key("told", id):
+			told[id] = cf.get_value("told", id)
+
+
+## Remembers that mission [param id] was told to its end with [param feats]
+## of its [param of] optional feats held; the best telling is kept. Runs of
+## the test harness are not written down.
+func tell(id: String, feats: int, of: int) -> void:
+	var before: Dictionary = told.get(id, {})
+	told[id] = {"feats": maxi(feats, int(before.get("feats", 0))), "of": of}
+	if is_harness() or args.has("bot"):
+		return
+	var cf := ConfigFile.new()
+	for key: String in told:
+		cf.set_value("told", key, told[key])
+	cf.save(PROGRESS_PATH)
+
+
 ## Applies settings to the window, audio and renderer, and notifies listeners.
 func apply_settings() -> void:
 	lite = (mobile or web) and not bool(settings.get("full", false))
@@ -287,7 +317,7 @@ func apply_settings() -> void:
 		MHBody.enabled = not (lite and q == 0) and not args.has("nomh")
 		if mobile:
 			# Text sized for a desk is too small in the hand.
-			get_tree().root.content_scale_factor = 1.3
+			get_tree().root.content_scale_factor = ui_scale()
 		# On a phone or in a browser the option trades sharpness for frame
 		# rate. Full detail on a phone draws the same world as on a desk, but
 		# without the multisampling: its pixels are already fine, and in a
@@ -400,8 +430,10 @@ func _swap(next: Node) -> void:
 	main.add_child(next)
 
 
-## Shows the main menu.
-func start_menu() -> void:
+## Shows the main menu, on [param page] ("iliad", "odyssey", or "" for the
+## first page).
+func start_menu(page: String = "") -> void:
+	menu_page = page
 	_show_loading("Sing, O goddess...")
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -409,7 +441,7 @@ func start_menu() -> void:
 	_hide_loading()
 
 
-## Starts a mission by id: "horse", "gate" or "roam". With [param from_mark]
+## Starts a mission by id (see [constant MISSIONS]). With [param from_mark]
 ## it starts again from that checkpoint (see Mission.resume_at); without,
 ## from the beginning, and any checkpoint is forgotten.
 func start_mission(id: String, from_mark: String = "") -> void:

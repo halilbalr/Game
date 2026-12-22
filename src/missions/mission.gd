@@ -369,7 +369,7 @@ func card(seconds: float, crane: bool = false) -> void:
 		return
 	cinematic = true
 	var spoken: float = Sfx.speak(id, "text_intro") if not _skipping else 0.0
-	hud.show_card(text("title"), text("intro"))
+	hud.show_card(text("title"), text("intro"), book_line())
 	var hold := maxf(seconds, spoken + 1.2)
 	if crane and not _skipping:
 		# The eye the crane comes down into: the player cannot turn it meanwhile.
@@ -387,6 +387,18 @@ func card(seconds: float, crane: bool = false) -> void:
 		await wait(hold)
 	await hud.hide_card(0.3 if _skipping else 1.2)
 	cinematic = false
+
+
+## "THE ILIAD  ·  BOOK 3": the poem and the book this episode is told from
+## (see [Campaign]), or "" outside both poems.
+func book_line() -> String:
+	var poem := Campaign.poem(Data.campaigns, Campaign.poem_of(Data.campaigns, id))
+	if poem.is_empty():
+		return ""
+	var book := str(Campaign.entry(Data.campaigns, id).get("book", ""))
+	var at := book.find(" ")
+	var many := " and " in book or "-" in book
+	return "%s  ·  %s %s" % [str(poem["title"]), "BOOKS" if many else "BOOK", book.substr(at + 1).to_upper()]
 
 
 ## The camera the player sees through when no shot is rolling: his own
@@ -665,9 +677,23 @@ func complete(title: String, body: String, voice: String = "text_end_text") -> v
 	if not autoplay:
 		Sfx.speak(id, voice)
 	_report("MISSION COMPLETE")
-	hud.show_end(title, body + feats_text(), {"Continue": Game.start_menu, "Play again": retry}, true)
+	var score := feats_score(feats)
+	Game.tell(id, score.x, score.y)
+	hud.show_end(title, body + feats_text(), victory_choices(), true)
 	if autoplay or Game.args.has("bot"):
 		get_tree().quit(0)
+
+
+## What a victory offers: the next episode of the same poem first, when
+## there is one; then its page in the menu, or this one again.
+func victory_choices() -> Dictionary:
+	var out := {}
+	var next := Campaign.next_after(Data.campaigns, id)
+	if next != "":
+		out["Next: " + str(Campaign.entry(Data.campaigns, next)["name"]).capitalize()] = Game.start_mission.bind(next)
+	out["Continue"] = Game.start_menu.bind(Campaign.poem_of(Data.campaigns, id))
+	out["Play again"] = retry
+	return out
 
 
 ## Loses an optional feat (see [member feats]).

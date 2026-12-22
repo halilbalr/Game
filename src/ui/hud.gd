@@ -22,6 +22,8 @@ var _weapon: Label
 var _toast: Label
 var _title: Label
 var _subtitle: Label
+## The book a mission is told from, over its title.
+var _book: Label
 var _fade: ColorRect
 var _vignette: ColorRect
 var _vignette_mat: ShaderMaterial
@@ -170,6 +172,14 @@ func _init() -> void:
 	_title.size = Vector2(1800, 90)
 	_title.modulate.a = 0.0
 	_root.add_child(_title)
+	_book = Ui.label("", 22, Ui.PALE)
+	_book.add_theme_font_override("font", Ui.display())
+	_book.set_anchors_preset(Control.PRESET_CENTER)
+	_book.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_book.position = Vector2(-900, -150)
+	_book.size = Vector2(1800, 34)
+	_book.modulate.a = 0.0
+	_root.add_child(_book)
 	_subtitle = Ui.label("", 26, Ui.PALE)
 	_subtitle.set_anchors_preset(Control.PRESET_CENTER)
 	_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -290,13 +300,15 @@ func set_fade(alpha: float) -> void:
 
 ## Brings up a title with a few lines beneath it. It stays until
 ## [method hide_card].
-func show_card(title: String, text: String) -> void:
+func show_card(title: String, text: String, book: String = "") -> void:
 	_title.text = title
 	_subtitle.text = text
+	_book.text = book
 	if _card_tween != null:
 		_card_tween.kill()
 	_card_tween = create_tween()
-	_card_tween.tween_property(_title, "modulate:a", 1.0, 1.2)
+	_card_tween.tween_property(_book, "modulate:a", 1.0, 0.8)
+	_card_tween.parallel().tween_property(_title, "modulate:a", 1.0, 1.2)
 	_card_tween.parallel().tween_property(_subtitle, "modulate:a", 1.0, 1.8)
 
 
@@ -307,6 +319,7 @@ func hide_card(seconds: float = 1.2) -> void:
 	_card_tween = create_tween()
 	_card_tween.tween_property(_title, "modulate:a", 0.0, seconds)
 	_card_tween.parallel().tween_property(_subtitle, "modulate:a", 0.0, seconds)
+	_card_tween.parallel().tween_property(_book, "modulate:a", 0.0, seconds)
 	await _card_tween.finished
 
 

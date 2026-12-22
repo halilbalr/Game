@@ -1,8 +1,8 @@
 extends Node
 ## Entry scene. Opens the menu, or jumps straight to a mission or a debug
 ## stage when asked on the command line:
-##   -- --mission=horse|gate|roam|cyclops|sirens   start a mission directly
-##   -- --menu=voyage               open the menu on its Voyage Home page
+##   -- --mission=<id>             start a mission directly (see Game.MISSIONS)
+##   -- --menu=iliad|odyssey       open the menu on that poem's page
 ##   -- --menu=options              open the menu with its options shown
 ##   -- --scene=figures             line-up of outfits
 ##   -- --scene=takedown            a silent takedown, pictured step by step

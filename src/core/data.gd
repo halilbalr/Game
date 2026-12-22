@@ -12,6 +12,8 @@ var weapons: Dictionary = {}
 var moves: Dictionary = {}
 var characters: Dictionary = {}
 var codex: Dictionary = {}
+## The two poems the missions are told in (see [Campaign]).
+var campaigns: Dictionary = {}
 var _missions: Dictionary = {}
 ## Remembered answers of [method tune], and the tuning they were read from.
 var _tuned: Dictionary = {}
@@ -24,6 +26,7 @@ func _ready() -> void:
 	moves = load_json(DIR + "combat_moves.json")
 	characters = load_json(DIR + "characters.json")
 	codex = load_json(DIR + "codex.json")
+	campaigns = load_json(DIR + "campaigns.json")
 
 
 ## Reads a JSON object from [param path]; returns an empty dictionary on failure.

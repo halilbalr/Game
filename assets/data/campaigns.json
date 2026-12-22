@@ -1,0 +1,34 @@
+{
+  "order": ["iliad", "odyssey"],
+  "poems": {
+    "iliad": {
+      "title": "THE ILIAD",
+      "sub": "The war before the walls",
+      "note": "The tenth year of the war, told as Homer tells it: under a truce, on the plain, by night, and at the gate.",
+      "quote": "\"Sing, O goddess, the anger of Achilles son of Peleus,\nthat brought countless ills upon the Achaeans.\"\nHomer, Iliad 1.1, tr. Samuel Butler",
+      "done": "The Iliad is told. The Odyssey begins where it could not: with a horse of pine on an empty plain.",
+      "music": "theme",
+      "missions": [
+        {"id": "duel", "name": "THE DUEL", "book": "Iliad 3", "note": "Menelaus and Paris, under the truce"},
+        {"id": "diomedes", "name": "DIOMEDES' DAY", "book": "Iliad 5", "note": "Athena's gift, and the day of glory"},
+        {"id": "rhesus", "name": "THE NIGHT RAID", "book": "Iliad 10", "note": "Odysseus and Diomedes, after the white horses of Rhesus"},
+        {"id": "gate", "name": "THE SCAEAN GATE", "book": "Iliad 6 and 16", "note": "Hector, on the day Patroclus came to the wall"}
+      ]
+    },
+    "odyssey": {
+      "title": "THE ODYSSEY",
+      "sub": "The horse, and the voyage home",
+      "note": "Odysseus from the last night of Troy to his own hall on Ithaca.",
+      "quote": "\"Tell me, O Muse, of that ingenious hero who travelled far and wide\nafter he had sacked the famous town of Troy.\"\nHomer, Odyssey 1.1, tr. Samuel Butler",
+      "done": "The Odyssey is told. He is home.",
+      "music": "sea",
+      "missions": [
+        {"id": "horse", "name": "THE WOODEN HORSE", "book": "Odyssey 4 and 8", "note": "The last night of Troy, as Helen and Demodocus tell it"},
+        {"id": "ismarus", "name": "THE CICONES", "book": "Odyssey 9", "note": "Ismarus, and the dawn the Cicones came down"},
+        {"id": "cyclops", "name": "THE CYCLOPS", "book": "Odyssey 9", "note": "The cave of Polyphemus, and the name Nobody"},
+        {"id": "sirens", "name": "THE SIRENS", "book": "Odyssey 12", "note": "The song, and the strait of Scylla and Charybdis"},
+        {"id": "ithaca", "name": "THE BOW", "book": "Odyssey 21 and 22", "note": "Ithaca, the twelve axes, and the suitors in the hall"}
+      ]
+    }
+  }
+}
