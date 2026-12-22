@@ -8,7 +8,8 @@ signal damaged(amount: float, blocked: bool)
 signal weapon_changed(weapon_id: String)
 signal struck(target: Node3D, result: Dictionary)
 ## A feat of arms worth telling the player about: "parry", "guard_broken",
-## "heavy", "combo", "riposte", "bash", "dodge".
+## "heavy", "combo", "riposte", "bash", "dodge", "evade", "kick", "felled",
+## "swept", "slam".
 signal feat(what: StringName)
 signal focus_changed(item: Interactable)
 ## An arrow loosed from the bow, from [param origin] along [param direction].
@@ -120,6 +121,30 @@ var _combo_left: float = 0.0
 ## How long the shield has been up: a guard raised just in time is a parry.
 var _block_age: float = 0.0
 var _bash_wait: float = 0.0
+## A blow asked for while another was under way (&"light", &"heavy",
+## &"throw", &"kick"), struck as soon as the arm is free, and for how long it
+## is still wanted (s).
+var _next: StringName = &""
+var _next_left: float = 0.0
+## The blow before this one was stopped by a shield or a wall.
+var _held_up: bool = false
+## The name of the last blow of the chain, so it is not struck twice running.
+var _last_move: String = ""
+## The way his feet carried him as Strike was let go (x right, y back).
+var _heading := Vector2.ZERO
+## A kick under way: seconds into it (-1 for none), whether it has landed,
+## and whether it was struck running or from the air.
+var _kick_t: float = -1.0
+var _kick_landed: bool = false
+var _kick_hard: bool = false
+## A slide under way: seconds left of it, its way, and the men it has felled.
+var _slide_left: float = 0.0
+var _slide_dir := Vector3.FORWARD
+var _slid: Array[Node3D] = []
+## This dodge has already let a blow go by (see [method _evaded]).
+var _evade_paid: bool = false
+## The view widens as he runs and slides: how far now (1 is the option's own).
+var _fov_k: float = 1.0
 var _dodge_left: float = 0.0
 var _dodge_grace: float = 0.0
 ## Yaw still to turn toward the man a blow was aimed at (strike lock).
@@ -135,6 +160,7 @@ var _shake: float = 0.0
 var _long_spear: bool = false
 var _focus_wait: int = 0
 var _body_pose := Vector3.ZERO
+var _body_yaw: float = 0.0
 var _grace: float = 0.0
 var _capture_check: float = 0.0
 var _look_guard: float = 0.0
@@ -382,7 +408,7 @@ func _cycle_weapon(step: int) -> void:
 ## drawn back and not yet landed, or the bow being drawn. Practised men read
 ## it and step back or get their shields up (see [method Tactics.answer_to_windup]).
 func winding_up() -> bool:
-	return _strike_held > 0.12 or (_attack_t >= 0.0 and _attack_t < _attack_hit_at) or _draw > 0.3
+	return (_strike_held > 0.12 and _attack_t < 0.0) or (_attack_t >= 0.0 and _attack_t < _attack_hit_at) or _draw > 0.3
 
 
 ## Puts the bow in the hero's hands with [param count] arrows in the quiver.
@@ -462,14 +488,21 @@ func _start_attack(throw: bool, heavy: bool = false) -> void:
 	if throw and (id != "spear" or spears <= 0):
 		return
 	var cfg: Dictionary = Data.tuning.get("combat", {})
-	_combo = 0 if throw else Combat.combo_step(_combo, _combo_left, heavy)
+	var flow: Dictionary = Data.tuning.get("flow", {})
+	var set: Dictionary = (Data.moves.get("sets", {}) as Dictionary).get(id, {})
+	var chained := _combo_left > 0.0
+	_combo = 0 if throw else Combat.combo_step(_combo, _combo_left, heavy, (set.get("chain", []) as Array).size())
 	var blow := Combat.blow(_combo, heavy and not throw, false, cfg)
 	# Which blow: the next of the chain, the heavy, the running blow, or the
 	# finishing blow on a man open to it.
 	var finishing := not throw and finish_target != null and is_instance_valid(finish_target)
 	_finish_on = finish_target if finishing else null
-	_move_id = "" if throw else Combat.move_for((Data.moves.get("sets", {}) as Dictionary).get(id, {}), _combo, heavy,
-		_sprinting, finishing)
+	_move_id = "" if throw else Combat.move_for(set, _combo, heavy, _sprinting, finishing, _heading,
+		_last_move if chained else "")
+	if finishing and set.has("ground") and finish_target.has_method("is_down") and finish_target.is_down():
+		# He lies on the ground: the point goes straight down into him.
+		_move_id = str(set["ground"])
+	_last_move = _move_id
 	_move = (Data.moves.get("moves", {}) as Dictionary).get(_move_id, {})
 	var cost := float(w.get("stamina", 10.0)) * (1.3 if throw else float(blow["stamina"]))
 	# In an aristeia his blows cost him no breath.
@@ -482,10 +515,12 @@ func _start_attack(throw: bool, heavy: bool = false) -> void:
 	_attack_heavy = heavy and not throw
 	_attack_scale = float(blow["damage"])
 	var windup := float(w.get("windup", 0.25)) * (1.5 if throw else float(blow["windup"])) * (1.15 if finishing else 1.0) \
-		* prowess.windup_scale(_pcfg)
+		* prowess.windup_scale(_pcfg) * (float(flow.get("heavy_chain_windup", 0.78)) if heavy and chained else 1.0)
 	var strike := float(w.get("strike", 0.12))
 	var recover := float(w.get("recover", 0.4))
 	_attack_t = 0.0
+	_held_up = false
+	_next = &""
 	if not throw:
 		_strike_lock(float(w.get("reach", 1.8)))
 	_attack_hit_at = windup + strike * 0.55
@@ -497,13 +532,36 @@ func _start_attack(throw: bool, heavy: bool = false) -> void:
 	_attack_swing_at = maxf(windup - 0.07, 0.0)
 	_attack_swung = throw or bool(w.get("silent", false))
 	var anim := StringName(str(_move.get("anim", w.get("kind", "thrust"))))
-	viewmodel.attack(&"throw" if throw else anim, windup, strike, recover)
+	viewmodel.attack(&"throw" if throw else anim, windup, strike, recover, 1.5 if _attack_heavy or finishing else 1.0)
 	if float(_move.get("dash", 0.0)) > 0.0 and is_on_floor():
 		# A running blow carries the body on into it.
 		var fwd := -global_transform.basis.z
 		velocity.x = fwd.x * float(_move["dash"])
 		velocity.z = fwd.z * float(_move["dash"])
 		_dash_left = windup + strike * 0.5
+	elif not throw and _heading.y < 0.5:
+		_step_in(float(w.get("reach", 1.8)) * float(_move.get("reach", 1.0)), _attack_hit_at)
+
+
+## Steps in at the man before him as he strikes, so a blow is not lost for
+## want of a stride and he goes from one man to the next without stopping
+## (see [method Combat.step_in]).
+func _step_in(reach: float, seconds: float) -> void:
+	if not is_on_floor() or riding or battle == null or not move_enabled:
+		return
+	var flow: Dictionary = Data.tuning.get("flow", {})
+	var t := _assist_target(reach + float(flow.get("step_in_range", 1.7)) + 0.3, float(Data.tune("aim_assist.strike_cone_deg", 30.0)) * 1.4)
+	if t == null:
+		return
+	var to := t.global_position - global_position
+	to.y = 0.0
+	var speed := Combat.step_in(to.length(), reach, seconds, flow)
+	if speed <= move_speed():
+		return
+	var step := to.normalized() * speed
+	velocity.x = step.x
+	velocity.z = step.z
+	_dash_left = seconds
 
 
 ## The bow (assets/data/weapons.json "bow"): Strike held draws the string
@@ -591,10 +649,11 @@ func _resolve_attack() -> void:
 	var hits: Array = []
 	for e in battle.enemies_of(side):
 		var feet: Vector3 = e.global_position
-		var body_top := feet + Vector3(0, 1.75, 0)
-		# Closest point on the man's body to the line of the blow.
-		var pts := Geometry3D.get_closest_points_between_segments(origin, origin + aim * (reach + 0.4),
-			feet + Vector3(0, 0.1, 0), body_top)
+		# Closest point on the man's body to the line of the blow: he stands
+		# over his feet, or lies stretched out from them.
+		var body: PackedVector3Array = e.body_line() if e.has_method("body_line") else \
+			PackedVector3Array([feet + Vector3(0, 0.1, 0), feet + Vector3(0, 1.75, 0)])
+		var pts := Geometry3D.get_closest_points_between_segments(origin, origin + aim * (reach + 0.4), body[0], body[1])
 		var on_body: Vector3 = pts[1]
 		var to := on_body - origin
 		var dist := to.length()
@@ -614,6 +673,8 @@ func _resolve_attack() -> void:
 		var hit := get_world_3d().direct_space_state.intersect_ray(q)
 		if not hit.is_empty():
 			Sfx.play_at(&"clang", hit["position"], -4.0)
+			_held_up = true
+			viewmodel.landed(&"wall")
 			if battle != null:
 				Impact.sparks(battle, hit["position"], hit["normal"], 0.5)
 		return
@@ -655,6 +716,9 @@ func _land_blow(e: Node3D, natural: float, aim: Vector3, w: Dictionary, id: Stri
 		Impact.sparks(battle, e.global_position + back * 0.45 + Vector3(0, 1.2, 0), back + Vector3(0, 0.3, 0),
 			1.4 if result.get("broken", false) else 1.0)
 	var landed: bool = not result.get("blocked", false) or result.get("broken", false)
+	if first:
+		_held_up = not landed
+		viewmodel.landed(&"flesh" if landed else &"shield")
 	if landed and e.has_method("knock"):
 		e.knock(aim, float(cfg.get("knockback", 2.4)) * (1.8 if _attack_heavy else 1.0) * float(_move.get("push", 1.0)))
 	if landed and float(_move.get("stagger", 0.0)) > 0.0 and e.has_method("stagger") and not result.get("killed", false):
@@ -687,7 +751,7 @@ func _land_blow(e: Node3D, natural: float, aim: Vector3, w: Dictionary, id: Stri
 				elif riposte:
 					feat.emit(&"riposte")
 					_gain_prowess(&"riposte")
-				elif _combo == 2:
+				elif _combo > 0 and _combo == ((Data.moves["sets"][id] as Dictionary).get("chain", []) as Array).size() - 1:
 					feat.emit(&"combo")
 					_gain_prowess(&"combo")
 	struck.emit(e, result)
@@ -740,12 +804,157 @@ func _bash() -> void:
 		feat.emit(&"bash")
 
 
+## Drives his foot into whoever stands in front: it breaks a guard and throws
+## him back, into whatever stands behind him; struck running, sliding in or
+## from the air it knocks him off his feet. It takes little breath and may
+## break off a blow still being drawn back.
+func _kick() -> void:
+	var flow: Dictionary = Data.tuning.get("flow", {})
+	var cost := float(flow.get("kick_stamina", 12.0))
+	if stamina < cost * 0.5 or riding:
+		return
+	stamina = maxf(stamina - cost, 0.0)
+	_stamina_wait = float(_cfg.get("stamina_regen_delay", 0.9))
+	_next = &""
+	_attack_t = -1.0
+	_strike_held = -1.0
+	_kick_t = 0.0
+	_kick_landed = false
+	_kick_hard = _sprinting or not is_on_floor()
+	viewmodel.kick(float(flow.get("kick_hit_at", 0.17)), float(flow.get("kick_seconds", 0.44)))
+	Sfx.play(&"whoosh_thrust", -10.0)
+	var reach := float(flow.get("kick_range", 1.95))
+	_strike_lock(reach)
+	_step_in(reach * 1.25, float(flow.get("kick_hit_at", 0.17)))
+
+
+func _land_kick() -> void:
+	var flow: Dictionary = Data.tuning.get("flow", {})
+	var fwd := -global_transform.basis.z
+	var best: Node3D = null
+	var best_d := INF
+	for e in battle.enemies_of(side):
+		var to: Vector3 = e.global_position - global_position
+		to.y = 0.0
+		var d := to.length()
+		if d > float(flow.get("kick_range", 1.95)) or (d > 0.3 and fwd.angle_to(to) > float(flow.get("kick_cone", 0.8))) \
+				or not e.has_method("kicked"):
+			continue
+		if d < best_d:
+			best_d = d
+			best = e
+	if best == null:
+		return
+	var way := best.global_position - global_position
+	way.y = 0.0
+	way = way.normalized() if way.length() > 0.05 else fwd
+	var result: Dictionary = best.kicked(self, way.lerp(fwd, 0.5).normalized(), _kick_hard)
+	if result.is_empty():
+		return
+	Sfx.play_at(&"block" if result.get("guard", false) else &"fall", best.global_position + Vector3(0, 1.0, 0), -1.0)
+	_shake = maxf(_shake, 0.35 if _kick_hard else 0.26)
+	_hit_stop(float(Data.tune("combat.hit_stop", 0.06)))
+	# The next blow goes on from it as from a blow of the chain.
+	_combo_left = maxf(_combo_left, float(Data.tune("combat.combo_window", 0.75)))
+	feat.emit(&"felled" if result.get("down", false) else (&"guard_broken" if result.get("guard", false) else &"kick"))
+	struck.emit(best, {"kick": true, "blocked": false, "killed": false, "damage": 0.0, "zone": &"body"})
+
+
+## Called by a man he has thrown into a wall, or into another man
+## ([param wall] tells which): see [method Soldier.shove].
+func on_slam(who: Node3D, wall: bool, killed: bool) -> void:
+	feat.emit(&"slam")
+	_gain_prowess(&"slam")
+	if killed:
+		kills += 1
+		_gain_prowess(&"kill")
+		struck.emit(who, {"killed": true, "zone": &"body", "damage": 0.0, "slam": wall})
+
+
+## Running, he throws himself along the ground, feet first, and takes the
+## legs from under any man in his way.
+func _begin_slide() -> void:
+	var flow: Dictionary = Data.tuning.get("flow", {})
+	stamina = maxf(stamina - float(flow.get("slide_stamina", 14.0)), 0.0)
+	_stamina_wait = 0.6
+	_slide_left = float(flow.get("slide_seconds", 0.75))
+	var along := Vector3(velocity.x, 0.0, velocity.z)
+	_slide_dir = along.normalized() if along.length() > 0.5 else -global_transform.basis.z
+	_slid.clear()
+	viewmodel.sliding = true
+	Sfx.play(&"gear_step", -4.0)
+	_dust_underfoot(0.9)
+	feat.emit(&"slide")
+
+
+## True while he runs flat out (Crouch is then a slide).
+func is_sprinting() -> bool:
+	return _sprinting
+
+
+## One step of a slide.
+func _run_slide(delta: float) -> void:
+	var flow: Dictionary = Data.tuning.get("flow", {})
+	var total := float(flow.get("slide_seconds", 0.75))
+	_slide_left -= delta
+	var k := clampf(_slide_left / total, 0.0, 1.0)
+	var speed := lerpf(float(flow.get("slide_end_speed", 3.2)), float(flow.get("slide_speed", 9.0)), sqrt(k))
+	velocity.x = _slide_dir.x * speed
+	velocity.z = _slide_dir.z * speed
+	if battle != null and combat_enabled:
+		for e in battle.enemies_of(side):
+			if e in _slid or not e.has_method("knock_down"):
+				continue
+			var to: Vector3 = e.global_position - global_position
+			to.y = 0.0
+			if to.length() > float(flow.get("slide_reach", 1.35)) or (to.length() > 0.4 and _slide_dir.angle_to(to) > 1.1):
+				continue
+			_slid.append(e)
+			if e.knock_down(_slide_dir * 2.5 + to.normalized(), self):
+				Sfx.play_at(&"fall", e.global_position + Vector3(0, 0.4, 0), -2.0)
+				_shake = maxf(_shake, 0.3)
+				feat.emit(&"swept")
+	if _slide_left <= 0.0 or not is_on_floor() or is_on_wall():
+		_slide_left = 0.0
+	viewmodel.sliding = _slide_left > 0.0
+
+
+## A blow went by him as he dodged: the man who struck it is thrown off his
+## balance, the world slows for a moment, and he may answer.
+func _evaded(attacker: Node3D) -> void:
+	if _evade_paid or attacker == null:
+		return
+	_evade_paid = true
+	if attacker.has_method("stagger"):
+		attacker.stagger(float(Data.tune("flow.evade_stagger", 1.0)))
+	Sfx.play(&"whoosh_slash", -4.0)
+	feat.emit(&"evade")
+	_gain_prowess(&"evade")
+	_slow_mo(float(Data.tune("flow.evade_slow_mo_seconds", 0.4)))
+
+
+## A man's blow found nothing where the hero stood: his dodge took him out of
+## its reach (see [method Soldier._resolve_attack]).
+func dodged_clear(attacker: Node3D) -> void:
+	if _dodge_grace > 0.0 and not _dead:
+		_evaded(attacker)
+
+
+## Dust from under his feet, [param amount] of a man's fall.
+func _dust_underfoot(amount: float) -> void:
+	if battle != null and is_on_floor() and not riding:
+		Impact.dust(battle, global_position + Vector3(velocity.x, 0.0, velocity.z) * 0.08 + Vector3(0, 0.06, 0), amount)
+
+
 ## Takes a blow. Returns {"blocked", "killed", "damage"}, with "parried"
 ## when the shield came up just in time and "broken" when a [param heavy]
 ## blow drove through it. Empty when the blow missed (a dodge).
 func receive_hit(attacker: Node3D, base_damage: float, height: float, dir: Vector3, _weapon: String = "",
 		heavy: bool = false, _blow: Dictionary = {}) -> Dictionary:
-	if _dead or invulnerable or _dodge_grace > 0.0:
+	if _dodge_grace > 0.0 and not _dead:
+		_evaded(attacker)
+		return {}
+	if _dead or invulnerable:
 		return {}
 	var cfg: Dictionary = Data.tuning.get("combat", {})
 	# Two men striking in the same instant count as one blow.
@@ -936,20 +1145,29 @@ func _physics_process(delta: float) -> void:
 			_looking = true
 		_aim_assist(delta, look.length() > 0.05)
 
-	# Crouch.
-	var want_crouch := can_move and Input.is_action_pressed(&"crouch")
+	# Crouch; running, it is a slide.
+	if can_move and _sprinting and not crouching and _slide_left <= 0.0 and is_on_floor() \
+			and (Input.is_action_pressed(&"crouch") or Input.is_action_just_pressed(&"crouch")) \
+			and stamina >= float(Data.tune("flow.slide_stamina", 14.0)) * 0.6:
+		_begin_slide()
+	var want_crouch := (can_move and Input.is_action_pressed(&"crouch")) or _slide_left > 0.0
 	if want_crouch != crouching:
 		if want_crouch or _can_stand():
 			crouching = want_crouch
 			_shape.height = 1.2 if crouching else 1.76
 			_collider.position.y = _shape.height * 0.5
 	var eye_target := float(_cfg.get("crouch_eye_height", 1.02)) if crouching else _eye
+	if _slide_left > 0.0:
+		eye_target = float(Data.tune("flow.slide_eye", 0.72))
 	if stoop:
 		eye_target = 0.62
 	_head.position.y = lerpf(_head.position.y, eye_target, 1.0 - exp(-12.0 * delta))
 
 	# Shield.
-	blocking = active and combat_enabled and action == &"" and Input.is_action_pressed(&"block") and viewmodel.has_shield() and _attack_t < 0.0
+	# (Up again as soon as a blow is far enough round, not when it is over.)
+	blocking = active and combat_enabled and action == &"" and Input.is_action_pressed(&"block") and viewmodel.has_shield() \
+		and _slide_left <= 0.0 and _kick_t < 0.0 and (_attack_t < 0.0 or (_next == &"" \
+		and Combat.can_follow(_attack_t, _attack_hit_at, _attack_end, _held_up, Data.tuning.get("flow", {}))))
 	if debug_block:
 		blocking = true
 	_block_age = _block_age + delta if blocking else 0.0
@@ -993,7 +1211,9 @@ func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		accel *= float(_cfg.get("air_control", 0.3))
 	var cfg: Dictionary = Data.tuning.get("combat", {})
-	if _dodge_left > 0.0 or _dash_left > 0.0:
+	if _slide_left > 0.0:
+		_run_slide(delta)
+	elif _dodge_left > 0.0 or _dash_left > 0.0:
 		# Mid-dodge or mid-lunge: carried by the step already taken.
 		_dodge_left -= delta
 		_dash_left -= delta
@@ -1014,6 +1234,12 @@ func _physics_process(delta: float) -> void:
 			velocity.z = step.z
 			_dodge_left = float(cfg.get("dodge_seconds", 0.22))
 			_dodge_grace = float(cfg.get("dodge_grace", 0.34))
+			_evade_paid = false
+			# Out of the way first: a blow not yet struck is given up.
+			if _attack_t >= 0.0 and _attack_t < _attack_hit_at:
+				_attack_t = -1.0
+				viewmodel.break_off()
+			_dust_underfoot(0.35)
 			Sfx.play(&"step", -8.0)
 			feat.emit(&"dodge")
 		elif can_move and Input.is_action_just_pressed(&"jump") and not crouching and stamina >= 4.0:
@@ -1042,42 +1268,7 @@ func _physics_process(delta: float) -> void:
 			and (Input.is_action_just_pressed(&"interact") or Input.is_action_just_pressed(&"attack")):
 		_begin_takedown(takedown_target)
 		return
-	if current_weapon() == "bow":
-		_bow(delta, active and combat_enabled and action == &"")
-	elif active and combat_enabled and action == &"" and _attack_t < 0.0:
-		if Input.is_action_just_pressed(&"attack"):
-			if blocking:
-				_bash()
-			else:
-				_strike_held = 0.0
-		elif Input.is_action_just_pressed(&"throw"):
-			_start_attack(true)
-		if _strike_held >= 0.0:
-			# A tap is a quick blow; held, the arm draws back for a heavy one.
-			_strike_held += delta
-			viewmodel.charge = clampf(_strike_held / float(cfg.get("heavy_hold", 0.32)), 0.0, 1.0)
-			if not Input.is_action_pressed(&"attack") or _strike_held >= float(cfg.get("heavy_auto_release", 0.9)):
-				var heavy := Combat.is_heavy(_strike_held, cfg)
-				_strike_held = -1.0
-				viewmodel.charge = 0.0
-				_start_attack(false, heavy)
-				if heavy and _attack_t >= 0.0:
-					feat.emit(&"heavy")
-	else:
-		_strike_held = -1.0
-		viewmodel.charge = 0.0
-	if _attack_t >= 0.0:
-		_attack_t += delta
-		if not _attack_swung and _attack_t >= _attack_swing_at:
-			_attack_swung = true
-			Sfx.play(Sfx.swing_sound(Data.weapons.get(current_weapon(), {})), -4.0)
-			if _attack_heavy:
-				Sfx.play(&"effort", -8.0)
-		if not _attack_resolved and _attack_t >= _attack_hit_at:
-			_attack_resolved = true
-			_resolve_attack()
-		if _attack_t >= _attack_end:
-			_attack_t = -1.0
+	_fight(delta, active and combat_enabled and action == &"", input, cfg)
 
 	# Interaction.
 	_update_focus()
@@ -1102,6 +1293,78 @@ func _physics_process(delta: float) -> void:
 	if _regen_wait <= 0.0 and health < max_health:
 		health = minf(health + float(_cfg.get("regen_rate", 5.0)) * delta, max_health)
 	_tick_prowess(delta)
+
+
+## The fighting hand, one step: what the player asks for, and the blow or
+## kick under way. A blow asked for while another is under way is kept for a
+## moment and struck as soon as the arm has come round (see
+## [method Combat.can_follow]), so blows run together.
+func _fight(delta: float, can_fight: bool, input: Vector2, cfg: Dictionary) -> void:
+	var flow: Dictionary = Data.tuning.get("flow", {})
+	_next_left -= delta
+	if _next_left <= 0.0:
+		_next = &""
+	if can_fight and Input.is_action_just_pressed(&"kick"):
+		_ask(&"kick")
+	if current_weapon() == "bow":
+		_bow(delta, can_fight and _kick_t < 0.0)
+	elif can_fight:
+		if Input.is_action_just_pressed(&"attack"):
+			if blocking:
+				_bash()
+			else:
+				_strike_held = 0.0
+		elif Input.is_action_just_pressed(&"throw"):
+			_ask(&"throw")
+		if _strike_held >= 0.0:
+			# A tap is a quick blow; held, the arm draws back for a heavy one.
+			_strike_held += delta
+			viewmodel.charge = clampf(_strike_held / float(cfg.get("heavy_hold", 0.32)), 0.0, 1.0)
+			if not Input.is_action_pressed(&"attack") or _strike_held >= float(cfg.get("heavy_auto_release", 0.9)):
+				_ask(&"heavy" if Combat.is_heavy(_strike_held, cfg) else &"light")
+				_heading = input
+				_strike_held = -1.0
+				viewmodel.charge = 0.0
+	else:
+		_strike_held = -1.0
+		_next = &""
+		viewmodel.charge = 0.0
+	# The arm is free, or far enough round to be drawn again.
+	if _next != &"" and _kick_t < 0.0:
+		var free := _attack_t < 0.0 or Combat.can_follow(_attack_t, _attack_hit_at, _attack_end, _held_up, flow)
+		if _next == &"kick" and (free or _attack_t < _attack_hit_at):
+			_kick()
+		elif free and _next != &"kick":
+			var heavy := _next == &"heavy"
+			var before := _attack_t
+			_start_attack(_next == &"throw", heavy)
+			if heavy and _attack_t == 0.0 and before != 0.0:
+				feat.emit(&"heavy")
+	if _kick_t >= 0.0:
+		_kick_t += delta
+		if not _kick_landed and _kick_t >= float(flow.get("kick_hit_at", 0.17)):
+			_kick_landed = true
+			_land_kick()
+		if _kick_t >= float(flow.get("kick_seconds", 0.44)):
+			_kick_t = -1.0
+	if _attack_t >= 0.0:
+		_attack_t += delta
+		if not _attack_swung and _attack_t >= _attack_swing_at:
+			_attack_swung = true
+			Sfx.play(Sfx.swing_sound(Data.weapons.get(current_weapon(), {})), -4.0)
+			if _attack_heavy:
+				Sfx.play(&"effort", -8.0)
+		if not _attack_resolved and _attack_t >= _attack_hit_at:
+			_attack_resolved = true
+			_resolve_attack()
+		if _attack_t >= _attack_end:
+			_attack_t = -1.0
+
+
+## Asks for a blow, to be struck when the arm is free.
+func _ask(what: StringName) -> void:
+	_next = what
+	_next_left = float(Data.tune("flow.buffer_seconds", 0.45))
 
 
 ## Gains [param feat] of prowess; the aristeia starts when the meter fills.
@@ -1215,10 +1478,34 @@ func _process(delta: float) -> void:
 	var lag := step * (1.0 - Engine.get_physics_interpolation_fraction())
 	camera.position = _head.global_basis.inverse() * lag + Vector3(0.0, bob, 0.0)
 	# The body in the work: a jolt with each blow, a lean into the stake.
-	_body_pose = _body_pose.lerp(Vector3(viewmodel.body_pitch, viewmodel.body_roll, viewmodel.body_push), 1.0 - exp(-14.0 * delta))
+	var give := 1.0 - exp(-20.0 * delta)
+	_body_pose = _body_pose.lerp(Vector3(viewmodel.body_pitch, viewmodel.body_roll, viewmodel.body_push), give)
+	_body_yaw = lerpf(_body_yaw, viewmodel.body_yaw, give)
 	camera.rotation.x += _body_pose.x
+	camera.rotation.y = _body_yaw
 	camera.rotation.z += _body_pose.y
+	_widen(delta)
 	camera.position += Vector3(0.0, -_body_pose.z * 0.4, -_body_pose.z)
+
+
+## The view opens a little as he runs and more as he slides, so speed is felt.
+func _widen(delta: float) -> void:
+	if not is_equal_approx(look_scale, 1.0) or not control_enabled:
+		# Through a narrowed view, or in a scene, the lens is someone else's.
+		_fov_k = 1.0
+		return
+	var want := 1.0
+	if _slide_left > 0.0:
+		want = float(Data.tune("flow.slide_fov", 1.14))
+	elif _sprinting and move_speed() > float(_cfg.get("walk_speed", 4.2)):
+		want = float(Data.tune("flow.sprint_fov", 1.07))
+	if is_equal_approx(want, 1.0) and absf(_fov_k - 1.0) < 0.0005:
+		if _fov_k != 1.0:
+			_fov_k = 1.0
+			camera.fov = float(Game.settings.get("fov", 75.0))
+		return
+	_fov_k = lerpf(_fov_k, want, 1.0 - exp(-6.0 * delta))
+	camera.fov = float(Game.settings.get("fov", 75.0)) * _fov_k
 
 
 ## Seizes [param victim] for a silent takedown (see [Takedown]).

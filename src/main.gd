@@ -5,6 +5,7 @@ extends Node
 ##   -- --menu=iliad|odyssey       open the menu on that poem's page
 ##   -- --menu=options              open the menu with its options shown
 ##   -- --scene=figures             line-up of outfits
+##   -- --scene=hands               the hero's arms at work on a bare floor (src/debug/hands_stage.gd)
 ##   -- --scene=takedown            a silent takedown, pictured step by step
 ##   -- --scene=sirens              a Siren singing on her crag (src/debug/siren_stage.gd)
 ##   -- --scene=bodies              the MakeHuman bodies bare (with --pose, --face=<shape>)
@@ -22,6 +23,8 @@ func _ready() -> void:
 		add_child((load("res://src/debug/figure_stage.gd") as GDScript).new())
 	elif scene == "arena":
 		add_child((load("res://src/debug/arena.gd") as GDScript).new())
+	elif scene == "hands":
+		add_child((load("res://src/debug/hands_stage.gd") as GDScript).new())
 	elif scene == "bodies":
 		add_child((load("res://src/debug/body_stage.gd") as GDScript).new())
 	elif scene == "takedown":

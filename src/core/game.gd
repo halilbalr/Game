@@ -229,6 +229,7 @@ func _register_inputs() -> void:
 	_action(&"attack", [_mouse(MOUSE_BUTTON_LEFT), _axis(JOY_AXIS_TRIGGER_RIGHT, 1.0)])
 	_action(&"block", [_mouse(MOUSE_BUTTON_RIGHT), _axis(JOY_AXIS_TRIGGER_LEFT, 1.0)])
 	_action(&"throw", [_key(KEY_G), _mouse(MOUSE_BUTTON_MIDDLE), _pad(JOY_BUTTON_RIGHT_SHOULDER)])
+	_action(&"kick", [_key(KEY_F), _pad(JOY_BUTTON_LEFT_SHOULDER)])
 	_action(&"interact", [_key(KEY_E), _pad(JOY_BUTTON_X)])
 	_action(&"weapon_1", [_key(KEY_1)])
 	_action(&"weapon_2", [_key(KEY_2)])

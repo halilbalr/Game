@@ -231,6 +231,29 @@ func test_shield_button_holds_and_releases_the_block() -> void:
 	await _clear(st)
 
 
+func test_crouch_while_running_is_a_slide_and_he_is_up_again_after() -> void:
+	# Arrange: the stick pushed to its edge.
+	var st := _stage()
+	await frames(SETTLE)
+	Input.action_press(&"move_forward")
+	Input.action_press(&"sprint")
+	await frames(20)
+	check(st.player.is_sprinting(), "he runs")
+	# Act
+	var pos := st.touch._button_centre("crouch")
+	_touch(3, pos, true)
+	await frames(2)
+	_touch(3, pos, false)
+	await frames(6)
+	# Assert
+	check(float(st.player.get("_slide_left")) > 0.0, "he slides")
+	await frames(60)
+	check(not st.player.crouching, "and stands again of himself")
+	Input.action_release(&"move_forward")
+	Input.action_release(&"sprint")
+	await _clear(st)
+
+
 func test_crouch_button_toggles() -> void:
 	var st := _stage()
 	await frames(SETTLE)

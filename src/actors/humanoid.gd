@@ -234,6 +234,8 @@ var _attack_kind: StringName = &""
 var _attack_t: float = -1.0
 var _attack_times := Vector3(0.3, 0.12, 0.5)
 var _flinch: float = 0.0
+var _flinch_zone: StringName = &""
+var _rise_pose: Pose = null
 var _dying: bool = false
 var _death_t: float = 0.0
 var _death_forward: bool = false
@@ -253,6 +255,11 @@ var _fallen: bool = false
 var _still_t: float = 0.0
 var _fall_shift := Vector3.ZERO
 var _fall_instant: bool = false
+## Knocked off his feet but alive (see [method knock_down]): seconds since
+## (-1 when he is not), how long he lies, and how long he takes to rise.
+var _down_t: float = -1.0
+var _down_for: float = 0.0
+var _rise_for: float = 0.9
 ## A death played by the physics engine (see [Ragdoll]): wanted from the
 ## next frame (after any part is cut off), then followed until it rests.
 ## Off, every death plays the fall above.
@@ -1289,6 +1296,69 @@ func _apply_attack(p: Pose, delta: float) -> void:
 ## once or twice with the shock thrown through the limbs and head, and lies
 ## along the slope of the ground it fell on.
 func _fall_step(p: Pose, delta: float) -> void:
+	_fall_sim(delta)
+	_fall_pose(p)
+
+
+## Knocked down: he falls as the dying do, lies, draws his knees under him
+## and gets to his feet, into [param p] (his own stance to begin with).
+## False once he stands.
+func _down_step(p: Pose, delta: float) -> bool:
+	_down_t += delta
+	if _down_t < _down_for:
+		_fall_step(p, delta)
+		if _fallen:
+			# He is alive: he shifts, and gets an elbow under him.
+			var s := sin(_down_t * 5.0 + _death_seed)
+			p.head.x += 0.25 + 0.08 * s
+			p.thigh_l.x += 0.25 + 0.15 * s
+			p.shin_l -= 0.4 + 0.15 * s
+		return true
+	var k := (_down_t - _down_for) / maxf(_rise_for, 0.05)
+	if k >= 1.0:
+		stand_up()
+		return false
+	# Up: the body tips back over his feet as the knees fold under it, then
+	# the legs straighten and his own stance takes over.
+	_tilt = _rest_tilt * (1.0 - _ease(minf(k / 0.7, 1.0)))
+	_crumple = sin(minf(k / 0.95, 1.0) * PI) * 0.95
+	if _rise_pose == null:
+		_rise_pose = Pose.new()
+	_rise_pose.reset()
+	_fall_pose(_rise_pose)
+	# A hand on the ground to push up from.
+	_rise_pose.arm_l = _rise_pose.arm_l.lerp(Vector3(0.9, 0.0, -0.3), sin(k * PI))
+	var stood := smoothstep(0.5, 1.0, k)
+	_fall_shift *= 1.0 - stood
+	_rise_pose.blend(p, stood)
+	p.blend(_rise_pose, 1.0)
+	return true
+
+
+## Knocks him off his feet, falling the way of [param push] (world, m/s): he
+## lies [param lie] seconds and takes [param rise] to stand again.
+func knock_down(push: Vector3, lie: float, rise: float) -> void:
+	if _dying or _taken_t >= 0.0:
+		return
+	_death_seed = randf() * TAU
+	_attack_t = -1.0
+	_flinch = 0.0
+	blocking = false
+	_start_fall(false, push)
+	_down_t = 0.0
+	_down_for = lie
+	_rise_for = rise
+
+
+## Puts him back on his feet at once.
+func stand_up() -> void:
+	_down_t = -1.0
+	_fall_shift = Vector3.ZERO
+	_body.position.x = 0.0
+	_body.position.z = 0.0
+
+
+func _fall_sim(delta: float) -> void:
 	var dt := minf(delta, 0.05)
 	_death_t = minf(_death_t + dt, 10.0)
 	_crumple = minf(_crumple + dt / 0.32, 1.0)
@@ -1314,6 +1384,11 @@ func _fall_step(p: Pose, delta: float) -> void:
 				_fallen = true
 	else:
 		_still_t += dt
+
+
+## The body as far fallen as [member _tilt] and [member _crumple] say.
+func _fall_pose(p: Pose) -> void:
+	var c := _crumple * _crumple * (3.0 - 2.0 * _crumple)
 	var s := sin(_tilt)
 	var lying := smoothstep(0.8, 1.4, _tilt)
 	var tip := Basis(_fall_axis, _tilt)
@@ -1431,6 +1506,17 @@ func _animate(delta: float) -> void:
 		if _fall_instant or _still_t > 1.4:
 			set_process(false)
 		return
+	if _down_t >= 0.0:
+		if _down_step(target, delta):
+			_cur.spring(target, _vel, 17.0, 0.5, minf(delta, 0.05))
+			_cur.body_rot = target.body_rot
+			_cur.body_y = target.body_y
+			_apply(_cur)
+			_body.position.x = _fall_shift.x
+			_body.position.z = _fall_shift.z
+			_last_gp = Vector3.INF
+			_face_life(delta)
+			return
 	if reach_l == null and reach_r == null:
 		# Nothing to hold any more: his own pose takes the arms back.
 		reach_weight = move_toward(reach_weight, 0.0, delta * 3.0)
@@ -1439,9 +1525,31 @@ func _animate(delta: float) -> void:
 	_apply_talk(target, delta)
 	if _flinch > 0.0:
 		_flinch = maxf(_flinch - delta * 3.2, 0.0)
-		target.spine.x += 0.35 * _flinch
-		target.head.x += 0.25 * _flinch
-		target.body_y -= 0.04 * _flinch
+		match _flinch_zone:
+			&"head":
+				# The head snaps back and the chest after it.
+				target.head.x += 0.75 * _flinch
+				target.spine.x += 0.3 * _flinch
+			&"legs":
+				# The struck leg gives; he goes down over it.
+				target.body_y -= 0.14 * _flinch
+				target.thigh_l.x += 0.75 * _flinch
+				target.shin_l -= 1.1 * _flinch
+				target.thigh_r.x += 0.35 * _flinch
+				target.shin_r -= 0.75 * _flinch
+				target.spine.x -= 0.25 * _flinch
+			&"body":
+				# Struck in the belly he folds over it, arms drawn in.
+				target.spine.x -= 0.4 * _flinch
+				target.head.x += 0.1 * _flinch
+				target.body_y -= 0.06 * _flinch
+				target.arm_l.x += 0.4 * _flinch
+				target.fore_l += 0.6 * _flinch
+				target.thigh_r.x -= 0.3 * _flinch
+			_:
+				target.spine.x += 0.35 * _flinch
+				target.head.x += 0.25 * _flinch
+				target.body_y -= 0.04 * _flinch
 		# Knocked round by a blow from the side.
 		target.spine.y += 0.45 * _flinch_twist * _flinch
 		target.head.y += 0.3 * _flinch_twist * _flinch
@@ -1832,18 +1940,22 @@ const BLOWS := {
 	&"slash": [Vector3(2.5, 0.0, 0.4), 0.8, 1.9, Vector3(0.75, 0.0, -0.25), 0.25, -0.4, -0.42, 0.38, -0.26],
 	&"backhand": [Vector3(1.3, 0.0, -0.9), 1.2, 0.7, Vector3(1.1, 0.0, 0.7), 0.15, -0.2, 0.5, -0.45, -0.22],
 	&"chop": [Vector3(2.9, 0.0, 0.1), 1.0, 2.5, Vector3(0.9, 0.0, 0.0), 0.15, -0.3, -0.15, 0.12, -0.38],
+	&"undercut": [Vector3(0.2, 0.0, 0.9), 0.4, -0.6, Vector3(1.7, 0.0, -0.2), 0.2, 0.5, -0.5, 0.42, -0.16],
 	&"cleave": [Vector3(2.8, 0.0, 0.5), 0.9, 2.3, Vector3(0.6, 0.0, -0.4), 0.2, -0.5, -0.55, 0.5, -0.4],
 	&"high_thrust": [Vector3(2.3, 0.0, 0.3), 1.7, 0.6, Vector3(1.9, 0.0, 0.1), 0.2, 0.15, -0.3, 0.3, -0.28],
+	&"low_thrust": [Vector3(-0.7, 0.0, 0.25), 1.5, -0.25, Vector3(1.0, 0.0, 0.05), 0.15, -0.4, -0.4, 0.36, -0.34],
 	&"sweep": [Vector3(1.2, 0.0, 0.9), 0.5, 0.15, Vector3(1.2, 0.0, -0.8), 0.5, 0.15, -0.7, 0.7, -0.18],
 	&"drive": [Vector3(-1.2, 0.0, 0.2), 1.45, 0.05, Vector3(1.4, 0.0, 0.0), 0.05, 0.0, -0.5, 0.45, -0.4],
 	&"stab": [Vector3(-0.5, 0.0, 0.25), 1.5, 0.05, Vector3(1.0, 0.0, 0.0), 0.2, 0.0, -0.42, 0.38, -0.26],
+	&"upstab": [Vector3(-0.4, 0.0, 0.2), 1.0, 0.3, Vector3(1.0, 0.0, -0.05), 0.7, 0.9, -0.35, 0.3, -0.12],
+	&"overstab": [Vector3(2.7, 0.0, 0.2), 1.2, 1.2, Vector3(1.4, 0.0, 0.0), 0.3, -0.5, -0.25, 0.2, -0.34],
 	&"throw": [Vector3(2.9, 0.0, 0.35), 1.3, 0.2, Vector3(1.5, 0.0, 0.1), 0.15, 0.05, -0.42, 0.38, -0.26],
 }
 
 
 ## Plays an attack, by the name of its blow (see [constant BLOWS]): "thrust",
-## "slash", "backhand", "chop", "cleave", "high_thrust", "sweep", "drive",
-## "stab" or "throw". Times are the wind-up, strike and recovery in seconds.
+## "slash", "backhand", "undercut", "chop", "cleave", "high_thrust", "sweep",
+## "drive", "stab", "throw" and the rest. Times are the wind-up, strike and recovery in seconds.
 func attack(kind: StringName, windup: float, strike: float, recover: float) -> void:
 	_attack_kind = kind
 	_attack_times = Vector3(windup, strike, recover)
@@ -1858,7 +1970,10 @@ func is_attacking() -> bool:
 ## Jerks the figure back as a blow lands.
 ## [param twist] turns him with the blow: + when it came from his right
 ## (he is knocked round to his left), - from his left.
-func flinch(strength: float = 1.0, twist: float = 0.0) -> void:
+## [param zone] is where it landed (&"head", &"body", &"legs"): the head
+## snaps back, the body folds, the knee gives.
+func flinch(strength: float = 1.0, twist: float = 0.0, zone: StringName = &"") -> void:
+	_flinch_zone = zone
 	_flinch = clampf(strength, 0.0, 1.5)
 	_flinch_twist = clampf(twist, -1.0, 1.0)
 
@@ -1875,7 +1990,10 @@ func die(forward: bool, push: Vector3 = Vector3.ZERO) -> void:
 	_attack_t = -1.0
 	blocking = false
 	stance = &"idle"
-	_start_fall(forward, push)
+	if _down_t < 0.0:
+		_start_fall(forward, push)
+	# Killed where he lies, he goes no further than the ground.
+	_down_t = -1.0
 	_rag_push = push
 	_rag_wanted = ragdolls and bool(Data.tune("ragdoll.enabled", true))
 	set_process(true)

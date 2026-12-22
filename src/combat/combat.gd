@@ -137,19 +137,40 @@ static func is_heavy(held_seconds: float, cfg: Dictionary) -> bool:
 	return held_seconds >= float(cfg.get("heavy_hold", 0.32))
 
 
-## Which blow of a chain this is (0, 1 or 2). A light blow that follows a hit
-## within the combo window carries the chain on; anything else starts again.
-static func combo_step(previous_step: int, window_left: float, heavy: bool) -> int:
+## Which blow of a chain of [param length] this is, counted from 0. A light
+## blow that follows a hit within the combo window carries the chain on, and
+## after its last blow it comes round again; anything else starts anew.
+static func combo_step(previous_step: int, window_left: float, heavy: bool, length: int = 3) -> int:
 	if heavy or window_left <= 0.0:
 		return 0
-	return mini(previous_step + 1, 2)
+	return posmod(previous_step + 1, maxi(length, 1))
+
+
+## True when the next blow may follow the one under way: [param t] seconds
+## into it, once it has landed (at [param hit_at]) and a share of its
+## recovery is over. A blow [param held_up] by a shield or a wall takes
+## longer to bring round. This is what lets one blow flow into the next.
+static func can_follow(t: float, hit_at: float, end: float, held_up: bool, cfg: Dictionary) -> bool:
+	var share := float(cfg.get("follow_share_held", 0.62) if held_up else cfg.get("follow_share", 0.36))
+	return t >= hit_at + (end - hit_at) * share
+
+
+## How fast (m/s) he steps in as he strikes at a man [param distance] metres
+## off with a weapon reaching [param reach], so that the blow, landing in
+## [param seconds], finds him at a good distance. 0 when he is near enough,
+## or too far for a step to help.
+static func step_in(distance: float, reach: float, seconds: float, cfg: Dictionary) -> float:
+	var stand := reach * float(cfg.get("step_in_stand", 0.62))
+	if distance <= stand or distance > reach + float(cfg.get("step_in_range", 1.7)):
+		return 0.0
+	return minf((distance - stand) / maxf(seconds, 0.05), float(cfg.get("step_in_speed", 6.2)))
 
 
 ## Damage and wind-up multipliers for a blow: {"damage", "windup", "stamina"}.
 ## [param riposte] is true when it lands on a man reeling from a parry or bash.
 static func blow(step: int, heavy: bool, riposte: bool, cfg: Dictionary) -> Dictionary:
-	var dmg: Array = cfg.get("combo_damage", [1.0, 1.12, 1.4])
-	var wind: Array = cfg.get("combo_windup", [1.0, 0.85, 0.78])
+	var dmg: Array = cfg.get("combo_damage", [0.95, 1.0, 1.08, 1.4])
+	var wind: Array = cfg.get("combo_windup", [1.0, 0.8, 0.74, 0.82])
 	var i := clampi(step, 0, mini(dmg.size(), wind.size()) - 1)
 	var out := {"damage": float(dmg[i]), "windup": float(wind[i]), "stamina": 1.0}
 	if heavy:
@@ -169,12 +190,28 @@ static func guard(block_age: float, heavy: bool, cfg: Dictionary) -> StringName:
 	return &"broken" if heavy else &"block"
 
 
+## What becomes of a man thrown back at [param speed] m/s who meets
+## something: {"stagger", "damage"}. Against a [param wall] he is stunned and
+## hurt; into another man both only stumble. {} when he is no longer going
+## fast enough to be hurt by it.
+static func slam(speed: float, wall: bool, cfg: Dictionary) -> Dictionary:
+	if speed < float(cfg.get("slam_speed", 2.6)):
+		return {}
+	if not wall:
+		return {"stagger": float(cfg.get("bowl_stagger", 1.0)), "damage": 0.0}
+	return {"stagger": float(cfg.get("slam_stagger", 1.5)), "damage": float(cfg.get("slam_damage", 16.0))}
+
+
 ## The blow a weapon strikes now, as a key of "moves" in
 ## assets/data/combat_moves.json, from its [param set]: the finishing blow on
 ## a man who can be finished, the heavy blow, the running blow while the
-## hero sprints, or else the [param step]-th blow of its chain.
-##   Combat.move_for(Data.moves["sets"]["sword"], 2, false, false, false) # "chop"
-static func move_for(set: Dictionary, step: int, heavy: bool, sprinting: bool, finishing: bool) -> String:
+## hero sprints, or else the [param step]-th blow of its chain. The first
+## blow of a chain follows his feet: [param heading] is the way he moves
+## (x to his right, y backward), and the set's "openers" name the blow for
+## it. [param last] is the blow before: the chain never strikes it twice.
+##   Combat.move_for(Data.moves["sets"]["sword"], 2, false, false, false) # "undercut"
+static func move_for(set: Dictionary, step: int, heavy: bool, sprinting: bool, finishing: bool,
+		heading: Vector2 = Vector2.ZERO, last: String = "") -> String:
 	if finishing and set.has("finisher"):
 		return str(set["finisher"])
 	if heavy and set.has("heavy"):
@@ -184,7 +221,19 @@ static func move_for(set: Dictionary, step: int, heavy: bool, sprinting: bool, f
 	var chain: Array = set.get("chain", [])
 	if chain.is_empty():
 		return ""
-	return str(chain[clampi(step, 0, chain.size() - 1)])
+	if step <= 0:
+		var openers: Dictionary = set.get("openers", {})
+		var way := ""
+		if heading.y > 0.5:
+			way = "back"
+		elif absf(heading.x) > 0.5:
+			way = "right" if heading.x > 0.0 else "left"
+		if openers.has(way):
+			return str(openers[way])
+	var i := posmod(step, chain.size())
+	if step > 0 and str(chain[i]) == last:
+		i = posmod(i + 1, chain.size())
+	return str(chain[i])
 
 
 ## Where a blow lands on a man [param scale] times the usual height, given

@@ -6,16 +6,16 @@ extends Node3D
 ## stake in the fire, raising the wine bowl.
 
 const REST := {
-	"spear": [Vector3(0.27, -0.25, -0.34), Vector3(0.05, 0.07, 0.0)],
+	"spear": [Vector3(0.27, -0.25, -0.34), Vector3(0.05, 0.07, -1.0)],
 	"sword": [Vector3(0.29, -0.29, -0.46), Vector3(0.95, 0.12, -0.12)],
 	"dagger": [Vector3(0.26, -0.27, -0.42), Vector3(0.55, 0.1, -0.1)],
 }
 
-## Every blow the arm can strike (see [method attack]).
-const BLOWS := [&"thrust", &"slash", &"stab", &"throw", &"backhand", &"chop", &"cleave", &"lunge", &"charge", &"drive",
-	&"behead", &"high_thrust", &"sweep", &"impale", &"throat"]
+## How long the streak behind a blow lasts (s).
+const STREAK_LIFE := 0.11
 
 static var _mats: Dictionary = {}
+static var _streak_mat: StandardMaterial3D
 
 var weapon_id: String = ""
 var blocking: bool = false
@@ -34,6 +34,36 @@ var _shield: MeshInstance3D
 var _attack_kind: StringName = &""
 var _attack_t: float = -1.0
 var _attack_times := Vector3(0.3, 0.12, 0.5)
+## Where the hand and the weapon were when the blow began ({"pos", "rot"},
+## see [BlowPath]): it starts from there, so one flows out of another.
+var _from: Dictionary = {}
+## Where they are now, before the sway and the bob of walking.
+var _now: Dictionary = {}
+## How much the body goes into the blow (a heavy one more).
+var _weight: float = 1.0
+## Seconds the blade still drags in what it has cut into (see [method landed]).
+var _drag: float = 0.0
+## A blow given up: where the hand was, and how much of the way home is left.
+var _home_from: Dictionary = {}
+var _home_k: float = 0.0
+## 1 as a shield or a wall throws the blow back, dying away.
+var _rebound: float = 0.0
+## The streak the weapon's edge leaves in the air: where its foot and its
+## point were, frame by frame, newest first, and how old each is (s).
+var _streak: MeshInstance3D
+var _streak_mesh: ImmediateMesh
+var _streak_at: Array[PackedVector3Array] = []
+var _streak_age: PackedFloat32Array = []
+## The weapon's foot and point along its own axis (-Z), from its mesh.
+var _blade := Vector2(-0.12, -0.6)
+## The leg he kicks with and slides on: thigh and shin, and how far out it is.
+var _thigh: MeshInstance3D
+var _shin: MeshInstance3D
+var _kick_t: float = -1.0
+var _kick_times := Vector2(0.17, 0.44)
+## True while he slides on the ground, the leg out before him.
+var sliding: bool = false
+var _slide_k: float = 0.0
 var _bob: float = 0.0
 var _sway := Vector2.ZERO
 var _block_k: float = 0.0
@@ -60,6 +90,8 @@ var action: StringName = &""
 var body_pitch: float = 0.0
 var body_roll: float = 0.0
 var body_push: float = 0.0
+## The body turned with a blow (radians, + to the left).
+var body_yaw: float = 0.0
 var _shown: StringName = &""
 var _raise: float = 1.0
 var _kick: float = 0.0
@@ -186,6 +218,22 @@ func setup(look: Dictionary) -> void:
 		_left.add_child(arm_l)
 		arm_l.rotation = Vector3(PI * 0.5 - 0.5, 0.0, 0.5)
 		arm_l.position = Vector3(0.02, 0.0, 0.07) + arm_l.basis * Vector3(0, 0.3, 0.0)
+	_thigh = MeshInstance3D.new()
+	_shin = MeshInstance3D.new()
+	var bare := look.duplicate()
+	bare.erase("fit")
+	_thigh.mesh = FigureMesh.leg(bare, true, mats)
+	_shin.mesh = FigureMesh.leg(bare, false, mats)
+	for leg: MeshInstance3D in [_thigh, _shin]:
+		leg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		leg.visible = false
+		add_child(leg)
+	_streak_mesh = ImmediateMesh.new()
+	_streak = MeshInstance3D.new()
+	_streak.mesh = _streak_mesh
+	_streak.material_override = _streak_material()
+	_streak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_streak)
 	_act_root = Node3D.new()
 	_act_root.visible = false
 	add_child(_act_root)
@@ -778,17 +826,59 @@ func set_weapon(id: String, long_spear: bool = false) -> void:
 	else:
 		var mesh_id := "spear_long" if (id == "spear" and long_spear) else id
 		_weapon.mesh = Gear.weapon_mesh(mesh_id, materials(), "view")
+		# Its cutting length: the point, and two thirds of the way back to the hand.
+		var point := _weapon.mesh.get_aabb().position.z
+		_blade = Vector2(maxf(point * 0.35, point + 0.45), point)
 	_weapon.visible = true
+	_streak_at.clear()
+	_streak_age.clear()
 
 
-## Plays an attack, by the name of its blow: thrust, slash, stab, throw, and
-## the blows of assets/data/combat_moves.json (backhand, chop, cleave, lunge,
-## charge, drive, behead, high_thrust, sweep, impale, throat).
-func attack(kind: StringName, windup: float, strike: float, recover: float) -> void:
+## Strikes a blow, by its name in [constant BlowPath.PATHS] (the "anim" of a
+## blow in assets/data/combat_moves.json, or &"throw"), from wherever the
+## hand is now. [param weight] is how much of the body goes into it.
+func attack(kind: StringName, windup: float, strike: float, recover: float, weight: float = 1.0) -> void:
 	_attack_kind = kind
 	_attack_times = Vector3(windup, strike, recover)
 	_attack_t = 0.0
+	_from = _now if not _now.is_empty() else _rest_place()
+	_weight = weight
+	_drag = 0.0
 	_hide_weapon_until_recover = false
+
+
+## Gives up the blow under way: the hand goes home from where it is.
+func break_off() -> void:
+	if _attack_t >= 0.0 and _attack_t < _attack_times.x + _attack_times.y:
+		_attack_t = -1.0
+		_home_from = _now
+		_home_k = 1.0
+
+
+## The blow met something: &"flesh" drags at the blade a moment; &"shield",
+## &"wall" throw it back the way it came.
+func landed(on: StringName) -> void:
+	if _attack_t < 0.0 or _now.is_empty():
+		return
+	if on == &"flesh":
+		_drag = 0.07
+		return
+	# Thrown back: from here half way to where it was drawn, then home.
+	_rebound = 1.0
+	_flinch = maxf(_flinch, 0.35)
+
+
+## Drives the foot out in front, landing after [param hit_at] of
+## [param seconds].
+func kick(hit_at: float, seconds: float) -> void:
+	_kick_t = 0.0
+	_kick_times = Vector2(hit_at, seconds)
+
+
+## Where the hand rests with the weapon in it ({"pos", "rot"}).
+func _rest_place() -> Dictionary:
+	var rest: Array = REST.get(weapon_id, REST["sword"])
+	return {"pos": rest[0], "rot": Quaternion.from_euler(rest[1])}
 
 
 ## The string let go: the drawing hand flies back past the cheek.
@@ -835,6 +925,7 @@ func update(delta: float, move_speed: float, look_delta: Vector2, crouched: bool
 	var low := Vector3(0.0, -0.42, 0.08) * (1.0 - _raise * _raise * (3.0 - 2.0 * _raise))
 	_kick = maxf(_kick - delta * 7.0, 0.0)
 	body_pitch = 0.0
+	body_yaw = 0.0
 	body_roll = 0.0
 	body_push = 0.0
 	# Doing something with both hands: the weapon and shield are put by.
@@ -843,7 +934,10 @@ func update(delta: float, move_speed: float, look_delta: Vector2, crouched: bool
 	_right.visible = not acting
 	if _has_shield:
 		_left.visible = _shown == &""
+	_lay_leg(delta)
 	if acting:
+		_draw_streak(delta, false)
+		_now = {}
 		_act_pose(delta)
 		_act_root.position = low
 		return
@@ -865,106 +959,42 @@ func update(delta: float, move_speed: float, look_delta: Vector2, crouched: bool
 	pos += Vector3(0.06, 0.05, 0.2) * _charge_k
 	rot += Vector3(0.12, 0.0, -0.12) * _charge_k
 	_bash = maxf(_bash - delta * 3.5, 0.0)
+	var place := {"pos": pos, "rot": Quaternion.from_euler(rot)}
+	var cutting := false
+	_rebound = maxf(_rebound - delta * 4.5, 0.0)
 	if _attack_t >= 0.0:
-		_attack_t += delta
-		var tw := _attack_times.x
-		var ts := _attack_times.y
-		var tr := _attack_times.z
-		var wind_pos := pos + Vector3(0.05, 0.0, 0.3)
-		var wind_rot := rot
-		var hit_pos := pos + Vector3(-0.1, 0.07, -0.72)
-		var hit_rot := rot + Vector3(0.0, 0.03, 0.0)
-		match _attack_kind:
-			&"slash":
-				wind_pos = pos + Vector3(0.12, 0.3, 0.06)
-				wind_rot = Vector3(1.9, 0.0, -0.5)
-				hit_pos = pos + Vector3(-0.36, -0.05, -0.2)
-				hit_rot = Vector3(-0.25, 0.75, 0.5)
-			&"stab":
-				wind_pos = pos + Vector3(0.04, 0.02, 0.2)
-				wind_rot = Vector3(0.2, 0.05, 0.0)
-				hit_pos = pos + Vector3(-0.12, 0.08, -0.5)
-				hit_rot = Vector3(0.05, 0.1, 0.0)
-			&"throw":
-				wind_pos = pos + Vector3(0.1, 0.36, 0.3)
-				wind_rot = Vector3(0.16, 0.0, 0.0)
-				hit_pos = pos + Vector3(0.0, 0.3, -0.6)
-				hit_rot = Vector3(-0.1, 0.0, 0.0)
-			&"backhand":
-				# Across the body to the left, then out to the right.
-				wind_pos = pos + Vector3(-0.42, 0.14, 0.04)
-				wind_rot = Vector3(0.5, 1.35, 0.7)
-				hit_pos = pos + Vector3(0.12, -0.02, -0.24)
-				hit_rot = Vector3(0.0, -1.0, -0.5)
-			&"chop":
-				# Up over the shoulder, then straight down.
-				wind_pos = pos + Vector3(0.02, 0.34, 0.12)
-				wind_rot = Vector3(2.3, 0.1, 0.0)
-				hit_pos = pos + Vector3(-0.12, -0.14, -0.3)
-				hit_rot = Vector3(-0.65, 0.15, 0.0)
-			&"cleave":
-				# High and wide on the right, down across to the left.
-				wind_pos = pos + Vector3(0.04, 0.34, 0.06)
-				wind_rot = Vector3(2.2, -0.4, -0.6)
-				hit_pos = pos + Vector3(-0.42, -0.16, -0.16)
-				hit_rot = Vector3(-0.5, 0.9, 0.7)
-			&"lunge", &"charge", &"drive":
-				# Drawn back low, then driven out level, the body after it.
-				wind_pos = pos + Vector3(0.0, -0.04, 0.26)
-				wind_rot = Vector3(0.12, 0.05, 0.0) if weapon_id != "spear" else rot
-				hit_pos = pos + Vector3(-0.08, 0.05, -0.75)
-				hit_rot = Vector3(0.05, 0.08, 0.0) if weapon_id != "spear" else rot + Vector3(0.0, 0.03, 0.0)
-			&"behead":
-				# Out flat to the right at the height of a neck, then swept
-				# through to the left.
-				wind_pos = pos + Vector3(0.0, 0.14, 0.04)
-				wind_rot = Vector3(0.1, -1.25, -1.4)
-				hit_pos = pos + Vector3(-0.42, 0.08, -0.26)
-				hit_rot = Vector3(0.05, 1.15, -1.5)
-			&"high_thrust":
-				# Overhand: lifted over the shoulder, point down at the face.
-				wind_pos = pos + Vector3(0.02, 0.3, 0.26)
-				wind_rot = Vector3(-0.35, 0.05, 0.0)
-				hit_pos = pos + Vector3(-0.06, 0.22, -0.55)
-				hit_rot = Vector3(-0.15, 0.05, 0.0)
-			&"sweep":
-				# The shaft swung out wide to the right and round to the left.
-				wind_pos = pos + Vector3(0.24, 0.02, 0.06)
-				wind_rot = Vector3(0.1, -1.1, 0.2)
-				hit_pos = pos + Vector3(-0.42, 0.02, -0.14)
-				hit_rot = Vector3(0.1, 1.0, 0.2)
-			&"impale":
-				# Driven in, then heaved up with the man on the point.
-				wind_pos = pos + Vector3(0.04, -0.1, 0.3)
-				wind_rot = rot + Vector3(0.18, 0.0, 0.0)
-				hit_pos = pos + Vector3(-0.1, 0.16, -0.6)
-				hit_rot = rot + Vector3(-0.28, 0.02, 0.0)
-			&"throat":
-				# Drawn back to the right, then across the throat to the left.
-				wind_pos = pos + Vector3(0.24, 0.16, -0.04)
-				wind_rot = Vector3(0.3, -1.2, -1.3)
-				hit_pos = pos + Vector3(-0.3, 0.12, -0.26)
-				hit_rot = Vector3(0.3, 1.0, -1.3)
-		if _attack_t < tw:
-			var k := _ease(_attack_t / tw)
-			pos = pos.lerp(wind_pos, k)
-			rot = rot.lerp(wind_rot, k)
-		elif _attack_t < tw + ts:
-			var k := (_attack_t - tw) / ts
-			pos = wind_pos.lerp(hit_pos, k)
-			rot = wind_rot.lerp(hit_rot, k)
-		elif _attack_t < tw + ts + tr:
-			var k := _ease((_attack_t - tw - ts) / tr)
-			pos = hit_pos.lerp(pos, k)
-			rot = hit_rot.lerp(rot, k)
-			if _hide_weapon_until_recover and k > 0.85:
-				_weapon.visible = weapon_id != ""
-				_hide_weapon_until_recover = false
+		# In what it has cut into, the blade moves at a quarter of its speed.
+		_attack_t += delta * (0.25 if _drag > 0.0 else 1.0)
+		_drag = maxf(_drag - delta, 0.0)
+		var total := _attack_times.x + _attack_times.y + _attack_times.z
+		if _hide_weapon_until_recover and _attack_t > total - _attack_times.z * 0.15:
+			_weapon.visible = weapon_id != ""
+			_hide_weapon_until_recover = false
+		if _attack_t < total:
+			var home := place
+			place = BlowPath.at(_attack_kind, _attack_t, _attack_times, _from, home)
+			if _rebound > 0.0:
+				# Thrown back toward where it was drawn.
+				var back := BlowPath.place(_attack_kind, BlowPath.WIND)
+				var k := sin(_rebound * PI) * 0.55
+				place = {"pos": (place["pos"] as Vector3).lerp(back["pos"], k), "rot": (place["rot"] as Quaternion).slerp(back["rot"], k)}
+			var felt := BlowPath.body(_attack_kind, _attack_t, _attack_times)
+			var sway_k := _weight * (1.0 if Game.settings.get("head_bob", true) else 0.35)
+			body_pitch = felt[0] * sway_k
+			body_yaw = felt[1] * sway_k
+			body_roll = felt[2] * sway_k
+			body_push = felt[3] * _weight
+			var into := _attack_t - _attack_times.x
+			cutting = into > 0.0 and into < _attack_times.y + _attack_times.z * BlowPath.SWING_ON * 0.6 and _rebound <= 0.0
 		else:
 			_attack_t = -1.0
-			if _hide_weapon_until_recover:
-				_weapon.visible = weapon_id != ""
-				_hide_weapon_until_recover = false
+	elif _home_k > 0.0 and not _home_from.is_empty():
+		_home_k = maxf(_home_k - delta * 5.0, 0.0)
+		var k := BlowPath.ease_both(_home_k)
+		place = {"pos": pos.lerp(_home_from["pos"], k), "rot": (place["rot"] as Quaternion).slerp(_home_from["rot"], k)}
+	_now = place
+	pos = place["pos"]
+	var turned: Quaternion = place["rot"]
 	if _shown == &"chop":
 		# Hacking a fathom's length from the club: the blade drawn up slowly
 		# and brought down hard, again and again; each blow jars the arm.
@@ -972,7 +1002,7 @@ func update(delta: float, move_speed: float, look_delta: Vector2, crouched: bool
 		var ph := fposmod(_act_t * 1.25, 1.0)
 		var k := smoothstep(0.0, 0.62, ph) if ph < 0.62 else 1.0 - pow((ph - 0.62) / 0.38, 3.0)
 		pos = Vector3(0.12, -0.42, -0.62).lerp(Vector3(0.24, -0.08, -0.46), k)
-		rot = Vector3(-0.4, 0.3, -0.1).lerp(Vector3(1.7, 0.2, -0.3), k)
+		turned = Quaternion.from_euler(Vector3(-0.4, 0.3, -0.1).lerp(Vector3(1.7, 0.2, -0.3), k))
 		if _every(0.8, &"chop"):
 			_kick = 1.0
 		body_pitch = -0.045 * _kick + 0.02 * k
@@ -986,8 +1016,9 @@ func update(delta: float, move_speed: float, look_delta: Vector2, crouched: bool
 		pos = WEAPON_SHOULDER + reach.normalized() * most
 	pos += low
 	_right.position = pos + bob + Vector3(_sway.x, _sway.y - _flinch * 0.05, _flinch * 0.06)
-	_right.rotation = rot + Vector3(_sway.y * 0.6, _sway.x * 0.8, 0.0)
+	_right.basis = Basis(Quaternion.from_euler(Vector3(_sway.y * 0.6, _sway.x * 0.8, 0.0)) * turned)
 	_lay_weapon_arm()
+	_draw_streak(delta, cutting and weapon_id != "" and _weapon.visible)
 
 	_block_k = lerpf(_block_k, 1.0 if blocking else 0.0, 1.0 - exp(-16.0 * delta))
 	if _has_shield:
@@ -999,6 +1030,91 @@ func update(delta: float, move_speed: float, look_delta: Vector2, crouched: bool
 		_left.position = lp + bob * 0.8 + Vector3(_sway.x + punch * 0.25, _sway.y + _flinch * 0.03 + punch * 0.3,
 			_flinch * 0.08 * _block_k - punch)
 		_left.rotation = lr
+
+
+## The leg he kicks with, or slides on: drawn up, driven out before him, and
+## back. The knee is where thigh and shin meet between hip and heel.
+func _lay_leg(delta: float) -> void:
+	_slide_k = move_toward(_slide_k, 1.0 if sliding else 0.0, delta * 6.0)
+	var out := 0.0
+	if _kick_t >= 0.0:
+		_kick_t += delta
+		if _kick_t >= _kick_times.y:
+			_kick_t = -1.0
+		else:
+			var up := BlowPath.ease_both(_kick_t / _kick_times.x)
+			out = up * up if _kick_t < _kick_times.x else 1.0 - BlowPath.ease_both((_kick_t - _kick_times.x) / (_kick_times.y - _kick_times.x))
+			body_pitch += 0.035 * out
+			body_push += 0.1 * out
+			body_roll += -0.02 * out
+	var shown := out > 0.01 or _slide_k > 0.01
+	_thigh.visible = shown
+	_shin.visible = shown
+	if not shown:
+		return
+	# The heel: from under him, up, and out at a man's belly; or, sliding,
+	# along the ground ahead.
+	var hip := Vector3(0.12, -0.78, 0.1)
+	var heel := Vector3(0.14, -1.15, -0.25).lerp(Vector3(0.03, -0.35, -0.84), out)
+	heel = heel.lerp(Vector3(0.10, -0.52, -0.95), BlowPath.ease_both(_slide_k) * (1.0 - out))
+	var to := heel - hip
+	var thigh := 0.44
+	var shin := 0.45
+	var d := clampf(to.length(), 0.2, thigh + shin - 0.004)
+	var along := to.normalized()
+	var a := (thigh * thigh - shin * shin + d * d) / (2.0 * d)
+	var bend := sqrt(maxf(thigh * thigh - a * a, 0.0))
+	var pole := (Vector3(0.12, 1.0, -0.2) - along * along.dot(Vector3(0.12, 1.0, -0.2))).normalized()
+	var knee := hip + along * a + pole * bend
+	var end := knee + (hip + along * d - knee).normalized() * shin
+	_thigh.transform = Transform3D(_leg_basis(hip, knee), hip)
+	# The foot is bent up, the sole to what he strikes: the shin's own -Z is
+	# where the toes point.
+	_shin.transform = Transform3D(_leg_basis(knee, end), knee)
+
+
+## A leg bone from [param top] to [param bottom], its front (-Z) turned up.
+func _leg_basis(top: Vector3, bottom: Vector3) -> Basis:
+	var y := (top - bottom).normalized()
+	var front := Vector3(0.0, 1.0, -0.15).slide(y).normalized()
+	return Basis(y.cross(-front).normalized(), y, -front)
+
+
+## The air the weapon's edge has just passed through, as a faint streak that
+## dies in a tenth of a second: without it a fast blow is only a blur.
+func _draw_streak(delta: float, live: bool) -> void:
+	for i in _streak_age.size():
+		_streak_age[i] += delta
+	while not _streak_age.is_empty() and _streak_age[-1] > STREAK_LIFE:
+		_streak_age.remove_at(_streak_age.size() - 1)
+		_streak_at.pop_back()
+	if live:
+		_streak_at.push_front(PackedVector3Array([_right.transform * Vector3(0.0, 0.0, _blade.x), _right.transform * Vector3(0.0, 0.0, _blade.y)]))
+		_streak_age.insert(0, 0.0)
+	_streak_mesh.clear_surfaces()
+	if _streak_at.size() < 2:
+		return
+	_streak_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for i in _streak_at.size():
+		var fade := 1.0 - _streak_age[i] / STREAK_LIFE
+		var c := Color(1.0, 0.93, 0.8, fade * fade * 0.34 * minf(_weight, 1.4))
+		_streak_mesh.surface_set_color(Color(c, 0.0))
+		_streak_mesh.surface_add_vertex(_streak_at[i][0])
+		_streak_mesh.surface_set_color(c)
+		_streak_mesh.surface_add_vertex(_streak_at[i][1])
+	_streak_mesh.surface_end()
+
+
+static func _streak_material() -> Material:
+	if _streak_mat == null:
+		_streak_mat = StandardMaterial3D.new()
+		_streak_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_streak_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_streak_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_streak_mat.vertex_color_use_as_albedo = true
+		_streak_mat.disable_receive_shadows = true
+		_streak_mat.no_depth_test = true
+	return _streak_mat
 
 
 ## True when the hero carries a shield.

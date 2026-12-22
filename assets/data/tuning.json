@@ -49,14 +49,16 @@
     "guard_break_stagger": 0.9,
     "combo_window": 0.75,
     "combo_damage": [
+      0.95,
       1.0,
-      1.12,
+      1.08,
       1.4
     ],
     "combo_windup": [
       1.0,
-      0.85,
-      0.78
+      0.8,
+      0.74,
+      0.82
     ],
     "parry_window": 0.24,
     "parry_stagger": 1.3,
@@ -160,6 +162,42 @@
     "throw_range": 28.0,
     "throw_cone_deg": 7.0
   },
+  "flow": {
+    "follow_share": 0.36,
+    "follow_share_held": 0.62,
+    "buffer_seconds": 0.45,
+    "heavy_chain_windup": 0.78,
+    "step_in_range": 1.7,
+    "step_in_speed": 6.2,
+    "step_in_stand": 0.62,
+    "kick_range": 1.95,
+    "kick_cone": 0.8,
+    "kick_hit_at": 0.17,
+    "kick_seconds": 0.44,
+    "kick_stamina": 12.0,
+    "kick_damage": 6.0,
+    "kick_stagger": 0.85,
+    "kick_shove": 7.0,
+    "kick_shove_running": 9.0,
+    "shove_drag": 13.0,
+    "slam_speed": 2.6,
+    "slam_stagger": 1.5,
+    "slam_damage": 16.0,
+    "bowl_stagger": 1.0,
+    "down_seconds": 1.9,
+    "rise_seconds": 0.9,
+    "slide_speed": 9.0,
+    "slide_end_speed": 3.2,
+    "slide_seconds": 0.75,
+    "slide_stamina": 14.0,
+    "slide_eye": 0.72,
+    "slide_reach": 1.35,
+    "evade_stagger": 1.0,
+    "evade_slow_mo_seconds": 0.4,
+    "sprint_fov": 1.07,
+    "slide_fov": 1.14,
+    "ai_step_in": 2.6
+  },
   "prowess": {
     "duration": 7.0,
     "gains": {
@@ -169,7 +207,9 @@
       "combo": 0.05,
       "critical": 0.08,
       "finisher": 0.12,
-      "kill": 0.08
+      "kill": 0.08,
+      "evade": 0.1,
+      "slam": 0.07
     },
     "hurt_meter": 1.2,
     "hurt_seconds": 30.0,

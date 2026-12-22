@@ -13,7 +13,7 @@ var _stuck: int = 0
 
 
 func _release() -> void:
-	for action: StringName in [&"move_forward", &"attack", &"throw", &"block", &"interact", &"sprint", &"move_left"]:
+	for action: StringName in [&"move_forward", &"attack", &"throw", &"block", &"interact", &"sprint", &"move_left", &"kick", &"crouch"]:
 		Input.action_release(action)
 
 
@@ -37,6 +37,8 @@ func _physics_process(_delta: float) -> void:
 						s.state, str(s.has_fought), str(s.mood()), s.nerve, str(s.goal) if s.has_goal else "-", str(s.hold)])
 	Input.action_release(&"attack")
 	Input.action_release(&"throw")
+	Input.action_release(&"kick")
+	Input.action_release(&"crouch")
 	if mission.rhythm_cue:
 		# A beat of effort: a fresh press on the breath, not a held key.
 		if _tick % 6 < 3:
@@ -117,6 +119,13 @@ func _physics_process(_delta: float) -> void:
 			Input.action_press(&"sprint")
 	if fight and dist < reach + 0.15 and _tick % 42 == 0 and (not ranged or p.arrows > 0):
 		Input.action_press(&"attack")
+	if fight and dist < 1.9 and _tick % 210 == 100:
+		Input.action_press(&"kick")
+	if fight and dist > 3.0 and dist < 5.5 and not ranged and _tick % 300 < 60:
+		# Now and then he runs in, and goes the last stretch on his back.
+		Input.action_press(&"sprint")
+		if dist < 4.0:
+			Input.action_press(&"crouch")
 	if fight and _tick % 160 > 118 and dist < 4.0:
 		Input.action_press(&"block")
 	else:

@@ -124,6 +124,14 @@ var _stood: bool = false
 ## block, and a blow that lands now is a riposte.
 var _reel: float = 0.0
 var _knock := Vector3.ZERO
+## Thrown back by a kick (see [method shove]): how fast he is going (m/s,
+## level), whoever threw him, and whether he has met anything yet.
+var _thrown := Vector3.ZERO
+var _thrown_by: Node3D = null
+## Knocked off his feet (see [method knock_down]): seconds until he stands
+## again, and the way he lies from where his feet are (world, level).
+var _down_left: float = 0.0
+var _down_dir := Vector3.FORWARD
 var _step_t: float = 0.0
 var _attack_is_throw: bool = false
 var _repath: float = 0.0
@@ -595,10 +603,10 @@ func _resolve_attack() -> void:
 	to.y = 0.0
 	var dist := to.length()
 	var reach := float(weapon.get("reach", 1.7))
-	if dist > reach + 0.5:
-		return
 	var arc := deg_to_rad(float(weapon.get("arc_deg", 40.0))) * 0.5 + 0.35
-	if dist > 0.4 and _forward().angle_to(to) > arc:
+	if dist > reach + 0.5 or (dist > 0.4 and _forward().angle_to(to) > arc):
+		if target.has_method("dodged_clear"):
+			target.dodged_clear(self)
 		return
 	# Where the blow lands: mostly the body; a blow aimed high often the head.
 	var roll := randf()
@@ -636,6 +644,159 @@ func knock(dir: Vector3, speed: float) -> void:
 	if hold or state == State.DEAD:
 		return
 	_knock = Vector3(dir.x, 0.0, dir.z).normalized() * speed * (0.5 if hero else 1.0)
+
+
+## The line of his body, from his feet to the crown of his head (world): up
+## when he stands, along the ground when he has been knocked down.
+func body_line() -> PackedVector3Array:
+	var feet := global_position
+	if is_down():
+		return PackedVector3Array([feet + Vector3(0, 0.25, 0), feet + _down_dir * 1.6 * body_scale + Vector3(0, 0.25, 0)])
+	return PackedVector3Array([feet + Vector3(0, 0.1, 0), feet + Vector3(0, 1.75, 0)])
+
+
+## True while he lies on the ground, knocked off his feet.
+func is_down() -> bool:
+	return _down_left > float(Data.tune("flow.rise_seconds", 0.9)) * 0.45 and state != State.DEAD
+
+
+## Takes a kick from [param by] along [param dir]. Returns {} when it does
+## nothing to him, else {"guard": it broke his guard, "down": it felled him,
+## "damage"}. It never kills by itself. A [param hard] one (struck running or
+## from the air) knocks a common man off his feet; a hero only gives ground.
+func kicked(by: Node3D, dir: Vector3, hard: bool) -> Dictionary:
+	if state == State.DEAD or invulnerable or _taken or yielded or body_scale > 1.4:
+		return {}
+	if not aware or asleep:
+		alert(by)
+	var flow: Dictionary = Data.tuning.get("flow", {})
+	var guarded := _block_show > 0.0 or _guard_up > 0.0
+	var hurt := minf(float(flow.get("kick_damage", 6.0)), maxf(health - 1.0, 0.0))
+	health -= hurt
+	_guard_up = 0.0
+	_block_show = 0.0
+	Sfx.play_at(&"grunt", global_position + Vector3(0, 1.3, 0), -5.0)
+	if _valid(by) and not civilian:
+		target = by
+	var result := {"guard": guarded, "down": false, "damage": hurt}
+	if hard and knock_down(dir * float(flow.get("kick_shove_running", 9.0)) * 0.4, by):
+		result["down"] = true
+	else:
+		# Winded and thrown back; his guard is open, but he is on his feet.
+		_stun = maxf(_stun, float(flow.get("kick_stagger", 0.85)) * (0.5 if hero else 1.0))
+		_attack_pending = false
+		figure.flinch(1.2, 0.0, &"body")
+		shove(dir, float(flow.get("kick_shove", 7.0)), by)
+	hit_taken.emit(by, {"kick": true, "blocked": false, "killed": false, "damage": hurt, "zone": &"body"})
+	return result
+
+
+## Throws him back along [param dir] at [param speed] m/s. Against a wall he
+## is stunned and hurt; into another man they both stumble (see
+## [method Combat.slam]). [param by] is told of it.
+func shove(dir: Vector3, speed: float, by: Node3D = null) -> void:
+	if hold or state == State.DEAD:
+		return
+	_thrown = Vector3(dir.x, 0.0, dir.z).normalized() * speed * (0.5 if hero else 1.0)
+	_thrown_by = by
+
+
+## Knocks him off his feet, falling along [param push] (m/s): he lies a while,
+## open to a finishing blow, and gets up. False when he keeps his feet: a
+## hero, a giant, a man the story needs standing, or one already down.
+func knock_down(push: Vector3, by: Node3D = null) -> bool:
+	if state == State.DEAD or invulnerable or _taken or yielded or hero or player_kill_only or body_scale > 1.4 or _down_left > 0.0:
+		return false
+	if not aware or asleep:
+		alert(by)
+	var flow: Dictionary = Data.tuning.get("flow", {})
+	var lie := float(flow.get("down_seconds", 1.9))
+	var rise := float(flow.get("rise_seconds", 0.9))
+	_down_left = lie + rise
+	_attack_pending = false
+	_guard_up = 0.0
+	_block_show = 0.0
+	_step_back = 0.0
+	_stun = maxf(_stun, _down_left)
+	_reel = maxf(_reel, lie + rise * 0.55)
+	_down_dir = Vector3(push.x, 0.0, push.z).normalized() if Vector2(push.x, push.z).length() > 0.05 else -_forward()
+	_thrown = Vector3(push.x, 0.0, push.z) * (0.0 if hold else 1.0)
+	_thrown_by = by
+	figure.knock_down(push, lie, rise)
+	var pos := global_position
+	if is_inside_tree():
+		get_tree().create_timer(0.55, true, true).timeout.connect(func() -> void:
+			Sfx.play_at(&"fall", pos, -3.0)
+			if is_instance_valid(battle):
+				Impact.dust(battle, pos + _down_dir * 0.8 + Vector3(0, 0.05, 0), 0.9))
+	return true
+
+
+## Moves him while he is thrown back, and looks for what he meets.
+func _carry_thrown(delta: float) -> void:
+	var speed := _thrown.length()
+	if speed < 0.2:
+		_thrown = Vector3.ZERO
+		return
+	velocity.x = _thrown.x
+	velocity.z = _thrown.z
+	_thrown = _thrown.move_toward(Vector3.ZERO, float(Data.tune("flow.shove_drag", 13.0)) * delta)
+
+
+## After the step: did he, thrown back, run into a wall or another man?
+func _meet_thrown() -> void:
+	if _thrown == Vector3.ZERO:
+		return
+	var flow: Dictionary = Data.tuning.get("flow", {})
+	var speed := _thrown.length()
+	var way := _thrown.normalized()
+	for i in get_slide_collision_count():
+		var n := get_slide_collision(i).get_normal()
+		if absf(n.y) < 0.5 and n.dot(way) < -0.6:
+			_slam(Combat.slam(speed, true, flow), get_slide_collision(i).get_position())
+			return
+	if battle == null:
+		return
+	for s in battle.living(side):
+		if s == self or s.is_down() or s.yielded:
+			continue
+		var to := s.global_position - global_position
+		if absf(to.y) > 1.0:
+			continue
+		to.y = 0.0
+		if to.length() < 0.85 and to.dot(way) > 0.0:
+			var met := Combat.slam(speed, false, flow)
+			if met.is_empty():
+				return
+			s.stagger(float(met["stagger"]))
+			s.shove(way, speed * 0.55, null)
+			_slam(met, global_position + to * 0.5 + Vector3(0, 1.0, 0), false)
+			return
+
+
+func _slam(met: Dictionary, at: Vector3, wall: bool = true) -> void:
+	if met.is_empty():
+		return
+	_thrown = Vector3.ZERO
+	var by := _thrown_by
+	_thrown_by = null
+	if _down_left <= 0.0:
+		stagger(float(met["stagger"]))
+	health -= float(met["damage"])
+	if player_kill_only and not (by is Player):
+		health = maxf(health, 1.0)
+	Sfx.play_at(&"fall" if wall else &"gear_step", at, -1.0)
+	if wall and battle != null:
+		Impact.dust(battle, at, 0.8)
+	var killed := health <= 0.0
+	if killed:
+		_die(by, -_forward(), false)
+	if _valid_thrower(by):
+		by.on_slam(self, wall, killed)
+
+
+func _valid_thrower(by) -> bool:
+	return is_instance_valid(by) and (by as Node).has_method("on_slam")
 
 
 ## Takes a blow. Returns {"blocked", "killed", "damage", "zone", "stealth"},
@@ -700,7 +861,8 @@ func _take_hit(attacker: Node3D, base_damage: float, height: float, dir: Vector3
 	# Knocked round the way the blow went: a forehand from the striker's
 	# right meets this man's left and turns him to his right, and so on.
 	var from := str(blow.get("from", ""))
-	figure.flinch(1.0, -1.0 if from == "right" else (1.0 if from == "left" else 0.0))
+	if not is_down():
+		figure.flinch(1.0, -1.0 if from == "right" else (1.0 if from == "left" else 0.0), zone)
 	_stun = float(cfg.get("hit_stun", 0.38)) * (0.5 if hero else 1.0)
 	if _attack_pending and not hero:
 		_attack_pending = false
@@ -739,6 +901,8 @@ func _die(killer: Node3D, dir: Vector3, quiet: bool, sever: StringName = &"", pu
 	velocity = Vector3.ZERO
 	# Struck from the front a man goes over backward; from behind, on his face.
 	var fall_forward := _forward().dot(dir) > 0.0
+	_thrown = Vector3.ZERO
+	_down_left = 0.0
 	figure.die(fall_forward, dir.normalized() * (3.0 if quiet else 4.5) * push + _knock * 0.5)
 	if sever != &"":
 		figure.sever(sever, dir.normalized() * 4.0)
@@ -837,7 +1001,8 @@ func stagger(seconds: float) -> void:
 	_stun = maxf(_stun, seconds)
 	_reel = maxf(_reel, seconds)
 	_attack_pending = false
-	figure.flinch(1.5)
+	if not is_down():
+		figure.flinch(1.5)
 
 
 ## Takes [param id] in hand in place of what he held (Paris draws his sword
@@ -863,6 +1028,10 @@ func yield_fight(stance: StringName = &"spent") -> void:
 	_swing_at = -1.0
 	_step_back = 0.0
 	_knock = Vector3.ZERO
+	_thrown = Vector3.ZERO
+	if _down_left > 0.0:
+		_down_left = 0.0
+		figure.stand_up()
 	velocity = Vector3.ZERO
 	has_goal = false
 	figure.speed = 0.0
@@ -941,6 +1110,9 @@ func _combat_velocity(delta: float) -> Vector3:
 		var keep := Tactics.strike_distance(reach, weapon_id == "spear", _sway)
 		if _step_back > 0.0:
 			move = -dir * float(cfg.get("step_back_speed", 2.6)) + across * _strafe * 0.5
+		elif _attack_pending and not _attack_is_throw and not hold and _attack_timer < 0.26 and dist > reach * 0.55:
+			# Into his own blow: a stride, not a blow from the spot.
+			move = dir * float(Data.tune("flow.ai_step_in", 2.6))
 		elif dist > keep + 1.6:
 			move = _path_dir(target.global_position, delta) * (run if dist > keep + 3.0 else run * 0.6)
 		elif dist > keep + 0.25:
@@ -1055,7 +1227,11 @@ func _step(delta: float) -> void:
 		desired = _travel_velocity(delta)
 	if _stun > 0.0:
 		desired = Vector3.ZERO
-	if not asleep:
+	if _down_left > 0.0:
+		_down_left -= delta
+		if _down_left <= 0.0:
+			_cooldown = maxf(_cooldown, 0.5)
+	elif not asleep:
 		desired += battle.separation(self, float(Data.tune("ai.separation", 0.95)))
 	# A body takes a moment to get going and a little less to stop; in the
 	# fight his feet are quicker.
@@ -1070,6 +1246,7 @@ func _step(delta: float) -> void:
 		velocity.x += _knock.x
 		velocity.z += _knock.z
 		_knock = _knock.move_toward(Vector3.ZERO, 30.0 * delta)
+	_carry_thrown(delta)
 	if is_on_floor():
 		velocity.y = -1.0
 	else:
@@ -1085,6 +1262,9 @@ func _step(delta: float) -> void:
 		velocity *= stretch
 		move_and_slide()
 		velocity /= stretch
+		_meet_thrown()
+		if state == State.DEAD:
+			return
 	_stood = still
 	var flat := Vector2(velocity.x, velocity.z).length()
 	figure.speed = flat

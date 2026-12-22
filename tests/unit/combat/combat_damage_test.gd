@@ -110,7 +110,7 @@ func test_strike_held_past_the_threshold_is_heavy() -> void:
 func test_combo_climbs_on_hits_inside_the_window_and_stops_at_three() -> void:
 	check(Combat.combo_step(0, 0.5, false) == 1, "second blow")
 	check(Combat.combo_step(1, 0.5, false) == 2, "third blow")
-	check(Combat.combo_step(2, 0.5, false) == 2, "stays at the third")
+	check(Combat.combo_step(2, 0.5, false) == 0, "then round again")
 	check(Combat.combo_step(1, 0.0, false) == 0, "window closed")
 	check(Combat.combo_step(1, 0.5, true) == 0, "a heavy blow starts again")
 

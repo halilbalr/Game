@@ -14,7 +14,7 @@ func test_a_chain_of_light_blows_strikes_each_blow_of_it_in_turn() -> void:
 	eq(Combat.move_for(SWORD, 0, false, false, false), "slash")
 	eq(Combat.move_for(SWORD, 1, false, false, false), "backhand")
 	eq(Combat.move_for(SWORD, 2, false, false, false), "chop")
-	eq(Combat.move_for(SWORD, 5, false, false, false), "chop", "past the end, the last blow")
+	eq(Combat.move_for(SWORD, 3, false, false, false), "slash", "past the end, round again")
 
 
 func test_heavy_running_and_finishing_blows_are_their_own() -> void:
@@ -35,8 +35,10 @@ func test_every_weapon_has_a_full_set_of_blows_that_exist() -> void:
 		# Act / Assert
 		check(sets.has(weapon), "%s has blows" % weapon)
 		var set: Dictionary = sets.get(weapon, {})
-		eq((set.get("chain", []) as Array).size(), 3, "%s strikes a chain of three" % weapon)
-		for key: String in ["heavy", "sprint", "finisher"]:
+		eq((set.get("chain", []) as Array).size(), 4, "%s strikes a chain of four" % weapon)
+		for m: String in (set.get("openers", {}) as Dictionary).values():
+			check(moves.has(m), "%s opener %s exists" % [weapon, m])
+		for key: String in ["heavy", "sprint", "finisher", "ground"]:
 			check(moves.has(str(set.get(key, ""))), "%s %s blow exists" % [weapon, key])
 		for m: String in set.get("chain", []):
 			check(moves.has(m), "%s chain blow %s exists" % [weapon, m])
@@ -53,7 +55,7 @@ func test_every_blow_animates_in_both_views() -> void:
 			check(Humanoid.BLOWS.has(anim), "the figures can strike %s (%s)" % [id, anim])
 	for id: String in moves:
 		var anim := StringName(str(moves[id].get("anim", "")))
-		check(anim in Viewmodel.BLOWS, "the hero's arm can strike %s (%s)" % [id, anim])
+		check(BlowPath.PATHS.has(anim), "the hero's arm can strike %s (%s)" % [id, anim])
 
 
 func test_a_blow_aimed_at_the_head_comes_down_on_it() -> void:

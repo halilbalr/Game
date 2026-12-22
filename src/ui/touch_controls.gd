@@ -15,6 +15,7 @@ const BUTTONS := {
 	"jump": [Vector2(-345, -325), 48.0, "JUMP", &"jump", "tap"],
 	"crouch": [Vector2(-555, -95), 48.0, "CROUCH", &"crouch", "toggle"],
 	"weapon": [Vector2(-560, -265), 44.0, "ARMS", &"weapon_next", "tap"],
+	"kick": [Vector2(-262, -452), 46.0, "KICK", &"kick", "tap"],
 	"use": [Vector2(-150, -575), 58.0, "USE", &"interact", "hold"],
 	# At the helm or the mast (where JUMP is never shown): over his
 	# shoulder, or through his own eyes.
@@ -30,6 +31,7 @@ const PHONE_OFFSETS := {
 	"jump": [Vector2(-254, -238), 47.0],
 	"crouch": [Vector2(-438, -72), 47.0],
 	"weapon": [Vector2(-408, -194), 45.0],
+	"kick": [Vector2(-200, -348), 45.0],
 	"use": [Vector2(-92, -418), 54.0],
 	"view": [Vector2(-254, -238), 47.0],
 }
@@ -141,7 +143,7 @@ func _button_shown(id: String) -> bool:
 	match id:
 		"use":
 			return player.focus != null or player.takedown_target != null
-		"strike", "shield", "throw", "weapon":
+		"strike", "shield", "throw", "weapon", "kick":
 			if not player.combat_enabled:
 				return false
 			if id == "throw":
@@ -198,6 +200,10 @@ func _press_button(id: String, index: int) -> void:
 			if id == "shield" or id == "strike":
 				_look_ids[index] = true
 		"toggle":
+			if player.is_sprinting() and not _crouched:
+				# Running it is a slide: over in a moment, and he is up again.
+				_tap(action)
+				return
 			_crouched = not _crouched
 			if _crouched:
 				Input.action_press(action)

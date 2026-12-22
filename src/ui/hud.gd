@@ -40,9 +40,9 @@ var _alarm_total: float = 1.0
 var _stealth_visible: bool = false
 
 ## Words flashed when the player pulls off a move (see Player.feat).
-const FEATS := {&"parry": "PARRIED", &"guard_broken": "GUARD BROKEN", &"riposte": "RIPOSTE", &"combo": "THIRD BLOW",
+const FEATS := {&"parry": "PARRIED", &"guard_broken": "GUARD BROKEN", &"riposte": "RIPOSTE", &"combo": "FOURTH BLOW",
 	&"bash": "SHIELD BASH", &"takedown": "SILENCED", &"critical": "CRITICAL HIT", &"finisher": "FINISHING BLOW",
-	&"aristeia": "ARISTEIA"}
+	&"aristeia": "ARISTEIA", &"evade": "EVADED", &"felled": "KNOCKED DOWN", &"swept": "LEGS TAKEN", &"slam": "THROWN BACK HARD"}
 
 const VIGNETTE := "
 shader_type canvas_item;
