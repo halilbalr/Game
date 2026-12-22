@@ -319,7 +319,8 @@ static func head_mesh(body: String) -> ArrayMesh:
 				TAG_TONGUE:
 					col[i] = Color(0.55, 0.26, 0.26, 0.15)
 				TAG_LASH:
-					col[i] = Color(0.5, 0.5, 0.5, 0.85)
+					# (Half is the hair's own colour; lashes are a good deal darker.)
+					col[i] = Color(0.2, 0.19, 0.18, 0.85)
 		var brow := _topo("head_brow", 1)
 		var occ := occlusion(body, "head_ao", brow.size())
 		var uv2 := PackedVector2Array()

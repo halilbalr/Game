@@ -11,6 +11,8 @@ class Stage:
 
 
 func _stage() -> Stage:
+	# The men weigh their chances by the dice: the same throws every run.
+	seed(1)
 	var st := Stage.new()
 	st.root = Node3D.new()
 	tree.root.add_child(st.root)

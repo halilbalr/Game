@@ -154,14 +154,21 @@ func test_neither_ear_nor_hair_comes_through_a_bronze_helmet() -> void:
 				t[0] = true
 				tris.append(t)
 		var fit := MHBody.sculpt_fit(h._mh)
-		# Act: looked at from either side, over where the ears are.
+		# Act: looked at from the side, from before and from behind, over where
+		# the ears are (only what lies about them is asked, for speed). Farther
+		# forward the cheek is bare, and farther back the neck.
 		var through := 0
 		for sx: float in [-1.0, 1.0]:
-			for iy in 6:
-				for iz in 8:
-					var at := fit * Vector3(sx * 0.3, lerpf(0.095, 0.14, iy / 5.0), lerpf(-0.045, 0.05, iz / 7.0))
-					if _first(tris, at, Vector3(-sx, 0.0007, 0.0003).normalized()) == 1:
-						through += 1
+			var about := AABB(Vector3(minf(sx * 0.2, 0.0), 0.05, -0.08), Vector3(0.2, 0.13, 0.15))
+			var near_ear := tris.filter(func(t: Array) -> bool:
+				return about.intersects(AABB(t[1], Vector3.ZERO).expand(t[2]).expand(t[3])))
+			for iy in 16:
+				for iz in 14:
+					for turn: float in [-0.45, 0.0, 0.45]:
+						var ear := Vector3(sx * 0.075, lerpf(0.08, 0.14, iy / 15.0), lerpf(-0.012, 0.022, iz / 13.0))
+						var way := Vector3(-sx, 0.0007, 0.0003).rotated(Vector3.UP, turn).normalized()
+						if _first(near_ear, fit * (ear - way * 0.2), way) == 1:
+							through += 1
 		# Assert
 		eq(through, 0, "%s in %s: places where the ear or the hair shows" % [id, h.look["helmet"]])
 		h.free()

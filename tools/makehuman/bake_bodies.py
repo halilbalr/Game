@@ -166,7 +166,7 @@ def shaped(base, targets, p):
     v = base.v.copy()
     for name, k in w.items():
         v += targets.get(name) * k
-    return v, eth
+    return trim_lashes(lash_columns(base), v), eth
 
 
 # --- standing the A-pose up straight --------------------------------------------
@@ -579,6 +579,64 @@ class Topology:
         assert len(self.body_src) < 65536 and len(self.head_src) < 65536
 
 
+# --- the lashes ----------------------------------------------------------------------------
+
+# How much of MakeHuman's lash strips is kept, from the lid's edge out: they
+# are five millimetres wide and meant to carry a picture of single hairs.
+# Drawn whole, as here, they must be the fine dark line that lashes make.
+LASHES = {"helper-%s-eyelashes-1": 0.13, "helper-%s-eyelashes-2": 0.34}
+
+
+def lash_columns(base):
+    """The lash strips' points in columns from the lid outward, with the
+    share of each strip that is kept: (root, [points beyond it], share)."""
+    out = []
+    for name, share in LASHES.items():
+        for side in ("l", "r"):
+            eye = base.v[np.unique(base.faces_of("helper-%s-eye" % side))].mean(axis=0)
+            quads = base.faces_of(name % side)
+            next_to, used = {}, {}
+            for q in quads.tolist():
+                for a, b in zip(q, q[1:] + q[:1]):
+                    next_to.setdefault(a, set()).add(b)
+                    next_to.setdefault(b, set()).add(a)
+                    used[frozenset((a, b))] = used.get(frozenset((a, b)), 0) + 1
+            # Along the rim, from one corner of the strip to the next: the
+            # long side nearest the eyeball is the one on the lid.
+            rim = {a: [b for b in next_to[a] if used[frozenset((a, b))] == 1] for a in next_to}
+            corners = [a for a in next_to if len(next_to[a]) == 2]
+            sides = []
+            for c in corners:
+                for step in rim[c]:
+                    line = [c, step]
+                    while line[-1] not in corners:
+                        line.append(next(b for b in rim[line[-1]] if b != line[-2]))
+                    sides.append(line)
+            most = max(len(x) for x in sides)
+            roots = min((x for x in sides if len(x) == most),
+                        key=lambda x: np.linalg.norm(base.v[x] - eye, axis=1).mean())
+            seen, row = set(roots), roots
+            columns = [[a] for a in roots]
+            while True:
+                row = [next((b for b in next_to[a] if b not in seen), None) for a in row]
+                if None in row:
+                    break
+                seen.update(row)
+                for col, b in zip(columns, row):
+                    col.append(b)
+            assert len(seen) == len(next_to), "%s: not a plain strip" % name
+            out += [(col[0], np.array(col[1:]), share) for col in columns]
+    return out
+
+
+def trim_lashes(columns, v):
+    """Draws the lashes of [v] in toward the lid (positions, or how far an
+    expression moves them)."""
+    for root, beyond, share in columns:
+        v[beyond] = v[root] + (v[beyond] - v[root]) * share
+    return v
+
+
 # --- one body -----------------------------------------------------------------------------
 
 # Expressions the face can make (see MHBody.SHAPES): each the sum of
@@ -625,7 +683,7 @@ def shape_offsets(base, targets, eth, units):
             k = np.clip(x / 0.12 * 0.5 + 0.5, 0.0, 1.0)
             one *= (k * k * (3.0 - 2.0 * k))[:, None]
         d += one * (float(share) if share else 1.0)
-    return d
+    return trim_lashes(lash_columns(base), d)
 
 
 # Skins painted on MakeHuman's bodies, by people and age (for lips, blush,

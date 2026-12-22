@@ -363,3 +363,20 @@ func test_the_skin_of_the_neck_goes_down_inside_the_collar() -> void:
 		check(seen > 8, "%s: there is skin under the collar (%d)" % [body, seen])
 		check(widest <= 1.0, "%s: none of it lies out over the cloth (%.2f of the collar)" % [body, widest])
 		check(nodding < 0.05, "%s: nor is it drawn out as the head bows (%.2f)" % [body, nodding])
+
+
+func test_the_lashes_are_a_fine_line_along_the_lids() -> void:
+	# (Full strips of them, in the hair's colour, looked like paint round the eyes.)
+	for body: String in MHBody.manifest()["bodies"]:
+		# Arrange
+		var arrays := MHBody.head_mesh(body).surface_get_arrays(0)
+		var pos: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var tags := MHBody._topo("head_tag", 1)
+		# Act: how much of the face the four strips cover.
+		var area := 0.0
+		for i in range(0, index.size(), 3):
+			if int(tags[index[i]]) == MHBody.TAG_LASH:
+				area += (pos[index[i + 1]] - pos[index[i]]).cross(pos[index[i + 2]] - pos[index[i]]).length() * 0.5
+		# Assert: four lines, each some 30 mm long and at most 1.8 mm wide.
+		check(area > 0.00004 and area < 0.00022, "%s: the lashes cover %.0f square millimetres" % [body, area * 1e6])

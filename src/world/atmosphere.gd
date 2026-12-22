@@ -96,7 +96,9 @@ func _init() -> void:
 	sun.directional_shadow_blend_splits = true
 	sun.shadow_bias = 0.04
 	sun.shadow_normal_bias = 1.6
-	sun.light_angular_distance = 0.6
+	# (No angular size: the width of the shadow's edge would be guessed from a
+	# few samples a pixel, which in a close-up speckles bronze and skin.)
+	sun.light_angular_distance = 0.0
 	add_child(sun)
 
 
@@ -172,11 +174,9 @@ func _apply_quality(quality: int) -> void:
 	env.ssao_radius = 1.6
 	env.ssao_intensity = 2.2
 	env.ssao_power = 1.6
+	# (Not SDFGI: it took the sky's light off whatever moves, and bronze and
+	# faces came out darker at the highest quality than at the middle one.)
 	env.ssil_enabled = quality >= 2 and not _mobile
-	env.sdfgi_enabled = quality >= 2 and not _mobile
-	env.sdfgi_cascades = 4
-	env.sdfgi_max_distance = 320.0
-	env.sdfgi_use_occlusion = true
 	env.glow_enabled = true
 	env.glow_intensity = 0.55
 	env.glow_bloom = 0.04
@@ -207,7 +207,6 @@ func _apply_quality(quality: int) -> void:
 	if _mobile:
 		env.ssao_enabled = false
 		env.ssil_enabled = false
-		env.sdfgi_enabled = false
 		env.volumetric_fog_enabled = false
 		env.glow_enabled = false
 		env.adjustment_enabled = false

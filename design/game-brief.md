@@ -1093,7 +1093,7 @@ than 9 m from the eye keeps its shared materials and costs nothing extra.
 
 | Check | How | State |
 |---|---|---|
-| Rules and formulas, fighting moves, touch controls and layout, figures, faces and clothes, film and light, sounds, sea and islands, walking along walls, horses | 447 tests, `tests/run_tests.gd` | Pass |
+| Rules and formulas, fighting moves, touch controls and layout, figures, faces and clothes, film and light, sounds, sea and islands, walking along walls, horses | 448 tests, `tests/run_tests.gd` | Pass |
 | Whole missions with real walking, fighting and use: all nine, on a computer, a phone and in web mode | `--mission=<id> --bot --god` (`--noalarm` for the horse), also with `--mobile --phone` and with `--web` | Pass: 27 of 27 reach their ending, no script errors |
 | Android package is complete | Debug APK built and signed; a mission finished from its contents on the Linux engine | Pass |
 | The app builds on a real phone or tablet | — | Not verified |

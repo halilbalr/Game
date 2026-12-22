@@ -220,7 +220,9 @@ static func _helm(phi: float, y: float, grow: float = 0.0) -> Vector3:
 ## How far a helmet's side swells out at [param phi] round the head and
 ## height [param y], to leave the ears room under it.
 static func _ear_room(phi: float, y: float) -> float:
-	return 0.027 * exp(-pow((absf(wrapf(phi, -PI, PI)) - 1.62) / 0.5, 2.0)) * exp(-pow((y - 0.117) / 0.045, 2.0))
+	# (Farther below the middle of the ear than above it: the lobe hangs.)
+	var tall := 0.045 if y > 0.117 else 0.06
+	return 0.029 * exp(-pow((absf(wrapf(phi, -PI, PI)) - 1.62) / 0.5, 2.0)) * exp(-pow((y - 0.117) / tall, 2.0))
 
 
 static func _cheek_piece(gb: GeoBuilder, mat: StringName, col: Color, sx: float, drop: float = 0.15) -> void:
@@ -229,7 +231,7 @@ static func _cheek_piece(gb: GeoBuilder, mat: StringName, col: Color, sx: float,
 		var phi := sx * (1.3 + (u - 0.5) * 0.9 * narrow)
 		var y := 0.162 - v * drop
 		return _helm(phi, y, 0.004 + _ear_room(phi, y))
-	Sculpt.grid(gb, mat, 5, 6, pos, col, false, HEAD_C)
+	Sculpt.grid(gb, mat, 9, 12, pos, col, false, HEAD_C)
 
 
 ## A horsehair crest: a fan standing along [param path] (z, y points from

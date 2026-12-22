@@ -96,10 +96,8 @@ def main() -> None:
         raise SystemExit("the engine's audio library has changed; update AUDIO in pack_artifact.py")
     engine_js = engine_js.replace(AUDIO, AUDIO_HOOK + AUDIO, 1)
 
-    hero = OUT / "hero.jpg"
-    hero_uri = ""
-    if hero.exists():
-        hero_uri = "data:image/jpeg;base64," + base64.b64encode(hero.read_bytes()).decode("ascii")
+    hero = SHELL.with_name("hero.jpg")
+    hero_uri = "data:image/jpeg;base64," + base64.b64encode(hero.read_bytes()).decode("ascii")
 
     page = SHELL.read_text(encoding="utf-8")
     page = page.replace("/*__GODOT_ENGINE__*/", engine_js)

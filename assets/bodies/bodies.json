@@ -7008,38 +7008,38 @@
     ],
     "shape_blink_index": [
      482276,
-     468
+     470
     ],
     "shape_blink_nrm": [
-     489764,
-     1404
+     489796,
+     1410
     ],
     "shape_blink_pos": [
-     484148,
-     1404
+     484156,
+     1410
     ],
     "shape_brow_l_index": [
-     631880,
+     631936,
      124
     ],
     "shape_brow_l_nrm": [
-     633864,
+     633920,
      372
     ],
     "shape_brow_l_pos": [
-     632376,
+     632432,
      372
     ],
     "shape_brow_r_index": [
-     635352,
+     635408,
      128
     ],
     "shape_brow_r_nrm": [
-     637400,
+     637456,
      384
     ],
     "shape_brow_r_pos": [
-     635864,
+     635920,
      384
     ],
     "shape_brows_down_index": [
@@ -7079,39 +7079,39 @@
      471
     ],
     "shape_chin_index": [
-     585316,
+     585372,
      721
     ],
     "shape_chin_nrm": [
-     596852,
+     596908,
      2163
     ],
     "shape_chin_pos": [
-     588200,
+     588256,
      2163
     ],
     "shape_eyes_wide_index": [
-     495380,
+     495436,
      480
     ],
     "shape_eyes_wide_nrm": [
-     503060,
+     503116,
      1440
     ],
     "shape_eyes_wide_pos": [
-     497300,
+     497356,
      1440
     ],
     "shape_flare_index": [
-     579492,
+     579548,
      208
     ],
     "shape_flare_nrm": [
-     582820,
+     582876,
      624
     ],
     "shape_flare_pos": [
-     580324,
+     580380,
      624
     ],
     "shape_frown_index": [
@@ -7127,15 +7127,15 @@
      2013
     ],
     "shape_grimace_index": [
-     605504,
+     605560,
      657
     ],
     "shape_grimace_nrm": [
-     616016,
+     616072,
      1971
     ],
     "shape_grimace_pos": [
-     608132,
+     608188,
      1971
     ],
     "shape_jaw_index": [
@@ -7151,27 +7151,27 @@
      4326
     ],
     "shape_part_index": [
-     623900,
+     623956,
      285
     ],
     "shape_part_nrm": [
-     628460,
+     628516,
      855
     ],
     "shape_part_pos": [
-     625040,
+     625096,
      855
     ],
     "shape_press_index": [
-     528252,
+     528308,
      774
     ],
     "shape_press_nrm": [
-     540636,
+     540692,
      2322
     ],
     "shape_press_pos": [
-     531348,
+     531404,
      2322
     ],
     "shape_round_index": [
@@ -7199,51 +7199,51 @@
      2490
     ],
     "shape_smirk_l_index": [
-     638936,
+     638992,
      473
     ],
     "shape_smirk_l_nrm": [
-     646504,
+     646560,
      1419
     ],
     "shape_smirk_l_pos": [
-     640828,
+     640884,
      1419
     ],
     "shape_smirk_r_index": [
-     652180,
+     652236,
      473
     ],
     "shape_smirk_r_nrm": [
-     659748,
+     659804,
      1419
     ],
     "shape_smirk_r_pos": [
-     654072,
+     654128,
      1419
     ],
     "shape_sneer_index": [
-     549924,
+     549980,
      1056
     ],
     "shape_sneer_nrm": [
-     566820,
+     566876,
      3168
     ],
     "shape_sneer_pos": [
-     554148,
+     554204,
      3168
     ],
     "shape_squint_index": [
-     508820,
+     508876,
      694
     ],
     "shape_squint_nrm": [
-     519924,
+     519980,
      2082
     ],
     "shape_squint_pos": [
-     511596,
+     511652,
      2082
     ],
     "shape_wide_index": [

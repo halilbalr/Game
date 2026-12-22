@@ -65,6 +65,12 @@ no graphics card, from the game's own mission cameras or debug stages,
 | Tunic, sleeve and cloak through the bronze | Armour cut to other shapes than what is under it | Measured from the body and the sleeve |
 | Ears and hair through the helmets | Cheek pieces cut to the old sculpted head | The sides swell over the ears |
 | Lashes of Menelaus and Diomedes hanging in the air 80 cm beside their heads | One broken target in MakeHuman's data | The bake drops such points; the body was baked again |
+| Broad bands of hair colour round the eyes, like paint (`lashes_before_after.jpg`) | MakeHuman's lash strips are 5 mm wide and meant to carry a picture of single hairs | The bake draws them in to a line of a millimetre or two, darker than the hair; nothing else of the eight bodies changed |
+| The lobe of the ear through the cheek piece | The bronze was cut in too few pieces there; the test looked only straight from the side, and too sparsely | Finer bronze; the test looks from three sides, densely |
+| Speckles over bronze and skin in close-ups (`shadow_speckle_before.jpg`, `closeup_bronze_after.jpg`) | The width of the sun's shadow edge was guessed from a few samples a pixel | An even edge of 16 samples |
+| Bronze and faces darker at the highest quality than at the middle one | The engine's large bounced light (SDFGI) took the sky's light off whatever moves | Taken out; the highest quality is also cheaper to draw |
+| Two tests of the enemies' tactics failed once in many runs | They threw real dice | The same throws every run; what they ask is unchanged |
+| The web page's front picture missing in a fresh build | It lay only in the build folder | Kept in `tools/web/` |
 | Script errors in one run of Ismarus (12) | The camera asked where the head was of a man who had lost it | Answered from his shoulders |
 | Weapon's name over a scene | The label did not know of scenes | Hidden with the rest |
 
@@ -72,7 +78,7 @@ no graphics card, from the game's own mission cameras or debug stages,
 
 | Check | How | Result |
 |---|---|---|
-| Tests | `tests/run_tests.gd`: 447 tests, 62,961 checks, 0 failed | OBSERVED |
+| Tests | `tests/run_tests.gd`: 448 tests, 62,969 checks, 0 failed | OBSERVED |
 | All nine missions, computer | `--mission=<id> --bot --god --noalarm`: 9 of 9 reach their ending, 0 script errors | OBSERVED |
 | The same on a phone | with `--mobile --phone`: 9 of 9, 0 errors | OBSERVED |
 | The same in web mode | with `--web`: 9 of 9, 0 errors | OBSERVED |
