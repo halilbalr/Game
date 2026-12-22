@@ -140,3 +140,28 @@ func test_the_cloak_hangs_inside_the_shoulder_guards() -> void:
 		check(seen > 0 or h.look["cloak"] == null or not h.look["cloak"] is Array, "%s: his cloak was looked at" % id)
 		eq(through, 0, "%s: corners of the cloak inside a shoulder guard" % id)
 		h.free()
+
+
+func test_neither_ear_nor_hair_comes_through_a_bronze_helmet() -> void:
+	for id: String in ["menelaus", "diomedes", "hector", "paris_armed"]:
+		# Arrange: the helmet, and the head and hair it is worn over.
+		var h := _man(id)
+		var tris := _triangles(h._gear.mesh, h._gear.transform)
+		for t: Array in tris:
+			t[0] = false
+		for worn: MeshInstance3D in [h._head_mesh, h._hair]:
+			for t: Array in _triangles(worn.mesh, worn.transform):
+				t[0] = true
+				tris.append(t)
+		var fit := MHBody.sculpt_fit(h._mh)
+		# Act: looked at from either side, over where the ears are.
+		var through := 0
+		for sx: float in [-1.0, 1.0]:
+			for iy in 6:
+				for iz in 8:
+					var at := fit * Vector3(sx * 0.3, lerpf(0.095, 0.14, iy / 5.0), lerpf(-0.045, 0.05, iz / 7.0))
+					if _first(tris, at, Vector3(-sx, 0.0007, 0.0003).normalized()) == 1:
+						through += 1
+		# Assert
+		eq(through, 0, "%s in %s: places where the ear or the hair shows" % [id, h.look["helmet"]])
+		h.free()

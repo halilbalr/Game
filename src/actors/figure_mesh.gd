@@ -217,11 +217,19 @@ static func _helm(phi: float, y: float, grow: float = 0.0) -> Vector3:
 	return Vector3(sin(phi) * r, y, -cos(phi) * r * 1.2)
 
 
+## How far a helmet's side swells out at [param phi] round the head and
+## height [param y], to leave the ears room under it.
+static func _ear_room(phi: float, y: float) -> float:
+	return 0.027 * exp(-pow((absf(wrapf(phi, -PI, PI)) - 1.62) / 0.5, 2.0)) * exp(-pow((y - 0.117) / 0.045, 2.0))
+
+
 static func _cheek_piece(gb: GeoBuilder, mat: StringName, col: Color, sx: float, drop: float = 0.15) -> void:
 	var pos := func(u: float, v: float) -> Vector3:
 		var narrow := 1.0 - 0.55 * v * v
-		return _helm(sx * (1.3 + (u - 0.5) * 0.9 * narrow), 0.162 - v * drop, 0.004)
-	Sculpt.grid(gb, mat, 4, 4, pos, col, false, HEAD_C)
+		var phi := sx * (1.3 + (u - 0.5) * 0.9 * narrow)
+		var y := 0.162 - v * drop
+		return _helm(phi, y, 0.004 + _ear_room(phi, y))
+	Sculpt.grid(gb, mat, 5, 6, pos, col, false, HEAD_C)
 
 
 ## A horsehair crest: a fan standing along [param path] (z, y points from
@@ -581,8 +589,10 @@ static func head(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 				return _helm((u - 0.5) * 0.16, 0.158 - v * 0.075, 0.006 + v * 0.02)
 			Sculpt.grid(gb, &"bronze", 2, 3, nasal, Color.WHITE, false, HEAD_C)
 			var nape := func(u: float, v: float) -> Vector3:
-				return _helm(PI + (u - 0.5) * 2.6, 0.155 - v * 0.12, 0.004 + v * 0.014)
-			Sculpt.grid(gb, &"bronze", 8, 2, nape, Color.WHITE, false, HEAD_C)
+				var phi := PI + (u - 0.5) * 3.05
+				var y := 0.16 - v * 0.125
+				return _helm(phi, y, 0.005 + v * 0.014 + _ear_room(phi, y))
+			Sculpt.grid(gb, &"bronze", 14, 5, nape, Color.WHITE, false, HEAD_C)
 			var tall := helmet != "bronze_crest"
 			var lift := 0.06 if tall else 0.0
 			if tall:
