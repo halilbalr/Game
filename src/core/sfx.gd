@@ -237,6 +237,16 @@ func voice_level() -> float:
 	return lip_level(_lips, _lip_rate, _speech.get_playback_position() + AudioServer.get_time_since_last_mix())
 
 
+## The lip track of the line playing (see [method lip_level]), and how many
+## steps of it make a second.
+func voice_track() -> String:
+	return _lips
+
+
+func voice_rate() -> int:
+	return _lip_rate
+
+
 ## How wide the speaker's mouth is drawn, 0 rounded ("oo") to 1 drawn back
 ## ("ee"); 0.5 at rest or when no one speaks.
 func voice_shape() -> float:

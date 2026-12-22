@@ -6,7 +6,8 @@ extends TestCase
 
 const BONES := 43
 const SHAPES := ["jaw", "smile", "frown", "wide", "round", "brows_up", "brows_inner", "brows_down", "blink",
-	"eyes_wide", "squint"]
+	"eyes_wide", "squint",
+		"press", "sneer", "flare", "chin", "grimace", "part", "brow_l", "brow_r", "smirk_l", "smirk_r"]
 
 
 func _outfit(id: String) -> Dictionary:
@@ -272,3 +273,33 @@ func test_a_stiff_spring_holds_together_through_long_frames() -> void:
 	# Assert
 	check(absf(cur.body_y - to.body_y) < 0.01, "settles where it should (%.3f)" % cur.body_y)
 	check(cur.arm_l.distance_to(to.arm_l) < 0.01, "the arm too")
+
+
+func test_the_lips_are_found_where_the_mouth_opens() -> void:
+	for body: String in MHBody.manifest()["bodies"]:
+		# Act
+		var lips := MHBody.lip_line(body)
+		var head: Dictionary = MHBody.info(body)["head"]
+		# Assert: between the chin and the nose, at the front of the face.
+		check(lips.y > float(head["chin"]) + 0.03 and lips.y < float(head["chin"]) + 0.06, "%s: %.3f above the chin" % [body, lips.y - float(head["chin"])])
+		check(lips.z < float(head["eyes_mid"][2]) - 0.01, "%s: before the eyes" % body)
+
+
+func test_a_beard_leaves_the_lips_bare() -> void:
+	# Arrange
+	var outfit: Dictionary = Data.characters["outfits"]["hector"]
+	var look := Humanoid.resolve_look("hector", outfit, 0)
+	# Act
+	var arrays := MHBody.hair_mesh("man_a", look).surface_get_arrays(0)
+	var lips := MHBody.lip_line("man_a")
+	var on_lips := 0
+	var below := 0
+	for p: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
+		if absf(p.x) < 0.012 and p.z < lips.z + 0.004:
+			if absf(p.y - lips.y) < 0.004:
+				on_lips += 1
+			elif p.y < lips.y - 0.02:
+				below += 1
+	# Assert
+	eq(on_lips, 0, "no hair stands over the parting of the lips")
+	check(below > 5, "the chin has its beard (%d)" % below)

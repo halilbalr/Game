@@ -55,6 +55,8 @@ const FIGURE := {
 	&"silver": ["metal.gdshader", {"base_color": Color(0.85, 0.85, 0.82), "rough": 0.3, "tarnish": 0.35, "hammer": 0.5}],
 }
 
+## Shaders without per-instance values, for the Compatibility renderer.
+static var _plain: Dictionary = {}
 static var _lib: Dictionary = {}
 static var _local: Dictionary = {}
 static var _sooty: Array[ShaderMaterial] = []
@@ -62,9 +64,63 @@ static var _detail: float = 1.0
 static var _sets: Dictionary = {}
 
 
+## The shader in [param file]. The Compatibility renderer has room for the
+## per-instance values of only a few hundred meshes (a browser, of as few as
+## 64), so there they are plain uniforms, shared by all who share a material;
+## [method set_own] gives a mesh its own.
+static func shader(file: String) -> Shader:
+	var sh := load(_SHADER_DIR + file) as Shader
+	if per_instance() or not "instance uniform" in sh.code:
+		return sh
+	if not _plain.has(file):
+		var copy := Shader.new()
+		copy.code = sh.code.replace("instance uniform", "uniform")
+		copy.resource_name = file
+		_plain[file] = copy
+	return _plain[file]
+
+
+## Whether a mesh can carry shader values of its own (see [method shader]).
+static func per_instance() -> bool:
+	if _per_instance < 0:
+		_per_instance = 0 if RenderingServer.get_current_rendering_method() == "gl_compatibility" else 1
+	return _per_instance == 1
+
+
+static var _per_instance: int = -1
+
+
+## Forgets the material copies [method set_own] made for [param mi], before
+## it is given another mesh.
+static func drop_own(mi: MeshInstance3D) -> void:
+	for i in mi.get_surface_override_material_count():
+		var m := mi.get_surface_override_material(i)
+		if m != null and m.has_meta(&"own"):
+			mi.set_surface_override_material(i, null)
+
+
+## Sets the shader value [param key] of [param mi] alone: per instance, or on
+## its own copies of its materials where the renderer has no room for that.
+static func set_own(mi: MeshInstance3D, key: StringName, value: Variant) -> void:
+	if per_instance():
+		mi.set_instance_shader_parameter(key, value)
+		return
+	if mi.mesh == null:
+		return
+	for i in mi.mesh.get_surface_count():
+		var m := mi.get_active_material(i) as ShaderMaterial
+		if m == null:
+			continue
+		if not m.has_meta(&"own"):
+			m = m.duplicate() as ShaderMaterial
+			m.set_meta(&"own", true)
+			mi.set_surface_override_material(i, m)
+		m.set_shader_parameter(key, value)
+
+
 static func _shader(file: String, params: Dictionary = {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = load(_SHADER_DIR + file)
+	m.shader = shader(file)
 	for k: String in params:
 		m.set_shader_parameter(k, params[k])
 	return m
@@ -178,6 +234,11 @@ static func _build() -> void:
 	_lib[&"cloth_stripe"] = _shader("cloth.gdshader", {"stripe": 1.6})
 	_lib[&"cloth_sway"] = _shader("cloth.gdshader", {"sway": 1.0})
 	_lib[&"ground"] = _shader("ground.gdshader")
+	var wind: Array = Data.tune("wind.over_ground", [1.9, 0.8])
+	for key: StringName in [&"grass", &"scrub"]:
+		_lib[key] = _shader("foliage.gdshader", {"wind": Vector2(wind[0], wind[1]),
+			"give": 1.0 if key == &"grass" else 0.25, "shine_through": 0.35 if key == &"grass" else 0.15})
+	_lib[&"meadow"] = _shader("meadow.gdshader", {"wind": Vector2(wind[0], wind[1])})
 	_lib[&"water"] = _shader("water.gdshader")
 
 	if photo_wanted():

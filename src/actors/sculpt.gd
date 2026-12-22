@@ -9,7 +9,7 @@ extends RefCounted
 ## metal another ("metal"): a figure is then a couple of draw calls a part
 ## instead of one for each thing it wears. See figure.gdshader, metal.gdshader.
 const KIND := {&"skin": 0.95, &"hair": 0.85, &"wool": 0.75, &"hide": 0.65, &"oxhide": 0.55, &"eye": 0.45, &"ivory": 0.35,
-	&"tint": 0.25, &"wool_2s": 0.75}
+	&"tint": 0.25, &"wool_2s": 0.75, &"cloak": 0.15, &"crest": 0.05}
 const METAL := {
 	&"bronze": [Color(0.83, 0.56, 0.27), 0.95], &"bronze_dull": [Color(0.58, 0.41, 0.22), 0.75],
 	&"gold": [Color(1.0, 0.78, 0.32), 0.55], &"silver": [Color(0.85, 0.85, 0.82), 0.35],
@@ -98,7 +98,7 @@ static func grid(gb: GeoBuilder, mat: StringName, nu: int, nv: int, pos: Callabl
 	var dye := Color.WHITE
 	if KIND.has(mat):
 		alpha = KIND[mat]
-		mat = &"figure_2s" if mat == &"wool_2s" else &"figure"
+		mat = &"figure_2s" if mat in [&"wool_2s", &"cloak"] else &"figure"
 	elif METAL.has(mat):
 		dye = METAL[mat][0]
 		alpha = METAL[mat][1]

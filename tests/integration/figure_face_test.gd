@@ -167,3 +167,95 @@ func test_a_lines_mood_comes_from_the_mission_before_its_words() -> void:
 	eq(given, &"warm", "the mission's mood wins")
 	eq(guessed, &"angry", "without one, the words tell it")
 	m.free()
+
+
+func test_a_line_changes_the_face_from_phrase_to_phrase() -> void:
+	# Arrange: a stern line with grief in the middle of it.
+	var man := _figure("townsman", Vector3(0, 0, -3))
+	man.look["id"] = "priam"
+	man.set_process(false)
+	Humanoid.speak_as("Priam", 9.0, false, &"stern", man, "Hear me, all of you here. We weep for the dead of this war. Go back to the gate now.")
+	var brows: Array[float] = []
+	# Act: look at him in the middle of each phrase.
+	for phrase: Dictionary in man.get("_line") as Array:
+		man.set("_line_from", Game.clock - (float(phrase["from"]) + float(phrase["to"])) * 0.5)
+		for i in 60:
+			man.call("_feel", 1.0 / 60.0, true, 0.4)
+		brows.append(_face(man, FaceExpression.BROW_INNER))
+	# Assert
+	eq(brows.size(), 3, "three phrases")
+	check(brows[0] < -0.2 and brows[2] < -0.2, "stern before and after (%.2f, %.2f)" % [brows[0], brows[2]])
+	check(brows[1] > 0.2, "and grief where he says it (%.2f)" % brows[1])
+	_done([man])
+
+
+func test_the_eyes_go_to_the_one_he_speaks_to() -> void:
+	# Arrange: a man speaking to a woman well to his left.
+	var man := _figure("townsman", Vector3(0, 0, 0))
+	var woman := _figure("andromache", Vector3(-0.8, 0, -2.0))
+	Humanoid.speak_as("Priam", 5.0, false, &"angry", man, "Look at me when I speak to you.")
+	man.addressing = woman
+	# Act
+	await frames(4)
+	var gaze: Vector2 = man.get("_gaze")
+	await frames(50)
+	var head: float = (man.get("_head") as Node3D).rotation.y
+	# Assert: the eyes first, then the head.
+	check(gaze.x > 0.12, "his eyes are on her at once (%.2f)" % gaze.x)
+	check(head > 0.15, "and his head comes round after them (%.2f)" % head)
+	_done([man, woman])
+
+
+func test_grief_that_lasts_brings_tears_and_a_quarrel_does_not() -> void:
+	# Arrange
+	var weeping := _figure("andromache", Vector3(0, 0, -3))
+	var angry := _figure("andromache", Vector3(2, 0, -3))
+	for h: Humanoid in [weeping, angry]:
+		h.set_process(false)
+	weeping.mood = &"sad"
+	angry.mood = &"angry"
+	# Act: ten seconds of talk.
+	for i in 600:
+		weeping.call("_feel", 1.0 / 60.0, true, 0.4)
+		angry.call("_feel", 1.0 / 60.0, true, 0.4)
+	# Assert
+	check(weeping.tears > 0.4, "tears on her cheeks (%.2f)" % weeping.tears)
+	eq(angry.tears, 0.0, "none in anger")
+	_done([weeping, angry])
+
+
+func test_a_beard_goes_with_the_jaw_it_grows_on() -> void:
+	# Arrange
+	var man := _figure("hector", Vector3(0, 0, -3))
+	man.set_process(false)
+	man.set("_jaw", 1.0)
+	# Act
+	man.call("_shape_mouth")
+	# Assert
+	var hair: MeshInstance3D = man.get("_hair")
+	check(hair.get_blend_shape_count() == MHBody.shapes().size(), "his beard has the face's movements")
+	near(hair.get_blend_shape_value(MHBody.S_JAW), (man.get("_head_mesh") as MeshInstance3D).get_blend_shape_value(MHBody.S_JAW), 0.0001, "and drops with his jaw")
+	check(hair.get_blend_shape_value(MHBody.S_JAW) > 0.3)
+	_done([man])
+
+
+func test_a_feeling_stays_on_the_face_a_while_after_the_line() -> void:
+	# Arrange
+	var man := _figure("townsman", Vector3(0, 0, -3))
+	man.set_process(false)
+	man.mood = &"sad"
+	man.set("_shown", &"sad")
+	for i in 60:
+		man.call("_feel", 1.0 / 60.0, true, 0.4)
+	man.set("_talk_until", Game.clock - 0.2)
+	# Act: just after, and long after.
+	for i in 20:
+		man.call("_feel", 1.0 / 60.0, false, 0.0)
+	var soon := _face(man, FaceExpression.BROW_INNER)
+	man.set("_talk_until", Game.clock - Humanoid.AFTERGLOW - 0.1)
+	for i in 120:
+		man.call("_feel", 1.0 / 60.0, false, 0.0)
+	# Assert
+	check(soon > 0.3, "still on him (%.2f)" % soon)
+	check(absf(_face(man, FaceExpression.BROW_INNER)) < 0.1, "gone in the end")
+	_done([man])

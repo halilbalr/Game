@@ -8,6 +8,7 @@ extends Node
 ##   -- --scene=hands               the hero's arms at work on a bare floor (src/debug/hands_stage.gd)
 ##   -- --scene=takedown            a silent takedown, pictured step by step
 ##   -- --scene=sirens              a Siren singing on her crag (src/debug/siren_stage.gd)
+##   -- --scene=faces               every mood on a face, close up (src/debug/face_stage.gd)
 ##   -- --scene=bodies              the MakeHuman bodies bare (with --pose, --face=<shape>)
 ##   -- --shot=/abs/file.png        save screenshots and quit (with --cams, --frames)
 ##   -- --autoplay                  let the mission script play itself (logic test)
@@ -25,6 +26,8 @@ func _ready() -> void:
 		add_child((load("res://src/debug/arena.gd") as GDScript).new())
 	elif scene == "hands":
 		add_child((load("res://src/debug/hands_stage.gd") as GDScript).new())
+	elif scene == "faces":
+		add_child((load("res://src/debug/face_stage.gd") as GDScript).new())
 	elif scene == "bodies":
 		add_child((load("res://src/debug/body_stage.gd") as GDScript).new())
 	elif scene == "takedown":
@@ -99,7 +102,12 @@ func _capture() -> void:
 			free_cam.make_current()
 		elif free_cam != null and free_cam.current and is_instance_valid(scene_cam):
 			scene_cam.make_current()
-		for i in (int(waits[ci]) if ci < waits.size() else 6):
+		# --strip: the time between two pictures passes undrawn, so that a
+		# scene of a minute can be seen as a strip of film in a few seconds;
+		# the last two before each are drawn, for what builds up over them.
+		var frames := int(waits[ci]) if ci < waits.size() else 6
+		for i in frames:
+			RenderingServer.render_loop_enabled = not Game.args.has("strip") or i >= frames - 2
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		var img := get_viewport().get_texture().get_image()

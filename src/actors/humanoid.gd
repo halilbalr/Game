@@ -235,6 +235,14 @@ var _attack_t: float = -1.0
 var _attack_times := Vector3(0.3, 0.12, 0.5)
 var _flinch: float = 0.0
 var _flinch_zone: StringName = &""
+## When the line he speaks began, and how far he is into listening (0 to 1).
+var _talk_from: float = 0.0
+var _hear_k: float = 0.0
+## The name he goes by in this story, when his outfit has none ("Anticlus").
+var called: String = ""
+## Stands with his arms at rest even when nobody speaks (see [method
+## _apply_ease]).
+var at_ease: bool = false
 var _rise_pose: Pose = null
 var _dying: bool = false
 var _death_t: float = 0.0
@@ -309,7 +317,7 @@ var _jaw_mats: Array[ShaderMaterial] = []
 ## done to him: a mood of [FaceExpression].
 var mood: StringName = &"neutral"
 ## The face as shown (see [FaceExpression]), eased toward the mood.
-var _face := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0])
+var _face := FaceExpression.preset(&"neutral")
 ## Where the eyes look within the head (yaw, pitch; radians), and where they
 ## jump to next: the eyes move in quick darts, never a slow glide.
 var _gaze := Vector2.ZERO
@@ -321,6 +329,26 @@ var _flash: float = 0.0
 var _voice_dipped: bool = true
 ## How long the voice has been quiet: a pause between phrases, for a blink.
 var _quiet_t: float = 0.0
+## The line he is saying, phrase by phrase (see [method FaceActing.phrases]),
+## when he began it (s), the phrase he is at, and what it makes his face
+## show: read by those who hear him.
+var _line: Array = []
+var _line_from: float = 0.0
+var _phrase: int = -1
+var _shown: StringName = &"neutral"
+## What he has heard in another's voice and taken in, what he hears now, and
+## how long until that sinks in (s).
+var _heard: StringName = &"neutral"
+var _heard_now: StringName = &"neutral"
+var _heard_in: float = 0.0
+## Whom he speaks to: his eyes and head keep to him. Null for the hero.
+var addressing: Humanoid
+## Where his eyes rest in the world, or null for nowhere in particular.
+var _eyes_to: Variant = null
+## Tears on his cheeks, 0 to 1: they come with grief that lasts.
+var tears: float = 0.0
+var _tears_sent: float = 0.0
+var _folds_sent := Vector4.ZERO
 ## The face's own clock (s), for the darts of the eyes.
 var _face_t: float = 0.0
 ## Faces further than this from the eye (m, in the figure's own scale) keep
@@ -329,9 +357,13 @@ const FACE_NEAR := 9.0
 const FACE_NEAR_LITE := 6.0
 ## Out of talk, a face nearer the eye than this (m) still moves its eyes.
 const LIVELY_NEAR := 4.0
+## How long a feeling stays on the face when the line is out (s).
+const AFTERGLOW := 2.4
+## How far above the head's joint the eyes are (m).
+const EYE_UP := 0.11
 ## The face the mood asks for this frame (kept, not made anew each frame),
 ## and the numbers last sent to the face's materials.
-var _want := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0])
+var _want := FaceExpression.preset(&"neutral")
 var _sent := PackedFloat32Array([-9.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 var _jaw_mesh: Mesh
 var _mouth_rest := Vector3.ZERO
@@ -396,6 +428,7 @@ static func resolve_look(outfit_id: String, outfit: Dictionary, variant: int) ->
 		"id": outfit_id, "variant": variant,
 		"skin": _color(_pick(outfit.get("skin", []), variant), Color(0.7, 0.5, 0.36)),
 		"hair": _color(_pick(outfit.get("hair", []), variant + 1), Color(0.1, 0.07, 0.05)),
+		"eyes": _color(_pick(outfit.get("eyes", []), variant), Color(0.34, 0.2, 0.1)),
 		"tunic": _color(_pick(outfit.get("tunic", []), variant), Color(0.8, 0.74, 0.6)),
 		"kilt": _color(_pick(outfit.get("kilt", []), variant + 1), Color(0.5, 0.2, 0.15)),
 		"armor": str(_pick(outfit.get("armor", ["none"]), variant)),
@@ -510,7 +543,7 @@ func setup(outfit_id: String, outfit: Dictionary, variant: int, weapon: String =
 	_body = _joint(self, Vector3(0, HIP_HEIGHT, 0))
 	_part(_body, _cached(look, "pelvis", FigureMesh.pelvis.bind(look, Mats.all())), Vector3.ZERO)
 	_spine = _joint(_body, Vector3(0, 0.02, 0))
-	_part(_spine, _cached(look, "torso", FigureMesh.torso.bind(look, Mats.all())), Vector3.ZERO)
+	_torso = _part(_spine, _cached(look, "torso", FigureMesh.torso.bind(look, Mats.all())), Vector3.ZERO)
 	_head = _joint(_spine, Vector3(0, 0.575, 0))
 	_head_mesh = _part(_head, _cached(look, "head", FigureMesh.head.bind(look, Mats.all())), Vector3.ZERO)
 	# A touch larger than life, as a heroic figure is drawn, so faces read at a distance.
@@ -592,9 +625,9 @@ func _setup_mh(body: String, weapon: String, variant: int) -> void:
 	_body = _joint(self, hips)
 	var kilt := _part(_body, _cached(look, "pelvis", FigureMesh.pelvis.bind(look, mats)), Vector3.ZERO)
 	_spine = _joint(_body, j.call("spine") - hips)
-	var tunic := _part(_spine, _cached(look, "torso", FigureMesh.torso.bind(look, mats)), Vector3.ZERO)
+	_torso = _part(_spine, _cached(look, "torso", FigureMesh.torso.bind(look, mats)), Vector3.ZERO)
 	_head = _joint(_spine, j.call("head") - j.call("spine"))
-	var mat := MHBody.material(body, look["skin"], look["hair"])
+	var mat := MHBody.material(body, look["skin"], look["hair"], look["eyes"])
 	_head_mesh = _part(_head, MHBody.head_mesh(body), Vector3.ZERO)
 	_head_mesh.material_override = mat
 	_hair = _part(_head, MHBody.hair_mesh(body, look), Vector3.ZERO)
@@ -604,7 +637,7 @@ func _setup_mh(body: String, weapon: String, variant: int) -> void:
 		# On a phone or in a browser only the body, the head and what is worn
 		# on it cast a shadow: the clothes and hair lie within the body's own,
 		# and every part that casts is drawn once more for each shadow split.
-		for within: MeshInstance3D in [kilt, tunic, _hair]:
+		for within: MeshInstance3D in [kilt, _torso, _hair]:
 			within.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var m: Array = (info.get("head", {}) as Dictionary).get("mouth", [0.0, 0.05, -0.14])
 	_mouth_rest = Vector3(m[0], m[1], m[2])
@@ -684,6 +717,89 @@ func _sync_bones() -> void:
 		_skel.set_bone_pose(i, _bone_nodes[i].transform)
 
 
+## His tunic or armour, and the cloak on it.
+var _torso: MeshInstance3D
+var _wound := Vector4.ZERO
+## The air his cloak and crest feel: the wind less his own movement.
+var _air := Vector3.INF
+var _air_sent := Vector3.INF
+## How far off a cloak is still seen to move with its wearer (m).
+const CLOAK_SEEN := 45.0
+
+
+## Blood where a blow went in at [param at] (a world point) or thereabouts:
+## [param reach] metres of it, spreading with every further wound.
+func bloody(at: Vector3, reach: float) -> void:
+	if _torso == null or not is_inside_tree():
+		return
+	var here := _torso.to_local(at)
+	# On the body's surface, not in the air before it.
+	here = Vector3(clampf(here.x, -0.17, 0.17), clampf(here.y, -0.1, 0.5), clampf(here.z, -0.13, 0.13))
+	var was := Vector3(_wound.x, _wound.y, _wound.z)
+	var mid := here if _wound.w <= 0.0 else was.lerp(here, 0.5)
+	_wound = Vector4(mid.x, mid.y, mid.z, minf(maxf(_wound.w, reach) + (0.05 if _wound.w > 0.0 else 0.0), 0.4))
+	Blood.stain(_torso, mid, _wound.w)
+
+
+## Blood on the blade that struck, [param reach] metres back from its point.
+func bloody_weapon(reach: float) -> void:
+	if _weapon == null or _weapon.mesh == null:
+		return
+	var box := _weapon.mesh.get_aabb()
+	Blood.stain(_weapon, Vector3(box.get_center().x, box.get_center().y, box.position.z), reach)
+
+
+## The cloak and the crest stream with the wind and his own running.
+func _feel_air(delta: float) -> void:
+	if _torso == null or not (look.get("cloak") is Array or str(look.get("helmet", "none")) != "none") or not Mats.per_instance():
+		return
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or cam.global_position.distance_squared_to(global_position) > CLOAK_SEEN * CLOAK_SEEN:
+		return
+	var blows: Array = Data.tune("wind.on_cloaks", [1.2, 0.5])
+	var want := Vector3(float(blows[0]), 0.0, float(blows[1])) * (0.75 + 0.45 * sin(Game.clock * 0.7 + _seed)) - _gv
+	_air = want if _air == Vector3.INF else _air.lerp(want, 1.0 - exp(-5.0 * delta))
+	if _air.distance_squared_to(_air_sent) < 0.01:
+		return
+	_air_sent = _air
+	var sent := Vector4(_air.x, _air.y, _air.z, 0.0)
+	_torso.set_instance_shader_parameter(&"blown", sent)
+	var crested := _gear if _gear != null else _head_mesh
+	if crested != null:
+		crested.set_instance_shader_parameter(&"blown", sent)
+
+
+## What a voice without a body last told him, and for how long he hears it.
+var _told: StringName = &"neutral"
+var _told_from: float = 0.0
+var _told_until: float = 0.0
+
+
+## Lets him hear, for [param seconds], a voice nobody present speaks with (a
+## god's, the poet's) said in the mood [param feeling]: it shows in his face.
+func hear(feeling: StringName, seconds: float) -> void:
+	_told = feeling
+	_told_from = Game.clock
+	_told_until = _told_from + seconds
+
+
+## The two ends of the spear in his hand, in the world; [] when he holds none.
+func shaft() -> Array[Vector3]:
+	if _weapon == null or _weapon.mesh == null or not weapon_kind in ["spear", "long_spear"] or not is_inside_tree():
+		return []
+	var box := _weapon.mesh.get_aabb()
+	var mid := box.get_center()
+	return [_weapon.global_transform * Vector3(mid.x, mid.y, box.position.z), _weapon.global_transform * Vector3(mid.x, mid.y, box.end.z)]
+
+
+## Leaves what is in his hand out of the picture ([param on] false) or puts it
+## back: a close-up frames the face, and a spear held upright crosses it. He
+## goes on holding it: only the cameras do not see it.
+func show_in_hand(on: bool) -> void:
+	if _weapon != null:
+		_weapon.layers = 1 if on else 0
+
+
 ## Closes the fingers of one hand ([param left] or the right) by
 ## [param amount]: 0 straight, 1 a fist round a shaft. A MakeHuman body's.
 func _curl_hand(left: bool, amount: float) -> void:
@@ -727,13 +843,20 @@ func _exit_tree() -> void:
 ## [param voiced] his lips follow the recording. Returns him, or null.
 ## [param feeling] is the line's mood (see [FaceExpression]); his face
 ## takes it on while he speaks.
-static func speak_as(who_speaks: String, seconds: float, voiced: bool = false, feeling: StringName = &"neutral") -> Humanoid:
-	var best := find_speaker(who_speaks)
+## [param by] is the figure who speaks it when the caller knows (the hero).
+static func speak_as(who_speaks: String, seconds: float, voiced: bool = false, feeling: StringName = &"neutral",
+		by: Humanoid = null, line: String = "") -> Humanoid:
+	var best := by if by != null else find_speaker(who_speaks)
 	speaker = best
 	_speaker_voiced = voiced
 	if best != null:
-		best._talk_until = Time.get_ticks_msec() * 0.001 + seconds
+		best._line_from = Game.clock
+		best._talk_until = best._line_from + seconds
 		best.mood = feeling
+		best._shown = feeling
+		best._phrase = -1
+		best.addressing = null
+		best._line = FaceActing.phrases(line, feeling, seconds, Sfx.voice_track() if voiced else "", Sfx.voice_rate())
 	return best
 
 
@@ -750,7 +873,7 @@ static func find_speaker(who_speaks: String) -> Humanoid:
 			continue
 		var id := str(h.look.get("id", ""))
 		# A named man armed for a fight is still himself (Paris, armed for the duel).
-		if id == who or (bool(h.look.get("named", false)) and id == who + "_armed"):
+		if id == who or h.called.to_lower() == who or (bool(h.look.get("named", false)) and id == who + "_armed"):
 			best = h
 			break
 		if kinds.has(who) and id in kinds[who] and watched != null:
@@ -776,6 +899,8 @@ func remove_helmet() -> void:
 	if _mh != "":
 		_gear.mesh = _cached(look, "head", FigureMesh.head.bind(look, Mats.all()))
 		_hair.mesh = MHBody.hair_mesh(_mh, look)
+		for i in _hair.get_blend_shape_count():
+			_hair.set_blend_shape_value(i, _mh_sent[i] if MHBody.shapes()[i] in MHBody.BEARD_MOVES else 0.0)
 		return
 	_head_mesh.mesh = _cached(look, "head", FigureMesh.head.bind(look, Mats.all()))
 
@@ -801,6 +926,13 @@ func take_helmet(parent: Node) -> MeshInstance3D:
 	mi.global_transform = _head.global_transform * fit
 	remove_helmet()
 	return mi
+
+
+## True when he is on his feet and free to turn to someone: not sitting,
+## lying, at an oar or held.
+func is_standing() -> bool:
+	return not _dying and _down_t < 0.0 and _taken_t < 0.0 \
+		and stance in [&"idle", &"guard", &"sentry", &"cheer", &"hold_child", &"pray"]
 
 
 ## True when this figure carries a shield.
@@ -1192,7 +1324,7 @@ func _apply_locomotion(p: Pose, delta: float) -> void:
 		# Arms that carry spear and shield still swing a little as he walks.
 		p.arm_l.x -= s * swing * 0.22
 		p.arm_r.x += s * swing * 0.18
-	var now := Time.get_ticks_msec() * 0.001
+	var now := Game.clock
 	# Breathing: the chest rises and the shoulders with it.
 	var breath := sin(now * 1.6 + _seed)
 	p.spine.x += 0.014 * breath
@@ -1522,6 +1654,7 @@ func _animate(delta: float) -> void:
 		reach_weight = move_toward(reach_weight, 0.0, delta * 3.0)
 	_apply_locomotion(target, delta)
 	_apply_inertia(target, delta)
+	_feel_air(delta)
 	_apply_talk(target, delta)
 	if _flinch > 0.0:
 		_flinch = maxf(_flinch - delta * 3.2, 0.0)
@@ -1599,31 +1732,85 @@ func _apply_inertia(p: Pose, delta: float) -> void:
 	p.body_rot.z += clampf(atan(flat * _yaw_rate / 9.8), -0.16, 0.16)
 
 
-## Acting a line: the speaker leans in, nods on the stresses and his hands
-## move with what he says; a man holding a child or an oar keeps his hands
-## where they are.
+## Arms at rest while people speak: the shield let down at his side and the
+## spear stood upright, clear of his face and of whoever he faces.
+func _apply_ease(p: Pose, k: float) -> void:
+	if k <= 0.0 or not stance in [&"idle", &"guard"] or blocking or _attack_t >= 0.0 or speed > 0.6:
+		return
+	if has_shield():
+		p.shield_pos = p.shield_pos.lerp(Vector3(-0.38, -0.3, 0.04), k)
+		p.shield_rot = p.shield_rot.lerp(Vector3(0.0, 1.45, 0.0), k)
+		p.arm_l = p.arm_l.lerp(Vector3(0.02, 0.0, -0.26), k)
+		p.fore_l = lerpf(p.fore_l, 0.3, k)
+	if weapon_kind == "spear" or weapon_kind == "long_spear":
+		p.arm_r = p.arm_r.lerp(Vector3(0.3, 0.0, 0.26), k)
+		p.fore_r = lerpf(p.fore_r, 0.78, k)
+		p.weapon_pitch = lerpf(p.weapon_pitch, PI * 0.5 - 0.04, k)
+
+
+## Acting a line: his hands and his body say it with him, by its mood (see
+## [Gesture]), and he nods on the stresses. A man with a weapon in his right
+## hand speaks with it held lower, or with the left; one holding a child or
+## an oar keeps his hands where they are. Whoever listens near by nods now
+## and then and shifts his weight.
 func _apply_talk(p: Pose, delta: float) -> void:
-	var now := Time.get_ticks_msec() * 0.001
+	var now := Game.clock
 	var talking := now < _talk_until and not _dying
-	_talk_k = move_toward(_talk_k, 1.0 if talking else 0.0, delta * 2.5)
+	if talking and _talk_k <= 0.0:
+		_talk_from = now
+	_talk_k = move_toward(_talk_k, 1.0 if talking else 0.0, delta * 2.2)
+	var hearing := not talking and speaker != null and speaker != self and is_instance_valid(speaker) \
+		and now < speaker._talk_until and _attack_t < 0.0 and speed < 0.3 \
+		and speaker.global_position.distance_to(global_position) < 7.0 * maxf(speaker.scale.x, 1.0)
+	_hear_k = move_toward(_hear_k, 1.0 if hearing else 0.0, delta * 1.5)
+	_apply_ease(p, 1.0 if at_ease else maxf(_talk_k, _hear_k))
+	if _hear_k > 0.0 and is_standing():
+		p.head.x -= Gesture.nod(_seed, now) * _hear_k
+		p.spine.z += 0.035 * sin(now * 0.5 + _seed) * _hear_k
+		p.body_rot.y += 0.05 * sin(now * 0.31 + _seed * 2.0) * _hear_k
 	if _talk_k <= 0.0:
 		return
 	var level := Sfx.voice_level() if speaker == self and _speaker_voiced else 0.5 + 0.5 * sin(now * 4.0 + _seed)
 	var k := _talk_k
-	p.spine.x -= 0.05 * k
-	p.head.x -= (0.03 + 0.05 * level) * k
-	p.head.y += 0.06 * sin(now * 0.7 + _seed) * k
-	if stance in [&"idle", &"sit", &"pray", &"cheer", &"sentry"]:
-		# The right hand opens out on the stresses; the left joins it now and then.
-		var beat := 0.5 + 0.5 * sin(now * 1.1 + _seed)
-		p.arm_r.x += (0.35 + 0.35 * beat + 0.25 * level) * k
-		p.arm_r.z += 0.18 * k
-		p.fore_r += (0.75 + 0.35 * level) * k
-		var join := maxf(0.0, sin(now * 0.6 + _seed * 1.7))
-		p.arm_l.x += (0.2 + 0.3 * join) * k
-		p.arm_l.z -= 0.12 * join * k
-		p.fore_l += 0.6 * join * k
-		p.body_rot.y += 0.05 * sin(now * 0.45 + _seed) * k
+	# The head goes with the stresses of the voice, as the brows do.
+	p.head.x -= (0.02 + 0.05 * level + 0.07 * _flash) * k
+	if not stance in [&"idle", &"sit", &"pray", &"cheer", &"sentry", &"guard"] or blocking or _attack_t >= 0.0:
+		p.spine.x -= 0.05 * k
+		p.head.y += 0.06 * sin(now * 0.7 + _seed) * k
+		return
+	var g := Gesture.at(_shown, _seed, now - _talk_from)
+	var a: Array = Gesture.MADE[g["was"]]
+	var b: Array = Gesture.MADE[g["now"]]
+	var t: float = g["k"]
+	# The hands beat time with the voice.
+	var beat := 0.16 * level
+	var armed := _weapon != null and _weapon.visible and _weapon.mesh != null
+	var right := k * (0.4 if armed else 1.0) * (0.0 if reach_r != null else 1.0)
+	var left := k * (0.25 if has_shield() else 1.0) * (0.0 if reach_l != null else 1.0)
+	var arm_r := (a[0] as Vector3).lerp(b[0], t)
+	var fore_r := lerpf(a[1], b[1], t)
+	var arm_l := (a[2] as Vector3).lerp(b[2], t)
+	var fore_l := lerpf(a[3], b[3], t)
+	if armed and not has_shield():
+		# The free hand speaks instead of the one that holds the weapon.
+		var held := arm_l
+		arm_l = Vector3(arm_r.x, arm_r.y, -arm_r.z)
+		arm_r = Vector3(held.x, held.y, -held.z)
+		var bent := fore_l
+		fore_l = fore_r
+		fore_r = bent
+	p.arm_r = p.arm_r.lerp(arm_r + Vector3(beat * 0.5, 0.0, 0.0), right)
+	p.fore_r = lerpf(p.fore_r, fore_r + beat, right)
+	p.arm_l = p.arm_l.lerp(arm_l + Vector3(beat * 0.4, 0.0, 0.0), left)
+	p.fore_l = lerpf(p.fore_l, fore_l + beat * 0.7, left)
+	p.spine += (a[4] as Vector3).lerp(b[4], t) * k
+	p.head += (a[5] as Vector3).lerp(b[5], t) * k
+	if stance != &"sit":
+		var turn := lerpf(a[6], b[6], t) * k
+		p.body_rot.y += turn
+		# His feet stay where they are: the turn is taken up at the hips.
+		p.thigh_l.y -= turn
+		p.thigh_r.y -= turn
 
 
 ## Sets the jaw and lips of a speaking face and its expression (see
@@ -1641,7 +1828,7 @@ func _shape_mouth() -> void:
 		var marks := FigureMesh.face_marks(look)
 		for i in _head_mesh.mesh.get_surface_count():
 			var m := _head_mesh.mesh.surface_get_material(i) as ShaderMaterial
-			if m == null or m.shader == null or not str(m.shader.resource_path).ends_with("figure.gdshader"):
+			if m == null or m.shader == null or m.shader.code.find("jaw_open") < 0:
 				_jaw_mats.append(null)
 				continue
 			var own := m.duplicate() as ShaderMaterial
@@ -1653,12 +1840,12 @@ func _shape_mouth() -> void:
 	# Only what has changed enough to see is sent: each send re-uploads the
 	# material, which a browser on a phone feels.
 	var moved := _changed(0, _jaw) or _changed(1, _jaw_wide) or _changed(7, _gaze.x) or _changed(8, _gaze.y)
-	for i in FaceExpression.SIZE:
+	for i in FaceExpression.SCULPTED:
 		moved = moved or _changed(2 + i, _face[i])
 	if moved:
 		_sent[0] = _jaw
 		_sent[1] = _jaw_wide
-		for i in FaceExpression.SIZE:
+		for i in FaceExpression.SCULPTED:
 			_sent[2 + i] = _face[i]
 		_sent[7] = _gaze.x
 		_sent[8] = _gaze.y
@@ -1682,45 +1869,104 @@ func _shape_mouth() -> void:
 	_mouth.position = _mouth_rest + Vector3(0.0, -gap * 0.5, 0.0)
 
 
+## Where he is seen from: the camera the picture is taken with, or the
+## player's eye when there is none.
+func _seen_from() -> Camera3D:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	return cam if cam != null else watched as Camera3D
+
+
 ## True when his face is near enough the eye to be read (nearer on a phone).
+## A long lens in a cutscene brings a face nearer.
 func _face_seen() -> bool:
 	if watched == null or not is_instance_valid(watched) or not is_inside_tree():
 		return true
-	var s := maxf(global_basis.get_scale().x, 1.0)
-	var near := (FACE_NEAR_LITE if Game.lite else FACE_NEAR) * s
-	return _head.global_position.distance_squared_to(watched.global_position) < near * near
+	var cam := _seen_from()
+	var near := (FACE_NEAR_LITE if Game.lite else FACE_NEAR) * maxf(global_basis.get_scale().x, 1.0)
+	var eye: Node3D = cam if cam != null else watched
+	if cam != null and cam.fov < 60.0:
+		near *= minf(tan(deg_to_rad(30.0)) / tan(deg_to_rad(cam.fov * 0.5)), 2.5)
+	return _head.global_position.distance_squared_to(eye.global_position) < near * near
 
 
-## What his face does (see [FaceExpression]): speaking, it takes on the
-## line's mood, with a brow flash on the stresses, a blink at the pauses and
-## the eyes going off now and then as he thinks; listening, it answers the
-## speaker's mood a little; struck, it shows pain; fighting, it sets hard.
-## The eyes dart about, as living eyes do. [param level] is how far the
-## voice opens the mouth now (0-1).
+## What his face does (see [FaceExpression] and [FaceActing]). Speaking, he
+## wears each phrase's own feeling within the line's, with a brow flash on
+## the stresses, his lips closing between words and a blink at the pauses;
+## he looks at whom he speaks to and away as he thinks, as his mood has it.
+## Listening, he takes in what he hears a moment after it is said and
+## answers it with his own face. When the line is out the feeling stays on
+## him a while. Struck, he shows pain; fighting, his face sets hard.
+## [param level] is how far the voice opens the mouth now (0-1).
 func _feel(delta: float, talking: bool, level: float) -> void:
-	var now := Time.get_ticks_msec() * 0.001
+	var now := Game.clock
 	var want := _want
 	var listening := speaker != null and speaker != self and is_instance_valid(speaker) and now < speaker._talk_until \
 		and speaker.global_position.distance_to(global_position) < 9.0 * maxf(speaker.scale.x, 1.0)
-	FaceExpression.copy_into(want, FaceExpression.face_of(mood if talking else &"neutral"))
+	var shaking := &"neutral"
 	if talking:
+		FaceExpression.copy_into(want, FaceExpression.face_of(mood))
+		var weight := 1.0
+		var at := FaceActing.phrase_at(_line, now - _line_from)
+		if at >= 0:
+			if at != _phrase:
+				# A new phrase: his eyes come back to the other's.
+				_phrase = at
+				_gaze_in = 0.0 if at > 0 else _gaze_in
+			_shown = _line[at]["mood"]
+			weight = FaceActing.swell(_line[at], now - _line_from)
+			FaceExpression.mix_into(want, FaceExpression.face_of(_shown), 0.65)
+		else:
+			_shown = mood
+		_scale_face(want, weight * float(Data.tune("faces.strength", 1.15)))
+		shaking = _shown
 		# A stress: the voice jumping up after a dip.
 		if level > 0.6 and _voice_dipped:
 			_flash = 1.0
 			_voice_dipped = false
 		elif level < 0.3:
 			_voice_dipped = true
-		# A pause between phrases: blink, once, if not just blinked.
+		# A pause between phrases: blink, once, if not just blinked; a breath
+		# drawn in through the nose, or the lips pressed on what comes next.
 		var was_quiet := _quiet_t
 		_quiet_t = _quiet_t + delta if level < 0.06 else 0.0
 		if was_quiet < 0.2 and _quiet_t >= 0.2 and _blink_in > 0.5:
 			_blink_in = 0.0
-	elif listening:
-		FaceExpression.mix_into(want, FaceExpression.face_of(speaker.mood), 0.35)
-		want[FaceExpression.BROW_RAISE] += 0.08
-	elif mood != &"neutral" and now > _talk_until + 1.5:
-		# A feeling outlasts the line a little, then goes.
-		mood = &"neutral"
+		var rest := smoothstep(0.1, 0.3, _quiet_t)
+		want[FaceExpression.FLARE] += 0.4 * rest
+		want[FaceExpression.PRESS] += 0.3 * rest + 0.15 * (1.0 - smoothstep(0.0, 0.1, level))
+	else:
+		_quiet_t = 0.0
+		FaceExpression.copy_into(want, FaceExpression.face_of(&"neutral"))
+		if now < _talk_until + AFTERGLOW and mood != &"neutral":
+			# Said, but not over: the feeling goes slowly out of the face.
+			FaceExpression.mix_into(want, FaceExpression.face_of(_shown), 0.6 * (1.0 - smoothstep(0.4, AFTERGLOW, now - _talk_until)))
+			want[FaceExpression.PRESS] += 0.25 * (1.0 - smoothstep(0.2, AFTERGLOW, now - _talk_until))
+			shaking = _shown
+		elif mood != &"neutral" and now > _talk_until + AFTERGLOW:
+			mood = &"neutral"
+			_shown = &"neutral"
+		if listening:
+			if speaker._shown != _heard_now:
+				_heard_now = speaker._shown
+				_heard_in = 0.3 + 0.35 * fposmod(_seed * 7.0, 1.0)
+			_heard_in -= delta
+			if _heard_in <= 0.0:
+				if _heard != _heard_now and _blink_in > 0.5:
+					# It goes home: a blink, and then the face changes.
+					_blink_in = 0.0
+				_heard = _heard_now
+			var answer: Array = FaceActing.ANSWERS.get(_heard, FaceActing.ANSWERS[&"neutral"])
+			FaceExpression.mix_into(want, FaceExpression.face_of(answer[0]), answer[1])
+			want[FaceExpression.BROW_RAISE] += 0.08
+			shaking = answer[0]
+		elif now < _told_until:
+			# A voice nobody there speaks with: a god's in his ear, the poet's.
+			var answer: Array = FaceActing.ANSWERS.get(_told, FaceActing.ANSWERS[&"neutral"])
+			FaceExpression.mix_into(want, FaceExpression.face_of(answer[0]), float(answer[1]) * smoothstep(0.0, 1.0, now - _told_from))
+			shaking = answer[0]
+		else:
+			_heard = &"neutral"
+			_heard_now = &"neutral"
 	if _attack_t >= 0.0 or blocking:
 		FaceExpression.mix_into(want, FaceExpression.face_of(&"fierce"), 0.8)
 	if _flinch > 0.0:
@@ -1728,30 +1974,77 @@ func _feel(delta: float, talking: bool, level: float) -> void:
 	_flash = maxf(_flash - delta * 4.0, 0.0)
 	want[FaceExpression.BROW_RAISE] += 0.5 * _flash
 	want[FaceExpression.LID] += 0.15 * _flash
-	FaceExpression.clamp_face(want)
-	var k := 1.0 - exp(-9.0 * delta)
-	for i in FaceExpression.SIZE:
-		_face[i] = lerpf(_face[i], want[i], k)
-	# The eyes: a small dart every so often, oftener in talk; speaking, now
-	# and then away and a little down, as a man does who thinks what to say.
-	# A face in no talk and not close to the eye keeps its eyes at rest.
-	_gaze_in -= delta
 	_face_t += delta
+	var shake: float = FaceActing.SHAKES.get(shaking, 0.0)
+	if shake > 0.0:
+		var tremble := shake * FaceActing.tremor(_face_t, _seed)
+		want[FaceExpression.CHIN] += 0.3 * tremble
+		want[FaceExpression.BROW_INNER] += 0.12 * tremble
+		want[FaceExpression.PRESS] += 0.12 * tremble
+	# No face is even: one side of his does a little more, always the same one.
+	want[FaceExpression.SKEW] += (fposmod(_seed * 3.7, 1.0) - 0.5) * 0.5 * clampf(FaceExpression.strength(want), 0.0, 1.0)
+	FaceExpression.clamp_face(want)
+	# The brows and eyes are quick, the mouth and chin slower to follow, and
+	# all of it slower to go than to come.
+	for i in FaceExpression.SIZE:
+		var rate := 13.0 if i in FaceActing.QUICK else 8.0
+		if absf(want[i]) < absf(_face[i]):
+			rate *= 0.6
+		_face[i] = lerpf(_face[i], want[i], 1.0 - exp(-rate * delta))
+	# Tears come with grief that lasts, and dry slowly.
+	var grief := shaking in [&"sad", &"pain"] and (talking or listening) and _flinch <= 0.0
+	tears = clampf(tears + delta * (0.06 * (1.0 if talking else 0.5) if grief else -0.03), 0.0, 1.0)
+	_look_about(delta, talking, listening)
+
+
+## Where the eyes go: to the face he speaks or listens to (see [member
+## _eyes_to]) ahead of the head, in small darts over it, and away from it as
+## his mood has it (see [constant FaceActing.EYES]). A face in no talk and
+## not close to the eye keeps its eyes at rest.
+func _look_about(delta: float, talking: bool, listening: bool) -> void:
+	_gaze_in -= delta
+	var cam := _seen_from()
 	var lively := talking or listening or _flinch > 0.0 or watched == null or not is_instance_valid(watched) \
-		or _head.global_position.distance_squared_to(watched.global_position) < LIVELY_NEAR * LIVELY_NEAR
+		or _head.global_position.distance_squared_to((cam if cam != null else watched).global_position) < LIVELY_NEAR * LIVELY_NEAR
 	if not lively:
 		_gaze_to = Vector2.ZERO
 	elif _gaze_in <= 0.0:
 		var r1 := Sculpt.noise(_face_t * 7.3, _seed) * 2.0 - 1.0
 		var r2 := Sculpt.noise(_face_t * 5.1, _seed + 9.0) * 2.0 - 1.0
 		var r3 := Sculpt.noise(_face_t * 3.7, _seed + 4.0)
-		if talking and r3 > 0.72:
-			_gaze_to = Vector2(0.3 * signf(r1) * (0.6 + 0.4 * absf(r1)), -0.08 + 0.05 * r2)
-			_gaze_in = 0.55 + 0.5 * r3
+		var ways: Array = FaceActing.EYES.get(_shown if talking else (FaceActing.ANSWERS.get(_heard, [&"neutral"])[0]), FaceActing.EYES[&"neutral"])
+		# He is not caught looking away twice running.
+		var share := float(ways[0]) * (1.0 if talking else 0.4)
+		if (talking or listening) and r3 > 1.0 - share and _gaze_to.length() < 0.1:
+			var away: Vector2 = ways[1]
+			_gaze_to = Vector2(away.x * signf(r1) * (0.6 + 0.4 * absf(r1)), away.y + 0.05 * r2)
+			_gaze_in = 0.5 + 0.7 * absf(r2)
+			if _blink_in > 0.6 and absf(r1) > 0.5:
+				# The lids fall as the eyes make a long way.
+				_blink_in = 0.0
 		else:
-			_gaze_to = Vector2(0.07 * r1, 0.04 * r2)
+			_gaze_to = Vector2(0.05 * r1, 0.03 * r2)
 			_gaze_in = (0.35 + 1.2 * r3) if talking or listening else (0.8 + 2.4 * r3)
-	_gaze = _gaze.lerp(_gaze_to, 1.0 - exp(-28.0 * delta))
+	var to := _gaze_to
+	if _eyes_to is Vector3:
+		to += _eyes_on(_eyes_to)
+	to = Vector2(clampf(to.x, -0.5, 0.5), clampf(to.y, -0.4, 0.35))
+	_gaze = _gaze.lerp(to, 1.0 - exp(-28.0 * delta))
+
+
+## How far the eyes must turn in the head as it stands now to rest on
+## [param point] of the world; none for a point out of their reach.
+func _eyes_on(point: Vector3) -> Vector2:
+	var h := _head.global_transform.affine_inverse() * point - Vector3(0.0, EYE_UP, 0.0)
+	var yaw := atan2(-h.x, -h.z)
+	if absf(yaw) > 1.2 or h.length_squared() < 0.04:
+		return Vector2.ZERO
+	return Vector2(clampf(yaw, -0.45, 0.45), clampf(atan2(h.y, Vector2(h.x, h.z).length()), -0.35, 0.3))
+
+
+static func _scale_face(f: PackedFloat32Array, k: float) -> void:
+	for i in f.size():
+		f[i] *= k
 
 
 func _changed(i: int, v: float) -> bool:
@@ -1769,20 +2062,36 @@ func _shape_mh_face() -> void:
 	var w := _scratch_shapes
 	w.resize(_mh_sent.size())
 	w.fill(0.0)
-	w[MHBody.S_JAW] = _jaw * 0.5
+	w[MHBody.S_JAW] = _jaw * 0.5 * float(FaceActing.VOICE.get(_shown, 1.0))
 	w[MHBody.S_WIDE] = maxf(spread, 0.0) * 0.5 * talk
 	w[MHBody.S_ROUND] = maxf(-spread, 0.0) * 0.6 * talk
+	# Lips that speak are off the teeth; pressed, they are not speaking.
+	w[MHBody.S_PART] = 0.5 * talk
+	w[MHBody.S_PRESS] = f[FaceExpression.PRESS] * (1.0 - talk)
 	w[MHBody.S_SMILE] = maxf(f[FaceExpression.SMILE], 0.0)
 	w[MHBody.S_FROWN] = maxf(-f[FaceExpression.SMILE], 0.0)
+	w[MHBody.S_CHIN] = f[FaceExpression.CHIN] * (1.0 - 0.6 * talk)
+	w[MHBody.S_SNEER] = f[FaceExpression.SNEER]
+	w[MHBody.S_FLARE] = f[FaceExpression.FLARE]
+	w[MHBody.S_GRIMACE] = f[FaceExpression.GRIMACE]
 	w[MHBody.S_BROWS_UP] = maxf(f[FaceExpression.BROW_RAISE], 0.0)
 	w[MHBody.S_BROWS_INNER] = maxf(f[FaceExpression.BROW_INNER], 0.0)
 	w[MHBody.S_BROWS_DOWN] = clampf(maxf(-f[FaceExpression.BROW_RAISE], 0.0) + 0.7 * maxf(-f[FaceExpression.BROW_INNER], 0.0)
 		+ 0.5 * f[FaceExpression.BROW_KNIT], 0.0, 1.0)
+	var skew := f[FaceExpression.SKEW]
+	w[MHBody.S_BROW_L if skew > 0.0 else MHBody.S_BROW_R] = 0.6 * absf(skew)
+	w[MHBody.S_SMIRK_L if skew > 0.0 else MHBody.S_SMIRK_R] = 0.5 * absf(skew) * (1.0 if f[FaceExpression.SMILE] > -0.1 else 0.0)
 	w[MHBody.S_EYES_WIDE] = maxf(f[FaceExpression.LID], 0.0)
 	w[MHBody.S_SQUINT] = maxf(-f[FaceExpression.LID], 0.0)
-	w[MHBody.S_BLINK] = _mh_blink
+	# The upper lid goes with the eye: down when he looks down.
+	w[MHBody.S_BLINK] = clampf(_mh_blink + 0.9 * maxf(-_gaze.y - 0.03, 0.0), 0.0, 1.0)
+	# A shape too faint to see is not worked out, least of all on a phone.
+	var faint := 0.08 if Game.lite else 0.02
+	for i in w.size():
+		if i != MHBody.S_BLINK and w[i] < faint:
+			w[i] = 0.0
 	_send_shapes(w)
-	if _gaze.length() > 0.01 or not _jaw_mats.is_empty():
+	if _gaze.length() > 0.01 or tears > 0.0 or FaceExpression.strength(f) > 0.05 or not _jaw_mats.is_empty():
 		if _jaw_mats.is_empty():
 			var own := (_head_mesh.material_override as ShaderMaterial).duplicate() as ShaderMaterial
 			_head_mesh.material_override = own
@@ -1791,6 +2100,13 @@ func _shape_mh_face() -> void:
 			_sent[7] = _gaze.x
 			_sent[8] = _gaze.y
 			_jaw_mats[0].set_shader_parameter("gaze", _gaze)
+		if absf(tears - _tears_sent) > 0.01:
+			_tears_sent = tears
+			_jaw_mats[0].set_shader_parameter("tears", tears)
+		var folds := FaceActing.creases(f)
+		if (folds - _folds_sent).length_squared() > 0.0004:
+			_folds_sent = folds
+			_jaw_mats[0].set_shader_parameter("creases", folds)
 
 
 var _scratch_shapes := PackedFloat32Array()
@@ -1802,17 +2118,23 @@ func _send_shapes(w: PackedFloat32Array) -> void:
 	for i in w.size():
 		if absf(w[i] - _mh_sent[i]) > 0.008 or (w[i] == 0.0 and _mh_sent[i] != 0.0):
 			_head_mesh.set_blend_shape_value(i, w[i])
+			if _hair.get_blend_shape_count() > 0 and MHBody.shapes()[i] in MHBody.BEARD_MOVES:
+				_hair.set_blend_shape_value(i, w[i])
 			_mh_sent[i] = w[i]
 		live = live or w[i] > 0.0
 	_mh_live = live
 
 
-## Shuts or opens the eyes (a blink, sleep, death).
+## Shuts or opens the eyes (sleep, death).
 func _set_lids(shut: bool) -> void:
+	_lower_lids(1.0 if shut else 0.0)
+
+
+## Brings the lids down by [param v] (0 open, 1 shut): a blink on its way.
+func _lower_lids(v: float) -> void:
 	if _mh == "":
-		_lids.visible = shut
+		_lids.visible = v > 0.5
 		return
-	var v := 1.0 if shut else 0.0
 	if v != _mh_blink:
 		_mh_blink = v
 		_head_mesh.set_blend_shape_value(MHBody.S_BLINK, v)
@@ -1832,10 +2154,12 @@ func _shut_mouth() -> void:
 			w[MHBody.S_BLINK] = _mh_blink
 			_send_shapes(w)
 			if not _jaw_mats.is_empty():
-				_head_mesh.material_override = MHBody.material(_mh, look["skin"], look["hair"])
+				_head_mesh.material_override = MHBody.material(_mh, look["skin"], look["hair"], look["eyes"])
 				_jaw_mats.clear()
 			_sent[7] = -9.0
 			_sent[8] = 0.0
+			_tears_sent = 0.0
+			_folds_sent = Vector4.ZERO
 		return
 	_mouth.visible = false
 	for i in _jaw_mats.size():
@@ -1850,15 +2174,15 @@ func _shut_mouth() -> void:
 ## What keeps a face alive: the eyes blink, the mouth moves while its owner
 ## speaks, and the head turns to look at someone close.
 func _face_life(delta: float) -> void:
-	var now := Time.get_ticks_msec() * 0.001
+	var now := Game.clock
 	if sleeping:
 		_set_lids(not look.get("blind", false))
 		_shut_mouth()
 		return
 	_blink_in -= delta
 	if _blink_in < 0.0 and not look.get("blind", false):
-		_set_lids(true)
-		if _blink_in < -0.12:
+		_lower_lids(FaceActing.blink(-_blink_in))
+		if _blink_in < -FaceActing.BLINK:
 			_set_lids(false)
 			# Every two to six seconds; now and then twice in quick succession.
 			_blink_in = 2.0 + 4.0 * Sculpt.noise(now, _seed) if Sculpt.noise(now * 3.0, _seed) > 0.15 else 0.25
@@ -1877,30 +2201,42 @@ func _face_life(delta: float) -> void:
 	# A mouth opens faster than it closes, and never jumps.
 	_jaw = lerpf(_jaw, open, 1.0 - exp(-(32.0 if open > _jaw else 17.0) * delta))
 	_jaw_wide = lerpf(_jaw_wide, wide, 1.0 - exp(-20.0 * delta))
+	_turn_head(delta, talking)
 	# A face too far to read is not worked out at all.
 	var seen := _face_seen()
 	if seen or talking:
 		_feel(delta, talking, open)
-	if (talking or _jaw > 0.01 or FaceExpression.strength(_face) > 0.02 or _gaze.length() > 0.01) and seen:
+	if (talking or _jaw > 0.01 or FaceExpression.strength(_face) > 0.02 or _gaze.length() > 0.01 or tears > 0.0) and seen:
 		_shape_mouth()
 	elif not _jaw_mats.is_empty() or _mh_live:
 		_shut_mouth()
+
+
+## Turns the head to whoever speaks near him, to whom he speaks to, or to
+## the hero, and tells the eyes where to rest (see [member _eyes_to]).
+func _turn_head(delta: float, talking: bool) -> void:
+	var now := Game.clock
 	var want := Vector2.ZERO
 	# Someone else speaking close by draws the eyes before the hero does.
 	var target: Node3D = watched
-	if speaker != null and speaker != self and is_instance_valid(speaker) and now < speaker._talk_until \
+	if talking and is_instance_valid(addressing):
+		target = addressing._head
+	elif speaker != null and speaker != self and is_instance_valid(speaker) and now < speaker._talk_until \
 			and speaker.global_position.distance_to(global_position) < 9.0 * maxf(speaker.scale.x, 1.0):
 		target = speaker._head
+	_eyes_to = null
 	if look_point is Vector3:
+		_eyes_to = look_point
 		var to := global_transform.basis.inverse() * ((look_point as Vector3) - _head.global_position)
 		var flat := maxf(Vector2(to.x, to.z).length(), 0.01)
 		want = Vector2(clampf(atan2(-to.x, -to.z), -1.1, 1.1), clampf(atan2(to.y, flat), -0.5, 0.45))
-	elif watching and target != null and is_instance_valid(target) and stance in LOOKING and _attack_t < 0.0:
+	elif (watching or target != watched) and target != null and is_instance_valid(target) and stance in LOOKING and _attack_t < 0.0:
 		var to := global_transform.basis.inverse() * (target.global_position - _head.global_position)
 		var flat := Vector2(to.x, to.z).length()
 		var yaw := atan2(-to.x, -to.z)
 		if flat < 9.0 * maxf(scale.x, 1.0) and absf(yaw) < 1.9:
 			want = Vector2(clampf(yaw, -1.0, 1.0), clampf(atan2(to.y, flat), -0.45, 0.45))
+			_eyes_to = target.global_position + (Vector3(0.0, EYE_UP * target.global_basis.get_scale().y, 0.0) if target != watched else Vector3.ZERO)
 	_look = _look.lerp(want, 1.0 - exp(-3.5 * delta))
 	_head.rotation.y += _look.x
 	_head.rotation.x += _look.y
@@ -2204,7 +2540,7 @@ func taken(kind: StringName) -> void:
 ## mouth works and the face shows [param feeling] (see [FaceExpression]).
 ## The sound is the caller's to play.
 func give_voice(seconds: float, feeling: StringName = &"afraid") -> void:
-	_talk_until = Time.get_ticks_msec() * 0.001 + seconds
+	_talk_until = Game.clock + seconds
 	mood = feeling
 
 

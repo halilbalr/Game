@@ -33,6 +33,10 @@
     "antinous_sub": "He is lifting a goblet to his lips",
     "fight": "Kill the suitors"
   },
+  "shots": {
+    "footbath": "two:Eurycleia",
+    "eurycleia": "two:Eurycleia"
+  },
   "lines": {
     "footbath": [
       "",

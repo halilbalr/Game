@@ -19,6 +19,10 @@
     "withdraw": "Go back to our lines",
     "withdraw_sub": "Do not fight the gods"
   },
+  "shots": {
+    "aphrodite_1": "eyes",
+    "athena_2": "hero"
+  },
   "lines": {
     "athena_1": [
       "Athena",

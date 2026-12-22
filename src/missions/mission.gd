@@ -15,6 +15,8 @@ signal _wake
 var id: String = ""
 ## False for the voyage: the mission builds its own world in [method build_stage].
 var troy: bool = true
+## False for a mission in which the hero is never filmed on his feet.
+var has_double: bool = true
 var hero: String = "odysseus"
 var preset: String = "day"
 var data: Dictionary = {}
@@ -31,7 +33,15 @@ var autoplay: bool = false
 var touch: TouchControls
 ## True while a title card fills the screen: the HUD and the touch controls
 ## stand down.
-var cinematic: bool = false
+var cinematic: bool = false:
+	set(on):
+		cinematic = on
+		# While the picture is not his own nobody strikes at the hero, and
+		# he does not walk or strike.
+		if player != null:
+			player.staged = on
+		if battle != null:
+			battle.staging = on
 ## Music and ambience this mission will ask for, loaded behind the loading
 ## screen (see [method Sfx.preload_loops]).
 var music: Array[StringName] = []
@@ -47,8 +57,13 @@ var _cover: CanvasLayer
 ## True while a dialogue close-up put up by [method _frame_speaker] holds the
 ## controls back; however the shot ends, the scene's end clears it.
 var _framed: bool = false
-## Whom the close-up rolling shows; his next line keeps the same shot.
-var _framed_who: Humanoid
+## The hero as the camera sees him; the lines filmed so far in this scene,
+## the side of the talk they are filmed from (0 before the first), and who
+## spoke last.
+var double: HeroDouble
+var _film_turn: int = 0
+var _film_side: float = 0.0
+var _film_last: Humanoid
 ## Bars, grade and the story's own camera (see Cinema).
 var cinema: Cinema
 var _skipping: bool = false
@@ -97,6 +112,10 @@ func _ready() -> void:
 	Humanoid.watched = player.camera
 	cinema = Cinema.new()
 	add_child(cinema)
+	if has_double:
+		double = HeroDouble.new()
+		add_child(double)
+		double.setup(player, hero)
 	hud = Hud.new()
 	add_child(hud)
 	hud.bind(player, battle)
@@ -167,6 +186,9 @@ func _apply_debug_args() -> void:
 			player.equip("dagger")
 		"bow":
 			player.give_bow(int(Data.weapons.get("bow", {}).get("quiver", 12)))
+	if Game.args.has("bloody"):
+		# Harness: --bloody=0..1: a blade that has been at work, for screenshots.
+		player.viewmodel.bloody(float(Game.args["bloody"]))
 	if Game.args.has("fp_draw"):
 		# Harness: --fp_draw=0..1 holds the bow drawn that far, for screenshots.
 		player.debug_draw = float(Game.args["fp_draw"])
@@ -323,6 +345,9 @@ func wait(seconds: float) -> void:
 func scene_begin() -> void:
 	_scene = true
 	_skipping = false
+	_film_turn = 0
+	_film_side = 0.0
+	_film_last = null
 	cinema.bars(true)
 
 
@@ -333,6 +358,7 @@ func scene_end() -> void:
 	cinema.bars(false)
 	if cinema.auto:
 		cinema.cut()
+		cinema.blink()
 	if _framed:
 		_framed = false
 		cinematic = false
@@ -364,12 +390,16 @@ func _unhandled_input(event: InputEvent) -> void:
 ## [param seconds]; then clears it. Call inside a scene to make it skippable.
 ## With [param crane] the view comes down from high in the sky, over the
 ## place, into the hero's own eyes as the card ends.
-func card(seconds: float, crane: bool = false) -> void:
+## With [param pictures] the story opens under it: each is [from, look, to,
+## look, share of the time], and may add a field of view and a node whose
+## frame it is all in (a ship), cut one into the next, up from black and down
+## to it again.
+func card(seconds: float, crane: bool = false, pictures: Array = []) -> void:
 	if autoplay:
 		return
 	cinematic = true
 	var spoken: float = Sfx.speak(id, "text_intro") if not _skipping else 0.0
-	hud.show_card(text("title"), text("intro"), book_line())
+	hud.show_card(text("title"), text("intro"), book_line(), crane or not pictures.is_empty())
 	var hold := maxf(seconds, spoken + 1.2)
 	if crane and not _skipping:
 		# The eye the crane comes down into: the player cannot turn it meanwhile.
@@ -383,6 +413,21 @@ func card(seconds: float, crane: bool = false) -> void:
 		await cinema.shot(high, eye.origin + ahead * 60.0, eye.origin, eye.origin + ahead * 20.0, hold, 38.0, null,
 			view.fov)
 		player.control_enabled = true
+	elif not pictures.is_empty() and not _skipping:
+		hud.fade(0.0, 1.8)
+		var whole := 0.0
+		for p: Array in pictures:
+			whole += float(p[4])
+		for i in pictures.size():
+			var p: Array = pictures[i]
+			if i == pictures.size() - 1:
+				get_tree().create_timer(maxf(hold * float(p[4]) / whole - 1.0, 0.1), false).timeout.connect(func() -> void:
+					if cinema.is_rolling() and not cinema.auto and not ended:
+						hud.fade(1.0, 0.9))
+			await shot(p[0], p[1], p[2], p[3], hold * float(p[4]) / whole, float(p[5]) if p.size() > 5 else 42.0,
+				p[6] if p.size() > 6 else null)
+		cinematic = true
+		hud.set_fade(1.0)
 	else:
 		await wait(hold)
 	await hud.hide_card(0.3 if _skipping else 1.2)
@@ -447,10 +492,24 @@ func say(speaker: String, line: String, seconds: float = 0.0, voice: String = ""
 		seconds = spoken + 0.4
 	elif seconds <= 0.0:
 		seconds = maxf(2.4, 1.3 + line.split(" ").size() * 0.34)
-	var who := Humanoid.speak_as(speaker, seconds - 0.4 if spoken > 0.0 else seconds, spoken > 0.0, mood_of(voice, line))
-	_frame_speaker(who, speaker, seconds)
+	var feeling := mood_of(voice, line)
+	var me := hero_figure() if speaker != "" and _is_hero(speaker) else null
+	var who := Humanoid.speak_as(speaker, seconds - 0.4 if spoken > 0.0 else seconds, spoken > 0.0, feeling, me, line)
+	_frame_speaker(who, seconds + 0.25, feeling, voice)
 	hud.say(speaker, line, seconds)
 	await wait(seconds + 0.25)
+
+
+## How long the line [param key] holds the screen: its recording's length
+## with the pause after it, or [param fallback] seconds without one. A shot
+## over a line lasts this long, or the view drops back to the hero's eyes
+## while the line is still being read.
+func _line_seconds(key: String, fallback: float) -> float:
+	var path := "res://assets/audio/voice/%s/%s.wav" % [id, key]
+	if not ResourceLoader.exists(path):
+		return fallback
+	var stream := load(path) as AudioStream
+	return stream.get_length() + 0.7 if stream != null else fallback
 
 
 ## The mood a line is spoken in (see [FaceExpression]): the mission's
@@ -460,69 +519,227 @@ func mood_of(key: String, line: String) -> StringName:
 	return StringName(given) if given != "" else FaceExpression.guess(line)
 
 
-## In a scene, a line spoken by someone the player can see is shot as a
-## close-up of the speaker, slowly drawing in on his face over the line,
-## from a little to one side of where he looks; the hero speaking (who has
-## no body to film) takes the view back to his own eyes. The camera is never
-## put where a wall stands between it and the face.
-func _frame_speaker(who: Humanoid, speaker: String, seconds: float) -> void:
+## The hero as the story's camera sees him (see [HeroDouble]), or null where
+## he has no figure to film.
+func hero_figure() -> Humanoid:
+	if double != null and double.ready_to_film():
+		return double.figure
+	return null
+
+
+func _is_hero(speaker: String) -> bool:
+	return speaker.to_lower() == hero or speaker == player.display_name
+
+
+## What a figure is to [Coverage]: where his head is, how big he is, which
+## way he faces.
+func _cast(h: Humanoid) -> Dictionary:
+	var s := maxf(h.global_basis.get_scale().x, 0.5)
+	var ahead := -h.global_basis.z
+	ahead.y = 0.0
+	return {"head": h.head_position(), "scale": s, "ahead": ahead.normalized() if ahead.length() > 0.01 else Vector3.FORWARD}
+
+
+## Whom [param who] speaks to: the hero, for anyone near him; for the hero,
+## whoever spoke last, else the one he looks at.
+func _hearer(who: Humanoid) -> Humanoid:
+	var me := hero_figure()
+	if who != me:
+		var room := 12.0 * maxf(who.global_basis.get_scale().x, 1.0)
+		return me if me != null and who.global_position.distance_to(player.global_position) < room else null
+	if is_instance_valid(_film_last) and _film_last != me and _film_last.is_visible_in_tree() \
+			and _film_last.global_position.distance_to(player.global_position) < 12.0:
+		return _film_last
+	var best: Humanoid = null
+	var best_a := 0.5
+	for h in Humanoid.everyone:
+		if not is_instance_valid(h) or h == me or not h.is_visible_in_tree() or not h.is_standing():
+			continue
+		var to := h.global_position - player.global_position
+		to.y = 0.0
+		if to.length() < 0.6 or to.length() > 10.0:
+			continue
+		var a := (-player.global_basis.z).angle_to(to)
+		if a < best_a:
+			best_a = a
+			best = h
+	return best
+
+
+## True when nothing stands between the camera at [param from] and a face:
+## no wall, and nobody but the two in the picture.
+func _in_view(from: Vector3, head: Vector3, pair: Array) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(head.move_toward(from, 0.25), from, 1)
+	q.exclude = [player.get_rid()]
+	if not player.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+		return false
+	for h in Humanoid.everyone:
+		if not is_instance_valid(h) or h in pair or not h.is_visible_in_tree():
+			continue
+		if h.global_position.distance_to(from) < 12.0 and Coverage.in_the_way(from, head, h.head_position()):
+			return false
+	return true
+
+
+## Leads the hero from [param from] to [param to] in [param seconds], for the
+## story's camera to follow: he walks there, facing the way he goes. Goes on
+## at once.
+func walk_hero(from: Vector3, to: Vector3, seconds: float) -> void:
+	place_player(from, yaw_to(from, to))
+	if autoplay or _skipping or double == null:
+		place_player(to, yaw_to(from, to))
+		return
+	double.pace = from.distance_to(to) / seconds
+	var tw := create_tween()
+	tw.tween_method(func(k: float) -> void:
+		var at := from.lerp(to, 1.0 if _skipping else k)
+		at.y = ground_y(at.x, at.z) + 0.05
+		player.global_position = at
+		player.velocity = Vector3.ZERO, 0.0, 1.0, seconds)
+	tw.tween_callback(func() -> void: double.pace = 0.0)
+
+
+## Sets the hero down face to face with [param with] for a scene,
+## [param apart] metres off and on the side he came from. Call it as the
+## scene begins: the cut to the film hides the step.
+func stage_hero(with: Node3D, apart: float = 1.7) -> void:
+	var dir := player.global_position - with.global_position
+	dir.y = 0.0
+	if dir.length() < 0.9:
+		dir = -with.global_basis.z
+	var at := with.global_position + dir.normalized() * apart
+	at.y = ground_y(at.x, at.z) + 0.05
+	place_player(at, yaw_to(at, with.global_position))
+
+
+## In a scene, a line spoken by someone who can be seen is filmed: cut into
+## the pictures [Coverage] plans for it, the hero in them as others see him
+## (see [HeroDouble]). A line nobody present speaks (the poet's, a god's) is
+## told over the hero himself. The mission's "shots" entry for the line may
+## say otherwise: "eyes" keeps the player's own, or a kind and a name, as
+## "close:Andromache".
+func _frame_speaker(who: Humanoid, seconds: float, feeling: StringName, key: String) -> void:
 	if not _scene or autoplay or _skipping or (cinema.is_rolling() and not cinema.auto):
 		return
+	var given := str((data.get("shots", {}) as Dictionary).get(key, ""))
+	if given == "eyes" or (who == null and given == "" and (player.action != &"" or hero_figure() == null)):
+		return
+	var parts: Array = []
+	var hearer: Humanoid = null
 	if who == null:
-		if speaker.to_lower() == hero or speaker == player.display_name:
-			if cinema.auto:
-				cinema.cut()
-			if _framed:
-				_framed = false
-				cinematic = false
-		return
-	if cinema.auto and who == _framed_who:
-		# The same speaker goes on: no cut, the camera keeps drifting in.
-		return
-	var s := maxf(who.scale.x * (who.get_parent_node_3d().scale.x if who.get_parent_node_3d() != null else 1.0), 0.5)
-	var head := who.head_position()
-	if head.distance_to(player.global_position) > 22.0 * s:
-		return
-	var ahead := -who.global_basis.z
-	ahead.y = 0.0
-	ahead = ahead.normalized() if ahead.length() > 0.01 else Vector3.FORWARD
-	# Speaking to the hero, he is filmed along his gaze down (or up) to him:
-	# a giant from below, as the hero sees him. The hero himself, seen at
-	# his post, is filmed from in front.
-	var eye := player.camera.global_position
-	var to_eye := (eye - head).normalized()
-	var flat := Vector3(to_eye.x, 0.0, to_eye.z).normalized()
-	var up := clampf(to_eye.y, -0.6, 0.6)
-	if speaker.to_lower() == hero:
-		up = 0.0
-	elif flat.dot(ahead) > 0.35:
-		ahead = flat
-	else:
-		up = 0.0
-	var space := get_world_3d().direct_space_state
-	for side: float in [1.0, -1.0]:
-		var aside := ahead.cross(Vector3.UP) * side
-		var from := head + (ahead * 1.45 + aside * 0.5 + Vector3(0, up * 1.45 - 0.04, 0)) * s
-		var to := head + (ahead * 1.0 + aside * 0.34 + Vector3(0, up * 1.0 - 0.02, 0)) * s
-		if s > 1.6 and up < -0.2:
-			# A giant bending to the hero at his feet: low, from beside the
-			# hero, looking up into the face, drawing a step nearer.
-			from = eye + aside * 1.6 + Vector3(0, -0.35, 0)
-			to = eye.lerp(head, 0.18) + aside * 1.3 + Vector3(0, -0.2, 0)
-		var q := PhysicsRayQueryParameters3D.create(head + ahead * 0.25 * s, from, 1)
-		q.exclude = [player.get_rid()]
-		if space.intersect_ray(q).is_empty():
-			_start_close_up(from, head - Vector3(0, 0.06, 0) * s, to, head - Vector3(0, 0.04, 0) * s, seconds)
-			_framed_who = who
+		who = Humanoid.find_speaker(given.get_slice(":", 1)) if ":" in given else hero_figure()
+		if who == null:
 			return
-
-
-## Puts up a dialogue close-up (see [method _frame_speaker]); the scene's end
-## takes it down again.
-func _start_close_up(from: Vector3, look_from: Vector3, to: Vector3, look_to: Vector3, seconds: float) -> void:
+		if who.look.get("shield", "none") != "none":
+			who.at_ease = true
+		parts = [[StringName(given.get_slice(":", 0)), 1.0]] if given != "" else Coverage.over_hero(seconds)
+		hearer = _hearer(who) if ":" in given else null
+		if given == "" or hearer == null:
+			who.hear(feeling, seconds)
+	else:
+		if who != hero_figure() and who.head_position().distance_to(player.global_position) > 22.0 * maxf(who.global_basis.get_scale().x, 1.0):
+			return
+		hearer = _hearer(who)
+	if double != null and double.ready_to_film() and not double.visible:
+		double.stand()
+		double.figure._process(0.1)
+	var speaker := _cast(who)
+	var other := _cast(hearer) if hearer != null else {}
+	var apart := INF
+	if hearer != null:
+		var gap: Vector3 = other["head"] - speaker["head"]
+		apart = Vector2(gap.x, gap.z).length()
+		_turn_to(who, hearer)
+		_turn_to(hearer, who)
+		who.addressing = hearer
+	var giant := float(speaker["scale"]) > 1.6 * float(other.get("scale", 1.0))
+	if parts.is_empty():
+		parts = Coverage.plan(_film_turn, seconds, feeling, apart, giant)
+	if _film_side == 0.0:
+		_film_side = _best_side(speaker, other, [who, hearer])
+	var pictures: Array = []
+	for part: Array in parts:
+		var picture := _picture(part[0], who, hearer, speaker, other)
+		if not picture.is_empty():
+			picture["seconds"] = maxf(seconds * float(part[1]), 1.2)
+			pictures.append(picture)
+			_trace("film %s: %s as %s, %.1f s; %s at %s, hearer %s at %s, side %.0f" % [key, part[0], picture["kind"], picture["seconds"],
+				who.look.get("id", "?"), speaker["head"], hearer.look.get("id", "?") if hearer != null else "-", other.get("head", ""), _film_side])
+	_film_turn += 1
+	_film_last = who
+	if pictures.is_empty():
+		return
+	if not cinema.is_rolling():
+		cinema.blink()
 	cinematic = true
 	_framed = true
-	cinema.shot(from, look_from, to, look_to, maxf(seconds, 2.0), 36.0, null, -1.0, true)
+	cinema.sequence(pictures)
+	if double != null:
+		double.place()
+
+
+## The picture of [param kind], or the nearest thing to it that can be
+## taken from where the camera may stand; {} when none can.
+func _picture(kind: StringName, who: Humanoid, hearer: Humanoid, speaker: Dictionary, other: Dictionary) -> Dictionary:
+	var kinds: Array[StringName] = [kind]
+	for k: StringName in [&"close", &"medium"]:
+		if not k in kinds:
+			kinds.append(k)
+	var spare := {}
+	for k in kinds:
+		if other.is_empty() and k in [&"two", &"over", &"react"]:
+			continue
+		for side: float in [_film_side, -_film_side]:
+			if side != _film_side and k in [&"two", &"over"]:
+				continue
+			var shot := Coverage.frame(k, speaker, other, side)
+			var seen: Vector3 = other["head"] if k == &"react" else speaker["head"]
+			if not _in_view(shot["from"], seen, [who, hearer]) or not _in_view(shot["to"], seen, [who, hearer]):
+				continue
+			if k == &"two" and not _in_view(shot["from"], other["head"], [who, hearer]):
+				continue
+			var subject := hearer if k == &"react" else who
+			shot["kind"] = k
+			shot["follow"] = subject
+			shot["carry"] = hearer if k in [&"over", &"low"] and hearer != null else subject
+			var shaft := subject.shaft()
+			if not shaft.is_empty():
+				if k in [&"close", &"react"]:
+					# So near that the hand is out of the picture: so is the spear.
+					shot["bare"] = subject
+				elif Coverage.crosses(shaft[0], shaft[1], shot["from"], seen) or Coverage.crosses(shaft[0], shaft[1], shot["to"], seen):
+					if spare.is_empty():
+						spare = shot
+					continue
+			return shot
+	return spare
+
+
+## The side of the line between two people with the better room for a camera.
+func _best_side(speaker: Dictionary, other: Dictionary, pair: Array) -> float:
+	for side: float in [1.0, -1.0]:
+		var close := Coverage.frame(&"close", speaker, other, side)
+		var wide := Coverage.frame(&"two" if not other.is_empty() else &"medium", speaker, other, side)
+		if _in_view(close["from"], speaker["head"], pair) and _in_view(wide["from"], speaker["head"], pair):
+			return side
+	return 1.0
+
+
+## In a scene people turn to whom they speak with: [param who], standing with
+## his face well away from [param other], comes round to him.
+func _turn_to(who: Humanoid, other: Humanoid) -> void:
+	var body: Node3D = player if who == hero_figure() else who.get_parent_node_3d()
+	if body == null or not (body is Soldier or body == player) or not who.is_standing():
+		return
+	if body is Soldier and ((body as Soldier).yielded or (body as Soldier).has_goal or (body as Soldier).velocity.length() > 0.3):
+		return
+	var to := other.global_position - who.global_position
+	var turn := wrapf(atan2(-to.x, -to.z) - body.rotation.y, -PI, PI)
+	if absf(turn) < 0.35:
+		return
+	var tw := create_tween()
+	tw.tween_property(body, "rotation:y", body.rotation.y + turn, 0.35 + 0.25 * absf(turn)) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 ## Speaks a line from the mission data: "lines": {"key": ["Speaker", "Text"]}.

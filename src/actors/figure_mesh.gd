@@ -237,7 +237,7 @@ static func _crest(gb: GeoBuilder, path: PackedVector2Array, height: float, col:
 		return Vector3(side, p.y + out.y * h * lift, p.x + out.x * h * lift)
 	var tone := func(u: float, v: float) -> Color:
 		return _streak(col, v * 46.0, 1.0, 0.35).darkened(0.25 * (1.0 - 0.5 * (1.0 - cos(u * TAU))))
-	Sculpt.grid(gb, &"hair", 6, Sculpt._n(18), pos, tone, true, null)
+	Sculpt.grid(gb, &"crest", 6, Sculpt._n(18), pos, tone, true, null)
 
 
 ## The nose: a ridge from between the brows that swells to the tip and
@@ -621,16 +621,16 @@ static func head(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 			# A veil over the hair, falling to the shoulders behind.
 			var veil_pos := func(u: float, v: float) -> Vector3:
 				var phi := PI + (u - 0.5) * lerpf(4.3, 3.3, v)
-				var y := lerpf(0.272, -0.3, v * v * 0.6 + v * 0.4)
+				var y := lerpf(0.28, -0.3, v * v * 0.6 + v * 0.4)
 				var r := 0.0
 				if y > 0.15:
-					r = Sculpt.spline2(dome, clampf((y - 0.15) / 0.128, 0.0, 1.0)).x + 0.006
+					r = Sculpt.spline2(dome, clampf((y - 0.15) / 0.128, 0.0, 1.0)).x + 0.015
 				else:
-					r = 0.103 + (0.15 - y) * 0.18 + 0.006 * sin(phi * 9.0) * (0.15 - y) * 3.0
+					r = 0.112 + (0.15 - y) * 0.18 + 0.006 * sin(phi * 9.0) * (0.15 - y) * 3.0
 				return Vector3(sin(phi) * r, y, -cos(phi) * r * 1.2)
 			var veil_col := func(u: float, _v: float) -> Color:
 				return crest.darkened(0.12 * absf(sin(u * 30.0)))
-			Sculpt.grid(gb, &"wool_2s", Sculpt._n(16), 10, veil_pos, veil_col, false, HEAD_C)
+			Sculpt.grid(gb, &"wool_2s", Sculpt._n(24), 14, veil_pos, veil_col, false, HEAD_C)
 		"diadem":
 			_ring(gb, &"gold", 0.086, 0.176, 0.024)
 		_:
@@ -821,7 +821,7 @@ static func torso(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 			return Vector3(sin(a) * r, lerpf(0.5 + lift, -0.46, v) - 0.03 * cos(a) * (1.0 - v), 0.03 + cos(a) * r * lerpf(0.5, 0.75, v))
 		var fold := func(u: float, v: float) -> Color:
 			return cc.darkened(0.1 + 0.16 * v + 0.1 * absf(sin((u - 0.5) * 16.0)))
-		Sculpt.grid(gb, &"wool_2s", Sculpt._nb(14), Sculpt._nb(10), fall, fold, false, Vector3(0, 0.1, 0))
+		Sculpt.grid(gb, &"cloak", Sculpt._nb(14), Sculpt._nb(10), fall, fold, false, Vector3(0, 0.1, 0))
 		var over := _rings(look, 0.02)
 		var y0 := 0.66 if not fitted else 0.8
 		var y1 := 0.73 if not fitted else 0.9

@@ -582,7 +582,8 @@ class Topology:
 # --- one body -----------------------------------------------------------------------------
 
 # Expressions the face can make (see MHBody.SHAPES): each the sum of
-# MakeHuman's expression units named, for the body's own mix of peoples.
+# MakeHuman's expression units named, for the body's own mix of peoples. A
+# unit may carry a share, and "@l" or "@r" for only that half of the face.
 SHAPES = [
     ("jaw", ["mouth-open"]),
     ("smile", ["mouth-corner-puller"]),
@@ -595,7 +596,38 @@ SHAPES = [
     ("blink", ["eye-left-closure", "eye-right-closure"]),
     ("eyes_wide", ["eye-left-opened-up", "eye-right-opened-up"]),
     ("squint", ["eye-left-slit", "eye-right-slit"]),
+    ("press", ["mouth-compression"]),
+    ("sneer", ["nose-left-elevation", "nose-right-elevation", "mouth-upward-retraction*0.6"]),
+    ("flare", ["nose-left-dilatation", "nose-right-dilatation"]),
+    ("chin", ["mouth-elevation"]),
+    ("grimace", ["mouth-depression-retraction"]),
+    ("part", ["mouth-parling"]),
+    ("brow_l", ["eyebrows-left-up", "eyebrows-left-extern-up*0.7"]),
+    ("brow_r", ["eyebrows-right-up", "eyebrows-right-extern-up*0.7"]),
+    ("smirk_l", ["mouth-corner-puller@l"]),
+    ("smirk_r", ["mouth-corner-puller@r"]),
 ]
+
+
+def shape_offsets(base, targets, eth, units):
+    """The whole mesh moved by an expression's units, in MakeHuman's space."""
+    d = np.zeros((len(base.v), 3))
+    for u in units:
+        u, _, half = u.partition("@")
+        u, _, share = u.partition("*")
+        one = np.zeros_like(d)
+        for e, ew in eth.items():
+            if ew > 0:
+                one += targets.get("expression/units/%s/%s" % (e, u)) * ew
+        if half:
+            # Only his left (+x) or right of the face, fading over the middle.
+            x = base.v[:, 0] * (1.0 if half == "l" else -1.0)
+            k = np.clip(x / 0.12 * 0.5 + 0.5, 0.0, 1.0)
+            one *= (k * k * (3.0 - 2.0 * k))[:, None]
+        d += one * (float(share) if share else 1.0)
+    return d
+
+
 # Skins painted on MakeHuman's bodies, by people and age (for lips, blush,
 # the darker skin round the eyes): the per-vertex paint is taken from them.
 SKINS = {
@@ -685,12 +717,7 @@ def bake_body(base, targets, topo, root, cfg, skin_cache):
     hs = topo.head_src
     head_n = n[hs]
     for name, units in SHAPES:
-        d = np.zeros((len(base.v), 3))
-        for u in units:
-            for e, ew in eth.items():
-                if ew > 0:
-                    d += targets.get("expression/units/%s/%s" % (e, u)) * ew
-        dg = to_game(d)[hs]
+        dg = to_game(shape_offsets(base, targets, eth, units))[hs]
         moved = np.linalg.norm(dg, axis=1) > 2e-5
         gs = g.copy()
         gs[hs] += dg
@@ -848,12 +875,7 @@ def main():
         w.put("head_paint", (r["paint"][topo.head_src] * 127.5).clip(0, 255).reshape(-1), "u1")
         head_n = n[topo.head_src]
         for sname, units in SHAPES:
-            d = np.zeros((len(base.v), 3))
-            for u in units:
-                for e, ew in r["eth"].items():
-                    if ew > 0:
-                        d += targets.get("expression/units/%s/%s" % (e, u)) * ew
-            dg = to_game(d)
+            dg = to_game(shape_offsets(base, targets, r["eth"], units))
             gs = g + dg
             ns = full_normals(gs, topo, body_v)[topo.head_src]
             dgh = dg[topo.head_src]

@@ -89,6 +89,16 @@ static func free_after_cover(nodes: Array) -> void:
 			(n as Node).queue_free()
 
 
+## Blood on [param mi], round [param at] (in its own space) and reaching
+## [param reach] metres from there; 0 wipes it clean. Nothing with the
+## "blood" option off.
+static func stain(mi: MeshInstance3D, at: Vector3, reach: float) -> void:
+	if mi == null or not Game.settings.get("blood", true):
+		reach = 0.0
+	if mi != null:
+		Mats.set_own(mi, &"stain", Vector4(at.x, at.y, at.z, reach))
+
+
 ## A burst of blood at [param pos], thrown along [param dir].
 static func spray(parent: Node, pos: Vector3, dir: Vector3, amount: float = 1.0) -> GPUParticles3D:
 	if not Game.settings.get("blood", true):

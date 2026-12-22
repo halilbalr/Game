@@ -73,6 +73,9 @@ var _res_scale: float = 1.0
 var _fps_time: float = 0.0
 var _fps_frames: int = 0
 var _settle: float = 0.0
+## Seconds of play since the game began: stands while it is paused, and does
+## not slow with the action. What people say and show goes by it.
+var clock: float = 0.0
 
 
 func _ready() -> void:
@@ -331,6 +334,8 @@ func apply_settings() -> void:
 
 
 func _process(delta: float) -> void:
+	if not get_tree().paused:
+		clock += delta / maxf(Engine.time_scale, 0.05)
 	# Nobody can know in advance how fast a given phone or browser draws
 	# this: watch the frame rate and trade 3D sharpness for it when needed
 	# (with full detail too: only sharpness gives, never what is in the game).

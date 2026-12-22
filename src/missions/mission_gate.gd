@@ -180,12 +180,30 @@ func _wave(roles: Array, count: int, offset: Vector3) -> Array[Soldier]:
 	return wave
 
 
+## The city at evening from the plain, the street behind the gate as Hector
+## comes down it, and Andromache with the nurse, watching for him.
+func _opening() -> Array:
+	var up := Vector3.UP
+	var far := _way(66.0)
+	var near := _way(56.0)
+	walk_hero(far, near, 14.0)
+	var down := (near - far).normalized()
+	var across := down.cross(up)
+	var her := andromache.global_position
+	var to_him := (near - her).normalized()
+	return [
+		[_gp + _out * 80.0 + _side * 34.0 + up * 5.0, _gp + up * 9.0, _gp + _out * 58.0 + _side * 24.0 + up * 11.0, _gp + up * 12.0, 1.0, 40.0],
+		[near + down * 4.0 + across * 0.9 + up * 0.7, far + up * 1.3, near + down * 3.0 + across * 0.7 + up * 0.9, near + up * 1.5, 1.1, 36.0],
+		[her + to_him * 3.4 + _side * 1.4 + up * 1.2, her + up * 1.35, her + to_him * 2.2 + _side * 0.9 + up * 1.4, her + up * 1.45, 0.9, 34.0],
+	]
+
+
 func run() -> void:
 	hud.set_fade(1.0)
 	Sfx.music(&"lament")
 	scene_begin()
 	await wait(0.5)
-	await card(8.0)
+	await card(8.0, false, _opening())
 	scene_end()
 	hud.fade(0.0, 2.5 if not autoplay else 0.1)
 	Sfx.ambience(&"battle_far")
@@ -196,6 +214,7 @@ func run() -> void:
 	hud.set_objective("")
 	mark("andromache")
 	scene_begin()
+	stage_hero(andromache)
 	await speak("andromache_1")
 	await speak("andromache_2")
 	await speak("andromache_3")
@@ -322,6 +341,9 @@ func run() -> void:
 		patroclus.figure.remove_helmet()
 		patroclus.skill = 0.3
 		patroclus.health = minf(patroclus.health, patroclus.max_health * 0.38)
+		# The blow out of the mist and what it does to him, seen from close by.
+		mark("apollo")
+		scene_begin()
 		await speak("apollo_strike")
 		patroclus.health = minf(patroclus.health, patroclus.max_health * 0.26)
 		Blood.spray(battle, patroclus.global_position + Vector3(0, 1.2, 0), Vector3.UP, 1.5)
@@ -329,6 +351,8 @@ func run() -> void:
 		await speak("euphorbus")
 		objective("patroclus", patroclus)
 		await speak("hector_4")
+		scene_end()
+		player.look_toward(patroclus.figure.head_position())
 	await all_dead([patroclus])
 	hud.set_boss(null)
 	hud.set_objective("")

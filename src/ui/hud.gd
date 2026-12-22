@@ -17,10 +17,17 @@ var _objective: Label
 var _objective_sub: Label
 var _speaker: Label
 var _speech: Label
+## Where speech stands out of a scene: the height of the screen it hangs
+## from, and how far from it the name and the words are.
+var _speech_home: Array = [1.0, 0.0, 0.0]
 var _prompt: Label
 var _weapon: Label
 var _toast: Label
 var _title: Label
+## Where the title card's lines stand, from the middle of the screen.
+const CARD_BOOK := -150.0
+const CARD_TITLE := -110.0
+const CARD_TEXT := -4.0
 var _subtitle: Label
 ## The book a mission is told from, over its title.
 var _book: Label
@@ -117,6 +124,7 @@ func _init() -> void:
 		_speech.size = Vector2(1280, 110)
 	_root.add_child(_speaker)
 	_root.add_child(_speech)
+	_speech_home = [_speech.anchor_top, _speaker.offset_top, _speech.offset_top]
 
 	_prompt = Ui.label("", 22, Ui.PALE, false)
 	_prompt.set_anchors_preset(Control.PRESET_CENTER)
@@ -168,7 +176,7 @@ func _init() -> void:
 	_title = Ui.label("", 68, Ui.GOLD)
 	_title.set_anchors_preset(Control.PRESET_CENTER)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.position = Vector2(-900, -110)
+	_title.position = Vector2(-900, CARD_TITLE)
 	_title.size = Vector2(1800, 90)
 	_title.modulate.a = 0.0
 	_root.add_child(_title)
@@ -176,7 +184,7 @@ func _init() -> void:
 	_book.add_theme_font_override("font", Ui.display())
 	_book.set_anchors_preset(Control.PRESET_CENTER)
 	_book.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_book.position = Vector2(-900, -150)
+	_book.position = Vector2(-900, CARD_BOOK)
 	_book.size = Vector2(1800, 34)
 	_book.modulate.a = 0.0
 	_root.add_child(_book)
@@ -184,7 +192,7 @@ func _init() -> void:
 	_subtitle.set_anchors_preset(Control.PRESET_CENTER)
 	_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_subtitle.position = Vector2(-620, -4)
+	_subtitle.position = Vector2(-620, CARD_TEXT)
 	_subtitle.size = Vector2(1240, 220)
 	_subtitle.modulate.a = 0.0
 	_root.add_child(_subtitle)
@@ -256,6 +264,34 @@ func say(speaker: String, text: String, seconds: float) -> void:
 	_speech_left = seconds
 
 
+## Keeps speech off the faces while a scene is filmed: under the picture, in
+## the letterbox's lower bar of [param bar] pixels, or at the picture's foot
+## where the bar is too low for it (a phone's wide screen). Out of a scene it
+## has its own place again.
+func _place_speech(bar: float) -> void:
+	if bar <= 0.0:
+		_stand(_speaker, _speech_home[0], _speech_home[1])
+		_stand(_speech, _speech_home[0], _speech_home[2])
+		return
+	var name_height := _speaker.get_line_height() + 2.0
+	var block := name_height + _speech.get_line_height() * maxi(_speech.get_line_count(), 1)
+	var top := -bar + (bar - block) * 0.5 if block + 8.0 <= bar else -bar - block - 10.0
+	_stand(_speaker, 1.0, top)
+	_stand(_speech, 1.0, top + name_height)
+
+
+## Sets a line of the interface [param top] pixels from the height
+## [param anchor] of the screen (0 its top, 1 its foot).
+func _stand(l: Label, anchor: float, top: float) -> void:
+	if l.anchor_top == anchor and l.offset_top == top:
+		return
+	var height := l.size.y
+	l.anchor_top = anchor
+	l.anchor_bottom = anchor
+	l.offset_top = top
+	l.offset_bottom = top + height
+
+
 ## Clears any speech on screen.
 func hush() -> void:
 	_speech_left = 0.0
@@ -299,11 +335,23 @@ func set_fade(alpha: float) -> void:
 
 
 ## Brings up a title with a few lines beneath it. It stays until
-## [method hide_card].
-func show_card(title: String, text: String, book: String = "") -> void:
+## [method hide_card]. With [param low] it stands at the foot of the picture,
+## clear of whoever is in it.
+func show_card(title: String, text: String, book: String = "", low: bool = false) -> void:
 	_title.text = title
 	_subtitle.text = text
 	_book.text = book
+	var down := 0.0
+	if low:
+		var half := _root.size.y * 0.5
+		var words := _subtitle.get_theme_font("font").get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, _subtitle.size.x,
+			_subtitle.get_theme_font_size("font_size"))
+		# Above the lower bar of the letterbox.
+		var bar := maxf((_root.size.y - _root.size.x / Cinema.SCOPE) * 0.5, _root.size.y * 0.04)
+		down = maxf(half - bar - 18.0 - words.y * 1.15, 0.0)
+	_book.position.y = CARD_BOOK + _root.size.y * 0.5 + down
+	_title.position.y = CARD_TITLE + _root.size.y * 0.5 + down
+	_subtitle.position.y = CARD_TEXT + _root.size.y * 0.5 + down
 	if _card_tween != null:
 		_card_tween.kill()
 	_card_tween = create_tween()
@@ -371,10 +419,17 @@ func show_end(title: String, text: String, buttons: Dictionary, success: bool) -
 func _process(delta: float) -> void:
 	# Counted in game time, so a line stays up through a pause.
 	_speech_left = maxf(_speech_left - delta, 0.0)
-	_toast_left = maxf(_toast_left - delta, 0.0)
+	# In a scene there is the picture and what is said, and nothing else: a
+	# notice waits till it is over.
+	var bar := mission.cinema.bar_height() if mission != null and mission.cinema != null else 0.0
+	if bar <= 0.0:
+		_toast_left = maxf(_toast_left - delta, 0.0)
+	_objective.visible = bar <= 0.0
+	_objective_sub.visible = bar <= 0.0
+	_place_speech(bar)
 	_speaker.visible = _speech_left > 0.0
 	_speech.visible = _speech_left > 0.0
-	_toast.visible = _toast_left > 0.0
+	_toast.visible = _toast_left > 0.0 and bar <= 0.0
 	_skip.visible = not Game.mobile and mission != null and mission.can_skip()
 	# No weapon name over a scene: it is gear, not the story.
 	_weapon.visible = not (mission != null and mission.can_skip())

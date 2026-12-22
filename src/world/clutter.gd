@@ -344,12 +344,12 @@ static func place(world: Node3D, info: Dictionary, density: float) -> void:
 	var lite := Game.lite
 	var meadows := meadow_spots(density * (0.5 if lite else 1.0))
 	green.append_array(meadows[2])
-	_scatter(world, meadow_mesh(false), meadows[0], "MeadowPoppies", LITE_NEAR if lite else MEADOW_RANGE, false)
-	_scatter(world, meadow_mesh(true), meadows[1], "MeadowAsphodel", LITE_NEAR if lite else MEADOW_RANGE, false)
+	_scatter(world, meadow_mesh(false), meadows[0], "MeadowPoppies", LITE_NEAR if lite else MEADOW_RANGE, false, 64.0, Mats.get_mat(&"grass"))
+	_scatter(world, meadow_mesh(true), meadows[1], "MeadowAsphodel", LITE_NEAR if lite else MEADOW_RANGE, false, 64.0, Mats.get_mat(&"grass"))
 	_scatter(world, spent_arms_mesh(), spent_arms(density), "SpentArms", LITE_NEAR if lite else 70.0, false)
-	_scatter(world, grass_mesh(STRAW, 0.45), grass, "GrassDry", 110.0, false)
-	_scatter(world, grass_mesh(OLIVE.lerp(STRAW, 0.3), 0.32), green, "GrassGreen", 110.0, false)
-	_scatter(world, scrub_mesh(), scrub, "Scrub", 260.0, true)
+	_scatter(world, grass_mesh(STRAW, 0.45), grass, "GrassDry", 110.0, false, 64.0, Mats.get_mat(&"grass"))
+	_scatter(world, grass_mesh(OLIVE.lerp(STRAW, 0.3), 0.32), green, "GrassGreen", 110.0, false, 64.0, Mats.get_mat(&"grass"))
+	_scatter(world, scrub_mesh(), scrub, "Scrub", 260.0, true, 64.0, Mats.get_mat(&"scrub"))
 	# Photoscanned stones (Scans) where the photographed materials are drawn.
 	if not (Scans.wanted() and Scans.scatter(world, "field", stones, "Stones", 160.0, false, 64.0, Scans.PLAIN)):
 		_scatter(world, stone_mesh(), stones, "Stones", 160.0, false)
@@ -366,7 +366,8 @@ static func place(world: Node3D, info: Dictionary, density: float) -> void:
 		var reach := 70.0 if kind == "weeds" else 140.0
 		if Game.lite and kind in ["planter", "vine"]:
 			reach = LITE_NEAR
-		_scatter(world, meshes[kind], xfs, "Clutter_" + kind, reach, kind in ["washing", "ladder"])
+		_scatter(world, meshes[kind], xfs, "Clutter_" + kind, reach, kind in ["washing", "ladder"],
+			64.0, Mats.get_mat(&"grass") if kind == "weeds" else null)
 
 	# The square before the citadel: a ring of stalls, and carts drawn up.
 	var agora: Vector3 = (info["markers"] as Dictionary).get("agora", Vector3.ZERO)
@@ -494,6 +495,23 @@ static func spent_arms(density: float) -> Array[Transform3D]:
 ## "near" from anywhere on it and never culled. A [param tile] of 0 draws
 ## them all as one batch, for something seen only from afar (an island
 ## from the sea): each batch is a draw call, and a phone pays dearly for those.
+## Parts the grass round whoever walks in it: [param feet] holds up to four
+## people, where they stand (xyz) and how wide they part it (w, m).
+static func part_grass(feet: Array[Vector4]) -> void:
+	var at := PackedVector4Array()
+	at.resize(4)
+	for i in mini(feet.size(), 4):
+		at[i] = feet[i]
+	if at == _parted:
+		return
+	_parted = at
+	for key: StringName in [&"grass", &"scrub", &"meadow"]:
+		(Mats.get_mat(key) as ShaderMaterial).set_shader_parameter("walkers", at)
+
+
+static var _parted := PackedVector4Array()
+
+
 static func _scatter(world: Node3D, mesh: Mesh, xforms: Array[Transform3D], node_name: String, range_end: float,
 		shadow: bool, tile: float = 64.0, material: Material = null) -> void:
 	var tiles: Dictionary = {}

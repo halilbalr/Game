@@ -35,6 +35,13 @@
     "deiphobus_sub": "Menelaus goes with you",
     "kill_deiphobus": "Kill Deiphobus"
   },
+  "shots": {
+    "steps": "hero",
+    "helen_1": "close:Menelaus",
+    "helen_2": "close:Diomedes",
+    "helen_3": "close:Anticlus",
+    "held": "eyes"
+  },
   "lines": {
     "menelaus_1": [
       "Menelaus",

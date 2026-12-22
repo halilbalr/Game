@@ -40,6 +40,30 @@
      483472,
      1422
     ],
+    "shape_brow_l_index": [
+     631572,
+     126
+    ],
+    "shape_brow_l_nrm": [
+     633588,
+     378
+    ],
+    "shape_brow_l_pos": [
+     632076,
+     378
+    ],
+    "shape_brow_r_index": [
+     635100,
+     131
+    ],
+    "shape_brow_r_nrm": [
+     637196,
+     393
+    ],
+    "shape_brow_r_pos": [
+     635624,
+     393
+    ],
     "shape_brows_down_index": [
      477320,
      152
@@ -76,6 +100,18 @@
      470112,
      495
     ],
+    "shape_chin_index": [
+     585176,
+     715
+    ],
+    "shape_chin_nrm": [
+     596616,
+     2145
+    ],
+    "shape_chin_pos": [
+     588036,
+     2145
+    ],
     "shape_eyes_wide_index": [
      494848,
      484
@@ -87,6 +123,18 @@
     "shape_eyes_wide_pos": [
      496784,
      1452
+    ],
+    "shape_flare_index": [
+     579352,
+     208
+    ],
+    "shape_flare_nrm": [
+     582680,
+     624
+    ],
+    "shape_flare_pos": [
+     580184,
+     624
     ],
     "shape_frown_index": [
      406508,
@@ -100,6 +148,18 @@
      409168,
      1995
     ],
+    "shape_grimace_index": [
+     605196,
+     657
+    ],
+    "shape_grimace_nrm": [
+     615708,
+     1971
+    ],
+    "shape_grimace_pos": [
+     607824,
+     1971
+    ],
     "shape_jaw_index": [
      343200,
      1438
@@ -111,6 +171,30 @@
     "shape_jaw_pos": [
      348952,
      4314
+    ],
+    "shape_part_index": [
+     623592,
+     285
+    ],
+    "shape_part_nrm": [
+     628152,
+     855
+    ],
+    "shape_part_pos": [
+     624732,
+     855
+    ],
+    "shape_press_index": [
+     528224,
+     770
+    ],
+    "shape_press_nrm": [
+     540544,
+     2310
+    ],
+    "shape_press_pos": [
+     531304,
+     2310
     ],
     "shape_round_index": [
      443972,
@@ -135,6 +219,42 @@
     "shape_smile_pos": [
      386756,
      2469
+    ],
+    "shape_smirk_l_index": [
+     638768,
+     469
+    ],
+    "shape_smirk_l_nrm": [
+     646272,
+     1407
+    ],
+    "shape_smirk_l_pos": [
+     640644,
+     1407
+    ],
+    "shape_smirk_r_index": [
+     651900,
+     469
+    ],
+    "shape_smirk_r_nrm": [
+     659404,
+     1407
+    ],
+    "shape_smirk_r_pos": [
+     653776,
+     1407
+    ],
+    "shape_sneer_index": [
+     549784,
+     1056
+    ],
+    "shape_sneer_nrm": [
+     566680,
+     3168
+    ],
+    "shape_sneer_pos": [
+     554008,
+     3168
     ],
     "shape_squint_index": [
      508400,
@@ -1086,6 +1206,30 @@
      483248,
      1422
     ],
+    "shape_brow_l_index": [
+     631992,
+     125
+    ],
+    "shape_brow_l_nrm": [
+     633992,
+     375
+    ],
+    "shape_brow_l_pos": [
+     632492,
+     375
+    ],
+    "shape_brow_r_index": [
+     635492,
+     128
+    ],
+    "shape_brow_r_nrm": [
+     637540,
+     384
+    ],
+    "shape_brow_r_pos": [
+     636004,
+     384
+    ],
     "shape_brows_down_index": [
      477096,
      152
@@ -1122,6 +1266,18 @@
      470012,
      483
     ],
+    "shape_chin_index": [
+     585120,
+     722
+    ],
+    "shape_chin_nrm": [
+     596672,
+     2166
+    ],
+    "shape_chin_pos": [
+     588008,
+     2166
+    ],
     "shape_eyes_wide_index": [
      494624,
      484
@@ -1133,6 +1289,18 @@
     "shape_eyes_wide_pos": [
      496560,
      1452
+    ],
+    "shape_flare_index": [
+     579296,
+     208
+    ],
+    "shape_flare_nrm": [
+     582624,
+     624
+    ],
+    "shape_flare_pos": [
+     580128,
+     624
     ],
     "shape_frown_index": [
      406424,
@@ -1146,6 +1314,18 @@
      409084,
      1995
     ],
+    "shape_grimace_index": [
+     605336,
+     669
+    ],
+    "shape_grimace_nrm": [
+     616040,
+     2007
+    ],
+    "shape_grimace_pos": [
+     608012,
+     2007
+    ],
     "shape_jaw_index": [
      343200,
      1436
@@ -1157,6 +1337,30 @@
     "shape_jaw_pos": [
      348944,
      4308
+    ],
+    "shape_part_index": [
+     624068,
+     283
+    ],
+    "shape_part_nrm": [
+     628596,
+     849
+    ],
+    "shape_part_pos": [
+     625200,
+     849
+    ],
+    "shape_press_index": [
+     528168,
+     772
+    ],
+    "shape_press_nrm": [
+     540520,
+     2316
+    ],
+    "shape_press_pos": [
+     531256,
+     2316
     ],
     "shape_round_index": [
      443888,
@@ -1181,6 +1385,42 @@
     "shape_smile_pos": [
      386696,
      2466
+    ],
+    "shape_smirk_l_index": [
+     639076,
+     468
+    ],
+    "shape_smirk_l_nrm": [
+     646564,
+     1404
+    ],
+    "shape_smirk_l_pos": [
+     640948,
+     1404
+    ],
+    "shape_smirk_r_index": [
+     652180,
+     468
+    ],
+    "shape_smirk_r_nrm": [
+     659668,
+     1404
+    ],
+    "shape_smirk_r_pos": [
+     654052,
+     1404
+    ],
+    "shape_sneer_index": [
+     549784,
+     1054
+    ],
+    "shape_sneer_nrm": [
+     566648,
+     3162
+    ],
+    "shape_sneer_pos": [
+     554000,
+     3162
     ],
     "shape_squint_index": [
      508176,
@@ -2132,6 +2372,30 @@
      483268,
      1416
     ],
+    "shape_brow_l_index": [
+     631040,
+     123
+    ],
+    "shape_brow_l_nrm": [
+     633008,
+     369
+    ],
+    "shape_brow_l_pos": [
+     631532,
+     369
+    ],
+    "shape_brow_r_index": [
+     634484,
+     128
+    ],
+    "shape_brow_r_nrm": [
+     636532,
+     384
+    ],
+    "shape_brow_r_pos": [
+     634996,
+     384
+    ],
     "shape_brows_down_index": [
      477124,
      152
@@ -2168,6 +2432,18 @@
      470144,
      477
     ],
+    "shape_chin_index": [
+     584868,
+     709
+    ],
+    "shape_chin_nrm": [
+     596212,
+     2127
+    ],
+    "shape_chin_pos": [
+     587704,
+     2127
+    ],
     "shape_eyes_wide_index": [
      494596,
      484
@@ -2179,6 +2455,18 @@
     "shape_eyes_wide_pos": [
      496532,
      1452
+    ],
+    "shape_flare_index": [
+     579044,
+     208
+    ],
+    "shape_flare_nrm": [
+     582372,
+     624
+    ],
+    "shape_flare_pos": [
+     579876,
+     624
     ],
     "shape_frown_index": [
      406536,
@@ -2192,6 +2480,18 @@
      409196,
      1995
     ],
+    "shape_grimace_index": [
+     604720,
+     657
+    ],
+    "shape_grimace_nrm": [
+     615232,
+     1971
+    ],
+    "shape_grimace_pos": [
+     607348,
+     1971
+    ],
     "shape_jaw_index": [
      343200,
      1439
@@ -2203,6 +2503,30 @@
     "shape_jaw_pos": [
      348956,
      4317
+    ],
+    "shape_part_index": [
+     623116,
+     283
+    ],
+    "shape_part_nrm": [
+     627644,
+     849
+    ],
+    "shape_part_pos": [
+     624248,
+     849
+    ],
+    "shape_press_index": [
+     528028,
+     768
+    ],
+    "shape_press_nrm": [
+     540316,
+     2304
+    ],
+    "shape_press_pos": [
+     531100,
+     2304
     ],
     "shape_round_index": [
      444000,
@@ -2227,6 +2551,42 @@
     "shape_smile_pos": [
      386784,
      2469
+    ],
+    "shape_smirk_l_index": [
+     638068,
+     468
+    ],
+    "shape_smirk_l_nrm": [
+     645556,
+     1404
+    ],
+    "shape_smirk_l_pos": [
+     639940,
+     1404
+    ],
+    "shape_smirk_r_index": [
+     651172,
+     468
+    ],
+    "shape_smirk_r_nrm": [
+     658660,
+     1404
+    ],
+    "shape_smirk_r_pos": [
+     653044,
+     1404
+    ],
+    "shape_sneer_index": [
+     549532,
+     1054
+    ],
+    "shape_sneer_nrm": [
+     566396,
+     3162
+    ],
+    "shape_sneer_pos": [
+     553748,
+     3162
     ],
     "shape_squint_index": [
      508148,
@@ -3178,6 +3538,30 @@
      483232,
      1410
     ],
+    "shape_brow_l_index": [
+     631852,
+     124
+    ],
+    "shape_brow_l_nrm": [
+     633836,
+     372
+    ],
+    "shape_brow_l_pos": [
+     632348,
+     372
+    ],
+    "shape_brow_r_index": [
+     635324,
+     126
+    ],
+    "shape_brow_r_nrm": [
+     637340,
+     378
+    ],
+    "shape_brow_r_pos": [
+     635828,
+     378
+    ],
     "shape_brows_down_index": [
      477124,
      151
@@ -3214,6 +3598,18 @@
      470096,
      483
     ],
+    "shape_chin_index": [
+     584896,
+     723
+    ],
+    "shape_chin_nrm": [
+     596464,
+     2169
+    ],
+    "shape_chin_pos": [
+     587788,
+     2169
+    ],
     "shape_eyes_wide_index": [
      494512,
      486
@@ -3225,6 +3621,18 @@
     "shape_eyes_wide_pos": [
      496456,
      1458
+    ],
+    "shape_flare_index": [
+     579128,
+     206
+    ],
+    "shape_flare_nrm": [
+     582424,
+     618
+    ],
+    "shape_flare_pos": [
+     579952,
+     618
     ],
     "shape_frown_index": [
      406508,
@@ -3238,6 +3646,18 @@
      409168,
      1995
     ],
+    "shape_grimace_index": [
+     605140,
+     671
+    ],
+    "shape_grimace_nrm": [
+     615876,
+     2013
+    ],
+    "shape_grimace_pos": [
+     607824,
+     2013
+    ],
     "shape_jaw_index": [
      343200,
      1437
@@ -3249,6 +3669,30 @@
     "shape_jaw_pos": [
      348948,
      4311
+    ],
+    "shape_part_index": [
+     623928,
+     283
+    ],
+    "shape_part_nrm": [
+     628456,
+     849
+    ],
+    "shape_part_pos": [
+     625060,
+     849
+    ],
+    "shape_press_index": [
+     528056,
+     776
+    ],
+    "shape_press_nrm": [
+     540472,
+     2328
+    ],
+    "shape_press_pos": [
+     531160,
+     2328
     ],
     "shape_round_index": [
      443972,
@@ -3273,6 +3717,42 @@
     "shape_smile_pos": [
      386732,
      2472
+    ],
+    "shape_smirk_l_index": [
+     638852,
+     468
+    ],
+    "shape_smirk_l_nrm": [
+     646340,
+     1404
+    ],
+    "shape_smirk_l_pos": [
+     640724,
+     1404
+    ],
+    "shape_smirk_r_index": [
+     651956,
+     468
+    ],
+    "shape_smirk_r_nrm": [
+     659444,
+     1404
+    ],
+    "shape_smirk_r_pos": [
+     653828,
+     1404
+    ],
+    "shape_sneer_index": [
+     549784,
+     1048
+    ],
+    "shape_sneer_nrm": [
+     566552,
+     3144
+    ],
+    "shape_sneer_pos": [
+     553976,
+     3144
     ],
     "shape_squint_index": [
      508120,
@@ -4224,6 +4704,30 @@
      483108,
      1422
     ],
+    "shape_brow_l_index": [
+     631348,
+     127
+    ],
+    "shape_brow_l_nrm": [
+     633380,
+     381
+    ],
+    "shape_brow_l_pos": [
+     631856,
+     381
+    ],
+    "shape_brow_r_index": [
+     634904,
+     133
+    ],
+    "shape_brow_r_nrm": [
+     637032,
+     399
+    ],
+    "shape_brow_r_pos": [
+     635436,
+     399
+    ],
     "shape_brows_down_index": [
      477012,
      150
@@ -4260,6 +4764,18 @@
      469892,
      477
     ],
+    "shape_chin_index": [
+     584896,
+     713
+    ],
+    "shape_chin_nrm": [
+     596304,
+     2139
+    ],
+    "shape_chin_pos": [
+     587748,
+     2139
+    ],
     "shape_eyes_wide_index": [
      494484,
      484
@@ -4271,6 +4787,18 @@
     "shape_eyes_wide_pos": [
      496420,
      1452
+    ],
+    "shape_flare_index": [
+     579128,
+     206
+    ],
+    "shape_flare_nrm": [
+     582424,
+     618
+    ],
+    "shape_flare_pos": [
+     579952,
+     618
     ],
     "shape_frown_index": [
      406452,
@@ -4284,6 +4812,18 @@
      409104,
      1989
     ],
+    "shape_grimace_index": [
+     604860,
+     667
+    ],
+    "shape_grimace_nrm": [
+     615532,
+     2001
+    ],
+    "shape_grimace_pos": [
+     607528,
+     2001
+    ],
     "shape_jaw_index": [
      343200,
      1437
@@ -4295,6 +4835,30 @@
     "shape_jaw_pos": [
      348948,
      4311
+    ],
+    "shape_part_index": [
+     623536,
+     279
+    ],
+    "shape_part_nrm": [
+     628000,
+     837
+    ],
+    "shape_part_pos": [
+     624652,
+     837
+    ],
+    "shape_press_index": [
+     527972,
+     775
+    ],
+    "shape_press_nrm": [
+     540372,
+     2325
+    ],
+    "shape_press_pos": [
+     531072,
+     2325
     ],
     "shape_round_index": [
      443804,
@@ -4319,6 +4883,42 @@
     "shape_smile_pos": [
      386724,
      2466
+    ],
+    "shape_smirk_l_index": [
+     638628,
+     468
+    ],
+    "shape_smirk_l_nrm": [
+     646116,
+     1404
+    ],
+    "shape_smirk_l_pos": [
+     640500,
+     1404
+    ],
+    "shape_smirk_r_index": [
+     651732,
+     468
+    ],
+    "shape_smirk_r_nrm": [
+     659220,
+     1404
+    ],
+    "shape_smirk_r_pos": [
+     653604,
+     1404
+    ],
+    "shape_sneer_index": [
+     549672,
+     1052
+    ],
+    "shape_sneer_nrm": [
+     566504,
+     3156
+    ],
+    "shape_sneer_pos": [
+     553880,
+     3156
     ],
     "shape_squint_index": [
      508036,
@@ -5270,6 +5870,30 @@
      483916,
      1398
     ],
+    "shape_brow_l_index": [
+     632020,
+     125
+    ],
+    "shape_brow_l_nrm": [
+     634020,
+     375
+    ],
+    "shape_brow_l_pos": [
+     632520,
+     375
+    ],
+    "shape_brow_r_index": [
+     635520,
+     128
+    ],
+    "shape_brow_r_nrm": [
+     637568,
+     384
+    ],
+    "shape_brow_r_pos": [
+     636032,
+     384
+    ],
     "shape_brows_down_index": [
      477908,
      148
@@ -5306,6 +5930,18 @@
      470732,
      477
     ],
+    "shape_chin_index": [
+     585372,
+     724
+    ],
+    "shape_chin_nrm": [
+     596956,
+     2172
+    ],
+    "shape_chin_pos": [
+     588268,
+     2172
+    ],
     "shape_eyes_wide_index": [
      495100,
      478
@@ -5317,6 +5953,18 @@
     "shape_eyes_wide_pos": [
      497012,
      1434
+    ],
+    "shape_flare_index": [
+     579548,
+     208
+    ],
+    "shape_flare_nrm": [
+     582876,
+     624
+    ],
+    "shape_flare_pos": [
+     580380,
+     624
     ],
     "shape_frown_index": [
      406760,
@@ -5330,6 +5978,18 @@
      409428,
      2001
     ],
+    "shape_grimace_index": [
+     605644,
+     656
+    ],
+    "shape_grimace_nrm": [
+     616140,
+     1968
+    ],
+    "shape_grimace_pos": [
+     608268,
+     1968
+    ],
     "shape_jaw_index": [
      343200,
      1443
@@ -5341,6 +6001,30 @@
     "shape_jaw_pos": [
      348972,
      4329
+    ],
+    "shape_part_index": [
+     624012,
+     286
+    ],
+    "shape_part_nrm": [
+     628588,
+     858
+    ],
+    "shape_part_pos": [
+     625156,
+     858
+    ],
+    "shape_press_index": [
+     527972,
+     780
+    ],
+    "shape_press_nrm": [
+     540452,
+     2340
+    ],
+    "shape_press_pos": [
+     531092,
+     2340
     ],
     "shape_round_index": [
      444448,
@@ -5365,6 +6049,42 @@
     "shape_smile_pos": [
      386912,
      2481
+    ],
+    "shape_smirk_l_index": [
+     639104,
+     470
+    ],
+    "shape_smirk_l_nrm": [
+     646624,
+     1410
+    ],
+    "shape_smirk_l_pos": [
+     640984,
+     1410
+    ],
+    "shape_smirk_r_index": [
+     652264,
+     470
+    ],
+    "shape_smirk_r_nrm": [
+     659784,
+     1410
+    ],
+    "shape_smirk_r_pos": [
+     654144,
+     1410
+    ],
+    "shape_sneer_index": [
+     549812,
+     1062
+    ],
+    "shape_sneer_nrm": [
+     566804,
+     3186
+    ],
+    "shape_sneer_pos": [
+     554060,
+     3186
     ],
     "shape_squint_index": [
      508484,
@@ -6298,6 +7018,30 @@
      484148,
      1404
     ],
+    "shape_brow_l_index": [
+     631880,
+     124
+    ],
+    "shape_brow_l_nrm": [
+     633864,
+     372
+    ],
+    "shape_brow_l_pos": [
+     632376,
+     372
+    ],
+    "shape_brow_r_index": [
+     635352,
+     128
+    ],
+    "shape_brow_r_nrm": [
+     637400,
+     384
+    ],
+    "shape_brow_r_pos": [
+     635864,
+     384
+    ],
     "shape_brows_down_index": [
      478104,
      149
@@ -6334,6 +7078,18 @@
      470976,
      471
     ],
+    "shape_chin_index": [
+     585316,
+     721
+    ],
+    "shape_chin_nrm": [
+     596852,
+     2163
+    ],
+    "shape_chin_pos": [
+     588200,
+     2163
+    ],
     "shape_eyes_wide_index": [
      495380,
      480
@@ -6345,6 +7101,18 @@
     "shape_eyes_wide_pos": [
      497300,
      1440
+    ],
+    "shape_flare_index": [
+     579492,
+     208
+    ],
+    "shape_flare_nrm": [
+     582820,
+     624
+    ],
+    "shape_flare_pos": [
+     580324,
+     624
     ],
     "shape_frown_index": [
      406816,
@@ -6358,6 +7126,18 @@
      409500,
      2013
     ],
+    "shape_grimace_index": [
+     605504,
+     657
+    ],
+    "shape_grimace_nrm": [
+     616016,
+     1971
+    ],
+    "shape_grimace_pos": [
+     608132,
+     1971
+    ],
     "shape_jaw_index": [
      343200,
      1442
@@ -6369,6 +7149,30 @@
     "shape_jaw_pos": [
      348968,
      4326
+    ],
+    "shape_part_index": [
+     623900,
+     285
+    ],
+    "shape_part_nrm": [
+     628460,
+     855
+    ],
+    "shape_part_pos": [
+     625040,
+     855
+    ],
+    "shape_press_index": [
+     528252,
+     774
+    ],
+    "shape_press_nrm": [
+     540636,
+     2322
+    ],
+    "shape_press_pos": [
+     531348,
+     2322
     ],
     "shape_round_index": [
      444644,
@@ -6393,6 +7197,42 @@
     "shape_smile_pos": [
      386896,
      2490
+    ],
+    "shape_smirk_l_index": [
+     638936,
+     473
+    ],
+    "shape_smirk_l_nrm": [
+     646504,
+     1419
+    ],
+    "shape_smirk_l_pos": [
+     640828,
+     1419
+    ],
+    "shape_smirk_r_index": [
+     652180,
+     473
+    ],
+    "shape_smirk_r_nrm": [
+     659748,
+     1419
+    ],
+    "shape_smirk_r_pos": [
+     654072,
+     1419
+    ],
+    "shape_sneer_index": [
+     549924,
+     1056
+    ],
+    "shape_sneer_nrm": [
+     566820,
+     3168
+    ],
+    "shape_sneer_pos": [
+     554148,
+     3168
     ],
     "shape_squint_index": [
      508820,
@@ -7335,6 +8175,30 @@
      484092,
      1404
     ],
+    "shape_brow_l_index": [
+     632328,
+     122
+    ],
+    "shape_brow_l_nrm": [
+     634280,
+     366
+    ],
+    "shape_brow_l_pos": [
+     632816,
+     366
+    ],
+    "shape_brow_r_index": [
+     635744,
+     125
+    ],
+    "shape_brow_r_nrm": [
+     637744,
+     375
+    ],
+    "shape_brow_r_pos": [
+     636244,
+     375
+    ],
     "shape_brows_down_index": [
      478048,
      149
@@ -7371,6 +8235,18 @@
      470976,
      471
     ],
+    "shape_chin_index": [
+     585484,
+     725
+    ],
+    "shape_chin_nrm": [
+     597084,
+     2175
+    ],
+    "shape_chin_pos": [
+     588384,
+     2175
+    ],
     "shape_eyes_wide_index": [
      495324,
      480
@@ -7382,6 +8258,18 @@
     "shape_eyes_wide_pos": [
      497244,
      1440
+    ],
+    "shape_flare_index": [
+     579660,
+     208
+    ],
+    "shape_flare_nrm": [
+     582988,
+     624
+    ],
+    "shape_flare_pos": [
+     580492,
+     624
     ],
     "shape_frown_index": [
      406816,
@@ -7395,6 +8283,18 @@
      409484,
      2001
     ],
+    "shape_grimace_index": [
+     605784,
+     665
+    ],
+    "shape_grimace_nrm": [
+     616424,
+     1995
+    ],
+    "shape_grimace_pos": [
+     608444,
+     1995
+    ],
     "shape_jaw_index": [
      343200,
      1446
@@ -7406,6 +8306,30 @@
     "shape_jaw_pos": [
      348984,
      4338
+    ],
+    "shape_part_index": [
+     624404,
+     283
+    ],
+    "shape_part_nrm": [
+     628932,
+     849
+    ],
+    "shape_part_pos": [
+     625536,
+     849
+    ],
+    "shape_press_index": [
+     528140,
+     778
+    ],
+    "shape_press_nrm": [
+     540588,
+     2334
+    ],
+    "shape_press_pos": [
+     531252,
+     2334
     ],
     "shape_round_index": [
      444644,
@@ -7430,6 +8354,42 @@
     "shape_smile_pos": [
      386992,
      2478
+    ],
+    "shape_smirk_l_index": [
+     639244,
+     470
+    ],
+    "shape_smirk_l_nrm": [
+     646764,
+     1410
+    ],
+    "shape_smirk_l_pos": [
+     641124,
+     1410
+    ],
+    "shape_smirk_r_index": [
+     652404,
+     470
+    ],
+    "shape_smirk_r_nrm": [
+     659924,
+     1410
+    ],
+    "shape_smirk_r_pos": [
+     654284,
+     1410
+    ],
+    "shape_sneer_index": [
+     549924,
+     1062
+    ],
+    "shape_sneer_nrm": [
+     566916,
+     3186
+    ],
+    "shape_sneer_pos": [
+     554172,
+     3186
     ],
     "shape_squint_index": [
      508764,
@@ -8390,7 +9350,17 @@
   "brows_down",
   "blink",
   "eyes_wide",
-  "squint"
+  "squint",
+  "press",
+  "sneer",
+  "flare",
+  "chin",
+  "grimace",
+  "part",
+  "brow_l",
+  "brow_r",
+  "smirk_l",
+  "smirk_r"
  ],
  "topology": {
   "arrays": {

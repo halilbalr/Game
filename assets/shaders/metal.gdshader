@@ -9,6 +9,9 @@ uniform float tarnish = 0.3;  // how much dark patina sits on it
 uniform float scales = 0.0;   // rows per metre; 0 for plate
 // 1 on desktops; 0 on phones, where the hammer marks are dropped.
 uniform float detail_scale = 1.0;
+// Blood on it (see Blood.stain): its middle in the part's own space, and how
+// far it reaches (m); 0 none. Two noise lookups where there is any.
+instance uniform vec4 stain = vec4(0.0);
 
 varying vec3 lp;
 varying vec3 ln;
@@ -48,7 +51,9 @@ void fragment() {
 		else if (kind == 3) { m_rough = 0.3; m_tarnish = 0.35; m_hammer = 0.5; }    // silver
 		else { m_rough = 0.38; m_tarnish = 0.3; m_hammer = 0.4; m_scales = 34.0; }  // scale armour
 	}
-	vec3 col = base_color * pow(COLOR.rgb, vec3(2.2));
+	// The colour is worked out in linear light; the Compatibility renderer takes its colours
+	// in sRGB (and would otherwise darken them twice).
+	vec3 col = (OUTPUT_IS_SRGB ? pow(base_color, vec3(2.2)) : base_color) * pow(COLOR.rgb, vec3(2.2));
 	float broad = n3(lp * 7.0) * 0.6 + n3(lp * 19.0) * 0.4;
 	float grime = smoothstep(0.5, 0.82, broad) * m_tarnish;
 	col *= 0.9 + 0.2 * broad;
@@ -72,8 +77,16 @@ void fragment() {
 		bend += (vec3(n3(q), n3(q + 17.3), n3(q + 41.9)) - 0.5) * 0.22 * m_hammer;
 		r += (n3(q * 0.5 + 5.0) - 0.5) * 0.12 * m_hammer;
 	}
-	ALBEDO = col;
-	METALLIC = 1.0;
+	float metal = 1.0;
+	if (stain.w > 0.0) {
+		float blot = n3(lp * 42.0) * 0.6 + n3(lp * 130.0) * 0.4;
+		float b = smoothstep(0.0, 0.07, blot + 0.22 - 0.85 * distance(lp, stain.xyz) / max(stain.w, 0.001));
+		col = mix(col, vec3(0.1, 0.005, 0.004), b * 0.92);
+		r = mix(r, 0.3, b);
+		metal = 1.0 - b;
+	}
+	ALBEDO = OUTPUT_IS_SRGB ? pow(max(col, vec3(0.0)), vec3(1.0 / 2.2)) : col;
+	METALLIC = metal;
 	ROUGHNESS = clamp(r, 0.14, 0.95);
 	NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * bend);
 }

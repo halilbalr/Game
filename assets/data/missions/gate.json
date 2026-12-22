@@ -29,6 +29,13 @@
     "myrmidons_sub": "The man in the armour of Achilles",
     "patroclus": "Face Patroclus"
   },
+  "shots": {
+    "apollo_strike": "medium:Patroclus",
+    "euphorbus": "close:Patroclus",
+    "child": "medium:Nurse",
+    "laugh": "two:Andromache",
+    "parting": "medium:Andromache"
+  },
   "lines": {
     "andromache_1": [
       "Andromache",

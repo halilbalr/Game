@@ -25,12 +25,31 @@ uniform float translucent = 0.0;
 uniform bool mh = false;
 uniform vec3 skin_tint = vec3(1.0);
 uniform vec3 hair_tint = vec3(1.0);
+// Its eyes, drawn here point by point on the ball (about 4 noise lookups on
+// an eye's pixels, none elsewhere): the iris with its fibres and dark edge,
+// the pupil, and the white, pinker toward the corners.
+uniform vec3 iris_tint = vec3(0.34, 0.2, 0.1);
+// Grief: 0 dry, 1 tears down to the jaw. They wet the lower lid first.
+uniform float tears = 0.0;
+// The folds a feeling cuts in the skin, 0 to 1 each: across the forehead,
+// between the brows, from the nose to the corners of the mouth, and over
+// the bridge of the nose; and those that age has left there for good.
+uniform vec4 creases = vec4(0.0);
+uniform vec4 worn = vec4(0.0);
 // Its ambient occlusion, baked by Blender (tools/blender/bake_ao.py) into
 // UV2.y: how shut in each vertex is. ao_strength is how much of the sky's
 // light that takes away; ao_light, how much of the sun's (the folds of an
 // ear or a nostril are deeper than a shadow map can see).
 uniform float ao_strength = 0.0;
 uniform float ao_light = 0.0;
+
+// The air a hanging cloak and a horsehair crest feel: wind less the wearer's
+// own movement, in the world (m/s). Set per figure where the renderer allows
+// (see Mats.shader); elsewhere all share the steady wind.
+instance uniform vec4 blown = vec4(1.2, 0.0, 0.5, 0.0);
+// Blood on it (see Blood.stain): its middle in the part's own space, and how
+// far it reaches (m); 0 none. Two noise lookups where there is any.
+instance uniform vec4 stain = vec4(0.0);
 
 // Speech: the jaw drops and the lips part, draw back or round. Only the
 // speaker's head gets these (a copy of its materials, see Humanoid); 0 and
@@ -69,9 +88,32 @@ vec3 turn_x(vec3 p, vec3 c, float a) {
 	return c + vec3(h.x, h.y * cos(a) - h.z * sin(a), h.y * sin(a) + h.z * cos(a));
 }
 
+// How deep in a fold a point [p] of a face lies (0 to 1); [f] as creases.
+// Laid out from where the eyes and the mouth are.
+float fold(vec3 p, vec4 f) {
+	float ax = abs(p.x);
+	float up = p.y - eye_at.y;
+	float front = smoothstep(eye_at.z + 0.03, eye_at.z + 0.01, p.z);
+	// Three lines across the forehead, bowed over the brows.
+	float bow = up - 0.036 - 0.05 * ax + 5.0 * ax * ax;
+	float line = abs(fract(bow / 0.0085 + 0.5) - 0.5) * 0.0085;
+	float brow = f.x * smoothstep(0.0021, 0.0004, line) * smoothstep(-0.004, 0.0, bow) * smoothstep(0.023, 0.018, bow) * smoothstep(0.042, 0.02, ax);
+	// Two standing between the brows, leaning together at the top.
+	float knit = f.y * smoothstep(0.0034, 0.0004, abs(ax - 0.0062 + 0.06 * (up - 0.018))) * smoothstep(0.004, 0.012, up) * smoothstep(0.029, 0.016, up) * 0.8;
+	// From the wing of the nose round the corner of the mouth.
+	float t = clamp((mouth_at.y + 0.031 - p.y) / 0.037, 0.0, 1.0);
+	float side = f.z * smoothstep(0.0034, 0.0005, abs(ax - mix(0.0165, 0.031, pow(t, 0.8)))) * smoothstep(0.0, 0.2, t) * smoothstep(1.0, 0.7, t);
+	// Short ones over the bridge.
+	float rung = abs(fract(up / 0.0052 + 0.3) - 0.5) * 0.0052;
+	float nose = f.w * smoothstep(0.0016, 0.0003, rung) * smoothstep(0.011, 0.006, ax) * smoothstep(-0.019, -0.013, up) * smoothstep(0.006, 0.0, up);
+	return clamp(max(max(brow, knit), max(side, nose)) * front, 0.0, 1.0);
+}
+
 varying vec3 lp;
 varying float v_sheen;
 varying float v_skin;
+varying float v_hair;
+varying float v_wet; // eyes and tears: how sharply they throw the light back
 
 float h3(vec3 p) {
 	p = fract(p * 0.1031);
@@ -87,8 +129,41 @@ float n3(vec3 p) {
 		mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), u.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), u.x), u.y), u.z);
 }
 
+// How bloody a point [p] is (0 to 1): thick in the middle, spattered outward.
+float blood_at(vec3 p) {
+	float blot = n3(p * 42.0) * 0.6 + n3(p * 130.0) * 0.4;
+	return smoothstep(0.0, 0.07, blot + 0.22 - 0.85 * distance(p, stain.xyz) / max(stain.w, 0.001)) * step(0.001, stain.w);
+}
+
+// Cloth and horsehair in the air: [air] in the part's own space (-z ahead).
+void hang(int kind, vec3 air, inout vec3 p, inout vec3 n) {
+	float gale = length(air);
+	if (kind == 1) {
+		// A cloak: pinned at the shoulders, free at the hem. It streams out
+		// behind a running man, never into his back, and ripples as it goes.
+		float free = clamp((0.42 - p.y) / 0.88, 0.0, 1.0);
+		free *= free;
+		vec3 push = vec3(air.x * 0.03, 0.0, max(air.z, -0.4) * 0.058);
+		float out_by = min(length(push), 0.62);
+		push = normalize(push + vec3(0.0, 0.0, 1e-5)) * out_by;
+		float wave = TIME * (2.2 + 1.5 * gale) + p.y * 9.0 + p.x * 7.0;
+		float ripple = (0.006 + 0.007 * min(gale, 6.0)) * free;
+		p += push * free + vec3(0.0, out_by * out_by * 0.6 * free, sin(wave) * ripple + ripple * 0.6);
+		n = normalize(n + vec3(0.0, -cos(wave) * ripple * 9.0, 0.0));
+	} else if (kind == 0) {
+		// A crest: stiff at its roots on the bronze, its tips nodding.
+		float free = smoothstep(0.16, 0.27, length(p - vec3(0.0, 0.13, 0.0)));
+		float nod = sin(TIME * (3.0 + gale) + p.z * 14.0) * (0.002 + 0.0012 * min(gale, 6.0));
+		p += (clamp(air, vec3(-7.0), vec3(7.0)) * vec3(0.004, 0.0, 0.005) + vec3(nod, 0.0, 0.0)) * free;
+	}
+}
+
 void vertex() {
 	lp = VERTEX;
+	int part = int(floor(COLOR.a * 10.0));
+	if (!mh && part <= 1) {
+		hang(part, blown.xyz * mat3(MODEL_MATRIX), VERTEX, NORMAL);
+	}
 	if (abs(brow_raise) + abs(brow_inner) + brow_knit + abs(smile) + abs(lid_open) + abs(gaze.x) + abs(gaze.y) > 0.001) {
 		float side = sign(VERTEX.x);
 		float ax = abs(VERTEX.x);
@@ -192,15 +267,54 @@ void fragment() {
 		else if (kind == 5) { m_rough = 0.7; m_grain = 0.14; m_size = 30.0; m_dapple = 1.0; }    // ox-hide
 		else if (kind == 4) { m_rough = 0.12; m_grain = 0.0; }                                    // eye
 		else if (kind == 3) { m_rough = 0.4; m_grain = 0.08; m_size = 50.0; }                    // ivory
+		else if (kind == 1) { m_rough = 0.92; m_grain = 0.1; m_size = 25.0; m_weave = 900.0; }  // a cloak's wool
+		else if (kind == 0) { m_rough = 0.72; m_grain = 0.12; m_size = 60.0; m_strands = 0.85; m_sheen = 0.1; } // a crest
 		else { m_rough = 0.8; m_grain = 0.08; m_size = 60.0; }
 	}
 	vec3 col = pow(COLOR.rgb, vec3(2.2));
 	if (mh && kind == 9) {
 		col = pow(clamp(skin_tint * COLOR.rgb * 2.0, vec3(0.0), vec3(1.0)), vec3(2.2));
 		// The brows (their density in UV2.x), in the hair's colour.
-		col = mix(col, pow(hair_tint, vec3(2.2)) * 0.85, clamp(UV2.x, 0.0, 1.0) * 0.6);
+		col = mix(col, pow(hair_tint, vec3(2.2)) * 0.85, clamp(UV2.x, 0.0, 1.0) * 0.82);
+		if (dot(creases + worn, vec4(1.0)) > 0.01) {
+			col *= mix(vec3(1.0), vec3(0.5, 0.4, 0.37), fold(lp, min(creases + worn, vec4(1.0))));
+		}
 	} else if (mh && kind == 8) {
 		col = pow(clamp(hair_tint * COLOR.rgb * 2.0, vec3(0.0), vec3(1.0)), vec3(2.2));
+	}
+	float wet = 0.0;
+	if (mh && kind == 4) {
+		// How far round the ball from the middle of the pupil (radians).
+		vec3 e = normalize(lp - vec3(sign(lp.x) * eye_at.x, eye_at.yz));
+		float ring = acos(clamp(-e.z, -1.0, 1.0));
+		float turn = atan(e.y, e.x);
+		float fibre = n3(vec3(cos(turn) * 9.0, sin(turn) * 9.0, ring * 3.0));
+		vec3 iris = pow(iris_tint, vec3(2.2)) * mix(0.55, 1.25, fibre) * mix(1.2, 0.75, smoothstep(0.18, 0.4, ring));
+		// Light through the cornea gathers on the far side: brighter below.
+		iris *= 1.0 + 0.7 * smoothstep(0.1, -0.35, e.y);
+		vec3 white = mix(vec3(0.66, 0.62, 0.56), vec3(0.5, 0.26, 0.2), smoothstep(0.55, 1.1, ring) * 0.6);
+		// The upper lid's shadow lies across the top of the ball.
+		white *= mix(1.0, 0.45, smoothstep(0.12, 0.5, e.y));
+		iris *= mix(1.0, 0.5, smoothstep(0.15, 0.42, e.y));
+		white = mix(white, vec3(0.6, 0.3, 0.26), 0.35 * tears);
+		col = mix(iris, vec3(0.02), smoothstep(0.33, 0.41, ring) * 0.85);
+		col = mix(vec3(0.004), col, smoothstep(0.14, 0.17, ring));
+		col = mix(col, white, smoothstep(0.4, 0.44, ring));
+		wet = 1.0;
+	} else if (mh && kind == 9 && tears > 0.0) {
+		// A track from the lower lid down the cheek, wandering a little, and
+		// the lid's own edge brimming.
+		float side = sign(lp.x);
+		float down = eye_at.y - 0.0075 - lp.y;
+		float path = eye_at.x + 0.002 + 0.004 * sin(lp.y * 70.0 + side * 1.7) * smoothstep(0.0, 0.03, down) + 0.0012 * sin(lp.y * 310.0);
+		float across = abs(abs(lp.x) - path);
+		float front = smoothstep(eye_at.z + 0.012, eye_at.z - 0.004, lp.z);
+		float track = smoothstep(0.0016, 0.0005, across) * (0.45 + 0.55 * smoothstep(0.3, 0.7, n3(vec3(lp.xy * 160.0, side)))) * step(0.0, down) * smoothstep(0.075 * tears, 0.075 * tears - 0.008, down);
+		float brim = smoothstep(0.0035, 0.001, abs(down - 0.001)) * smoothstep(0.013, 0.009, across);
+		wet = clamp(max(track, brim) * front * smoothstep(0.0, 0.25, tears), 0.0, 1.0);
+		m_rough = mix(m_rough, 0.08, wet);
+		col = mix(col, col * 1.25 + 0.03, wet * 0.6);
+		col = mix(col, col * vec3(0.9, 0.72, 0.68), smoothstep(0.02, 0.006, across) * front * smoothstep(0.02, 0.0, abs(down - 0.004)) * 0.6 * tears);
 	}
 	m_grain *= 1.0 - 0.4 * stylize;
 	if (kind == 9) {
@@ -219,7 +333,13 @@ void fragment() {
 		col *= 0.92 + 0.16 * n3(vec3(lp.x * 30.0, lp.y * 240.0, lp.z * 30.0));
 	}
 	if (m_strands > 0.0) {
-		col *= 1.0 + m_strands * (n3(vec3(lp.x * 260.0, lp.y * 14.0, lp.z * 260.0)) - 0.5);
+		float lock = n3(vec3(lp.x * 260.0, lp.y * 14.0, lp.z * 260.0)) - 0.5;
+		col *= 1.0 + m_strands * lock;
+		// The light runs along the locks in streaks, not in one pool: each
+		// leans its own way about the head (one more lookup).
+		float curl = n3(vec3(lp.x * 95.0, lp.y * 9.0 + 3.0, lp.z * 95.0)) - 0.5;
+		vec3 across = normalize(cross(NORMAL, (VIEW_MATRIX * MODEL_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz) + vec3(1e-4));
+		NORMAL = normalize(NORMAL + across * (lock * 0.7 + curl * 0.9) * detail_scale);
 	}
 	if (m_weave > 0.0 && detail_scale > 0.5) {
 		float fw = fwidth(lp.y) * m_weave;
@@ -230,16 +350,35 @@ void fragment() {
 	// Richer colour, as a painter would lay it.
 	float luma = dot(col, vec3(0.299, 0.587, 0.114));
 	col = mix(vec3(luma), col, 1.0 + 0.16 * stylize);
-	ALBEDO = col;
+	if (mh && kind <= 3) {
+		col *= kind == 3 ? vec3(0.8, 0.72, 0.6) : vec3(0.8, 0.4, 0.38);
+	}
+	if (stain.w > 0.0) {
+		float b = blood_at(lp);
+		col = mix(col, vec3(0.1, 0.005, 0.004), b * 0.92);
+		m_rough = mix(m_rough, 0.32, b);
+	}
+	// Worked out in linear light; the Compatibility renderer takes its colours
+	// in sRGB (and would otherwise darken them twice).
+	ALBEDO = OUTPUT_IS_SRGB ? pow(max(col, vec3(0.0)), vec3(1.0 / 2.2)) : col;
 	ROUGHNESS = m_rough;
 	v_sheen = m_sheen;
 	v_skin = kind == 9 ? 1.0 : 0.0;
+	v_wet = wet;
+	v_hair = min(m_strands, 1.0);
 	SPECULAR = 0.35;
 	RIM = m_sheen;
 	RIM_TINT = 0.6;
 	if (mh) {
 		AO = 1.0 - ao_strength * clamp(UV2.y, 0.0, 1.0);
 		AO_LIGHT_AFFECT = ao_light;
+		if (kind <= 3) {
+			// Teeth and tongue stand in the dark of the mouth: little of the
+			// sky's light finds them, and they must not shine blue with it.
+			AO = 0.3;
+			AO_LIGHT_AFFECT = 0.6;
+			SPECULAR = 0.05;
+		}
 	}
 }
 
@@ -255,8 +394,11 @@ void light() {
 	// The highlight: a soft-edged spot on smooth things, none on rough.
 	vec3 h = normalize(LIGHT + VIEW);
 	float shine = pow(max(dot(NORMAL, h), 0.0), mix(80.0, 8.0, ROUGHNESS));
-	float spot = mix(shine, smoothstep(0.3, 0.8, shine), stylize);
-	SPECULAR_LIGHT += spot * (1.0 - ROUGHNESS) * 0.22 * ATTENUATION * LIGHT_COLOR / PI;
+	// (Hair takes it soft and spread along the locks, in its own colour.)
+	float spot = mix(shine, smoothstep(0.3, 0.8, shine), stylize * (1.0 - v_hair));
+	SPECULAR_LIGHT += mix(vec3(1.0), min(ALBEDO * 5.0 + 0.12, vec3(1.0)) * 1.4, v_hair) * spot * (1.0 - ROUGHNESS) * 0.22 * ATTENUATION * LIGHT_COLOR / PI;
+	// Water on the eye and in tears: a small hard glint of every light.
+	SPECULAR_LIGHT += v_wet * smoothstep(0.25, 0.6, pow(max(dot(NORMAL, h), 0.0), 90.0)) * 1.3 * min(ATTENUATION, 1.0) * LIGHT_COLOR / PI;
 	// The rim: an edge of light on the silhouette where the light reaches it.
 	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	DIFFUSE_LIGHT += edge * (0.12 * stylize + v_sheen) * smoothstep(-0.3, 0.3, ndl) * ATTENUATION * LIGHT_COLOR / PI;

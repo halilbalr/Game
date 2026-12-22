@@ -35,6 +35,9 @@ var weapon_index: int = 0
 var spears: int = 0
 ## When false the player cannot move, look or fight (cutscenes, menus).
 var control_enabled: bool = true
+## True while the story's camera is out (see [member Mission.cinematic]): he
+## neither walks nor strikes, and no blow reaches him.
+var staged: bool = false
 ## Scales the player's own turning (mouse, finger, stick): through a view
 ## narrowed to a few degrees, as through a glass, a turn moves the picture
 ## no faster than it would at the full field of view. 1.0 is unchanged.
@@ -719,6 +722,8 @@ func _land_blow(e: Node3D, natural: float, aim: Vector3, w: Dictionary, id: Stri
 	if first:
 		_held_up = not landed
 		viewmodel.landed(&"flesh" if landed else &"shield")
+	if landed:
+		viewmodel.bloody(0.55 if result.get("killed", false) else 0.3)
 	if landed and e.has_method("knock"):
 		e.knock(aim, float(cfg.get("knockback", 2.4)) * (1.8 if _attack_heavy else 1.0) * float(_move.get("push", 1.0)))
 	if landed and float(_move.get("stagger", 0.0)) > 0.0 and e.has_method("stagger") and not result.get("killed", false):
@@ -954,7 +959,7 @@ func receive_hit(attacker: Node3D, base_damage: float, height: float, dir: Vecto
 	if _dodge_grace > 0.0 and not _dead:
 		_evaded(attacker)
 		return {}
-	if _dead or invulnerable:
+	if _dead or invulnerable or staged:
 		return {}
 	var cfg: Dictionary = Data.tuning.get("combat", {})
 	# Two men striking in the same instant count as one blow.
@@ -1125,7 +1130,7 @@ func _physics_process(delta: float) -> void:
 		_capture_check -= delta
 		if _capture_check <= 0.0 and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			Game.free_look = true
-	var active := control_enabled and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or bot_control or Game.mobile or Game.free_look)
+	var active := control_enabled and not staged and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or bot_control or Game.mobile or Game.free_look)
 	if active and Game.free_look and not get_tree().paused:
 		# No captured pointer: the view also turns while the cursor rests near a side edge.
 		var vp := get_viewport()
@@ -1261,6 +1266,8 @@ func _physics_process(delta: float) -> void:
 		if _step_t <= 0.0:
 			_step_t = 2.3
 			Sfx.play(&"step", -22.0 if crouching else (-9.0 if sprinting else -14.0))
+			if sprinting and not Game.lite:
+				_dust_underfoot(float(Data.tune("impact.sprint_dust", 0.2)))
 
 	# Attacks.
 	if active and combat_enabled and action == &"" and _attack_t < 0.0 and takedown_target != null \
@@ -1587,6 +1594,7 @@ func _run_takedown(delta: float) -> void:
 	if t >= stab_at and not _td_done.has(&"stab"):
 		_td_done[&"stab"] = true
 		var dir := (head - Vector3(0, 0.3, 0) - camera.global_position).normalized()
+		viewmodel.bloody(0.4)
 		v.takedown_stabbed(head - Vector3(0, 0.35 if k == &"stand" else 0.15, 0), dir)
 		Sfx.play_at(&"stab", head, -6.0)
 		_shake = maxf(_shake, 0.24)

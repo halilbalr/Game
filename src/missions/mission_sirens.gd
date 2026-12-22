@@ -67,6 +67,7 @@ var _shore := Vector2.ZERO
 func _init() -> void:
 	super()
 	id = "sirens"
+	has_double = false
 	preset = "day"
 	music = [&"sea", &"sirens", &"odyssey", &"lament"]
 	ambience = [&"sea", &"strait"]

@@ -319,9 +319,9 @@ static func _eye_colour(p: Vector3, eyes: Dictionary) -> Color:
 
 ## The material for a figure's skin and head: the sculpted figures' own
 ## skin, tinted to [param skin] (and its brows and lashes to [param hair]).
-## One per body and colouring, shared.
-static func material(body: String, skin_col: Color, hair: Color) -> ShaderMaterial:
-	var key := "%s:%s:%s" % [body, skin_col.to_html(false), hair.to_html(false)]
+## [param iris] is the colour of his eyes. One per body and colouring, shared.
+static func material(body: String, skin_col: Color, hair: Color, iris := Color(0.34, 0.2, 0.1)) -> ShaderMaterial:
+	var key := "%s:%s:%s:%s" % [body, skin_col.to_html(false), hair.to_html(false), iris.to_html(false)]
 	if not _mats.has(key):
 		var m := (Mats.get_mat(&"skin") as ShaderMaterial).duplicate() as ShaderMaterial
 		m.set_shader_parameter("mh", true)
@@ -329,9 +329,14 @@ static func material(body: String, skin_col: Color, hair: Color) -> ShaderMateri
 		m.set_shader_parameter("ao_light", float(Data.tune("bodies.ao_light", 0.35)))
 		m.set_shader_parameter("skin_tint", Vector3(skin_col.r, skin_col.g, skin_col.b))
 		m.set_shader_parameter("hair_tint", Vector3(hair.r, hair.g, hair.b))
+		m.set_shader_parameter("iris_tint", Vector3(iris.r, iris.g, iris.b))
 		var e: Dictionary = info(body).get("eyes", {}).get("r", {})
 		var c: Array = e.get("centre", [0.0285, 0.1386, -0.0854])
 		m.set_shader_parameter("eye_at", Vector3(c[0], c[1], c[2]))
+		m.set_shader_parameter("mouth_at", lip_line(body))
+		# What the years have cut into the face stays there at rest.
+		var years := smoothstep(0.4, 1.0, float(info(body).get("age", 0.0)))
+		m.set_shader_parameter("worn", Vector4(0.45, 0.35, 0.6, 0.0) * years)
 		_mats[key] = m
 	return _mats[key]
 
@@ -382,17 +387,60 @@ static func sculpt_fit(body: String) -> Transform3D:
 	return Transform3D(Basis.from_scale(Vector3(s[0], s[1], s[2])), Vector3(o[0], o[1], o[2]))
 
 
+## The movements of the face a beard goes with: those of the jaw and mouth.
+const BEARD_MOVES := ["jaw", "smile", "frown", "wide", "round", "press", "sneer", "chin", "grimace", "part", "smirk_l", "smirk_r"]
+static var _lip_lines: Dictionary = {}
+
+
+## Where the lips of [param body] meet, in the middle of the face (its
+## head joint's space): between the lowest point of the front of the face
+## that stays when the jaw drops and the highest that goes with it.
+static func lip_line(body: String) -> Vector3:
+	if _lip_lines.has(body):
+		return _lip_lines[body]
+	var pos := _own(body, "head_pos", 4).to_vector3_array()
+	var tags := _topo("head_tag", 1)
+	var idx := _own(body, "shape_jaw_index", 4).to_int32_array()
+	var off := _own(body, "shape_jaw_pos", 4).to_vector3_array()
+	var drop := {}
+	for k in idx.size():
+		drop[idx[k]] = -off[k].y
+	var chin := float(info(body).get("head", {}).get("chin", 0.0))
+	var front := 0.0
+	for p in pos:
+		if absf(p.x) < 0.004 and p.y > chin + 0.02 and p.y < chin + 0.06:
+			front = minf(front, p.z)
+	var above := Vector3(0.0, INF, 0.0)
+	var below := Vector3(0.0, -INF, 0.0)
+	for i in pos.size():
+		var p := pos[i]
+		if int(tags[i]) != TAG_SKIN or absf(p.x) > 0.004 or p.y < chin + 0.02 or p.y > chin + 0.07 or p.z > front + 0.012:
+			continue
+		var d := float(drop.get(i, 0.0))
+		if d < 0.0015 and p.y < above.y:
+			above = p
+		elif d > 0.02 and p.y > below.y:
+			below = p
+	_lip_lines[body] = Vector3(0.0, (above.y + below.y) * 0.5, minf(above.z, below.z))
+	return _lip_lines[body]
+
+
 ## Hair on the scalp and, for a bearded look, a beard: shells over this
 ## head's own skin, thick where hair grows and sunk under it where none
 ## does (the sculpted head's rules for where, see [method FigureMesh._scalp]
-## and [method FigureMesh._beard]). In the head joint's space.
+## and [method FigureMesh._beard]). In the head joint's space. A beard
+## carries the face's blend shapes, so that it goes with the jaw and mouth
+## (see [constant BEARD_MOVES]); its edge thins out into the skin.
 static func hair_mesh(body: String, look: Dictionary) -> ArrayMesh:
 	var hair: Color = look.get("hair", Color(0.1, 0.07, 0.05))
 	var helmet: String = look.get("helmet", "none")
 	var covered := helmet in ["boar_tusk", "bronze_crest", "bronze_crest_tall", "bronze_gold", "anatolian", "leather"]
+	# Under a veil it lies flat everywhere, and never shows through.
+	var veiled := helmet == "veil"
 	var long_hair: bool = look.get("long_hair", true)
 	var beard: bool = look.get("beard", false)
-	var key := "hair:%s:%s:%s:%s:%s" % [body, hair.to_html(false), long_hair, covered, beard]
+	var skin_col: Color = look.get("skin", Color(0.7, 0.5, 0.36))
+	var key := "hair:%s:%s:%s:%s:%s:%s" % [body, hair.to_html(false), long_hair, covered, veiled, skin_col.to_html(false)]
 	if _meshes.has(key):
 		return _meshes[key]
 	var t0 := Time.get_ticks_msec()
@@ -403,8 +451,7 @@ static func hair_mesh(body: String, look: Dictionary) -> ArrayMesh:
 	var h: Dictionary = info(body).get("head", {})
 	var s: Array = h.get("scale", [1.0, 1.0, 1.0])
 	var grow := (float(s[0]) + float(s[1]) + float(s[2])) / 3.0 / 1.15
-	var m: Array = h.get("mouth", [0.0, 0.05, -0.14])
-	var mouth := Vector3(m[0], m[1], m[2])
+	var mouth := lip_line(body) if beard else Vector3.ZERO
 	# Where the lips sit on the sculpted head's beard map, and where they
 	# are on this one: the beard is shifted to meet them.
 	var mouth_dir := (to_sculpt(body, mouth) - FigureMesh.HEAD_C).normalized()
@@ -423,18 +470,22 @@ static func hair_mesh(body: String, look: Dictionary) -> ArrayMesh:
 		dirs[i] = d
 		hair_m[i] = FigureMesh._scalp(d, long_hair)
 		if beard:
-			# (A little lower than the map alone puts it: clear of the cheekbones.)
-			var db := Vector3(d.x, d.y + lift + 0.05, d.z).normalized()
+			var db := Vector3(d.x, d.y + lift, d.z).normalized()
+			# The lips stay bare, the lower fuller than the upper; under the
+			# nose it is the moustache that grows, whatever the map says.
+			var rise := pos[i].y - mouth.y
+			var lip := Vector2(pos[i].x / 0.029, (rise + 0.0025) / (0.0105 if rise > -0.0025 else 0.0125)).length()
 			var b := FigureMesh._beard(db)
-			# The lips stay bare.
-			var lip := exp(-pow((pos[i].y - mouth.y) / 0.011, 2.0)) * exp(-pow(pos[i].x / 0.03, 2.0))
-			if pos[i].z < mouth.z + 0.03:
-				b = clampf(b - lip * 1.3, 0.0, 1.0)
+			if pos[i].z < mouth.z + 0.035:
+				var moustache := smoothstep(0.034, 0.02, absf(pos[i].x)) * smoothstep(0.022, 0.018, rise) * smoothstep(0.004, 0.008, rise)
+				b = maxf(b, moustache) * smoothstep(0.92, 1.12, lip)
 			beard_m[i] = b
 	var out_p := PackedVector3Array()
 	var out_n := PackedVector3Array()
 	var out_c := PackedColorArray()
 	var out_i := PackedInt32Array()
+	# Which point of the face each point of the beard grows on, or -1.
+	var root := PackedInt32Array()
 	for layer in 2:
 		if layer == 1 and not beard:
 			break
@@ -444,7 +495,7 @@ static func hair_mesh(body: String, look: Dictionary) -> ArrayMesh:
 		map.resize(n)
 		map.fill(-1)
 		# Black hair still shows grey and brown where the light runs along it.
-		var tone := hair if layer == 0 or hair.get_luminance() >= 0.12 else hair.lightened(0.2)
+		var tone := hair if layer == 0 or hair.get_luminance() >= 0.12 else hair.lerp(Color(0.26, 0.18, 0.13), 0.3)
 		for t in range(0, idx.size(), 3):
 			var a := idx[t]
 			var b := idx[t + 1]
@@ -464,13 +515,13 @@ static func hair_mesh(body: String, look: Dictionary) -> ArrayMesh:
 						thick += 0.006 * smoothstep(0.2, 0.9, d.y)
 						if long_hair and d.y < 0.0:
 							thick += 0.016 * smoothstep(0.0, -0.6, d.y)
-						if covered and d.y > -0.2:
+						if veiled or (covered and d.y > -0.2):
 							thick = minf(thick, 0.006)
 					else:
 						thick = 0.0025 + 0.009 * smoothstep(-0.35, -0.92, d.y) + 0.0018 * sin(u * 70.0) * sin(d.y * 28.0)
 						# Curls: never one even depth.
 						thick *= 0.65 + 0.7 * Sculpt.noise(floorf(u * 90.0), floorf(d.y * 40.0))
-					var q := pos[v] + nrm[v] * lerpf(-0.003, thick * grow, smoothstep(0.0, 0.3, k))
+					var q := pos[v] + nrm[v] * lerpf(-0.003, thick * grow, smoothstep(0.0, 0.3, k) if layer == 1 else smoothstep(0.02, 0.7, k))
 					if layer == 1:
 						# A beard hangs a little below the jaw.
 						q.y -= 0.012 * k * smoothstep(-0.55, -0.95, d.y)
@@ -479,7 +530,10 @@ static func hair_mesh(body: String, look: Dictionary) -> ArrayMesh:
 					out_n.append(nrm[v])
 					var col := FigureMesh._streak(tone, u * (60.0 if layer == 0 else 64.0), 2.0 if layer == 0 else d.y * 6.0,
 						0.3 if layer == 0 else 0.45)
+					# Thinning into the skin at the edge, never a mask's rim.
+					col = Color(skin_col, col.a).lerp(col, smoothstep(0.1, 0.75, k) if layer == 1 else smoothstep(0.0, 0.4, k))
 					out_c.append(col)
+					root.append(v if layer == 1 else -1)
 			out_i.append(map[a])
 			out_i.append(map[b])
 			out_i.append(map[c])
@@ -493,11 +547,35 @@ static func hair_mesh(body: String, look: Dictionary) -> ArrayMesh:
 		arrays[Mesh.ARRAY_NORMAL] = out_n
 		arrays[Mesh.ARRAY_COLOR] = out_c
 		arrays[Mesh.ARRAY_INDEX] = out_i
-		mesh = _with_lods(arrays)
+		mesh = _with_lods(arrays, _beard_shapes(body, root, out_p.size(), out_n) if beard else [])
 		mesh.surface_set_material(0, Mats.get_mat(&"hair"))
 	_meshes[key] = mesh
 	Humanoid.build_ms += Time.get_ticks_msec() - t0
 	return mesh
+
+
+## The face's blend shapes as they carry a beard whose points grow on the
+## points [param root] of the head; a point of the scalp's hair (-1) stays.
+static func _beard_shapes(body: String, root: PackedInt32Array, count: int, nrm: PackedVector3Array) -> Array:
+	var blend := []
+	for s: String in shapes():
+		var moved := PackedVector3Array()
+		moved.resize(count)
+		if s in BEARD_MOVES:
+			var idx := _own(body, "shape_%s_index" % s, 4).to_int32_array()
+			var off := _own(body, "shape_%s_pos" % s, 4).to_vector3_array()
+			var by := {}
+			for k in idx.size():
+				by[idx[k]] = off[k]
+			for i in count:
+				if root[i] >= 0 and by.has(root[i]):
+					moved[i] = by[root[i]]
+		var shape := []
+		shape.resize(Mesh.ARRAY_MAX)
+		shape[Mesh.ARRAY_VERTEX] = moved
+		shape[Mesh.ARRAY_NORMAL] = nrm
+		blend.append(shape)
+	return blend
 
 
 ## Indices of the face's blend shapes (the bake's SHAPES, in order).
@@ -512,3 +590,13 @@ const S_BROWS_DOWN := 7
 const S_BLINK := 8
 const S_EYES_WIDE := 9
 const S_SQUINT := 10
+const S_PRESS := 11
+const S_SNEER := 12
+const S_FLARE := 13
+const S_CHIN := 14
+const S_GRIMACE := 15
+const S_PART := 16
+const S_BROW_L := 17
+const S_BROW_R := 18
+const S_SMIRK_L := 19
+const S_SMIRK_R := 20

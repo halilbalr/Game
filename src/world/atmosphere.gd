@@ -13,6 +13,7 @@ const PRESETS := {
 		"ambient": 0.9, "stars": 0.0, "clouds": 0.42, "sun_glow": 0.5, "moon": false,
 		"fog_color": Color(0.70, 0.78, 0.88), "fog_density": 0.0006, "vol_density": 0.004,
 		"exposure": 1.0, "disk": 14.0, "sky_exposure": 1.0,
+		"contrast": 1.1, "saturation": 1.16, "shadows": Color(0.97, 1.0, 1.05), "lights": Color(1.04, 1.0, 0.95),
 	},
 	# Sunrise over the sea, the light low and rose: the Cicones come at dawn
 	# (Odyssey 9.56).
@@ -22,6 +23,7 @@ const PRESETS := {
 		"ambient": 0.8, "stars": 0.0, "clouds": 0.5, "sun_glow": 1.1, "moon": false,
 		"fog_color": Color(0.86, 0.72, 0.68), "fog_density": 0.0012, "vol_density": 0.008,
 		"exposure": 1.05, "disk": 18.0, "sky_exposure": 1.0,
+		"contrast": 1.1, "saturation": 1.12, "shadows": Color(0.95, 0.99, 1.08), "lights": Color(1.05, 1.0, 0.94),
 	},
 	# The long gold light of late afternoon: Hector at the Scaean Gate.
 	"evening": {
@@ -30,6 +32,7 @@ const PRESETS := {
 		"ambient": 0.85, "stars": 0.0, "clouds": 0.45, "sun_glow": 0.9, "moon": false,
 		"fog_color": Color(0.80, 0.72, 0.62), "fog_density": 0.0008, "vol_density": 0.005,
 		"exposure": 1.0, "disk": 16.0, "sky_exposure": 1.0,
+		"contrast": 1.12, "saturation": 1.12, "shadows": Color(0.94, 1.0, 1.08), "lights": Color(1.05, 1.0, 0.92),
 	},
 	# Moonlit night of the horse.
 	"night": {
@@ -39,6 +42,7 @@ const PRESETS := {
 		"ambient": 1.0, "stars": 1.4, "clouds": 0.22, "sun_glow": 0.25, "moon": true,
 		"fog_color": Color(0.05, 0.07, 0.12), "fog_density": 0.0016, "vol_density": 0.012,
 		"exposure": 1.25, "disk": 2.2, "sky_exposure": 1.0,
+		"contrast": 1.12, "saturation": 1.0, "shadows": Color(0.95, 1.0, 1.06), "lights": Color(1.04, 1.0, 0.96),
 	},
 }
 
@@ -54,6 +58,8 @@ var sky_material: ShaderMaterial
 ## Volumetric clouds where they can be drawn (see [method CloudLayer.wanted]);
 ## null elsewhere, where the sky shader paints its own.
 var clouds: CloudLayer
+## What drifts in the air round the eye, where [method fill_air] was asked.
+var air: Air
 var _world_env: WorldEnvironment
 var _preset: Dictionary = {}
 var _fire: float = 0.0
@@ -184,8 +190,9 @@ func _apply_quality(quality: int) -> void:
 	env.adjustment_enabled = true
 	# A clear, sunlit palette: richer colour and a little more snap than life,
 	# the shapes still lit as real light would light them.
-	env.adjustment_contrast = 1.1
-	env.adjustment_saturation = 1.08 if _compat else 1.2
+	env.adjustment_contrast = p["contrast"]
+	env.adjustment_saturation = (p["saturation"] as float) * (0.93 if _compat else 1.0)
+	env.adjustment_color_correction = _grade(p["shadows"], p["lights"])
 	_apply_clouds(quality)
 	sun.directional_shadow_max_distance = [120.0, 220.0, 320.0][clampi(quality, 0, 2)]
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if quality == 0 \
@@ -207,6 +214,33 @@ func _apply_quality(quality: int) -> void:
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 		sun.directional_shadow_max_distance = 70.0
 		sun.directional_shadow_blend_splits = false
+
+
+## The hour's grade, as a film's is timed: the shadows toward one colour and
+## the lights toward another, the middle left as it is.
+static func _grade(shadows: Color, lights: Color) -> GradientTexture1D:
+	var g := Gradient.new()
+	g.interpolation_color_space = Gradient.GRADIENT_COLOR_SPACE_SRGB
+	g.set_color(0, Color.BLACK)
+	g.set_color(1, Color.WHITE)
+	for at: float in [0.12, 0.3, 0.5, 0.75, 0.9]:
+		var toward := shadows.lerp(Color.WHITE, clampf(at / 0.5, 0.0, 1.0)) if at < 0.5 else Color.WHITE.lerp(lights, clampf((at - 0.5) / 0.4, 0.0, 1.0))
+		g.add_point(at, Color(minf(at * toward.r, 1.0), minf(at * toward.g, 1.0), minf(at * toward.b, 1.0)))
+	var t := GradientTexture1D.new()
+	t.gradient = g
+	t.width = 256
+	t.use_hdr = true
+	return t
+
+
+## Hangs dust in the light and sparks over the fires round the eye (see
+## [Air]): for the city and the hall, not at sea. Nothing on a phone.
+func fill_air() -> void:
+	if _mobile or air != null or not bool(Data.tune("air.enabled", true)):
+		return
+	air = Air.new()
+	add_child(air)
+	air.fill(sun.light_color, bool(_preset.get("moon", false)), _fire)
 
 
 func _apply_clouds(quality: int) -> void:
@@ -242,3 +276,5 @@ func set_fire(amount: float) -> void:
 		env.fog_density = lerpf(_preset["fog_density"], 0.011, _fire)
 	env.volumetric_fog_albedo = Color(0.9, 0.88, 0.84).lerp(Color(0.75, 0.55, 0.45), _fire)
 	env.ambient_light_energy = lerpf(_preset["ambient"], _preset["ambient"] * 1.8, _fire)
+	if air != null:
+		air.fill(sun.light_color, bool(_preset.get("moon", false)), _fire)

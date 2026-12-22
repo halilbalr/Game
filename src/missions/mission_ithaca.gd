@@ -61,8 +61,10 @@ func build_stage() -> void:
 	atmosphere.sun.light_energy = 0.12
 	var env := atmosphere.env
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.2, 0.14, 0.1)
-	env.ambient_light_energy = 0.75
+	# Night in the shadows, so the firelight has something to be warm against.
+	env.ambient_light_color = Color(0.13, 0.14, 0.18)
+	env.ambient_light_energy = 0.9
+	env.adjustment_saturation = 1.04
 	env.fog_light_color = Color(0.32, 0.22, 0.14)
 	env.fog_density = 0.012 if not Game.lite else 0.008
 	hall = Hall.new()
@@ -128,17 +130,34 @@ func _person(role: String, at: Vector3, yaw: float) -> Soldier:
 	return s
 
 
+## The hall by firelight from one end to the other, the suitors at their
+## tables, and the beggar on his stool by the threshold.
+func _opening() -> Array:
+	var up := Vector3.UP
+	var stool: Vector3 = hall.markers["stool"]
+	var table := antinous.global_position
+	var in_from := -signf(table.x)
+	return [
+		[Vector3(1.5, 3.6, 10.0), Vector3(0.0, 1.0, -4.0), Vector3(0.6, 2.1, 5.5), Vector3(0.0, 1.2, -8.0), 1.0, 54.0],
+		[table + Vector3(in_from * 2.6, 1.2, 2.4), table + up * 0.9, table + Vector3(in_from * 2.3, 1.15, -1.6), table + up * 0.9, 0.9, 36.0],
+		[stool + Vector3(1.9, 0.75, -2.2), stool + up * 0.85, stool + Vector3(1.2, 0.9, -1.5), stool + up * 0.95, 1.1, 36.0],
+	]
+
+
 func run() -> void:
 	hud.set_fade(1.0)
 	Sfx.music(&"night")
 	Sfx.ambience(&"feast")
 	scene_begin()
 	await wait(0.5)
-	hud.fade(0.0, 2.0 if not autoplay else 0.1)
-	await card(9.0)
+	if double != null:
+		double.stance = &"sit"
+	await card(9.0, false, _opening())
+	hud.fade(0.0, 1.5 if not autoplay else 0.1)
 	if not await _footbath():
 		return
 	mark("hall")
+	scene_begin()
 	player.look_toward(penelope.figure.head_position())
 	await speak("penelope_1")
 	await speak("penelope_2")

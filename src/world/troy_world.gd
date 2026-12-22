@@ -15,6 +15,8 @@ var night: bool = false
 ## Torches and hearths, lit only at night.
 var fires: Array[Fire] = []
 var nav_region: NavigationRegion3D
+## The grass underfoot, following the eye.
+var meadow: Meadow
 ## The Achaean ships and huts on the far shore (hidden on the last night).
 var camp: Node3D
 ## Triangle count of the built city: changes whenever the geometry does.
@@ -33,11 +35,15 @@ func build(preset_name: String, quality: int) -> void:
 	atmosphere = Atmosphere.new()
 	add_child(atmosphere)
 	atmosphere.apply(preset, quality, Game.lite, Game.lite_tier() if Game.lite else {})
+	atmosphere.fill_air()
 	# Phones light each mesh with at most eight lamps, so the world is cut
 	# into smaller pieces there; smaller pieces also cull better.
 	Mats.set_detail(Game.detail())
 	var t0 := Time.get_ticks_msec()
 	Terrain.build(self, 16 if Game.lite else 32)
+	meadow = Meadow.new()
+	add_child(meadow)
+	meadow.grow(quality, Game.lite)
 	var t1 := Time.get_ticks_msec()
 	var builder := TroyBuilder.new()
 	builder.b.chunk_size = 48.0 if Game.lite else 96.0

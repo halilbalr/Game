@@ -24,6 +24,9 @@
     "stagger": "Stagger him with your shield",
     "stagger_sub": "Your sword is broken. Parry or bash him, then seize him"
   },
+  "shots": {
+    "menelaus_cast": "medium:Paris"
+  },
   "lines": {
     "menelaus_1": [
       "Menelaus",

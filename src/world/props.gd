@@ -22,12 +22,20 @@ static var _leaf_material: ShaderMaterial
 const LEAF_SHADER := "shader_type spatial;
 render_mode cull_disabled, depth_draw_opaque;
 uniform sampler2D leaf_tex : filter_linear_mipmap, repeat_disable;
+void vertex() {
+	// The crown breathes in the wind, and each spray flutters at its edge.
+	vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float slow = sin(TIME * 1.1 + at.x * 0.35 + at.z * 0.27);
+	float quick = sin(TIME * 4.3 + at.x * 2.1 + at.y * 2.7 + UV.x * 5.0);
+	VERTEX += vec3(0.05 * slow + 0.018 * quick, 0.014 * quick, 0.03 * slow - 0.012 * quick);
+}
 void fragment() {
 	float a = texture(leaf_tex, UV).a;
 	if (a < 0.4) {
 		discard;
 	}
-	ALBEDO = COLOR.rgb * 0.78 * mix(0.7, 1.12, clamp((a - 0.7) / 0.3, 0.0, 1.0));
+	vec3 col = COLOR.rgb * 0.78 * mix(0.7, 1.12, clamp((a - 0.7) / 0.3, 0.0, 1.0));
+	ALBEDO = OUTPUT_IS_SRGB ? pow(col, vec3(1.0 / 2.2)) : col;
 	ROUGHNESS = 0.75;
 	SPECULAR = 0.25;
 	if (!FRONT_FACING) {
@@ -39,15 +47,17 @@ void fragment() {
 
 
 static func _leaf_texture() -> ImageTexture:
-	var size := 128
+	var size := 256
 	var img := Image.create(size, size, true, Image.FORMAT_RGBA8)
 	img.fill(Color(1, 1, 1, 0))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
-	for i in 46:
-		var c := Vector2(rng.randf_range(10, size - 10), rng.randf_range(10, size - 10))
+	# A spray of small leaves, thicker toward the middle, so the card's square
+	# edge is never filled out.
+	for i in 330:
+		var c := Vector2(size, size) * 0.5 + Vector2.from_angle(rng.randf() * TAU) * (size * 0.47) * pow(rng.randf(), 0.62)
 		var ang := rng.randf() * TAU
-		var len := rng.randf_range(9.0, 15.0)
+		var len := rng.randf_range(6.5, 10.5)
 		var wid := len * rng.randf_range(0.3, 0.45)
 		var shade := rng.randf_range(0.62, 1.0)
 		var dir := Vector2(cos(ang), sin(ang))

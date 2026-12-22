@@ -162,6 +162,12 @@
     "throw_range": 28.0,
     "throw_cone_deg": 7.0
   },
+  "cinema": {
+    "blur": 0.07
+  },
+  "faces": {
+    "strength": 1.15
+  },
   "flow": {
     "follow_share": 0.36,
     "follow_share_held": 0.62,
@@ -241,7 +247,32 @@
   },
   "impact": {
     "sparks": 22,
-    "dust": 14
+    "dust": 14,
+    "sprint_dust": 0.2
+  },
+  "blood": {
+    "_doc": "How far blood reaches: on the hero's blade from its point and on his fist (m), on a man struck (m, for a common blow); and how long the hero's takes to dry off (s).",
+    "on_blade": 0.5,
+    "on_hand": 0.17,
+    "on_wound": 0.15,
+    "dries_in": 110
+  },
+  "wind": {
+    "_doc": "Metres a second, east and south: over the ground, for grass and what drifts in the air; and at a man's height, for cloaks and crests (a running man adds his own).",
+    "over_ground": [1.9, 0.8],
+    "on_cloaks": [1.2, 0.5],
+    "parts_grass": 0.75
+  },
+  "meadow": {
+    "_doc": "The grass underfoot on the plain: [tufts, side of the square of ground round the eye they cover (m), blades a tuft] at low, medium and high quality, on a computer and on a phone or in a browser.",
+    "enabled": true,
+    "full": [[3600, 36, 7], [10000, 52, 8], [18000, 66, 9]],
+    "lite": [[700, 22, 5], [1600, 28, 6], [2800, 34, 6]]
+  },
+  "air": {
+    "_doc": "Dust in the sun and sparks from the burning city, round the eye; not on phones or in browsers.",
+    "motes": 110,
+    "strength": 0.5
   },
   "bodies": {
     "ao_strength": 0.85,

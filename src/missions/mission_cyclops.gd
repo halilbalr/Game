@@ -497,7 +497,16 @@ func run() -> void:
 	await wait(3.0)
 	await _throw_rock(1.0)
 	await speak("boast")
+	# The curse that costs him ten years: from the rocks at the giant's feet,
+	# his hands up to his father's sky.
+	scene_begin()
+	g = giant.global_position
+	to_ship = (ship.global_position - g).normalized()
+	roll(g + to_ship * 9.0 + to_ship.cross(Vector3.UP) * 3.0 + Vector3(0, 1.5, 0), g + Vector3(0, 6.0, 0),
+		g + to_ship * 6.5 + to_ship.cross(Vector3.UP) * 1.0 + Vector3(0, 1.2, 0), g + Vector3(0, 6.6, 0), _line_seconds("prayer", 9.0), 46.0)
 	await speak("prayer")
+	cut()
+	scene_end()
 	await _throw_rock(1.6)
 	await sail_to(home, 40.0)
 	Sfx.music(&"lament")

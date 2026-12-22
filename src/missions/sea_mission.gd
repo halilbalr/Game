@@ -50,6 +50,13 @@ func _on_spray(strength: float) -> void:
 		lens.splash(strength * 0.6)
 
 
+## Aboard, the hero is seen as the helm's own view shows him.
+func hero_figure() -> Humanoid:
+	if player.riding and helm_view != null and helm_view.showing():
+		return helm_view.figure
+	return super()
+
+
 ## Puts the player aboard at [param spot] (ship.helm or ship.mast_spot).
 ## With [param steer] the movement controls row and steer.
 func board(spot: Node3D, steer: bool) -> void:

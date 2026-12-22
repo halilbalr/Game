@@ -102,12 +102,25 @@ func _loose_at(archer: Soldier, target: Node3D) -> void:
 	battle.shoot_arrow(archer, archer.side, from, v, ARROW_DAMAGE)
 
 
+## The Achaean line before the walls, along its shields, and the man who
+## stands out in front of it.
+func _opening() -> Array:
+	var up := Vector3.UP
+	var him := player.global_position
+	return [
+		[_camp + _out * 34.0 + _side * 16.0 + up * 12.0, _gp + up * 6.0, _camp + _out * 22.0 + _side * 6.0 + up * 6.0, _gp + up * 8.0, 1.0, 44.0],
+		[_camp - _out * 11.0 + _side * 9.0 + up * 1.0, _camp + _side * 2.0 + up * 1.3, _camp - _out * 11.0 - _side * 3.0 + up * 1.1, _camp - _side * 4.0 + up * 1.3, 0.9, 36.0],
+		[him - _out * 4.2 + _side * 1.6 + up * 0.5, him + up * 1.4, him - _out * 2.4 + _side * 1.0 + up * 1.2, him + up * 1.6, 1.0, 34.0],
+	]
+
+
 func run() -> void:
 	hud.set_fade(1.0)
 	Sfx.music(&"lament")
 	scene_begin()
 	await wait(0.5)
-	await card(8.0)
+	player.rotation.y = yaw_to(player.global_position, _gp)
+	await card(8.0, false, _opening())
 	scene_end()
 	hud.fade(0.0, 2.5 if not autoplay else 0.1)
 	Sfx.ambience(&"battle_far")

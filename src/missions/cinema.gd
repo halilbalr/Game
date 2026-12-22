@@ -5,6 +5,9 @@ extends Node
 ## and a camera of its own flies the shots a scene calls for (a crane down
 ## from the sky into the hero's eyes, the giant seen from the floor of his
 ## cave), cutting back to the player's view when the shot is done or skipped.
+## Dialogue is cut into pictures ([Coverage]) that follow whoever they show;
+## where the renderer can, the lens holds one distance sharp and pulls its
+## focus from the shoulder in front to the face beyond.
 ##
 ## [codeblock]
 ## cinema.bars(true)
@@ -33,6 +36,23 @@ var _shot: Dictionary = {}
 var auto: bool = false
 var _prev: Camera3D
 var _t: float = 0.0
+## The pictures still to come in a cut sequence (see [method sequence]).
+var _queue: Array = []
+## Where the figures a picture follows stood as it began, and how far they
+## have come since, smoothed (a man's sway does not shake the camera).
+var _drift_cam := Vector3.ZERO
+var _drift_look := Vector3.ZERO
+## The lens (null where depth of field is not drawn), the distance it holds
+## sharp now, and the one it is being turned to.
+var _lens: CameraAttributesPractical = null
+var _focus: float = 0.0
+var _focus_to: float = 0.0
+## The viewport's own edge smoothing, put back when the lens comes off.
+var _edges: Array = []
+## Black over the picture, for the blink of a cut into or out of a scene.
+var _black: ColorRect
+var _black_k: float = 0.0
+var _black_for: float = 0.3
 ## A soft lamp carried beside the lens for close-ups, as a film crew lights
 ## a face: it lifts the shadow side without casting shadows of its own.
 var _face_light: OmniLight3D
@@ -65,8 +85,19 @@ func _ready() -> void:
 			_top = bar
 		else:
 			_bottom = bar
+	_black = ColorRect.new()
+	_black.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_black.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_black.color = Color(0, 0, 0, 0)
+	_layer.add_child(_black)
 	camera = Camera3D.new()
 	camera.far = 9000.0
+	if not Game.lite and RenderingServer.get_current_rendering_method() != "gl_compatibility":
+		_lens = CameraAttributesPractical.new()
+		_lens.dof_blur_amount = float(Data.tune("cinema.blur", 0.07))
+		camera.attributes = _lens
+		RenderingServer.camera_attributes_set_dof_blur_quality(RenderingServer.DOF_BLUR_QUALITY_HIGH if int(Game.settings["quality"]) >= 2
+			else RenderingServer.DOF_BLUR_QUALITY_MEDIUM, false)
 	add_child(camera)
 	_face_light = OmniLight3D.new()
 	_face_light.position = Vector3(0.45, 0.3, 0.1)
@@ -85,6 +116,12 @@ func bars(on: bool) -> void:
 	_bars_to = 1.0 if on else 0.0
 
 
+## How high the lower bar of the letterbox stands now (in the interface's
+## own pixels); 0 when it is away.
+func bar_height() -> float:
+	return _bottom.size.y if _bars > 0.99 else 0.0
+
+
 ## True while a shot holds the screen.
 func is_rolling() -> bool:
 	return not _shot.is_empty()
@@ -97,15 +134,116 @@ func is_rolling() -> bool:
 ## Resolves when the shot ends or is cut.
 func shot(from: Vector3, look_from: Vector3, to: Vector3, look_to: Vector3, seconds: float, fov: float = 45.0,
 		frame: Node3D = null, fov_to: float = -1.0, is_auto: bool = false) -> void:
+	_queue = []
+	_start({"from": from, "to": to, "look_from": look_from, "look_to": look_to, "seconds": seconds,
+		"fov": fov, "fov_to": fov if fov_to <= 0.0 else fov_to, "frame": frame}, is_auto)
+	await shot_done
+
+
+## Rolls [param pictures] one after another, cutting between them, and holds
+## the last until the next speaker or the scene's end. Each is a shot of
+## [method Coverage.frame] with "seconds", and may name the figure its look
+## follows ("follow"), the one the camera goes with ("carry"), and a
+## "pivot" to swing round.
+func sequence(pictures: Array) -> void:
+	if pictures.is_empty():
+		return
+	_queue = pictures.slice(1)
+	_start(pictures[0], true)
+
+
+func _start(picture: Dictionary, is_auto: bool) -> void:
 	if _shot.is_empty():
 		_prev = get_viewport().get_camera_3d()
 	auto = is_auto
 	_face_light.visible = is_auto
-	_shot = {"from": from, "to": to, "look_from": look_from, "look_to": look_to, "t": 0.0, "dur": maxf(seconds, 0.1),
-		"fov": fov, "fov_to": fov if fov_to <= 0.0 else fov_to, "frame": frame}
+	_shot = picture.duplicate()
+	_shot["t"] = 0.0
+	_shot["dur"] = maxf(float(picture["seconds"]), 0.1)
+	if not _shot.has("fov_to"):
+		_shot["fov_to"] = _shot["fov"]
+	if not _shot.has("frame"):
+		_shot["frame"] = null
+	for who: String in ["carry", "follow"]:
+		var node: Node3D = _shot.get(who)
+		_shot[who + "_at"] = node.global_position if node != null and is_instance_valid(node) else Vector3.ZERO
+	_unhand(_shot.get("bare"))
+	_drift_cam = Vector3.ZERO
+	_drift_look = Vector3.ZERO
+	_focus_to = float(_shot.get("focus", 0.0))
+	_focus = float(_shot.get("near", 0.0))
+	if _focus <= 0.0:
+		_focus = _focus_to
 	_place(0.0)
+	_turn_lens(0.0)
 	camera.make_current()
-	await shot_done
+
+
+## Whose spear is left out of the picture now (see [method
+## Humanoid.show_in_hand]).
+var _bare: Humanoid
+
+
+func _unhand(who: Humanoid) -> void:
+	if _bare != null and is_instance_valid(_bare):
+		_bare.show_in_hand(true)
+	_bare = who
+	if who != null:
+		who.show_in_hand(false)
+
+
+## A blink of black, clearing over [param seconds]: the cut from the
+## player's eyes to the film and back again.
+func blink(seconds: float = 0.35) -> void:
+	_black_k = 1.0
+	_black_for = maxf(seconds, 0.01)
+	_black.color.a = 1.0
+
+
+## Turns the lens toward the distance it is to hold sharp.
+func _turn_lens(delta: float) -> void:
+	if _lens == null:
+		return
+	var sharp := _focus_to > 0.0
+	_smooth_edges(sharp)
+	_lens.dof_blur_far_enabled = sharp
+	_lens.dof_blur_near_enabled = sharp and float(_shot.get("near", 0.0)) > 0.0
+	if not sharp:
+		return
+	# Pulled a moment after the cut, as a focus puller does.
+	if float(_shot["t"]) > 0.25:
+		_focus = lerpf(_focus, _focus_to, 1.0 - exp(-5.0 * delta))
+	_lens.dof_blur_far_distance = _focus * 1.18 + 0.25
+	_lens.dof_blur_far_transition = _focus * 1.1 + 0.6
+	_lens.dof_blur_near_distance = _focus * 0.72
+	_lens.dof_blur_near_transition = _focus * 0.3
+
+
+## With multisampling on, the renderer blurs by a depth it has not yet
+## resolved and the whole picture goes soft, faces and all (seen in 4.6): while
+## a lens is on, edges are smoothed after the fact instead.
+func _smooth_edges(filming: bool) -> void:
+	var vp := get_viewport()
+	if filming and vp.msaa_3d != Viewport.MSAA_DISABLED:
+		_edges = [vp.msaa_3d, vp.screen_space_aa]
+		vp.msaa_3d = Viewport.MSAA_DISABLED
+		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA
+	elif not filming and not _edges.is_empty():
+		vp.msaa_3d = _edges[0]
+		vp.screen_space_aa = _edges[1]
+		_edges = []
+
+
+func _exit_tree() -> void:
+	_smooth_edges(false)
+
+
+## How far [param who] has come since the picture began.
+func _come(who: String) -> Vector3:
+	var node: Variant = _shot.get(who)
+	if node == null or not is_instance_valid(node):
+		return Vector3.ZERO
+	return (node as Node3D).global_position - (_shot[who + "_at"] as Vector3)
 
 
 ## Ends the shot in progress and gives the screen back to the player's eye.
@@ -113,8 +251,11 @@ func cut() -> void:
 	if _shot.is_empty():
 		return
 	_shot = {}
+	_queue = []
+	_unhand(null)
 	auto = false
 	_face_light.visible = false
+	_smooth_edges(false)
 	if _prev != null and is_instance_valid(_prev) and _prev.is_inside_tree():
 		_prev.make_current()
 	shot_done.emit()
@@ -128,8 +269,12 @@ func _place(k: float) -> void:
 		e = 1.0 - exp(-float(_shot["t"]) / CLOSE_UP_DRIFT)
 	var frame: Node3D = _shot["frame"]
 	var xf := frame.global_transform if frame != null and is_instance_valid(frame) else Transform3D.IDENTITY
-	var pos := xf * (_shot["from"] as Vector3).lerp(_shot["to"], e)
-	var look := xf * (_shot["look_from"] as Vector3).lerp(_shot["look_to"], e)
+	var pos := xf * (_shot["from"] as Vector3).lerp(_shot["to"], e) + _drift_cam
+	if _shot.has("pivot"):
+		# Swung round him rather than past him.
+		var hub: Vector3 = _shot["pivot"]
+		pos = xf * (hub + ((_shot["from"] as Vector3) - hub).slerp((_shot["to"] as Vector3) - hub, e)) + _drift_cam
+	var look := xf * (_shot["look_from"] as Vector3).lerp(_shot["look_to"], e) + _drift_look
 	# A hand on the camera: never quite still.
 	var hand := 0.35 if auto else 1.0
 	pos += Vector3(sin(_t * 0.9) * 0.05, sin(_t * 1.3 + 1.0) * 0.04, cos(_t * 0.7) * 0.05) * hand
@@ -152,6 +297,9 @@ func _process(delta: float) -> void:
 	_bottom.position = Vector2(0.0, size.y - h)
 	_bottom.size = Vector2(size.x, h)
 	_film_mat.set_shader_parameter("aspect", size.x / maxf(size.y, 1.0))
+	if _black_k > 0.0:
+		_black_k = maxf(_black_k - delta / _black_for, 0.0)
+		_black.color.a = _black_k * _black_k
 	if _warm_frames > 0 and _shot.is_empty():
 		_warm_frames -= 1
 		var eye := get_viewport().get_camera_3d()
@@ -161,7 +309,14 @@ func _process(delta: float) -> void:
 	if not _shot.is_empty():
 		_shot["t"] = float(_shot["t"]) + delta
 		var k := clampf(float(_shot["t"]) / float(_shot["dur"]), 0.0, 1.0)
+		if k >= 1.0 and not _queue.is_empty():
+			_start(_queue.pop_front(), auto)
+			return
+		var give := 1.0 - exp(-4.0 * delta)
+		_drift_cam = _drift_cam.lerp(_come("carry"), give)
+		_drift_look = _drift_look.lerp(_come("follow"), give)
 		_place(k)
+		_turn_lens(delta)
 		# A close-up holds on its last frame until the next speaker or the
 		# scene's end; a scripted shot hands back the view when it is done.
 		if k >= 1.0 and not auto:

@@ -107,12 +107,28 @@ func _process(delta: float) -> void:
 			h.rotation.y = atan2(-to.x, -to.z)
 
 
+## The Thracian camp from the dark above it, the sleepers and the king's
+## white horses by their fire, and the two who come in over the plain.
+func _opening() -> Array:
+	var up := Vector3.UP
+	var to := player.global_position
+	walk_hero(to + _dir * 11.0, to, 15.0)
+	diomedes.global_position = _g(to + _dir * 11.0 + _side * 2.0)
+	diomedes.set_goal(_g(to + _side * 2.0), 0.6)
+	var team := _team[0].global_position
+	return [
+		[_camp + _dir * 34.0 - _side * 20.0 + up * 15.0, _camp, _camp + _dir * 22.0 - _side * 12.0 + up * 7.0, _camp, 1.0, 42.0],
+		[_camp + _dir * 6.0 + _side * 1.0 + up * 0.6, team + up * 1.1, _camp + _dir * 3.5 + _side * 2.0 + up * 0.8, team + up * 1.2, 0.9, 38.0],
+		[to - _dir * 4.5 + _side * 1.0 + up * 0.8, to + _dir * 5.0 + _side * 1.0 + up * 1.3, to - _dir * 3.4 + _side * 1.0 + up * 1.2, to + _side * 1.0 + up * 1.5, 1.1, 36.0],
+	]
+
+
 func run() -> void:
 	hud.set_fade(1.0)
 	Sfx.music(&"lament")
 	scene_begin()
 	await wait(0.5)
-	await card(8.0)
+	await card(8.0, false, _opening())
 	scene_end()
 	hud.fade(0.0, 2.5 if not autoplay else 0.1)
 	Sfx.ambience(&"battle_far")

@@ -204,6 +204,7 @@ func _friendly() -> bool:
 func apply_options(opts: Dictionary) -> void:
 	if opts.has("name"):
 		display_name = opts["name"]
+		figure.called = display_name
 	if opts.has("stance"):
 		idle_stance = opts["stance"]
 		figure.stance = idle_stance
@@ -858,6 +859,8 @@ func _take_hit(attacker: Node3D, base_damage: float, height: float, dir: Vector3
 		health = maxf(health, 1.0)
 	Blood.spray(battle, global_position + Vector3(0, clampf(height, 0.3, 1.65), 0), -dir + Vector3(0, 0.5, 0),
 		1.4 if zone == &"head" else 1.0)
+	figure.bloody(global_position + Vector3(0, clampf(height, 0.9, 1.45) * body_scale, 0) + (attacker.global_position - global_position).normalized() * 0.14
+		if attacker != null else global_position + Vector3(0, 1.2, 0), float(Data.tune("blood.on_wound", 0.15)) * (1.5 if blow.get("crit", false) or blow.get("finisher", false) else 1.0))
 	# Knocked round the way the blow went: a forehand from the striker's
 	# right meets this man's left and turns him to his right, and so on.
 	var from := str(blow.get("from", ""))
@@ -1083,6 +1086,12 @@ func _combat_velocity(delta: float) -> Vector3:
 		return from_them * float(cfg.get("give_ground_speed", 1.3)) + across * _strafe * 0.3
 	var slot := true
 	if target is Player:
+		if battle.staging:
+			# The hero is in a scene: they stand off from him, shields up.
+			_attack_pending = false
+			_block_show = 0.2
+			_cooldown = maxf(_cooldown, 0.4)
+			return -dir * 1.4 if dist < 3.2 else Vector3.ZERO
 		slot = battle.take_player_slot(self)
 	var move := Vector3.ZERO
 	if hold and dist > reach * 2.4:

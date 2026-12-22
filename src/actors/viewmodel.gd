@@ -150,7 +150,7 @@ static func materials() -> Dictionary:
 	if _mats.is_empty():
 		for key: StringName in Mats.FIGURE:
 			var spec: Array = Mats.FIGURE[key]
-			var src := load("res://assets/shaders/" + str(spec[0])) as Shader
+			var src := Mats.shader(str(spec[0]))
 			var sh := Shader.new()
 			var pull := "\tPOSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);\n\tPOSITION.z = mix(POSITION.z, POSITION.w, 0.86);\n"
 			sh.code = src.code.replace("shader_type spatial;", "shader_type spatial;\nrender_mode cull_disabled;") \
@@ -171,7 +171,7 @@ static func materials_true() -> Dictionary:
 	if _mats_true.is_empty():
 		for key: StringName in Mats.FIGURE:
 			var spec: Array = Mats.FIGURE[key]
-			var src := load("res://assets/shaders/" + str(spec[0])) as Shader
+			var src := Mats.shader(str(spec[0]))
 			var sh := Shader.new()
 			sh.code = src.code.replace("shader_type spatial;", "shader_type spatial;\nrender_mode cull_disabled;")
 			var m := ShaderMaterial.new()
@@ -825,11 +825,15 @@ func set_weapon(id: String, long_spear: bool = false) -> void:
 		_weapon.mesh = null
 	else:
 		var mesh_id := "spear_long" if (id == "spear" and long_spear) else id
+		Mats.drop_own(_weapon)
 		_weapon.mesh = Gear.weapon_mesh(mesh_id, materials(), "view")
 		# Its cutting length: the point, and two thirds of the way back to the hand.
 		var point := _weapon.mesh.get_aabb().position.z
 		_blade = Vector2(maxf(point * 0.35, point + 0.45), point)
 	_weapon.visible = true
+	# Each blade keeps its own blood.
+	_blooded = float(_blood_on.get(weapon_id, 0.0))
+	_show_blood()
 	_streak_at.clear()
 	_streak_age.clear()
 
@@ -857,6 +861,41 @@ func break_off() -> void:
 
 ## The blow met something: &"flesh" drags at the blade a moment; &"shield",
 ## &"wall" throw it back the way it came.
+## His blade has gone in: [param amount] (0 to 1) more blood on it and, less,
+## on the hand that holds it. It dries off over a minute or two.
+func bloody(amount: float) -> void:
+	_blooded = minf(_blooded + amount, 1.0)
+	_show_blood()
+
+
+## How bloody the weapon in hand is (0 to 1), what is drawn of that, and
+## that of the weapons put away.
+var _blooded: float = 0.0
+var _blood_shown: float = -1.0
+var _blood_on: Dictionary = {}
+
+
+func _dry(delta: float) -> void:
+	if _blooded <= 0.0:
+		return
+	_blooded = maxf(_blooded - delta / maxf(float(Data.tune("blood.dries_in", 110.0)), 1.0), 0.0)
+	if absf(_blooded - _blood_shown) > 0.02 or _blooded == 0.0:
+		_show_blood()
+
+
+func _show_blood() -> void:
+	_blood_on[weapon_id] = _blooded
+	_blood_shown = _blooded
+	if _weapon.mesh != null:
+		var box := _weapon.mesh.get_aabb()
+		var length := minf(box.size.z * 0.45, float(Data.tune("blood.on_blade", 0.5)))
+		Blood.stain(_weapon, Vector3(box.get_center().x, box.get_center().y, box.position.z), length * sqrt(_blooded) if _blooded > 0.0 else 0.0)
+	# Spatters on the fist and the forearm once there has been enough of it.
+	var on_hand := clampf(_blooded * 1.4 - 0.35, 0.0, 1.0) * float(Data.tune("blood.on_hand", 0.17))
+	Blood.stain(_fist_r, Vector3(0.0, 0.02, -0.04), on_hand)
+	Blood.stain(_arm_r, Vector3(0.0, -0.2, -0.03), on_hand * 1.3)
+
+
 func landed(on: StringName) -> void:
 	if _attack_t < 0.0 or _now.is_empty():
 		return
@@ -910,6 +949,7 @@ func _ease(t: float) -> float:
 
 ## Advances the animation. [param move_speed] in m/s, [param look_delta] in radians this frame.
 func update(delta: float, move_speed: float, look_delta: Vector2, crouched: bool) -> void:
+	_dry(delta)
 	# A change of work: what is held goes down out of sight, then the new
 	# thing comes up into it.
 	if action != _shown and action in [&"takedown", &"takedown_low"]:

@@ -8,6 +8,9 @@ signal sentry_alerted(soldier: Soldier)
 
 var player: Player
 var soldiers: Array[Soldier] = []
+## True while the story's camera is out (see [member Mission.cinematic]): no
+## man strikes at the hero, whatever goes on around him.
+var staging: bool = false
 ## Set once a navigation mesh covers the play area.
 var nav_ready: bool = false
 var _corpses: Array[Soldier] = []
@@ -30,6 +33,33 @@ var _index_frame: int = -1
 
 func _init() -> void:
 	name = "Battlefield"
+
+
+## Those who wade nearest the eye part the grass (see [method
+## Clutter.part_grass]): the hero, and on a computer the three nearest men.
+func _process(_delta: float) -> void:
+	if player == null or not is_instance_valid(player) or not player.is_inside_tree():
+		return
+	var wide := float(Data.tune("wind.parts_grass", 0.75))
+	var eye := get_viewport().get_camera_3d()
+	var from := eye.global_position if eye != null else player.global_position
+	var feet: Array[Vector4] = [_feet(player, wide)]
+	if not Game.lite:
+		var near: Array = []
+		for s in soldiers:
+			if is_instance_valid(s) and s.is_inside_tree():
+				var d := s.global_position.distance_squared_to(from)
+				if d < 225.0:
+					near.append([d, s])
+		near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+		for i in mini(near.size(), 3):
+			feet.append(_feet(near[i][1], wide))
+	Clutter.part_grass(feet)
+
+
+static func _feet(who: Node3D, wide: float) -> Vector4:
+	var p := who.global_position
+	return Vector4(p.x, p.y, p.z, wide)
 
 
 ## Spawns a soldier of the given role. Options: variant, stance, aware,

@@ -267,12 +267,28 @@ func _reinforce() -> void:
 		_allies_spawned += 1
 
 
+## The horse on the citadel over the sleeping city, from high and from its
+## feet, and then the dark inside it and the men who wait there.
+func _opening() -> Array:
+	var up := Vector3.UP
+	var at := horse.global_position
+	var ahead := -horse.global_basis.z
+	var side := horse.global_basis.x
+	var inside := horse.seat()
+	var along := horse.interior.global_basis.z
+	return [
+		[at + ahead * 46.0 + side * 34.0 + up * 30.0, at + up * 4.0, at + ahead * 26.0 + side * 24.0 + up * 15.0, at + up * 5.0, 1.0, 44.0],
+		[at + ahead * 9.0 + side * 6.0 + up * 0.8, at + up * 6.0, at + ahead * 8.0 + side * 1.5 + up * 0.9, at + up * 7.0, 0.8, 50.0],
+		[inside + along * 2.2 + up * 1.15, inside - along * 1.6 + up * 0.95, inside + along * 1.0 + up * 1.2, inside - along * 1.8 + up * 1.0, 1.2, 52.0],
+	]
+
+
 func run() -> void:
 	hud.set_fade(1.0)
 	Sfx.music(&"night")
 	scene_begin()
 	await wait(0.5)
-	await card(9.0)
+	await card(9.0, false, _opening())
 	hud.fade(0.0, 3.0 if not autoplay else 0.1)
 	objective("wait")
 	mark("inside")
@@ -442,9 +458,11 @@ func _begin_sack(gp: Vector3, inward: Vector3) -> void:
 	var guards := spawn_group(["trojan_spearman", "trojan_swordsman"], 4, house, 3.0, 0.0, {"hold": true})
 	player.heal(40.0)
 	mark("sack")
+	scene_begin()
 	await speak("opened")
-	objective("deiphobus", house)
 	await speak("menelaus_2")
+	scene_end()
+	objective("deiphobus", house)
 	await reach(world.marker("south_gate") + Vector3(0, 0, 8.0), 12.0)
 	await speak("menelaus_3")
 	await reach(house, 17.0)

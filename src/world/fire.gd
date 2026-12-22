@@ -141,7 +141,8 @@ func _init(flame_size: float = 0.25, with_smoke: bool = false, shadows: bool = f
 		add_child(_smoke)
 
 	light = OmniLight3D.new()
-	light.light_color = Color(1.0, 0.60, 0.26)
+	# Paler than the flame itself, or skin by firelight goes the colour of brick.
+	light.light_color = Color(1.0, 0.68, 0.38)
 	_base_energy = 1.4 + size * 4.5
 	light.light_energy = _base_energy
 	light.omni_range = 7.0 + size * 22.0
