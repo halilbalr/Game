@@ -260,9 +260,14 @@ outside that box cannot be pathed to. The barrow of Ilus is avoided: its
 mound is solid to the feet and the hero cannot climb it. Twelve men lie asleep
 round the fire and Rhesus in the middle. If any of them wakes, the whole camp
 is alerted and the fight is in the firelight. Once the camp is quiet, the
-horses can be untied (a held Use at the picket line). A freed horse walks
-behind Odysseus at 4.6 m/s and keeps 2.6 m. The horses are built in code from
-lathed tubes (`TeamHorse.build`), not from a model.
+horses can be untied (a held Use at the picket line). The team follows
+Odysseus abreast at up to 4.6 m/s and stops 2.6 m behind him. The horses are
+sculpted in code (`TeamHorse.build`), not from a model: barrel, neck, head
+with bridle, mane, tail, and four jointed legs. Each hoof is set down, stays
+where it is while the horse passes over it, and is lifted forward again
+(`TeamHorse._step`); under about 2 m/s they walk in four beats, over 3 m/s
+they trot, one foreleg with the other hind. Standing, they breathe, lower
+their heads and switch their tails. Stage: `--scene=horses --pace=<m/s>`.
 
 **What is not verified.** The bot cannot take men
 silently, so the bot runs reach the alarm branch of the raid, not the quiet
@@ -315,6 +320,12 @@ Shields: ox-hide round shield with bronze boss (*aspis*), tower shield
 (*sakos*, Ajax). Helmets: boar's-tusk helmet (worn by Odysseus on the night
 raid, *Iliad* 10.261-265), bronze helmet with horsehair crest. Body armour:
 bronze cuirass, linen corslet, bronze greaves for the "well-greaved Achaeans".
+The bronze is worn closed, after the panoply found at Dendra: the corslet
+runs up over the shoulders to a standing collar, its bands lie on the body's
+own shape, the shoulder guards hang on the arms and are domed over the sleeve they
+cover, the cloak falls from the collar between them, and the kilt's girdle
+goes in under the plate, so a close-up shows no cloth where there should be
+metal. A helmet's sides swell out over the ears. Hide, linen and scales leave the neck room.
 
 ## Core rules
 
@@ -990,14 +1001,23 @@ plans for it:
   close-up his spear is left out. Shields are lowered to speak, and
   followers stand still while they are filmed.
 - **The light:** a soft lamp stays an arm's length from the face, by the
-  mission's hour (`cinema.lamp` in `tuning.json`).
+  mission's hour (`cinema.lamp` in `tuning.json`), and nearer and dimmer
+  when somebody stands close before him, or it would hang behind that one's
+  head.
+- **The teller's voice** (a line with no name) belongs to nobody in the
+  picture: no lips move to it. It is heard over the hero's face, or over
+  whom the mission's `"shots"` entry names.
+- **Two who sit, kneel or lie** are filmed where they come to rest, even when
+  the scene opens as they go down (`Humanoid.settle`).
 - **What is read:** the name and the words stand in the lower bar, two lines
   at a time, turned with the voice. No gauges, objective, notices or water
   on the lens are drawn over a scene.
 - A mission's `"shots"` entry for a line may ask for one kind of picture,
   whom to see while a voice is heard, or the hero's own eyes. The turns of
   the story are staged shot by shot in the mission scripts: the dragging of
-  Paris by the crest, Apollo's blow and Patroclus' last words, the opened
+  Paris by the crest, the washing of the feet (Eurycleia on her knees at the
+  bronze basin, which goes over as she knows the scar, *Odyssey* 19.467-475),
+  Apollo's blow and Patroclus' last words, the opened
   gate of Troy, Penelope in the hall, the Cyclops' curse.
 
 The scene's end gives the controls back (`Mission._framed`).
@@ -1073,8 +1093,8 @@ than 9 m from the eye keeps its shared materials and costs nothing extra.
 
 | Check | How | State |
 |---|---|---|
-| Rules and formulas (combat moves included), touch controls (two-thumb look, tap and hold Strike), phone button layout, every sound the scripts ask for exists, aim assist, the sea surface, islands and cave doorway, oars through the rowers' hands | 102 tests, `tests/run_tests.gd` | Pass |
-| Missions in mobile and phone mode | `--mission=<id> --bot --god --mobile --phone` | Pass |
+| Rules and formulas, fighting moves, touch controls and layout, figures, faces and clothes, film and light, sounds, sea and islands, walking along walls, horses | 447 tests, `tests/run_tests.gd` | Pass |
+| Whole missions with real walking, fighting and use: all nine, on a computer, a phone and in web mode | `--mission=<id> --bot --god` (`--noalarm` for the horse), also with `--mobile --phone` and with `--web` | Pass: 27 of 27 reach their ending, no script errors |
 | Android package is complete | Debug APK built and signed; a mission finished from its contents on the Linux engine | Pass |
 | The app builds on a real phone or tablet | — | Not verified |
 | Web build boots and takes input | Exported build and the packed Artifact page in headless Chromium | Pass |
@@ -1084,10 +1104,8 @@ than 9 m from the eye keeps its shared materials and costs nothing extra.
 | How the voices and music sound | Listening | Not verified |
 | Mission scripts reach their end | `--mission=<id> --autoplay` | Pass |
 | Player combat through real input | `--scene=arena --autoplay --bot` | Pass |
-| Whole missions with real walking, fighting and use | `--mission=<id> --bot --god` (`--noalarm` for the horse) | Pass: both reach their ending |
-| The voyage: rowing, steering, climbing, using, whole missions | `--mission=cyclops` and `--mission=sirens` with `--bot --god`, each also with `--mobile --phone` and with `--web` | Pass: all six runs reach the ending, no script errors |
 | Screen transitions | `--tour --autoplay` | Pass |
-| Layout, legibility, presence | Screenshots in `production/qa/evidence/vertical-slice/` | Looked at |
+| Layout, legibility, presence | Screenshots in `production/qa/evidence/` (latest: `two-poems-and-cinema/`) | Looked at |
 | Frame rate on real hardware | — | Not verified |
 | Volumetric clouds on a graphics card | — | Not verified; switched off |
 | Feel of combat, difficulty | Human play | Not verified |
