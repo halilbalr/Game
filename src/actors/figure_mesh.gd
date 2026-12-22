@@ -682,24 +682,66 @@ static func _ring_at(rings: Array, y: float) -> Vector3:
 	return Vector3(lo[1], lo[2], lo[3])
 
 
-## The rings of [param rings] between two heights (at least four).
-static func _rings_between(rings: Array, y0: float, y1: float) -> Array:
+## The rings of what is worn over the trunk of a MakeHuman body, [param grow]
+## outside it: from the waist up over the shoulders, where it is lifted clear
+## of them as much as it is grown, to the collar ([param neck] = 1) or to a
+## wider opening for the neck.
+static func _shell(look: Dictionary, grow: float, neck: float) -> Array:
+	var rings := _rings(look, grow)
+	var top: Array = rings.back()
+	var tip: Array = rings[rings.size() - 2]
 	var out := []
 	for r: Array in rings:
-		if float(r[0]) >= y0 and float(r[0]) <= y1:
-			out.append(r)
-	var i := 0
-	while out.size() < 4 and i < rings.size():
-		if not out.has(rings[i]):
-			out.append(rings[i])
-		i += 1
-	out.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+		if float(r[0]) >= -0.035 and r != top:
+			var up: Array = r.duplicate()
+			up[0] = float(r[0]) + grow * smoothstep(float(tip[0]) - 0.05, float(tip[0]), float(r[0]))
+			# Its foot stands out over the kilt.
+			var foot := 0.014 * smoothstep(0.03, -0.03, float(r[0]))
+			for k in [1, 2, 3]:
+				up[k] = float(up[k]) + foot
+			out.append(up)
+	var rim := []
+	for i in top.size():
+		rim.append(lerpf(float(tip[i]), float(top[i]), neck))
+	rim[0] = float(rim[0]) + grow
+	out.append(rim)
 	return out
 
 
-static func _band(gb: GeoBuilder, mat: StringName, y: float, w: float, df: float, db: float, col: Color = Color.WHITE) -> void:
-	Sculpt.loft(gb, mat, Transform3D.IDENTITY, [[y - 0.016, w - 0.003, df - 0.003, db - 0.003, 0, 0, 2.3], [y, w, df, db, 0, 0, 2.3],
-		[y + 0.016, w - 0.003, df - 0.003, db - 0.003, 0, 0, 2.3]], 22, col, 1)
+## A guard over the shoulder joint at [param at] on side [param sx]: a dome
+## that holds the sleeve inside it however the arm swings, with a rim of
+## [param edge]. The sleeve's own measure is [param fit]'s "sleeve_l".
+static func _shoulder_guard(gb: GeoBuilder, edge: StringName, fit: Dictionary, at: Vector3, sx: float) -> void:
+	var deep := 0.0
+	var wide := 0.0
+	var high := 0.0
+	for r: Array in fit["sleeve_l"]:
+		var y := float(r[0])
+		if y < -0.05:
+			continue
+		deep = maxf(deep, Vector2(maxf(float(r[2]), float(r[3])), y).length())
+		wide = maxf(wide, Vector2(float(r[1]), y).length())
+		high = maxf(high, y)
+	deep += 0.012
+	wide += 0.014
+	high += 0.02
+	var tilt := Transform3D(Basis(Vector3(0, 0, 1), -sx * 0.3), at)
+	var rings := [[-0.07, wide + 0.004, deep + 0.004, deep + 0.004, 0.0, 0.0, 2.0], [-0.035, wide, deep, deep, 0.0, 0.0, 2.0]]
+	for step: float in [0.12, 0.42, 0.68, 0.88, 0.985]:
+		var k := sqrt(1.0 - step * step)
+		rings.append([high * step, wide * k, deep * k, deep * k, 0.0, 0.0, 2.0])
+	rings.append([high, 0.004, 0.004, 0.004, 0.0, 0.0, 2.0])
+	Sculpt.loft(gb, &"bronze", tilt, rings, 14, Color.WHITE, 1)
+	Sculpt.loft(gb, edge, tilt, [[-0.078, wide + 0.003, deep + 0.003, deep + 0.003, 0.0, 0.0, 2.0],
+		[-0.069, wide + 0.009, deep + 0.009, deep + 0.009, 0.0, 0.0, 2.0],
+		[-0.06, wide + 0.003, deep + 0.003, deep + 0.003, 0.0, 0.0, 2.0]], 14, Color.WHITE, 1)
+
+
+## A band round the trunk at height [param y], as square at the corners as
+## the trunk is ([param e], see [method Sculpt.loft_point]).
+static func _band(gb: GeoBuilder, mat: StringName, y: float, w: float, df: float, db: float, col: Color = Color.WHITE, e: float = 2.3) -> void:
+	Sculpt.loft(gb, mat, Transform3D.IDENTITY, [[y - 0.016, w - 0.003, df - 0.003, db - 0.003, 0, 0, e], [y, w, df, db, 0, 0, e],
+		[y + 0.016, w - 0.003, df - 0.003, db - 0.003, 0, 0, e]], 22, col, 1)
 
 
 static func _stud(gb: GeoBuilder, mat: StringName, at: Vector3, out: Vector3, r: float) -> void:
@@ -739,11 +781,14 @@ static func torso(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 			[0.535, 0.066 * nk, 0.061 * nk, 0.065 * nk, 0.0, 0.006, 2.0],
 			[0.61, 0.059 * nk, 0.058 * nk, 0.06 * nk, 0.0, 0.0, 2.0]], 14, skin.darkened(0.05), 2)
 	var armor: String = look["armor"]
-	var shell := _rings_between(_rings(look, 0.011), -0.005, neckline - 0.03) if fitted else _trunk(0.011, female).slice(1, 7)
+	var plated := armor in ["bronze", "bronze_gold"]
+	# Bronze closes round the neck; hide, quilting and scales leave it room.
+	var shell := _shell(look, 0.011, 1.0 if plated else 0.5) if fitted else _trunk(0.011, female).slice(1, 7)
 	# Heights and sizes of the waist band and the chest band.
 	var waist := _ring_at(shell, 0.004) + Vector3.ONE * 0.006 if fitted else Vector3(0.153, 0.109, 0.103)
 	var chest_y := neckline * 0.525 if fitted else 0.257
 	var chest := _ring_at(shell, chest_y) + Vector3.ONE * 0.006 if fitted else Vector3(0.187, 0.133, 0.116)
+	var square: float = float(rings[rings.size() / 2][6]) if fitted else 2.3
 	var plain := _ring_at(rings, 0.004) + Vector3.ONE * 0.008 if fitted else Vector3(0.143, 0.099, 0.093)
 	var shoulder: Vector3 = Vector3(0.205, 0.43, 0.0)
 	if fitted:
@@ -755,26 +800,30 @@ static func torso(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 			# pieces and a collar, after the panoply found at Dendra.
 			Sculpt.loft(gb, &"bronze", Transform3D.IDENTITY, shell, 22, Color.WHITE)
 			var edge: StringName = &"gold" if armor == "bronze_gold" else &"bronze_dull"
-			_band(gb, edge, 0.004, waist.x, waist.y, waist.z)
-			_band(gb, edge, chest_y, chest.x, chest.y, chest.z)
+			_band(gb, edge, 0.004, waist.x, waist.y, waist.z, Color.WHITE, square)
+			_band(gb, edge, chest_y, chest.x, chest.y, chest.z, Color.WHITE, square)
 			if Sculpt.trimmings():
 				# Rivets along both edging bands, where the plates were laced.
 				for band: Array in [[0.004, waist.x, waist.y, waist.z], [chest_y, chest.x, chest.y, chest.z]]:
 					for k in RIVETS:
 						var t := TAU * (k + 0.5) / RIVETS
-						var at := Vector3(cos(t) * float(band[1]), float(band[0]), sin(t) * (float(band[3]) if sin(t) > 0.0 else float(band[2])))
-						_stud(gb, edge, at * 1.02, Vector3(at.x, 0.0, at.z).normalized(), 0.007)
+						var ring := [band[0], band[1], band[2], band[3], 0.0, 0.0, square]
+						var at := Sculpt.loft_point([ring, ring], t / TAU, 0.5)
+						_stud(gb, edge, at, Vector3(at.x, 0.0, at.z).normalized(), 0.007)
 			if fitted:
 				# A collar standing round this body's neck.
 				var nr: Array = rings[rings.size() - 1]
 				var r0 := maxf(float(nr[1]), (float(nr[2]) + float(nr[3])) * 0.5) + 0.002
 				Sculpt.lathe_hard(gb, &"bronze", Transform3D(Basis.IDENTITY, Vector3(0, 0, float(nr[5]) + (float(nr[3]) - float(nr[2])) * 0.5)),
-					PackedVector2Array([Vector2(r0 + 0.01, neckline - 0.012), Vector2(r0 + 0.004, neckline + 0.008), Vector2(r0 + 0.008, neckline + 0.026)]),
+					PackedVector2Array([Vector2(r0 + 0.018, neckline + 0.004), Vector2(r0 + 0.005, neckline + 0.014), Vector2(r0 + 0.009, neckline + 0.032)]),
 					14, Color.WHITE, 1.0)
 			else:
 				Sculpt.lathe_hard(gb, &"bronze", Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.008)), PackedVector2Array([Vector2(0.066, 0.515),
 					Vector2(0.074, 0.55), Vector2(0.08, 0.575)]), 14, Color.WHITE, 1.05)
 			for sx: float in [-1.0, 1.0]:
+				if fitted:
+					_shoulder_guard(gb, edge, look["fit"], Vector3(sx * shoulder.x, shoulder.y, shoulder.z), sx)
+					continue
 				var tilt := Transform3D(Basis(Vector3(0, 0, 1), -sx * 0.42), Vector3(sx * (shoulder.x - 0.005), shoulder.y + 0.015, shoulder.z + 0.004))
 				Sculpt.lathe(gb, &"bronze", tilt, PackedVector2Array([Vector2(0.098, -0.07), Vector2(0.094, -0.01), Vector2(0.066, 0.04),
 					Vector2(0.0, 0.056)]), 12, Color.WHITE, 1.05)
@@ -804,10 +853,10 @@ static func torso(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 				_stud(gb, &"bronze", at, Vector3(at.x, 0.0, at.z).normalized(), 0.016)
 		"scale":
 			Sculpt.loft(gb, &"bronze_scale", Transform3D.IDENTITY, shell, 22, Color.WHITE)
-			_band(gb, &"hide", 0.004, waist.x, waist.y, waist.z, LEATHER_DARK)
+			_band(gb, &"hide", 0.004, waist.x, waist.y, waist.z, LEATHER_DARK, square)
 		_:
 			# A belt over the plain tunic.
-			_band(gb, &"hide", 0.004, plain.x, plain.y, plain.z, LEATHER)
+			_band(gb, &"hide", 0.004, plain.x, plain.y, plain.z, LEATHER, square)
 			_stud(gb, &"bronze_dull", Vector3(0.0, 0.004, -plain.y), Vector3(0, 0, -1), 0.016)
 	var cloak: Variant = look["cloak"]
 	if cloak is Array:
@@ -822,9 +871,9 @@ static func torso(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 		var fold := func(u: float, v: float) -> Color:
 			return cc.darkened(0.1 + 0.16 * v + 0.1 * absf(sin((u - 0.5) * 16.0)))
 		Sculpt.grid(gb, &"cloak", Sculpt._nb(14), Sculpt._nb(10), fall, fold, false, Vector3(0, 0.1, 0))
-		var over := _rings(look, 0.02)
-		var y0 := 0.66 if not fitted else 0.8
-		var y1 := 0.73 if not fitted else 0.9
+		var over := _shell(look, 0.02, 1.0) if fitted else _rings(look, 0.02)
+		var y0 := 0.66 if not fitted else 0.76
+		var y1 := 0.73 if not fitted else 0.88
 		for sx: float in [-1.0, 1.0]:
 			var yoke := func(u: float, v: float) -> Vector3:
 				return Sculpt.loft_point(over, 0.25 + sx * (0.25 - v * 0.47), lerpf(y0, y1, u))
@@ -854,6 +903,7 @@ static func pelvis(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 		var kz := (front + back) * 0.5 / (0.15 * 0.82)
 		xf = Transform3D(Basis.from_scale(Vector3(kx, 1.0, kz)), Vector3(0.0, 0.0, (back - front) * 0.5))
 		hem = float(fit["ankle_y"]) + 0.06 if robe else float(fit["knee_y"]) + 0.1
+	var armoured: bool = str(look["armor"]) != "none"
 	var skirt := func(u: float, v: float) -> Vector3:
 		if v < 0.08:
 			return Vector3(cos(u * TAU) * 0.05, 0.07, sin(u * TAU) * 0.04)
@@ -862,6 +912,9 @@ static func pelvis(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 		# finer ones between them, and a hem that is never quite even.
 		var folds := 0.07 * sin(u * TAU * 9.0 + 0.6 * sin(u * TAU * 2.0)) + 0.025 * sin(u * TAU * 21.0)
 		var r := lerpf(0.15, flare * (1.12 if robe else 1.0), pow(t, 0.5 if robe else 0.8)) * (1.0 + folds * t * (1.0 if robe else 0.6))
+		if armoured:
+			# Its girdle is under the corslet.
+			r *= lerpf(0.88, 1.0, smoothstep(0.1, 0.35, t))
 		# A robe hangs full enough to walk in.
 		var y := lerpf(0.05, hem, t) + 0.012 * sin(u * TAU * 5.0) * t * (1.0 if robe else 0.0)
 		return Vector3(cos(u * TAU) * r, y, sin(u * TAU) * r * (1.0 if robe else 0.82))
@@ -883,7 +936,7 @@ static func pelvis(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 			# Hoops of bronze hung from the corslet.
 			for i in 3:
 				var y := 0.02 - i * 0.075
-				var r := 0.162 + i * 0.016
+				var r := 0.168 + i * 0.016
 				Sculpt.lathe_hard(gb, &"bronze", xf, PackedVector2Array([Vector2(r + 0.012, y - 0.092), Vector2(r + 0.014, y - 0.085),
 					Vector2(r, y), Vector2(r - 0.004, y + 0.004)]), 22, Color.WHITE, 0.84)
 		"linen", "leather", "scale":

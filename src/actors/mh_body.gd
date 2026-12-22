@@ -225,7 +225,11 @@ static func skin_mesh(body: String) -> ArrayMesh:
 		var t0 := Time.get_ticks_msec()
 		var arrays := []
 		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = _own(body, "body_pos", 4).to_vector3_array()
+		var verts := _own(body, "body_pos", 4).to_vector3_array()
+		var bones := _topo("body_bones", 4).to_int32_array()
+		var weights := _topo("body_weights", 4).to_float32_array()
+		_tuck_neck(body, verts, bones, weights)
+		arrays[Mesh.ARRAY_VERTEX] = verts
 		arrays[Mesh.ARRAY_NORMAL] = _own(body, "body_nrm", 4).to_vector3_array()
 		arrays[Mesh.ARRAY_COLOR] = _paint(_own(body, "body_paint", 1))
 		# The occlusion rides in UV2.y, as on the head (where UV2.x is the brows).
@@ -236,12 +240,62 @@ static func skin_mesh(body: String) -> ArrayMesh:
 			for i in occ.size():
 				uv2[i] = Vector2(0.0, occ[i])
 			arrays[Mesh.ARRAY_TEX_UV2] = uv2
-		arrays[Mesh.ARRAY_BONES] = _topo("body_bones", 4).to_int32_array()
-		arrays[Mesh.ARRAY_WEIGHTS] = _topo("body_weights", 4).to_float32_array()
+		arrays[Mesh.ARRAY_BONES] = bones
+		arrays[Mesh.ARRAY_WEIGHTS] = weights
 		arrays[Mesh.ARRAY_INDEX] = _topo("body_index", 4).to_int32_array()
 		_meshes[key] = _with_lods(arrays)
 		Humanoid.build_ms += Time.get_ticks_msec() - t0
 	return _meshes[key]
+
+
+## How far over the collar the skin of the neck is drawn in toward it (m).
+const TUCK := 0.07
+
+
+## Draws the skin of the neck in where it goes down through the collar of
+## [param body]'s clothes, and holds it to the chest there. As it was baked
+## it runs out over the shoulders, and its edge would lie on the cloth in
+## two flaps, the more so when the head bows.
+static func _tuck_neck(body: String, verts: PackedVector3Array, bones: PackedInt32Array, weights: PackedFloat32Array) -> void:
+	var trunk: Array = (info(body).get("fit", {}) as Dictionary).get("trunk", [])
+	if trunk.is_empty():
+		return
+	var ring: Array = trunk[-1]
+	var spine := joint(body, "spine")
+	var names: Array = manifest()["bones"]
+	var chest := names.find("spine")
+	var head := names.find("head")
+	for i in verts.size():
+		var p := verts[i] - spine
+		var over := p.y - float(ring[0])
+		if over > TUCK or p.y < 0.0:
+			continue
+		var bows := -1
+		var held := -1
+		var limb := 0.0
+		for k in 4:
+			var b := bones[i * 4 + k]
+			if weights[i * 4 + k] <= 0.0:
+				held = k if held < 0 else held
+			elif b == head:
+				bows = k
+			elif b == chest:
+				held = k
+			elif b > head:
+				limb += weights[i * 4 + k]
+		if limb > 0.5:
+			continue
+		var free := smoothstep(0.005, TUCK, over)
+		var at := Vector2(p.x / float(ring[1]), (p.z - float(ring[5])) / float(ring[3]))
+		var room := lerpf(0.95, maxf(at.length(), 0.95), free * free * free)
+		if at.length() > room:
+			at = at.normalized() * room
+			verts[i] = spine + Vector3(at.x * float(ring[1]), p.y, float(ring[5]) + at.y * float(ring[3]))
+		if bows >= 0 and held >= 0:
+			var gives := weights[i * 4 + bows] * (1.0 - free)
+			weights[i * 4 + bows] -= gives
+			weights[i * 4 + held] += gives
+			bones[i * 4 + held] = chest
 
 
 ## The head of [param body], in its joint's space: face and skull, eyes,

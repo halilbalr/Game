@@ -303,3 +303,37 @@ func test_a_beard_leaves_the_lips_bare() -> void:
 	# Assert
 	eq(on_lips, 0, "no hair stands over the parting of the lips")
 	check(below > 5, "the chin has its beard (%d)" % below)
+
+
+func test_the_skin_of_the_neck_goes_down_inside_the_collar() -> void:
+	for body: String in MHBody.manifest()["bodies"]:
+		# Arrange
+		var fit: Dictionary = MHBody.info(body)["fit"]
+		var ring: Array = fit["trunk"][-1]
+		var spine := MHBody.joint(body, "spine")
+		var arrays := MHBody.skin_mesh(body).surface_get_arrays(0)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		var seen := 0
+		var widest := 0.0
+		var nodding := 0.0
+		# Act: the skin of the trunk at the height of the collar and under it.
+		for i in verts.size():
+			var limb := 0.0
+			var head := 0.0
+			for k in 4:
+				if bones[i * 4 + k] > 2:
+					limb += weights[i * 4 + k]
+				elif bones[i * 4 + k] == 2:
+					head += weights[i * 4 + k]
+			var p := verts[i] - spine
+			if limb > 0.5 or p.y > float(ring[0]) + 0.004 or p.y < 0.3:
+				continue
+			seen += 1
+			nodding = maxf(nodding, head)
+			widest = maxf(widest, Vector2(p.x / float(ring[1]), (p.z - float(ring[5])) / float(ring[3])).length())
+		# Assert
+		check(seen > 8, "%s: there is skin under the collar (%d)" % [body, seen])
+		check(widest <= 1.0, "%s: none of it lies out over the cloth (%.2f of the collar)" % [body, widest])
+		check(nodding < 0.05, "%s: nor is it drawn out as the head bows (%.2f)" % [body, nodding])

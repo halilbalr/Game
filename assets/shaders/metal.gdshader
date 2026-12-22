@@ -13,6 +13,10 @@ uniform float detail_scale = 1.0;
 // far it reaches (m); 0 none. Two noise lookups where there is any.
 instance uniform vec4 stain : instance_index(1) = vec4(0.0);
 
+// Turns the noise's grid askew to every plate: cut straight across, its cells
+// show as rows of little squares in the sheen.
+const mat3 ASKEW = mat3(vec3(0.36, 0.48, -0.8), vec3(-0.8, 0.6, 0.0), vec3(0.48, 0.64, 0.6));
+
 varying vec3 lp;
 varying vec3 ln;
 
@@ -54,7 +58,8 @@ void fragment() {
 	// The colour is worked out in linear light; the Compatibility renderer takes its colours
 	// in sRGB (and would otherwise darken them twice).
 	vec3 col = (OUTPUT_IS_SRGB ? pow(base_color, vec3(2.2)) : base_color) * pow(COLOR.rgb, vec3(2.2));
-	float broad = n3(lp * 7.0) * 0.6 + n3(lp * 19.0) * 0.4;
+	vec3 ap = ASKEW * lp;
+	float broad = n3(ap * 7.0) * 0.6 + n3(ap * 19.0) * 0.4;
 	float grime = smoothstep(0.5, 0.82, broad) * m_tarnish;
 	col *= 0.9 + 0.2 * broad;
 	col = mix(col, col * vec3(0.38, 0.42, 0.32), grime);
@@ -73,8 +78,8 @@ void fragment() {
 	}
 	if (detail_scale > 0.5 && m_hammer > 0.0) {
 		// Each dent tips the surface a little its own way.
-		vec3 q = lp * 55.0;
-		bend += (vec3(n3(q), n3(q + 17.3), n3(q + 41.9)) - 0.5) * 0.22 * m_hammer;
+		vec3 q = ap * 48.0;
+		bend += (vec3(n3(q), n3(q + 17.3), n3(q + 41.9)) - 0.5) * 0.16 * m_hammer;
 		r += (n3(q * 0.5 + 5.0) - 0.5) * 0.12 * m_hammer;
 	}
 	float metal = 1.0;
