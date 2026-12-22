@@ -1,5 +1,5 @@
 {
- "about": "Baked by tools/blender/bake_ao.py with Blender 5.3.0 (Cycles). Do not edit by hand.",
+ "about": "Baked by tools/blender/bake_ao.py with Blender 5.3.1 (Cycles). Do not edit by hand.",
  "bodies": {
   "man_a": {
    "body_ao": [
@@ -43,7 +43,7 @@
     46109,
     4735
    ],
-   "source_md5": "bba171995dfaf5a0370ab71b406918e9"
+   "source_md5": "07d381c2d315a80a13deb470cae9a0eb"
   },
   "old_man": {
    "body_ao": [

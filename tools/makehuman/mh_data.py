@@ -58,6 +58,10 @@ class Base:
         return v[self.joint_idx["%s____%s" % (bone, end)]].mean(axis=0)
 
 
+# Decimetres: a target that moves a point further than this is wrong there.
+FAR = 15.0
+
+
 class Targets:
     """Every target as int16 offsets (thousandths of a decimetre), in the
     order of their sorted paths, read lazily from the one dense file."""
@@ -78,7 +82,12 @@ class Targets:
         return name in self.index
 
     def get(self, name):
-        return self.data[self.index[name]].astype(np.float64) * 1e-3
+        d = self.data[self.index[name]].astype(np.float64) * 1e-3
+        # One target of the package is broken: eyes/r-eye-bag-max throws the
+        # lashes of both eyes two metres to the side. No other moves a point
+        # further than FAR.
+        d[np.abs(d).max(axis=1) > FAR] = 0.0
+        return d
 
     def names(self, prefix):
         return [n for n in self.index if n.startswith(prefix)]

@@ -207,6 +207,18 @@ func test_a_head_cut_off_leaves_the_neck() -> void:
 	host.free()
 
 
+func test_every_part_of_a_face_is_on_the_face() -> void:
+	# (One body's lashes once hung in the air eighty centimetres off.)
+	for body: String in MHBody.manifest()["bodies"]:
+		# Act
+		var far := 0
+		for p in MHBody._own(body, "head_pos", 4).to_vector3_array():
+			if absf(p.x) > 0.13 or absf(p.y) > 0.3 or absf(p.z) > 0.25:
+				far += 1
+		# Assert
+		eq(far, 0, "%s: points of the head out in the air" % body)
+
+
 func test_where_his_head_is_can_be_asked_of_a_man_whose_head_is_gone() -> void:
 	# Arrange: his head has been struck off, and has been cleared away since.
 	var h := _figure("trojan")
