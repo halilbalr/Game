@@ -80,7 +80,8 @@ func prepare() -> void:
 		h.global_position = at
 		h.rotation.y = yaw_to(at, _camp)
 		h.build()
-		_team.append(h)
+		# From left to right on the way home, or they would cross as they set out.
+		_team.push_front(h)
 
 
 ## The men who woke, by themselves or by a blow: the whole camp goes up.
@@ -92,19 +93,14 @@ func _alarmed() -> bool:
 
 
 func _process(delta: float) -> void:
-	if ended or not _team_free or not is_instance_valid(player):
+	if ended or not is_instance_valid(player):
 		return
+	if _team_free:
+		TeamHorse.lead(_team, player.global_position, TEAM_SPEED, TEAM_GAP, delta)
 	for h in _team:
-		if not is_instance_valid(h):
-			continue
-		var to := player.global_position - h.global_position
-		to.y = 0.0
-		var d := to.length()
-		if d > TEAM_GAP:
-			h.global_position += to.normalized() * minf(d - TEAM_GAP, TEAM_SPEED * delta)
+		if not _team_free:
+			h.go(0.0, delta)
 		h.global_position.y = TroyLayout.height(h.global_position.x, h.global_position.z)
-		if d > 0.01:
-			h.rotation.y = atan2(-to.x, -to.z)
 
 
 ## The Thracian camp from the dark above it, the sleepers and the king's

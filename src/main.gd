@@ -8,6 +8,7 @@ extends Node
 ##   -- --scene=hands               the hero's arms at work on a bare floor (src/debug/hands_stage.gd)
 ##   -- --scene=takedown            a silent takedown, pictured step by step
 ##   -- --scene=sirens              a Siren singing on her crag (src/debug/siren_stage.gd)
+##   -- --scene=horses              the white team of Rhesus (src/debug/horse_stage.gd)
 ##   -- --scene=faces               every mood on a face, close up (src/debug/face_stage.gd)
 ##   -- --scene=bodies              the MakeHuman bodies bare (with --pose, --face=<shape>)
 ##   -- --shot=/abs/file.png        save screenshots and quit (with --cams, --frames)
@@ -34,6 +35,8 @@ func _ready() -> void:
 		add_child((load("res://src/debug/takedown_stage.gd") as GDScript).new())
 	elif scene == "sirens":
 		add_child((load("res://src/debug/siren_stage.gd") as GDScript).new())
+	elif scene == "horses":
+		add_child((load("res://src/debug/horse_stage.gd") as GDScript).new())
 	elif Game.args.has("tour"):
 		# Harness: walk every screen in turn to prove the transitions hold.
 		await Game.start_menu()
