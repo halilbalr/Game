@@ -128,3 +128,20 @@ func test_a_long_word_from_nobody_there_ends_on_the_heros_face() -> void:
 	eq(long.size(), 2)
 	eq(long[1][0], &"close")
 	near(float(long[0][1]) + float(long[1][1]), 1.0, 0.001)
+
+
+func test_a_picture_of_two_holds_both_heads_when_one_sits_low() -> void:
+	# Arrange: one on a stool, the other on her knees before him.
+	for low: float in [0.0, -0.4, -0.75]:
+		for apart: float in [0.9, 1.2, 1.8]:
+			var a := _man(Vector3(0, 0, 0), Vector3(0, 0, -1))
+			var b := _man(Vector3(0, low, -apart), Vector3(0, 0, 1))
+			# Act
+			var shot := Coverage.frame(&"two", a, b, 1.0)
+			# Assert
+			var cam := Transform3D(Basis.IDENTITY, shot["from"]).looking_at(shot["look_from"], Vector3.UP)
+			var edge := tan(deg_to_rad(float(shot["fov"])) * 0.5) * Coverage.BARS
+			for who: Dictionary in [a, b]:
+				for bit: float in [0.16, -0.12]:
+					var seen: Vector3 = cam.affine_inverse() * ((who["head"] as Vector3) + Vector3(0, bit, 0))
+					check(absf(seen.y / -seen.z) < edge, "%.1f m apart, %.2f m lower: %.2f of the picture's half height" % [apart, -low, absf(seen.y / -seen.z) / edge])

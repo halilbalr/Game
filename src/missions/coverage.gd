@@ -21,6 +21,8 @@ const FARTHEST_OVER := 11.0
 const CLEAR := 0.98
 ## How far out his shoulder and elbow come, as a share of that.
 const SHOULDER := 0.58
+## How much of the picture's height the black bars leave.
+const BARS := 0.74
 
 
 ## The pictures a line is cut into, as [[kind, share of the line], …]. Kinds:
@@ -81,8 +83,10 @@ static func frame(kind: StringName, who: Dictionary, to: Dictionary, side: float
 			var off := apart * 0.8 + 1.5
 			var from := mid + b * off - a * 0.45 - up * 0.1
 			var there := mid + b * (off - 0.35) + a * 0.3 - up * 0.16
-			var fov := rad_to_deg(2.0 * atan((apart * 0.5 + 0.7) / off / 1.6))
-			return _shot(from, mid - up * 0.26, there, mid - up * 0.2, clampf(fov, 24.0, 46.0), off)
+			# Wide enough for both, side by side and one above the other.
+			var tall := absf(head.y - other.y) * 0.5 + 0.26 + 0.2 * maxf(s, float(to["scale"]))
+			var fov := rad_to_deg(2.0 * atan(maxf((apart * 0.5 + 0.7) / 1.6, tall / BARS) / off))
+			return _shot(from, mid - up * 0.26, there, mid - up * 0.2, clampf(fov, 24.0, 54.0), off)
 		&"over":
 			var other: Vector3 = to["head"]
 			var ls := float(to["scale"])

@@ -599,8 +599,14 @@ func _in_view(from: Vector3, head: Vector3, pair: Array) -> bool:
 	for h in Humanoid.everyone:
 		if not is_instance_valid(h) or h in pair or not h.is_visible_in_tree():
 			continue
-		if h.global_position.distance_to(from) < 12.0 and Coverage.in_the_way(from, head, h.head_position()):
+		if h.global_position.distance_to(from) > 12.0:
+			continue
+		if Coverage.in_the_way(from, head, h.head_position()):
 			return false
+		if h.has_shield():
+			var disc := h.shield_disc()
+			if disc[1] > 0.0 and Coverage.hides(disc[0], disc[1] + SHIELD_ROOM, from, head):
+				return false
 	return true
 
 
@@ -788,8 +794,10 @@ func _picture(kind: StringName, who: Humanoid, hearer: Humanoid, speaker: Dictio
 	return {}
 
 
-## How far (m) a speaker's own spear is kept from the line to his face: it
-## sways with his hand as he speaks.
+## How far (m) a bystander's shield is kept from the line to a face.
+const SHIELD_ROOM := 0.15
+## How far (m) a speaker's own spear is kept from it: it sways with his hand
+## as he speaks.
 const SPEAR_SWAY := 0.16
 
 
