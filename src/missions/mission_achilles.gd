@@ -236,6 +236,8 @@ func _lycaon() -> void:
 	_hold_allies(true)
 	place_player(here, yaw_to(here, at))
 	if double != null:
+		# The shield on his back: the man at his knees is seen past him.
+		double.figure.slung = true
 		double.stand()
 	var man := spawn("lycaon", from, yaw_to(from, here), {"invulnerable": true, "hold": true})
 	man.yield_fight(&"idle")
@@ -309,6 +311,8 @@ func _lycaon() -> void:
 			Vector3(at.x - 3.0, level, z - 5.0), 1.2, 38.0),
 	])
 	scene_end()
+	if double != null:
+		double.figure.slung = false
 	player.move_enabled = true
 	_hold_allies(false)
 

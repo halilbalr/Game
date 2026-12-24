@@ -250,6 +250,8 @@ var called: String = ""
 ## Stands with his arms at rest even when nobody speaks (see [method
 ## _apply_ease]).
 var at_ease: bool = false
+## His shield hangs on his back by its strap, and his left hand is free.
+var slung: bool = false
 var _rise_pose: Pose = null
 var _dying: bool = false
 var _death_t: float = 0.0
@@ -893,6 +895,9 @@ func eased_shaft(head: Vector3, ahead: Vector3) -> Array[Vector3]:
 	return [head + way * EASED_SHAFT[0], head + way * EASED_SHAFT[1]]
 
 
+## Where a shield slung on his back hangs, from the root of the spine.
+const SLUNG_AT := Vector3(0.0, 0.22, 0.27)
+
 ## Where the middle of his shield hangs once he stands at ease to speak, from
 ## his head, in his own space (metres, front is -Z).
 const EASED_SHIELD := Vector3(-0.45, -0.91, 0.05)
@@ -902,7 +907,7 @@ const EASED_SHIELD := Vector3(-0.45, -0.91, 0.05)
 ## lowered it to speak, with his head at [param head] and facing [param ahead].
 func eased_shield(head: Vector3, ahead: Vector3) -> Array:
 	var now := shield_disc()
-	if stance in [&"idle", &"guard"]:
+	if stance in [&"idle", &"guard"] and not slung:
 		var way := Basis(ahead.cross(Vector3.UP), Vector3.UP, -ahead).scaled(global_basis.get_scale())
 		now[0] = head + way * EASED_SHIELD
 	return now
@@ -2040,9 +2045,14 @@ func _apply_inertia(p: Pose, delta: float) -> void:
 ## Arms at rest while people speak: the shield let down at his side and the
 ## spear stood upright, clear of his face and of whoever he faces.
 func _apply_ease(p: Pose, k: float) -> void:
+	if slung and has_shield():
+		p.shield_pos = SLUNG_AT
+		p.shield_rot = Vector3(0.12, PI, 0.0)
+		p.arm_l = Vector3(0.04, 0.0, -0.16)
+		p.fore_l = 0.22
 	if k <= 0.0 or not stance in [&"idle", &"guard"] or blocking or _attack_t >= 0.0 or speed > 0.6:
 		return
-	if has_shield():
+	if has_shield() and not slung:
 		p.shield_pos = p.shield_pos.lerp(Vector3(-0.38, -0.3, 0.04), k)
 		p.shield_rot = p.shield_rot.lerp(Vector3(0.0, 1.45, 0.0), k)
 		p.arm_l = p.arm_l.lerp(Vector3(0.02, 0.0, -0.26), k)

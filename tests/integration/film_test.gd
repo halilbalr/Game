@@ -314,6 +314,44 @@ func test_a_portrait_is_taken_from_the_side_the_shield_leaves_free() -> void:
 	await _clear(st)
 
 
+func test_the_face_of_one_who_kneels_to_a_shield_is_seen() -> void:
+	# Arrange: one has the other by the knees, who stands over him with his shield.
+	var st := _stage(6.0)
+	st.other.visible = false
+	var folk: Array[Humanoid] = []
+	for who: String in ["lycaon", "achilles"]:
+		var stand := Node3D.new()
+		st.other.get_parent().add_child(stand)
+		var man := Humanoid.new()
+		stand.add_child(man)
+		man.setup(who, (Data.characters["outfits"][who] as Dictionary).duplicate(), 0, "" if who == "lycaon" else "spear")
+		folk.append(man)
+	folk[0].stance = &"beseech"
+	(folk[1].get_parent() as Node3D).global_position = Vector3(0.0, 0.0, -1.12)
+	(folk[1].get_parent() as Node3D).rotation.y = PI
+	folk[1].at_ease = true
+	for man in folk:
+		for k in 60:
+			man._process(1.0 / 30.0)
+	await frames(2)
+	for slung: bool in [false, true]:
+		folk[1].slung = slung
+		for k in 60:
+			folk[1]._process(1.0 / 30.0)
+		var him: Dictionary = st.m._cast(folk[0])
+		var other: Dictionary = st.m._cast(folk[1])
+		st.m._film_side = st.m._best_side(him, other, folk)
+		for kind: StringName in [&"close", &"medium", &"over"]:
+			# Act
+			var shot: Dictionary = st.m._picture(kind, folk[0], folk[1], him, other)
+			# Assert
+			var disc := folk[1].shield_disc()
+			for end: String in ["from", "to"]:
+				check(not Coverage.hides(disc[0], disc[1], shot[end], folk[0].head_position()),
+					"%s, the shield %s: the face is not behind it" % [kind, "on his back" if slung else "on his arm"])
+	await _clear(st)
+
+
 func test_a_follower_stands_still_while_he_is_filmed_and_follows_again_after() -> void:
 	# Arrange
 	var st := _stage(4.0)

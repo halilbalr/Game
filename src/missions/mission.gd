@@ -761,25 +761,30 @@ func _picture(kind: StringName, who: Humanoid, hearer: Humanoid, speaker: Dictio
 					spare = shot
 				continue
 			return shot
-	if not spare.is_empty():
-		return spare
-	# Shut in from the front (a tree, a wall, a crowd): from wherever round him
-	# there is a clear view, as little off his face as may be.
+	# Shut in from the front (a tree, a wall, a crowd, a shield): from wherever
+	# round him there is a clear view, as little off his face as may be. Then
+	# the best there was, and last a view with something before him.
 	var ahead: Vector3 = speaker["ahead"]
 	if not other.is_empty():
 		ahead = other["head"] - speaker["head"]
-	for turn: float in ROUND_HIM:
-		var turned := speaker.duplicate()
-		turned["ahead"] = Vector3(ahead.x, 0.0, ahead.z).normalized().rotated(Vector3.UP, turn)
-		for k: StringName in [&"close", &"medium"]:
-			var shot := Coverage.frame(k, turned, {}, _film_side)
-			if _in_view(shot["from"], speaker["head"], [who, hearer]) and _in_view(shot["to"], speaker["head"], [who, hearer]):
+	for free: bool in [true, false]:
+		for turn: float in ROUND_HIM:
+			var turned := speaker.duplicate()
+			turned["ahead"] = Vector3(ahead.x, 0.0, ahead.z).normalized().rotated(Vector3.UP, turn)
+			for k: StringName in [&"close", &"medium"]:
+				var shot := Coverage.frame(k, turned, {}, _film_side)
+				if not _in_view(shot["from"], speaker["head"], [who, hearer]) or not _in_view(shot["to"], speaker["head"], [who, hearer]):
+					continue
+				if free and not _face_is_clear(k, shot, who, speaker, hearer, other, SPEAR_SWAY * 0.6):
+					continue
 				shot["kind"] = k
 				shot["follow"] = who
 				shot["carry"] = who
 				if k == &"close" and not who.shaft().is_empty():
 					shot["bare"] = who
 				return shot
+		if not spare.is_empty():
+			return spare
 	return {}
 
 
