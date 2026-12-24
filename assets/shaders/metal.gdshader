@@ -17,6 +17,10 @@ instance uniform vec4 stain : instance_index(1) = vec4(0.0);
 // show as rows of little squares in the sheen.
 const mat3 ASKEW = mat3(vec3(0.36, 0.48, -0.8), vec3(-0.8, 0.6, 0.0), vec3(0.48, 0.64, 0.6));
 
+// How much of a mirror worn metal is: the rest scatters the light in its own
+// colour, so that it is not black where there is nothing for it to mirror.
+const float MIRROR = 0.86;
+
 varying vec3 lp;
 varying vec3 ln;
 
@@ -82,13 +86,13 @@ void fragment() {
 		bend += (vec3(n3(q), n3(q + 17.3), n3(q + 41.9)) - 0.5) * 0.16 * m_hammer;
 		r += (n3(q * 0.5 + 5.0) - 0.5) * 0.12 * m_hammer;
 	}
-	float metal = 1.0;
+	float metal = MIRROR;
 	if (stain.w > 0.0) {
 		float blot = n3(lp * 42.0) * 0.6 + n3(lp * 130.0) * 0.4;
 		float b = smoothstep(0.0, 0.16, blot - 0.15 - 0.6 * distance(lp, stain.xyz) / max(stain.w, 0.001));
 		col = mix(col, mix(vec3(0.16, 0.008, 0.006), vec3(0.035, 0.002, 0.002), b), min(b * 1.8, 0.95));
 		r = mix(r, 0.3, b);
-		metal = 1.0 - b;
+		metal = MIRROR * (1.0 - b);
 	}
 	ALBEDO = OUTPUT_IS_SRGB ? pow(max(col, vec3(0.0)), vec3(1.0 / 2.2)) : col;
 	METALLIC = metal;

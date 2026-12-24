@@ -5,7 +5,7 @@ extends Node3D
 ## chooses what he holds, --hero=<role> who he is, --alone leaves the man out.
 ## --play=<action>:<frames>,... presses each action through the real input and
 ## takes a picture that many frames later (<gallery_out>_<n>.png); "run" holds
-## Forward and Sprint, "-" waits. --side looks on from beside him.
+## Forward and Sprint, "block" stays held, "-" waits. --side looks on from beside him.
 
 var player: Player
 var battle: Battlefield
@@ -85,7 +85,7 @@ func _play() -> void:
 			Input.action_press(StringName(what))
 		for i in int(step.get_slice(":", 1)):
 			await get_tree().physics_frame
-			if i == 1 and what != "run" and what != "-":
+			if i == 1 and not what in ["run", "block", "-"]:
 				Input.action_release(StringName(what))
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s_%d.png" % [Game.args["gallery_out"], n])

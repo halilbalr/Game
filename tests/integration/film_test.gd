@@ -352,6 +352,29 @@ func test_the_face_of_one_who_kneels_to_a_shield_is_seen() -> void:
 	await _clear(st)
 
 
+func test_the_hero_speaks_to_the_one_at_his_feet_not_the_one_across_the_room() -> void:
+	# Arrange: a woman on her knees before him, and a man standing far behind her.
+	var st := _stage(1.2)
+	st.other.stance = &"kneel"
+	var far := Node3D.new()
+	st.other.get_parent().get_parent().add_child(far)
+	far.global_position = Vector3(0.1, 0.0, -7.0)
+	var man := Humanoid.new()
+	far.add_child(man)
+	man.setup("telemachus", (Data.characters["outfits"]["telemachus"] as Dictionary).duplicate(), 0, "spear")
+	man.stance = &"idle"
+	await frames(2)
+	st.m._film_last = null
+	# Act
+	var heard := st.m._hearer(st.m.hero_figure())
+	# Assert
+	check(heard == st.other, "she hears him")
+	# And when she is gone, the man does.
+	st.other.visible = false
+	check(st.m._hearer(st.m.hero_figure()) == man, "else the one he looks at")
+	await _clear(st)
+
+
 func test_a_follower_stands_still_while_he_is_filmed_and_follows_again_after() -> void:
 	# Arrange
 	var st := _stage(4.0)

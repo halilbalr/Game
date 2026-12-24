@@ -7,6 +7,7 @@ extends RefCounted
 
 const WOOD := Color(0.42, 0.29, 0.16)
 const GRIP := Color(0.16, 0.10, 0.07)
+const TANNED := Color(0.27, 0.17, 0.1)
 
 static var _cache: Dictionary = {}
 
@@ -169,10 +170,7 @@ static func shield_mesh(kind: String, hide: Color, mats: Dictionary, cache_key: 
 					var y := r * (0.15 - ring * ring * 0.11)
 					Sculpt.lathe_hard(gb, &"bronze", xf, PackedVector2Array([Vector2(r * ring - 0.022, y - 0.002), Vector2(r * ring, y + 0.009),
 						Vector2(r * ring + 0.022, y - 0.01)]), 30)
-			# Back: bare hide, an arm band and a hand grip.
-			Sculpt.lathe_hard(gb, &"hide", Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO), PackedVector2Array([Vector2(r * 0.96, -0.004),
-				Vector2(0.001, -0.02)]), 20, hide.darkened(0.5), 1.0, Vector3(0, -1, 0))
-			gb.box(&"hide", Transform3D(Basis.IDENTITY, Vector3(0.0, 0, 0.03)), Vector3(0.05, 0.3, 0.03), GRIP, false, 0)
+			_shield_back(gb, r * 0.96, r + 0.014, hide, 30)
 		"hephaestus":
 			_figured_shield(gb, hide)
 		"tower":
@@ -289,10 +287,44 @@ static func _figured_shield(gb: GeoBuilder, hide: Color) -> void:
 	for i in waves:
 		_inlay(gb, &"silver", _on_face(TAU * i / waves, 0.907, r), [Vector2(-0.062, -0.012), Vector2(-0.03, -0.013), Vector2(0.004, -0.006), Vector2(0.03, 0.006), Vector2(0.036, -0.004),
 			Vector2(0.046, 0.002), Vector2(0.036, 0.017), Vector2(0.012, 0.014), Vector2(-0.02, -0.002)], 0.006)
-	# Behind: hide, the arm band and the grip.
-	Sculpt.lathe_hard(gb, &"hide", Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO), PackedVector2Array([Vector2(r * 0.98, 0.0), Vector2(0.001, -0.016)]),
-		24, hide.darkened(0.4), 1.0, behind)
-	gb.box(&"hide", Transform3D(Basis.IDENTITY, Vector3(0.0, 0, 0.03)), Vector3(0.05, 0.3, 0.03), GRIP, false, 0)
+	_shield_back(gb, r * 0.955, r + 0.016, hide, 40)
+
+
+## The bearer's side of a round shield, its hide [param r] metres in radius
+## and its rim [param rim]: the metal of the rim folded over the edge, the
+## layers of hide sewn together in rings, the band his forearm goes through,
+## the cord he grips near the rim, and the strap it is slung by.
+static func _shield_back(gb: GeoBuilder, r: float, rim: float, hide: Color, segs: int) -> void:
+	var xf := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO)
+	var before := Vector3(0, -1, 0)
+	Sculpt.lathe_hard(gb, &"bronze_dull", xf, PackedVector2Array([Vector2(rim, -0.02), Vector2(rim - 0.002, 0.003), Vector2(r, 0.007),
+		Vector2(r - 0.022, 0.002)]), segs, Color.WHITE, 1.0, before)
+	# The inner layer is tanned, whatever the outer one's coat.
+	var tan := hide.lerp(TANNED, 0.6)
+	var worn := func(u: float, v: float) -> Color:
+		return tan.darkened(0.12 * Sculpt.noise(u * 7.0, v * 5.0) + 0.14 * v)
+	Sculpt.lathe(gb, &"hide", xf, PackedVector2Array([Vector2(r - 0.012, 0.001), Vector2(r * 0.66, -0.012), Vector2(r * 0.33, -0.02), Vector2(0.0, -0.022)]),
+		segs, worn, 1.0, 2, before)
+	# The seams, pressed into the hide.
+	for q: float in [0.42, 0.74]:
+		var y := -0.0195 + 0.018 * q * q
+		Sculpt.lathe_hard(gb, &"hide", xf, PackedVector2Array([Vector2(r * q + 0.004, y + 0.0004), Vector2(r * q - 0.004, y)]), segs, tan.darkened(0.45), 1.0, before)
+	# The arm band across the middle, bowed out from the hide, on two plates.
+	var band := func(u: float, v: float) -> Vector3:
+		var along := (v - 0.5) * 0.3
+		return Vector3((u - 0.5) * 0.06, along, -0.014 + 0.06 * sqrt(maxf(1.0 - pow(absf(v * 2.0 - 1.0), 2.6), 0.0)))
+	Sculpt.grid(gb, &"hide", 1, 10, band, GRIP, false, Vector3(0, 0, -2.0))
+	Sculpt.grid(gb, &"hide", 1, 10, band, GRIP.darkened(0.3), false, Vector3(0, 0, 2.0))
+	for end: float in [-1.0, 1.0]:
+		gb.box(&"bronze_dull", Transform3D(Basis.IDENTITY, Vector3(0.0, end * 0.158, -0.009)), Vector3(0.085, 0.03, 0.012), Color.WHITE, false, 0)
+	# The strap, slack across it from one side of the rim to the other.
+	var strap := func(u: float, v: float) -> Vector3:
+		var x := lerpf(-0.78, 0.78, v) * r
+		return Vector3(x, r * 0.42 - 0.12 * sin(v * PI) + (u - 0.5) * 0.034, -0.004 + 0.012 * sin(v * PI))
+	Sculpt.grid(gb, &"hide", 1, 12, strap, tan.darkened(0.35), false, Vector3(0, 0, -2.0))
+	for end: float in [-1.0, 1.0]:
+		Sculpt.lathe(gb, &"bronze_dull", xf * Transform3D(Basis.IDENTITY, Vector3(end * 0.78 * r, 0.0, -r * 0.42)), PackedVector2Array([Vector2(0.02, -0.008),
+			Vector2(0.016, 0.006), Vector2(0.0, 0.009)]), 8, Color.WHITE, 1.0, 1, before)
 
 
 ## Where a figure stands on the face of a shield [param r] metres in radius:

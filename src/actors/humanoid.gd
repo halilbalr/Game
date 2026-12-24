@@ -1066,6 +1066,12 @@ func is_standing() -> bool:
 		and stance in [&"idle", &"guard", &"sentry", &"cheer", &"hold_child", &"pray"]
 
 
+## True for one who can be spoken to: on his feet, seated or on his knees.
+func can_listen() -> bool:
+	return is_standing() or (not _dying and _down_t < 0.0 and _taken_t < 0.0 \
+		and stance in [&"seated", &"sit", &"wash", &"kneel", &"beseech", &"grieve"])
+
+
 ## True when this figure carries a shield.
 func has_shield() -> bool:
 	return look.get("shield", "none") != "none"

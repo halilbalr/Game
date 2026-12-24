@@ -563,8 +563,13 @@ func _cast(h: Humanoid) -> Dictionary:
 	return {"head": h.head_position(), "scale": s, "ahead": ahead.normalized() if ahead.length() > 0.01 else Vector3.FORWARD}
 
 
+## How much more (radians) it counts against a listener to stand one metre
+## further off than another.
+const FURTHER := 0.08
+
+
 ## Whom [param who] speaks to: the hero, for anyone near him; for the hero,
-## whoever spoke last, else the one he looks at.
+## whoever spoke last, else the one he looks at, and of two the nearer.
 func _hearer(who: Humanoid) -> Humanoid:
 	var me := hero_figure()
 	if who != me:
@@ -574,17 +579,17 @@ func _hearer(who: Humanoid) -> Humanoid:
 			and _film_last.global_position.distance_to(player.global_position) < 12.0:
 		return _film_last
 	var best: Humanoid = null
-	var best_a := 0.5
+	var best_a := INF
 	for h in Humanoid.everyone:
-		if not is_instance_valid(h) or h == me or not h.is_visible_in_tree() or not h.is_standing():
+		if not is_instance_valid(h) or h == me or not h.is_visible_in_tree() or not h.can_listen():
 			continue
 		var to := h.global_position - player.global_position
 		to.y = 0.0
 		if to.length() < 0.6 or to.length() > 10.0:
 			continue
 		var a := (-player.global_basis.z).angle_to(to)
-		if a < best_a:
-			best_a = a
+		if a < 0.5 and a + to.length() * FURTHER < best_a:
+			best_a = a + to.length() * FURTHER
 			best = h
 	return best
 

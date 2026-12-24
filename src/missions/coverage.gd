@@ -21,6 +21,8 @@ const FARTHEST_OVER := 11.0
 const CLEAR := 0.98
 ## How far out his shoulder and elbow come, as a share of that.
 const SHOULDER := 0.58
+## As far from straight before a face (radians) as it is ever filmed.
+const PROFILE := 1.2
 ## How much of the picture's height the black bars leave.
 const BARS := 0.74
 
@@ -133,9 +135,7 @@ static func frame(kind: StringName, who: Dictionary, to: Dictionary, side: float
 static func _beside(at: Vector2, apart: float, room: float, a: Vector3, b: Vector3) -> Vector3:
 	var swung := at
 	var stands := Vector2(apart, 0.0)
-	for i in 24:
-		if room <= 0.0:
-			break
+	while room > 0.0 and swung.angle() < PROFILE:
 		var past := Geometry2D.get_closest_point_to_segment(stands, Vector2.ZERO, swung).distance_to(stands)
 		if swung.distance_to(stands) >= room and past >= room * SHOULDER:
 			break

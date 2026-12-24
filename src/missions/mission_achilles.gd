@@ -254,7 +254,7 @@ func _lycaon() -> void:
 	var level := River.here.level_at(z)
 	film([
 		pic(Vector3(from.x + 3.2, level + 0.4, from.z + 2.6), from + up * 1.2, Vector3(from.x + 4.4, level + 0.5, from.z + 2.2), at + up * 1.2, 2.6, 40.0, {"follow": him}),
-		pic(here + Vector3(1.15, 1.72, -1.0), at + up * 1.0, here + Vector3(1.0, 1.66, -0.85), at + up * 0.72, 2.6, 40.0),
+		pic(here + Vector3(0.5, 1.7, -1.5), at + up * 1.0, here + Vector3(0.35, 1.6, -1.3), at + up * 0.72, 2.6, 40.0),
 	])
 	for i in 3:
 		await wait(1.0)
@@ -1365,7 +1365,7 @@ func _the_old_man() -> void:
 	priam.stance = &"beseech"
 	var me := hero_figure()
 	# His arms round the knees, and his lips to the hands (24.478).
-	var hands := seat + ahead * 0.42 + up * 0.76
+	var hands := seat + ahead * 0.5 + up * 0.74
 	priam.reach_l = hands - aside * 0.1
 	priam.reach_r = hands + aside * 0.1
 	if me != null:

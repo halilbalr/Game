@@ -492,6 +492,30 @@ static func _ring(gb: GeoBuilder, mat: StringName, r: float, y: float, h: float,
 		Vector2(r, y + h)]), segs, col, squash)
 
 
+## A band bound round a MakeHuman head [param thick] metres thick, from
+## [param y] up [param h] metres: drawn tight about his own hair and brow
+## (see MHBody.bound), so that no lock of it comes through.
+static func _hair_band(gb: GeoBuilder, look: Dictionary, mat: StringName, y: float, h: float, thick: float, col: Color = Color.WHITE) -> void:
+	var rows: Array[PackedFloat32Array] = []
+	for k in 3:
+		rows.append(MHBody.bound(look["body"], look, y + h * 0.5 * k))
+	# Its section: from under its lower edge, up the outside, and in again.
+	var section := [Vector3(0.0, -0.002, 0.0), Vector3(0.0, thick, 0.04), Vector3(1.0, thick * 1.25, 0.5), Vector3(2.0, thick, 0.96), Vector3(2.0, -0.002, 1.0)]
+	var n := rows[0].size()
+	var pos := func(u: float, v: float) -> Vector3:
+		var at := v * (section.size() - 1)
+		var i := mini(int(at), section.size() - 2)
+		var s: Vector3 = (section[i] as Vector3).lerp(section[i + 1], at - i)
+		var row := mini(int(s.x), 1)
+		var k := fposmod(u, 1.0) * n
+		var j := int(k)
+		var low := lerpf(rows[row][j % n], rows[row][(j + 1) % n], k - j)
+		var high := lerpf(rows[row + 1][j % n], rows[row + 1][(j + 1) % n], k - j)
+		var r := lerpf(low, high, s.x - row) + s.y
+		return Vector3(sin(u * TAU) * r, y + h * s.z, -cos(u * TAU) * r)
+	Sculpt.grid(gb, mat, Sculpt._n(36), section.size() - 1, pos, col, true, Vector3(0.0, y + h * 0.5, 0.0))
+
+
 ## Head, face, hair and whatever is worn on it.
 static func head(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 	var gb := _gb()
@@ -646,8 +670,12 @@ static func head(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 			var veil_col := func(u: float, _v: float) -> Color:
 				return crest.darkened(0.12 * absf(sin(u * 30.0)))
 			Sculpt.grid(gb, &"wool_2s", Sculpt._n(24), 14, veil_pos, veil_col, false, HEAD_C)
+		"diadem" when mh:
+			_hair_band(gb, look, &"gold", 0.174, 0.026, 0.0035)
 		"diadem":
 			_ring(gb, &"gold", 0.086, 0.176, 0.024)
+		_ when mh:
+			_hair_band(gb, look, &"wool", 0.172, 0.018, 0.003, Color(0.5, 0.2, 0.14))
 		_:
 			_ring(gb, &"wool", 0.088, 0.172, 0.016, Color(0.5, 0.2, 0.14), 1.2, 16)
 	return Sculpt.mesh_with_lods(gb, mats)

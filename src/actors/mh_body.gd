@@ -743,6 +743,55 @@ static func hair_mesh(body: String, look: Dictionary) -> ArrayMesh:
 	return mesh
 
 
+## Directions round the head at which [method bound] gives its reach.
+const BOUND_STEPS := 48
+static var _bounds: Dictionary = {}
+
+
+## How far out a cord tied round the head of [param body] lies at height
+## [param y] of the sculpted head's space (see [method to_sculpt]), drawn
+## tight about brow and hair as [param look] wears it: one reach for each of
+## [constant BOUND_STEPS] directions, from the brow round by +X.
+static func bound(body: String, look: Dictionary, y: float) -> PackedFloat32Array:
+	var key := "%s:%s:%.3f" % [body, look.get("long_hair", true), y]
+	if _bounds.has(key):
+		return _bounds[key]
+	var cut := PackedVector2Array()
+	var hair := hair_mesh(body, look)
+	if hair.get_surface_count() > 0:
+		var arrays := hair.surface_get_arrays(0)
+		_cut(body, arrays[Mesh.ARRAY_VERTEX], arrays[Mesh.ARRAY_INDEX], y, cut)
+	_cut(body, _own(body, "head_pos", 4).to_vector3_array(), _topo("head_index", 4).to_int32_array(), y, cut)
+	var tight := Geometry2D.convex_hull(cut)
+	var out := PackedFloat32Array()
+	out.resize(BOUND_STEPS)
+	for k in BOUND_STEPS:
+		var a := TAU * k / BOUND_STEPS
+		var far := Vector2(sin(a), -cos(a))
+		out[k] = 0.09
+		for i in tight.size() - 1:
+			var hit: Variant = Geometry2D.segment_intersects_segment(Vector2.ZERO, far, tight[i], tight[i + 1])
+			if hit != null:
+				out[k] = (hit as Vector2).length()
+				break
+	_bounds[key] = out
+	return out
+
+
+## Adds to [param cut] the points (x, z) at which the triangles of a head's
+## mesh cross the height [param y], all in the sculpted head's space.
+static func _cut(body: String, pos: PackedVector3Array, idx: PackedInt32Array, y: float, cut: PackedVector2Array) -> void:
+	var h: Dictionary = info(body).get("head", {})
+	var level: float = y * float((h.get("scale", [1.0, 1.0, 1.0]) as Array)[1]) + float((h.get("offset", [0.0, 0.0, 0.0]) as Array)[1])
+	for t in range(0, idx.size(), 3):
+		for e in 3:
+			var a := pos[idx[t + e]]
+			var b := pos[idx[t + (e + 1) % 3]]
+			if (a.y < level) != (b.y < level):
+				var p := to_sculpt(body, a.lerp(b, (level - a.y) / (b.y - a.y)))
+				cut.append(Vector2(p.x, p.z))
+
+
 ## The face's blend shapes as they carry a beard whose points grow on the
 ## points [param root] of the head; a point of the scalp's hair (-1) stays.
 static func _beard_shapes(body: String, root: PackedInt32Array, count: int, nrm: PackedVector3Array) -> Array:
