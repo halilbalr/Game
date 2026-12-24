@@ -67,12 +67,14 @@
     "bash_stagger": 0.9,
     "bash_stamina": 14.0,
     "bash_cooldown": 0.9,
-    "bash_push": 4.0,
+    "bash_push": 1.7,
     "dodge_speed": 7.5,
     "dodge_seconds": 0.22,
     "dodge_grace": 0.34,
     "dodge_stamina": 11.0,
-    "knockback": 2.4,
+    "knockback": 0.9,
+    "knockback_heavy": 1.8,
+    "knockback_most": 3.0,
     "hit_stop": 0.06,
     "ai_heavy_chance": 0.22,
     "ai_heavy_windup": 0.42,
@@ -114,6 +116,11 @@
     "attack_cooldown_max": 2.6,
     "separation": 0.95,
     "repath_seconds": 0.45
+  },
+  "objective": {
+    "_doc": "When the men to be killed are all farther than far_from (m) from the hero for point_out_after (s), the marker shows him the nearest.",
+    "far_from": 18.0,
+    "point_out_after": 8.0
   },
   "tactics": {
     "accel": 9.0,

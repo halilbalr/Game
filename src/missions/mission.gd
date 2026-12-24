@@ -1030,7 +1030,8 @@ func reach(pos: Vector3, radius: float = 3.0) -> void:
 		return Vector2(d.x, d.z).length() <= radius and absf(d.y) < 4.0)
 
 
-## Waits until every soldier in [param group] is dead.
+## Waits until every soldier in [param group] is dead. Left alone by them for
+## a while with some still alive, the hero is shown where the nearest is.
 func all_dead(group: Array) -> void:
 	_trace("all_dead (%d)" % group.size())
 	if autoplay:
@@ -1038,11 +1039,33 @@ func all_dead(group: Array) -> void:
 			if is_instance_valid(s) and s.is_alive():
 				s.kill()
 				await wait(0.02)
+	const POLL := 0.2
+	var alone := [0.0]
 	await until(func() -> bool:
-		for s: Soldier in group:
-			if is_instance_valid(s) and s.is_alive():
-				return false
-		return true)
+		var left := nearest_living(group, player.global_position)
+		if left == null:
+			return true
+		if left.global_position.distance_to(player.global_position) < float(Data.tune("objective.far_from", 18.0)):
+			alone[0] = 0.0
+		else:
+			# The fight has left him, and somebody of it still lives: there.
+			alone[0] += POLL
+			if alone[0] >= float(Data.tune("objective.point_out_after", 8.0)):
+				hud.point_to(left)
+		return false, POLL)
+
+
+## The one of [param group] who lives and stands nearest to [param from], or
+## null when they are all dead.
+static func nearest_living(group: Array, from: Vector3) -> Soldier:
+	var best: Soldier = null
+	for s: Variant in group:
+		if not is_instance_valid(s) or not (s as Soldier).is_alive():
+			continue
+		var man := s as Soldier
+		if best == null or from.distance_squared_to(man.global_position) < from.distance_squared_to(best.global_position):
+			best = man
+	return best
 
 
 ## Waits until the player uses [param item].

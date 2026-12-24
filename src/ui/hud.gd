@@ -256,6 +256,11 @@ func set_objective(text: String, marker: Variant = null, sub: String = "") -> vo
 	_marker_label = ""
 
 
+## Moves the marker to [param node]; the objective stays as it is.
+func point_to(node: Node3D) -> void:
+	_marker = node
+
+
 ## The objective line as shown.
 func objective_text() -> String:
 	return _objective.text

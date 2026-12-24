@@ -749,7 +749,7 @@ func _land_blow(e: Node3D, natural: float, aim: Vector3, w: Dictionary, id: Stri
 	if landed:
 		viewmodel.bloody(0.55 if result.get("killed", false) else 0.3)
 	if landed and e.has_method("knock"):
-		e.knock(aim, float(cfg.get("knockback", 2.4)) * (1.8 if _attack_heavy else 1.0) * float(_move.get("push", 1.0)))
+		e.knock(aim, Combat.knock_metres(_move, _attack_heavy, cfg))
 	if landed and float(_move.get("stagger", 0.0)) > 0.0 and e.has_method("stagger") and not result.get("killed", false):
 		e.stagger(float(_move["stagger"]))
 	if result.get("killed", false):
@@ -824,7 +824,7 @@ func _bash() -> void:
 				or not battle.wall_between(self, e).is_empty():
 			continue
 		e.stagger(float(cfg.get("bash_stagger", 0.9)))
-		e.knock(to.normalized(), float(cfg.get("bash_push", 4.0)))
+		e.knock(to.normalized(), float(cfg.get("bash_push", 1.7)))
 		if e.has_method("alert"):
 			e.alert(self)
 		hit = true

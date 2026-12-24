@@ -290,3 +290,46 @@ func test_a_spear_is_offered_only_to_a_hero_with_room_for_it() -> void:
 	await frames(20)
 	check(st.player.focus != null, "with a hand free it is his to take")
 	await _clear(st)
+
+
+## How far (m) a man standing before the hero goes back when [param move]
+## (combat_moves.json) lands on him, [param heavy] or not.
+func _driven_back(move: String, heavy: bool) -> float:
+	var st := _stage()
+	var foe := _foe(st, 1.5)
+	await frames(SETTLE)
+	var from := foe.global_position
+	foe.knock(Vector3.FORWARD, Combat.knock_metres((Data.moves["moves"] as Dictionary)[move], heavy, Data.tuning["combat"]))
+	await frames(90)
+	var went := foe.global_position.distance_to(from)
+	await _clear(st)
+	return went
+
+
+func test_a_blow_drives_a_man_back_a_step_and_the_hardest_of_them_a_few() -> void:
+	# Act
+	var common: float = await _driven_back("slash", false)
+	var heavy: float = await _driven_back("slash", true)
+	var drive: float = await _driven_back("drive", true)
+	var impale: float = await _driven_back("impale", true)
+	# Assert
+	check(common > 0.6 and common < 1.2, "a common blow: a step (%.2f m)" % common)
+	check(heavy > common * 1.4, "a heavy one: more (%.2f m)" % heavy)
+	check(drive > heavy, "a spear driven home: more again (%.2f m)" % drive)
+	var most := float(Data.tune("combat.knockback_most", 3.0))
+	check(maxf(drive, impale) < most * 1.15, "and none sends him flying (%.2f and %.2f m)" % [drive, impale])
+
+
+func test_the_edge_of_the_shield_shoves_a_man_out_of_reach_and_no_farther() -> void:
+	# Arrange
+	var st := _stage()
+	var foe := _foe(st, 1.3)
+	await frames(SETTLE)
+	var from := foe.global_position
+	# Act
+	st.player._bash()
+	await frames(90)
+	# Assert
+	var went := foe.global_position.distance_to(from)
+	check(went > 1.0 and went < 2.6, "a stride or two (%.2f m)" % went)
+	await _clear(st)

@@ -344,6 +344,9 @@ func _think(dt: float) -> void:
 	_choose_target()
 	if leader != null and is_instance_valid(leader) and _formation:
 		_slot_i = maxi(battle.followers_of(leader).find(self), 0)
+	if target == null:
+		# (With an enemy before him, [method _tactics] sees to it.)
+		_fear_passes(dt)
 	if target != null:
 		state = State.COMBAT
 		figure.stance = &"guard"
@@ -449,12 +452,7 @@ func _tactics(dt: float) -> void:
 				_away += off / maxf(d2, 0.25)
 		nerve = Tactics.nerve_drift(nerve, allies, enemies, health / maxf(max_health, 1.0), grit, dt, cfg)
 		if _mood_t > 0.0:
-			_mood_t -= dt
-			if _mood_t <= 0.0 and _mood != &"steady":
-				# The spell passes: he steadies, enough to come back.
-				nerve = maxf(nerve, float(cfg.get("rally_to", 0.45)))
-				_mood = &"steady"
-				_mood_t = float(cfg.get("rally_hold", 3.0))
+			_fear_passes(dt)
 		else:
 			var mood := Tactics.mood_for(nerve, cfg)
 			if mood != _mood:
@@ -494,6 +492,19 @@ func _tactics(dt: float) -> void:
 					_block_show = 0.7
 	else:
 		_windup_seen = false
+
+
+## A mood lasts its time, whether he still has an enemy before him or has run
+## out of reach of them all: then he steadies, enough to come back.
+func _fear_passes(dt: float) -> void:
+	if _mood_t <= 0.0:
+		return
+	_mood_t -= dt
+	if _mood_t <= 0.0 and _mood != &"steady":
+		var cfg: Dictionary = Data.tuning.get("tactics", {})
+		nerve = maxf(nerve, float(cfg.get("rally_to", 0.45)))
+		_mood = &"steady"
+		_mood_t = float(cfg.get("rally_hold", 3.0))
 
 
 ## Mission scripts: his nerve breaks outright, and he runs for
@@ -687,11 +698,24 @@ func is_reeling() -> bool:
 	return _reel > 0.0 and state != State.DEAD
 
 
-## Shoves him [param speed] m/s along [param dir]; it dies away in a moment.
-func knock(dir: Vector3, speed: float) -> void:
+## A blow drives him back [param metres] along [param dir], half of it if he
+## is a hero: one jolt, which his feet then take up.
+func knock(dir: Vector3, metres: float) -> void:
 	if hold or state == State.DEAD:
 		return
-	_knock = Vector3(dir.x, 0.0, dir.z).normalized() * speed * (0.5 if hero else 1.0)
+	# The speed from which he stops in that many metres.
+	var speed := sqrt(2.0 * _braking() * metres * (0.5 if hero else 1.0))
+	_knock = Vector3(dir.x, 0.0, dir.z).normalized() * speed
+
+
+## How fast his feet get him going (m/s^2), quicker in a fight.
+func _accel() -> float:
+	return float(Data.tune("tactics.combat_accel", 16.0) if state == State.COMBAT else Data.tune("tactics.accel", 9.0))
+
+
+## And how fast they stop him.
+func _braking() -> float:
+	return _accel() * 1.5
 
 
 ## The line of his body, from his feet to the crown of his head (world): up
@@ -956,7 +980,7 @@ func _die(killer: Node3D, dir: Vector3, quiet: bool, sever: StringName = &"", pu
 	var fall_forward := _forward().dot(dir) > 0.0
 	_thrown = Vector3.ZERO
 	_down_left = 0.0
-	figure.die(fall_forward, dir.normalized() * (3.0 if quiet else 4.5) * push + _knock * 0.5)
+	figure.die(fall_forward, dir.normalized() * (3.0 if quiet else 4.5) * push)
 	if sever != &"":
 		figure.sever(sever, dir.normalized() * 4.0)
 		Sfx.play_at(&"chop", global_position + Vector3(0, 1.4, 0), -2.0)
@@ -1402,17 +1426,15 @@ func _step(delta: float) -> void:
 		desired += battle.separation(self, float(Data.tune("ai.separation", 0.95)))
 	# A body takes a moment to get going and a little less to stop; in the
 	# fight his feet are quicker.
-	var accel := float(Data.tune("tactics.combat_accel", 16.0) if state == State.COMBAT else Data.tune("tactics.accel", 9.0))
+	var accel := _accel()
 	var want := Vector2(desired.x, desired.z)
 	var going := Vector2(velocity.x, velocity.z)
 	if want.length_squared() < going.length_squared() or want.dot(going) < 0.0:
-		accel *= 1.5
+		accel = _braking()
 	velocity.x = move_toward(velocity.x, desired.x, accel * delta)
 	velocity.z = move_toward(velocity.z, desired.z, accel * delta)
-	if _knock.length_squared() > 0.01:
-		velocity.x += _knock.x
-		velocity.z += _knock.z
-		_knock = _knock.move_toward(Vector3.ZERO, 30.0 * delta)
+	velocity += _knock
+	_knock = Vector3.ZERO
 	_carry_thrown(delta)
 	if is_on_floor():
 		velocity.y = -1.0
@@ -1420,7 +1442,7 @@ func _step(delta: float) -> void:
 		velocity.y -= GRAVITY * delta
 	# A man standing still on the ground need not be swept against the world.
 	var still := desired.length_squared() < 0.0025 and absf(velocity.x) < 0.05 and absf(velocity.z) < 0.05 \
-		and is_on_floor() and _knock.length_squared() < 0.01
+		and is_on_floor()
 	if still and _stood:
 		velocity.x = 0.0
 		velocity.z = 0.0

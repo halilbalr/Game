@@ -190,6 +190,17 @@ static func guard(block_age: float, heavy: bool, cfg: Dictionary) -> StringName:
 	return &"broken" if heavy else &"block"
 
 
+## How far (m) the hero's blow drives back a man it lands on: a step for a
+## common one, more for a [param heavy] one and for a [param move] that throws
+## its weight behind it ("push" in combat_moves.json), but never farther than
+## he could be followed. Knobs: knockback, knockback_heavy, knockback_most.
+static func knock_metres(move: Dictionary, heavy: bool, cfg: Dictionary) -> float:
+	var metres := float(cfg.get("knockback", 0.9)) * float(move.get("push", 1.0))
+	if heavy:
+		metres *= float(cfg.get("knockback_heavy", 1.8))
+	return minf(metres, float(cfg.get("knockback_most", 3.0)))
+
+
 ## What becomes of a man thrown back at [param speed] m/s who meets
 ## something: {"stagger", "damage"}. Against a [param wall] he is stunned and
 ## hurt; into another man both only stumble. {} when he is no longer going
