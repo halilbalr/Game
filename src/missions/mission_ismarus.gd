@@ -140,7 +140,10 @@ func prepare() -> void:
 	# The sheep and cattle they slaughtered on the shore, and the flock still penned.
 	for i in 5:
 		var p := _g(CAMP.x + 16.0 + i * 1.6, CAMP.y - 6.0 + (i % 2) * 1.4, -0.05)
-		Flock.place(self, p, i * 1.3, i == 2)
+		var ewe := Sheep.place(self, p, i * 1.3, Sheep.Kind.RAM if i == 2 else Sheep.Kind.EWE)
+		ewe.grazes = i % 2 == 0
+		if i == 3:
+			ewe.mood = Sheep.Mood.REST
 	# Six drunk asleep round the fires, the rest of the crew awake by the ships.
 	for i in SLEEPERS:
 		var a := TAU * i / SLEEPERS + 0.4

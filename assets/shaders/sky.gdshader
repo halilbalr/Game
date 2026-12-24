@@ -88,7 +88,7 @@ void sky() {
 		col += vec3(0.85, 0.9, 1.0) * stars(dir, TIME) * star_intensity * fade;
 		// The river of the sky: a faint band of unresolved stars.
 		vec3 axis = normalize(vec3(0.35, 0.5, 0.8));
-		float band = exp(-pow(dot(dir, axis) * 5.0, 2.0));
+		float band = exp(-pow(abs(dot(dir, axis)) * 5.0, 2.0));
 		col += vec3(0.5, 0.56, 0.7) * band * fbm(dir.xz * 6.0 + dir.y * 3.0) * 0.05 * star_intensity * fade;
 	}
 

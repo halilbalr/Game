@@ -30,7 +30,7 @@ const RAM_STALL := 1.2
 var cave: Cave
 var giant: Humanoid
 var men: Array[Soldier] = []
-var sheep: Array[Node3D] = []
+var sheep: Array[Sheep] = []
 var stake: MeshInstance3D
 var _rock_hit: bool = false
 ## True while the stake is being turned in the eye (read by the harness bot).
@@ -109,8 +109,7 @@ func prepare() -> void:
 	for i in 6:
 		var a := PI + (i - 2.5) * 0.28
 		var p := _cave_point(Vector3(sin(a), 0, cos(a)) * 8.0)
-		sheep.append(Flock.place(self, p, a, false))
-		sheep[-1].scale = Vector3.ONE * 0.6
+		sheep.append(Sheep.place(self, p, a, Sheep.Kind.LAMB))
 
 
 ## Walks the giant to [param to] over [param seconds], his legs keeping step.
@@ -141,7 +140,10 @@ func _flock_inside() -> void:
 	for i in 10:
 		var a := -0.9 + i * 0.2
 		var p := _cave_point(Vector3(sin(a) * 6.0, 0, cos(a) * 6.0 - 1.0))
-		sheep.append(Flock.place(self, p, a + PI, i % 3 == 0))
+		sheep.append(Sheep.place(self, p, a + PI, Sheep.Kind.RAM if i % 3 == 0 else Sheep.Kind.EWE))
+		# Home for the night: the ewes lie down, the rams stand.
+		if i % 3 == 1:
+			sheep[-1].mood = Sheep.Mood.REST
 
 
 ## Which way the stick is turned, for the twist at the eye: -1 left, 1 right,
@@ -392,11 +394,14 @@ func run() -> void:
 	giant.global_position = _cave_point(Vector3(0, 0, Cave.R - 1.5))
 	giant.look_at(_cave_point(Vector3(0, 0, -10)))
 	hud.fade(0.0, 1.0 if not autoplay else 0.05)
+	# With the dawn they are on their feet, and want out to the grass.
+	for s in sheep:
+		s.mood = Sheep.Mood.STAND
 	await speak("dawn")
 	scene_end()
 
 	# Out under the rams.
-	var ram: Node3D = sheep[6]
+	var ram := sheep[6]
 	ram.global_position = _cave_point(cave.rams_spot)
 	objective("ram", ram)
 	var cling := add_interactable(ram.global_position + Vector3(0, 0.5, 0), "Cling under the ram", 1.5, 3.5, 0.0)

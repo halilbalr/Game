@@ -77,7 +77,7 @@ void fragment() {
 	}
 	vec3 col = ash * (0.35 + 0.65 * who.w) * (0.7 + 0.5 * s);
 	ALBEDO = OUTPUT_IS_SRGB ? pow(col, vec3(1.0 / 2.2)) : col;
-	EMISSION = mist * (0.55 + 0.6 * pow(1.0 - facing, 2.0) + 0.3 * (1.0 - smoothstep(0.2, 1.3, up))) * (0.5 + 0.5 * who.w);
+	EMISSION = mist * (0.55 + 0.6 * pow(max(1.0 - facing, 0.0), 2.0) + 0.3 * (1.0 - smoothstep(0.2, 1.3, up))) * (0.5 + 0.5 * who.w);
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.1;
 	ALPHA = a;

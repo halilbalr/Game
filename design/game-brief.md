@@ -933,6 +933,20 @@ embers go up and billowed smoke stands over it.
 
 All of it is in the cave's own surfaces, so it costs no more to draw.
 
+**Sheep that live** (`src/world/sheep.gd`, `assets/shaders/fleece.gdshader`,
+stage `--scene=flock`). The Cyclops's flock, the Cicones' at pasture, and the
+young ram and black ewe led down to the dead (10.527) are one animal in three
+kinds: ewe, ram and lamb. Each is one mesh, sculpted in code, on 15 bones.
+- **It walks by being moved.** Whoever leads a sheep only sets where it is; it
+  measures its own way over the ground and keeps step with it. A hoof set down
+  stays while the body passes over it. The arithmetic of a step is shared with
+  the horses (`src/world/gait.gd`).
+- **It has its own mind.** It grazes, looks up, chews, flicks its ears, lies
+  down for the night, and gets up with the dawn. A led one is afraid: the head
+  is high and the ears are back.
+- **Its wool** hangs in curled locks where the renderer can afford them, and in
+  the tufts of the mesh on a phone. A ram carries horns and a mane.
+
 **A field that moves** (`tuning.json` "meadow", "wind", "air", "blood").
 - **Grass underfoot** (`Meadow`): a carpet of tufts that follows the eye over
   the plain, 3,600 to 18,000 of them by quality on a computer and 700 to

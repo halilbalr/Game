@@ -477,3 +477,20 @@ func test_a_shot_started_over_another_gives_the_controls_back() -> void:
 	check(st.m.player.control_enabled, "when the last one is cut he can move again")
 	check(not st.m.cinematic, "and strike")
 	await _clear(st)
+
+
+func test_the_cut_back_to_his_own_eyes_never_shows_his_own_neck() -> void:
+	# Arrange: he is filmed from the side.
+	var st := _stage()
+	await frames(3)
+	var at := Vector3(3.0, 1.6, 0.0)
+	st.m.roll(at, Vector3.UP * 1.4, at, Vector3.UP * 1.4, 30.0)
+	await frames(3)
+	check(st.m.double.visible, "the film shows him")
+	# Act: cut, and he is set down a step back in the same moment.
+	st.m.cut()
+	st.m.player.global_position += Vector3(0.0, 0.0, 1.0)
+	# Assert: what is drawn next is drawn without him.
+	check(st.m.player.camera.is_current(), "the picture is his own again")
+	check(not st.m.double.visible, "and he does not stand before himself in it")
+	await _clear(st)

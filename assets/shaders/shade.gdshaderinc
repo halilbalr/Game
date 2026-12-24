@@ -101,7 +101,9 @@ vec3 shade_colour(vec3 c, float smoke) {
 // The light of his own: a cold edge, and the mist he is going to.
 vec3 shade_light(vec3 at, float smoke, float facing) {
 	float up = (at.y - shade_ground) / shade_tall + shade_sink;
-	float rim = pow(1.0 - facing, 2.0) * (0.45 + 1.1 * smoke);
+	// (Never under nothing: a power of a negative is no number at all, and one
+	// such pixel burns white.)
+	float rim = pow(max(1.0 - facing, 0.0), 2.0) * (0.45 + 1.1 * smoke);
 	float low = 1.0 - smoothstep(0.35, 1.35, up);
 	return shade_glow * shade_glow_energy * (rim * (1.0 - 0.6 * shade_life) + 0.015)
 		+ shade_mist * (low * 0.8 + 0.10 * smoke) * (1.0 - 0.3 * shade_life);

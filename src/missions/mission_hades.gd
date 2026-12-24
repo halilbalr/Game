@@ -25,7 +25,7 @@ var mother: Shade
 var achilles: Shade
 var ajax: Shade
 var men: Array[Soldier] = []
-var sheep: Array[MeshInstance3D] = []
+var sheep: Array[Sheep] = []
 var ropes: Array[MeshInstance3D] = []
 var _beacon: Node3D
 var _t: Dictionary = {}
@@ -231,7 +231,9 @@ func _landing() -> void:
 		var man := spawn("achaean_swordsman", spot, 0.0, opts)
 		man.figure.called = ["Eurylochus", "Perimedes"][i]
 		men.append(man)
-		sheep.append(Flock.place(self, spot + Vector3(0.0, -0.1, 1.5), 0.0, i == 0, i == 1))
+		# A young ram, and a black ewe (10.527). They know where they are.
+		sheep.append(Sheep.place(self, spot + Vector3(0.0, -0.1, 1.5), 0.0, Sheep.Kind.RAM if i == 0 else Sheep.Kind.EWE, i == 1))
+		sheep[i].fear = 0.6
 		ropes.append(_rope())
 	_led = true
 	hud.fade(0.0, 1.2 if not autoplay else 0.05)
@@ -287,17 +289,14 @@ func _lead_sheep(delta: float) -> void:
 		to.y = 0.0
 		var step := maxf(to.length() - 1.45, 0.0) * minf(1.0, 5.0 * delta)
 		var at := ewe.global_position + to.normalized() * step
-		var walked := float(ewe.get_meta("walked", 0.0)) + step
-		ewe.set_meta("walked", walked)
-		at.y = ground_y(at.x, at.z) + 0.035 * absf(sin(walked * 4.2))
+		at.y = ground_y(at.x, at.z)
 		ewe.global_position = at
 		if step > 0.002:
 			ewe.rotation.y = lerp_angle(ewe.rotation.y, atan2(-to.x, -to.z), minf(1.0, 4.0 * delta))
-		ewe.rotation.z = 0.05 * sin(walked * 4.2)
 		if step > 0.01 and randf() < delta * 0.12:
-			Sfx.play_at(&"bleat", at + Vector3(0.0, 0.8, 0.0), -8.0)
+			ewe.bleat(-8.0)
 		var a := man.figure.hand_transform().origin
-		var b := ewe.global_transform * Vector3(0.0, 0.88, -0.52)
+		var b := ewe.collar()
 		var along := b - a
 		if along.length() > 0.05:
 			var y := along.normalized()
@@ -427,7 +426,7 @@ func _slaughter() -> void:
 		hero_figure().hear(&"fierce", 2.4)
 		hero_figure().attack(&"slash", 0.75, 0.15, 0.7)
 		await wait(0.85)
-		Sfx.play_at(&"bleat", sheep[0].global_position, -7.0)
+		sheep[0].bleat(-7.0)
 		await wait(0.25)
 		Sfx.play_at(&"hit_cut", sheep[0].global_position, -9.0)
 		await wait(1.0)
@@ -452,9 +451,9 @@ func _slaughter() -> void:
 ## The beasts lie by the fire, where the men flay and burn them.
 func _lay_sheep() -> void:
 	for i in sheep.size():
-		if sheep[i].get_meta("laid", false):
+		if sheep[i].mood == Sheep.Mood.LIMP:
 			continue
-		sheep[i].set_meta("laid", true)
+		sheep[i].mood = Sheep.Mood.LIMP
 		var at := Vector3(FIRE_AT.x + 1.7, 0.0, FIRE_AT.y + 1.0 - 1.9 * i)
 		at.y = ground_y(at.x, at.z) + 0.30
 		sheep[i].global_position = at

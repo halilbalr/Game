@@ -257,7 +257,7 @@ void fragment() {
 			float lane = exp(-pow(across / (hull_size.x * 0.6 + behind * 0.035), 2.0)) * fade_out;
 			lane *= smoothstep(0.2, 0.65, churn_n + 0.25 * fade_out);
 			// The arms of the V: thin, broken lines of foam.
-			float arm = exp(-pow((across - hull_size.x - behind * 0.354) / (0.45 + behind * 0.015), 2.0)) * exp(-behind / (25.0 + 35.0 * go));
+			float arm = exp(-pow(abs(across - hull_size.x - behind * 0.354) / (0.45 + behind * 0.015), 2.0)) * exp(-behind / (25.0 + 35.0 * go));
 			arm *= smoothstep(0.35, 0.7, churn_n);
 			wake = max(wake, max(lane * 0.85, arm * 0.55));
 		}

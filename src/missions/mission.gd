@@ -376,7 +376,7 @@ func scene_end() -> void:
 	_skipping = false
 	cinema.bars(false)
 	if cinema.auto:
-		cinema.cut()
+		cut()
 		cinema.blink()
 	if _framed:
 		_framed = false
@@ -403,7 +403,7 @@ func skip() -> void:
 	_skipping = true
 	Sfx.hush_voice()
 	hud.hush()
-	cinema.cut()
+	cut()
 	_wake.emit()
 
 
@@ -486,9 +486,12 @@ func roll(from: Vector3, look_from: Vector3, to: Vector3, look_to: Vector3, seco
 	shot(from, look_from, to, look_to, seconds, fov, frame)
 
 
-## Cuts back from a shot to the player's own view.
+## Cuts back from a shot to the player's own view. (His double goes in the
+## same moment: a frame later is a frame of his own neck.)
 func cut() -> void:
 	cinema.cut()
+	if double != null:
+		double.place()
 
 
 ## Holds the screen with a shot of the story's own camera (see

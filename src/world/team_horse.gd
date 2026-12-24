@@ -23,10 +23,6 @@ const HOCK := 0.52
 const KNEE := 0.47
 ## How far behind its hip a hind leg's hock stands.
 const HOCK_BACK := 0.12
-## When in the stride each leg leaves the ground, walking (each in its own
-## beat) and trotting (one fore with the other hind).
-const WALK_BEAT := [0.0, 0.5, 0.25, 0.75]
-const TROT_BEAT := [0.0, 0.5, 0.5, 1.0]
 
 ## The barrel, neck and head as rings for [method Sculpt.loft], each strung
 ## along its own length: [along, half width, depth below, depth above, 0, height, squareness].
@@ -150,16 +146,8 @@ func _pose(_delta: float) -> void:
 	var stands := lerpf(0.62, 0.36, trot)
 	var sweep := _stride_length() * stands * going
 	for i in 4:
-		var beat := fposmod(_stride + lerpf(WALK_BEAT[i], TROT_BEAT[i], trot), 1.0)
-		if beat < stands:
-			# Set down before him, and left behind as he passes over it.
-			_step(i, lerpf(0.5, -0.5, beat / stands) * sweep, 0.0)
-		else:
-			# Off the ground still going back with it, forward, and down again so.
-			var k := (beat - stands) / (1.0 - stands)
-			var back := -sweep / stands * (1.0 - stands)
-			_step(i, _hermite(-0.5 * sweep, 0.5 * sweep, back, back, k),
-				pow(sin(k * PI), 0.75) * lerpf(0.13, 0.24, trot) * going)
+		var at := Gait.foot(i, _stride, trot, stands, sweep, lerpf(0.13, 0.24, trot) * going)
+		_step(i, at.x, at.y)
 	var breath := sin(_t * 1.5) * 0.006
 	_trunk.position.y = breath * 0.3 - lerpf(0.015, 0.05, trot) * going + sin(_stride * TAU * 2.0) * 0.022 * going * (0.4 + trot)
 	_trunk.rotation.z = sin(_stride * TAU) * 0.018 * going
@@ -172,13 +160,6 @@ func _pose(_delta: float) -> void:
 	_tail.rotation = Vector3(-0.1 - 0.4 * trot - 0.1 * going, 0.0, sin(_t * 1.1) * 0.14 + maxf(sin(_t * 0.7), 0.0) ** 6.0 * sin(_t * 7.0) * 0.35)
 
 
-## The curve from [param a] to [param b] that leaves at [param va] and comes in at [param vb].
-func _hermite(a: float, b: float, va: float, vb: float, k: float) -> float:
-	var k2 := k * k
-	var k3 := k2 * k
-	return a * (2.0 * k3 - 3.0 * k2 + 1.0) + va * (k3 - 2.0 * k2 + k) + b * (3.0 * k2 - 2.0 * k3) + vb * (k3 - k2)
-
-
 ## Puts the hoof of leg [param i] [param ahead] metres before where it stands
 ## at rest and [param lift] over the ground, and bends the leg to reach it:
 ## the knee forward, the hock back.
@@ -188,19 +169,10 @@ func _step(i: int, ahead: float, lift: float) -> void:
 	var low := HOCK if hind else KNEE
 	var back := HOCK_BACK if hind else 0.0
 	var high := Vector2(hip.y - low, back).length()
-	var f := ahead - back
-	# Stretched out it would not reach: the shoulder slides down, inside the body.
-	var reach := (high + low) * 0.9995
-	var y := minf(hip.y, lift + sqrt(maxf(reach * reach - f * f, 0.01)))
-	var d := maxf(Vector2(f, y - lift).length(), absf(high - low) + 0.01)
-	var to := atan2(f, y - lift)
-	var a := acos(clampf((high * high + d * d - low * low) / (2.0 * high * d), -1.0, 1.0))
-	var fold := PI - acos(clampf((high * high + low * low - d * d) / (2.0 * high * low), -1.0, 1.0))
-	var way := -1.0 if hind else 1.0
-	var upper := to + way * a
-	_hips[i].position = Vector3(hip.x, y, hip.z)
-	_hips[i].rotation.x = upper + atan2(back, hip.y - low)
-	_knees[i].rotation.x = upper - way * fold - _hips[i].rotation.x
+	var bent := Gait.bend(hip.y, high, low, ahead - back, lift, -1.0 if hind else 1.0)
+	_hips[i].position = Vector3(hip.x, bent.x, hip.z)
+	_hips[i].rotation.x = bent.y + atan2(back, hip.y - low)
+	_knees[i].rotation.x = bent.z - _hips[i].rotation.x
 
 
 var _neck_rest: Vector3
