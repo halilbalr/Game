@@ -146,6 +146,8 @@ func _opening() -> Array:
 
 
 func run() -> void:
+	# The hearth and the braziers light the faces already.
+	lamp_share = 0.5
 	hud.set_fade(1.0)
 	Sfx.music(&"night")
 	Sfx.ambience(&"feast")
