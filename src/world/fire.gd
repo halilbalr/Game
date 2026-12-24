@@ -16,9 +16,9 @@ var _phase: float = 0.0
 var _lit: bool = true
 
 
-## A puff of smoke: soft at the edge and billowed within (white, the shape in
+## A puff of smoke or dust: soft at the edge and billowed within (white, the shape in
 ## the alpha).
-static func _puff_texture() -> ImageTexture:
+static func puff_texture() -> ImageTexture:
 	const SIDE := 96
 	var noise := FastNoiseLite.new()
 	noise.seed = 61
@@ -56,7 +56,7 @@ static func _ensure_meshes() -> void:
 	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	sm.vertex_color_use_as_albedo = true
-	sm.albedo_texture = _puff_texture()
+	sm.albedo_texture = puff_texture()
 	sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	sm.billboard_keep_scale = true
 	_smoke_mesh = QuadMesh.new()

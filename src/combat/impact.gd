@@ -82,12 +82,16 @@ static func _ensure() -> void:
 	_spark_ramp.gradient = sg
 	# Dust: soft, lit like the ground it rose from.
 	var dm := StandardMaterial3D.new()
-	dm.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	# The sun shines through it: seen against a low sun it is gold, not the
+	# colour of the sky behind the eye. (Shading by the vertex has no such term.)
+	dm.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	dm.backlight_enabled = true
+	dm.backlight = Color(0.55, 0.55, 0.55)
 	dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	dm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	dm.billboard_keep_scale = true
 	dm.vertex_color_use_as_albedo = true
-	dm.albedo_texture = soft
+	dm.albedo_texture = Fire.puff_texture()
 	dm.disable_receive_shadows = true
 	_dust_mesh = QuadMesh.new()
 	_dust_mesh.size = Vector2(0.35, 0.35)
