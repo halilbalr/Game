@@ -10,6 +10,7 @@ extends Node
 ##   -- --scene=sirens              a Siren singing on her crag (src/debug/siren_stage.gd)
 ##   -- --scene=horses              the white team of Rhesus (src/debug/horse_stage.gd)
 ##   -- --scene=flock               sheep standing, walking, lying, grazing (src/debug/flock_stage.gd)
+##   -- --scene=river               a reach of the river, calm or in flood (src/debug/river_stage.gd)
 ##   -- --scene=faces               every mood on a face, close up (src/debug/face_stage.gd)
 ##   -- --scene=bodies              the MakeHuman bodies bare (with --pose, --face=<shape>)
 ##   -- --shot=/abs/file.png        save screenshots and quit (with --cams, --frames)
@@ -42,6 +43,8 @@ func _ready() -> void:
 		add_child((load("res://src/debug/horse_stage.gd") as GDScript).new())
 	elif scene == "flock":
 		add_child((load("res://src/debug/flock_stage.gd") as GDScript).new())
+	elif scene == "river":
+		add_child((load("res://src/debug/river_stage.gd") as GDScript).new())
 	elif Game.args.has("tour"):
 		# Harness: walk every screen in turn to prove the transitions hold.
 		await Game.start_menu()

@@ -19,6 +19,12 @@ const ACROSS := 8
 ## Metres of river per unit of UV along it (the pattern's repeat).
 const METRES_PER_V := 12.0
 
+## How far the crest of a wave leans over its foot, metres for each metre of
+## height.
+const LEAN := 0.8
+## How many times over that is worked out backward.
+const LEAN_STEPS := 4
+
 ## The most stains of blood the water carries at once (river.gdshader).
 const STAINS := 8
 
@@ -65,6 +71,7 @@ func build(points: PackedVector3Array, half_widths: PackedFloat32Array) -> void:
 	mat.set_shader_parameter("normal_tex", normal_texture())
 	mat.set_shader_parameter("foam_tex", foam_texture())
 	mat.set_shader_parameter("uv_scale", Vector2(float(Data.tune("river.repeats_across", 3.0)), 1.0))
+	mat.set_shader_parameter("lean", LEAN)
 	mat.set_shader_parameter("flow_speed", float(Data.tune("river.flow_speed", 0.25)))
 	mat.set_shader_parameter("flow_strength", float(Data.tune("river.flow_strength", 1.0)))
 	mat.set_shader_parameter("foam_amount", float(Data.tune("river.foam", 1.6)))
@@ -89,17 +96,18 @@ func _say(what: StringName, value: Variant) -> void:
 
 ## Lays the river wide enough to spread over its banks when it rises by up to
 ## [param metres], with a finer mesh between [param z0] and [param z1] (south
-## first) for a wave to run down. What is wider than the water now lies
-## hidden under the banks.
+## first) for a wave to run down, finest where the machine can afford it. What
+## is wider than the water now lies hidden under the banks.
 func widen(metres: float, z0: float, z1: float) -> void:
 	var points := PackedVector3Array()
 	var widths := PackedFloat32Array()
 	var z := _course[0].z
+	var fine := 1.0 if Game.lite else 0.5
 	while z >= _course[-1].z:
 		var at := Vector3(TroyLayout.scamander_x(z), level_at(z) - rise, z)
 		points.append(at)
 		widths.append(wet_half_width(at.x, z, at.y + metres))
-		z -= 1.0 if z <= z0 and z > z1 else 3.0
+		z -= fine if z <= z0 and z > z1 else 3.0
 	mesh = build_mesh(points, widths)
 
 
@@ -136,9 +144,20 @@ func level_at(z: float) -> float:
 
 ## How high the wave stands at [param z] (m; the shader's own shape).
 func wave_at(z: float) -> float:
+	# The crest leans forward: what stands at z has come from a little above it.
 	var d := z - bore.x
-	var k := d / (bore.z if d > 0.0 else bore.w)
-	return bore.y * exp(-k * k)
+	var from := d
+	for i in LEAN_STEPS:
+		var k := from / (bore.z if from > 0.0 else bore.w)
+		from = d + LEAN * bore.y * exp(-4.0 * k * k)
+	var at := from / (bore.z if from > 0.0 else bore.w)
+	return bore.y * exp(-at * at)
+
+
+## Where the wave breaks, at [param x] across the river: on top of its crest,
+## as far forward as that leans (river.gdshader's lean).
+func crest_at(x: float) -> Vector3:
+	return Vector3(x, level_at(bore.x) + bore.y, bore.x - bore.y * LEAN)
 
 
 ## How deep the water is over [param p], a point on the ground (m): 0 on dry

@@ -288,6 +288,36 @@ static func splash(parent: Node, pos: Vector3, amount: float = 1.0) -> GPUPartic
 	return p
 
 
+## Spray that a wave throws forward off its crest all the time it runs, along
+## [param wide] metres of it to each side, thrown toward [param way]. Whoever
+## has the wave keeps it on the crest, and sets amount_ratio by its height.
+static func crest_spray(parent: Node, wide: float, way: Vector3) -> GPUParticles3D:
+	_ensure()
+	var p := GPUParticles3D.new()
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(wide, 0.12, 0.35)
+	pm.direction = (way + Vector3.UP * 0.8).normalized()
+	pm.spread = 32.0
+	var speed: Array = Data.tune("impact.crest_speed", [2.5, 6.5])
+	pm.initial_velocity_min = float(speed[0])
+	pm.initial_velocity_max = float(speed[1])
+	pm.gravity = Vector3(0, -9.8, 0)
+	pm.scale_min = 0.35
+	pm.scale_max = 1.7
+	pm.color_ramp = _drop_ramp
+	p.process_material = pm
+	p.draw_pass_1 = _drop_mesh
+	p.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
+	p.amount = maxi(int(float(Data.tune("impact.crest_drops", 900)) * (0.35 if Game.lite else 1.0)), 8)
+	p.lifetime = 0.9
+	p.visibility_aabb = AABB(Vector3(-wide - 6.0, -4.0, -10.0), Vector3(wide * 2.0 + 12.0, 10.0, 20.0))
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.amount_ratio = 0.0
+	parent.add_child(p)
+	return p
+
+
 ## A glowing point and how it dies, for embers over a fire.
 static func ember_mesh() -> Mesh:
 	_ensure()

@@ -77,7 +77,8 @@ func test_the_river_rises_and_falls_back() -> void:
 	var mid := Vector3(TroyLayout.scamander_x(Z), river.level_at(Z) - 0.7, Z)
 	river.rise = 0.5
 	near(River.depth_at(mid), 1.2, 0.001, "deeper by the flood")
-	river.bore = Vector4(Z, 1.0, 7.0, 2.4)
+	# (A metre high, it leans River.LEAN metres over its foot.)
+	river.bore = Vector4(Z + River.LEAN, 1.0, 7.0, 2.4)
 	near(River.depth_at(mid), 2.2, 0.001, "and by the wave where its crest is")
 	check(river.wave_at(Z - 8.0) < 0.05, "no wave eight metres before it (%f)" % river.wave_at(Z - 8.0))
 	river.calm()
@@ -148,4 +149,50 @@ func test_the_river_carries_the_dead() -> void:
 	var at := man.figure.body_point(Vector3.ZERO)
 	check(at.y > river.level_at(at.z) - 0.55, "he floats: %.2f m under the water" % (river.level_at(at.z) - at.y))
 	check(at.z < from.z - 0.5, "and goes down the stream (%.1f m)" % (from.z - at.z))
+	await _done()
+
+
+## A flood upon the hero, over that floor.
+func _flood(river: River) -> Flood:
+	var flood := Flood.new()
+	_root.add_child(flood)
+	flood.setup(_player, _battle, {"wave_from": 12.0, "wave_height": 1.0})
+	check(flood._river == river, "it takes the river that lies there")
+	return flood
+
+
+func test_a_wave_carries_its_spray_on_its_crest() -> void:
+	# Arrange
+	var river := _stage(0.7)
+	var flood := _flood(river)
+	await frames(4)
+	# Act
+	flood.wave()
+	await frames(50)
+	# Assert
+	var sprays := flood.find_children("*", "GPUParticles3D", false, false)
+	eq(sprays.size(), 1, "one spray to the wave")
+	var spray := sprays[0] as GPUParticles3D
+	check(spray.emitting and spray.amount_ratio > 0.3, "thrown while it stands high (%.2f)" % spray.amount_ratio)
+	near(spray.global_position.y, river.crest_at(0.0).y, 0.05, "at the height of the crest")
+	await _done()
+
+
+func test_a_wave_whose_scene_is_left_ends_quietly() -> void:
+	# Arrange
+	var flood := _flood(_stage(0.7))
+	await frames(4)
+	var told: Array = []
+	var run := func() -> void:
+		var met: Variant = await flood.wave()
+		told.append(met)
+	# Act
+	run.call()
+	await frames(6)
+	_root.remove_child(flood)
+	await frames(4)
+	# Assert
+	# (The runner fails it for a script error, too.)
+	eq(told, [false], "whoever waits for the wave hears that it was not met")
+	flood.queue_free()
 	await _done()

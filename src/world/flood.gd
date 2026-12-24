@@ -19,6 +19,10 @@ extends Node
 signal broke(met: bool)
 
 const DEBRIS := 7
+## How much of the picture the mud takes with his eyes under it, and how fast
+## it clears again (a second).
+const UNDER := 0.97
+const CLEARS := 3.5
 
 var player: Player
 var battle: Battlefield
@@ -91,6 +95,7 @@ func wave() -> bool:
 	var crest := player.global_position.z + from
 	var state := {"met": false, "hit": false, "roared": false}
 	due = from / speed
+	var spray := Impact.crest_spray(self, _n("spray_wide", 16.0), River.downstream(crest))
 	while _river != null and is_inside_tree():
 		var dt := get_physics_process_delta_time()
 		crest -= speed * dt
@@ -99,6 +104,8 @@ func wave() -> bool:
 		if state["hit"]:
 			up *= clampf(1.0 + (ahead + 14.0) / 24.0, 0.0, 1.0)
 		_river.bore = Vector4(crest, height * up, 7.0, 2.4)
+		spray.global_position = _river.crest_at(TroyLayout.scamander_x(crest))
+		spray.amount_ratio = up
 		due = ahead / speed if ahead > 0.0 else -1.0
 		# The roar of it is at its height as it breaks (3.1 s into the sound).
 		if not state["roared"] and due < 3.1:
@@ -113,6 +120,11 @@ func wave() -> bool:
 		await get_tree().physics_frame
 	if _river != null:
 		_river.bore = Vector4(0.0, 0.0, 7.0, 2.4)
+	# What it has thrown falls first. (Left in the middle of it, there is no tree
+	# to wait in, and the spray goes with the flood.)
+	spray.emitting = false
+	if is_inside_tree():
+		get_tree().create_timer(spray.lifetime).timeout.connect(spray.queue_free)
 	return state["met"]
 
 
@@ -157,7 +169,7 @@ func _physics_process(_delta: float) -> void:
 			* (1.0 if deep < _n("undertow_until", 1.15) else -0.6)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if player == null or _river == null:
 		return
 	# His eyes under the water: brown, and nothing to be seen in it.
@@ -169,7 +181,8 @@ func _process(_delta: float) -> void:
 	var k := clampf(under / 0.12 + 0.3, 0.0, 1.0) if under > -0.03 else 0.0
 	if k > 0.0 and _tint.color.a <= 0.0:
 		lens.splash(1.0)
-	_tint.color.a = move_toward(_tint.color.a, k * 0.86, 0.12)
+	# It closes over them at once, and runs off them more slowly.
+	_tint.color.a = maxf(k * UNDER, move_toward(_tint.color.a, 0.0, delta * CLEARS))
 
 
 ## Branches and planks torn loose, coming down with the water.

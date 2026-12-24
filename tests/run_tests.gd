@@ -3,7 +3,31 @@ extends SceneTree
 ##
 ##   godot --headless --path . -s res://tests/run_tests.gd
 ##
-## Pass a substring after `--` to run only matching suites.
+## Pass a substring after `--` to run only matching suites. A script error on
+## the way fails the test it came in, whatever the test itself checked.
+
+
+## Hears the script errors (the engine's own complaints are not counted).
+class Ear extends Logger:
+	var heard: PackedStringArray = []
+	var _lock := Mutex.new()
+
+	func _log_error(function: String, file: String, line: int, code: String, rationale: String,
+			_editor_notify: bool, error_type: int, _backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type != ERROR_TYPE_SCRIPT:
+			return
+		# (It may be called from any thread.)
+		_lock.lock()
+		heard.append("%s:%d %s: %s" % [file.get_file(), line, function, rationale if rationale != "" else code])
+		_lock.unlock()
+
+	## What was heard since the last time.
+	func take() -> PackedStringArray:
+		_lock.lock()
+		var out := heard.duplicate()
+		heard.clear()
+		_lock.unlock()
+		return out
 
 
 func _initialize() -> void:
@@ -32,6 +56,8 @@ func _run() -> void:
 	var total := 0
 	var failed := 0
 	var checks := 0
+	var ear := Ear.new()
+	OS.add_logger(ear)
 	for path in suites:
 		if filter != "" and not filter in path:
 			continue
@@ -50,6 +76,8 @@ func _run() -> void:
 			var before := suite.failures.size()
 			suite.begin(method_name)
 			await suite.call(method_name)
+			for error in ear.take():
+				suite.failures.append("%s: script error at %s" % [method_name, error])
 			if suite.failures.size() > before:
 				failed += 1
 				for i in range(before, suite.failures.size()):

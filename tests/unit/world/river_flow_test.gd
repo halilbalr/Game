@@ -100,3 +100,36 @@ func test_the_flow_phase_drifts_smoothly_down_the_river() -> void:
 		highest = maxf(highest, here)
 	check(worst < 0.05, "no seam between rows (largest step %.3f)" % worst)
 	check(highest - lowest > 0.2, "the phase varies down the river (%.2f to %.2f)" % [lowest, highest])
+
+
+func test_a_wave_breaks_at_the_top_of_its_crest_and_a_little_before_it() -> void:
+	# Arrange
+	var course := River.scamander_course()
+	var river := River.new()
+	tree.root.add_child(river)
+	river.build(course["points"], course["half_widths"])
+	var z: float = (course["points"] as PackedVector3Array)[60].z
+	# Act
+	river.rise = 0.3
+	river.fury = 1.0
+	river.bore = Vector4(z, 1.05, 7.0, 2.4)
+	var top := river.crest_at(4.0)
+	# Assert
+	near(top.x, 4.0, 1e-5, "where along it one asks")
+	near(top.y, river.level_at(z) + 1.05, 1e-4, "on top of the wave")
+	near(river.wave_at(top.z), 1.05, 0.02, "and the water a man wades in stands as high at that place")
+	check(river.wave_at(z) < 1.05, "the crest itself has gone on")
+	var before := (top - Vector3(4.0, top.y, z)).dot(River.downstream(z))
+	check(before > 0.3 and before < 2.4, "leaning over its foot, downstream (%.2f m)" % before)
+	river.free()
+
+
+func test_the_spray_goes_the_way_the_wave_does() -> void:
+	# Act
+	var spray := Impact.crest_spray(tree.root, 12.0, Vector3.FORWARD)
+	var thrown := spray.process_material as ParticleProcessMaterial
+	# Assert
+	check(thrown.direction.dot(Vector3.FORWARD) > 0.5 and thrown.direction.y > 0.3, "forward and up (%s)" % thrown.direction)
+	near(thrown.emission_box_extents.x, 12.0, 1e-5, "all along the crest")
+	near(spray.amount_ratio, 0.0, 1e-5, "none until there is a wave")
+	spray.free()
