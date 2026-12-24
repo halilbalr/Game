@@ -68,6 +68,9 @@ var double: HeroDouble
 var _film_turn: int = 0
 var _film_side: float = 0.0
 var _film_last: Humanoid
+## How much of the crew's lamp a scene takes: less where a hearth or a torch
+## already lights the faces.
+var lamp_share := 1.0
 ## Men the story had lower their shields to be filmed; they raise them after.
 var _film_eased: Array[Humanoid] = []
 ## Followers of the hero who stand still to be filmed; they follow him after.
@@ -709,7 +712,7 @@ func _frame_speaker(who: Humanoid, seconds: float, feeling: StringName, key: Str
 		cinema.blink()
 	cinematic = true
 	_framed = true
-	cinema.lamp = float((Data.tune("cinema.lamp", {}) as Dictionary).get(preset, 0.3))
+	cinema.lamp = float((Data.tune("cinema.lamp", {}) as Dictionary).get(preset, 0.3)) * lamp_share
 	cinema.sequence(pictures)
 	if double != null:
 		double.place()
@@ -782,7 +785,7 @@ func _picture(kind: StringName, who: Humanoid, hearer: Humanoid, speaker: Dictio
 
 ## How far (m) a speaker's own spear is kept from the line to his face: it
 ## sways with his hand as he speaks.
-const SPEAR_SWAY := 0.2
+const SPEAR_SWAY := 0.16
 
 
 ## True when the spear in [param man]'s hand comes before the face at
@@ -891,7 +894,7 @@ func film(pictures: Array) -> void:
 		cinema.blink()
 	cinematic = true
 	_framed = true
-	cinema.lamp = float((Data.tune("cinema.lamp", {}) as Dictionary).get(preset, 0.3))
+	cinema.lamp = float((Data.tune("cinema.lamp", {}) as Dictionary).get(preset, 0.3)) * lamp_share
 	cinema.sequence(pictures)
 	if double != null:
 		double.place()
@@ -915,15 +918,15 @@ static func pic(from: Vector3, look_from: Vector3, to: Vector3, look_to: Vector3
 func portrait(kind: StringName, who: Humanoid, seconds: float, side: float = 1.0, other: Humanoid = null) -> Dictionary:
 	var own := _cast(who)
 	var facing := _cast(other) if other != null else {}
-	var out := {}
-	for from_side: float in [side, -side]:
-		var shot := Coverage.frame(kind, own, facing, from_side)
-		# (A shield as he holds it now, and as he will if he speaks.)
-		if out.is_empty():
-			out = shot
-		if (kind == &"close" or not _spear_crosses(who, shot, own["head"], own, facing, SPEAR_SWAY)) \
-				and (other == null or not _spear_crosses(other, shot, own["head"], facing, own)) \
-				and not _shield_hides(shot, own["head"], [who, other], own) and not _shield_hides(shot, own["head"], [null, who, other], own):
+	# He lowers what he holds to be looked at.
+	if not who.at_ease:
+		who.at_ease = true
+		_film_eased.append(who)
+	var out := Coverage.frame(kind, own, facing, side)
+	# First with room to spare about the spears, then with just enough.
+	for way: Vector2 in [Vector2(side, SPEAR_SWAY), Vector2(-side, SPEAR_SWAY), Vector2(side, SPEAR_SWAY * 0.6), Vector2(-side, SPEAR_SWAY * 0.6)]:
+		var shot := Coverage.frame(kind, own, facing, way.x)
+		if _face_is_clear(kind, shot, who, own, other, facing, way.y):
 			out = shot
 			break
 	if kind == &"close" and not who.shaft().is_empty():
@@ -932,6 +935,18 @@ func portrait(kind: StringName, who: Humanoid, seconds: float, side: float = 1.0
 	out["follow"] = who
 	out["carry"] = other if kind == &"over" and other != null else who
 	return out
+
+
+## True when nothing either of them holds is before [param who]'s face in
+## [param shot]: neither spear within [param room] metres (his own is left out
+## of a close picture), nor a shield.
+func _face_is_clear(kind: StringName, shot: Dictionary, who: Humanoid, own: Dictionary, other: Humanoid, facing: Dictionary, room: float) -> bool:
+	var head: Vector3 = own["head"]
+	if kind != &"close" and _spear_crosses(who, shot, head, own, facing, room):
+		return false
+	if other != null and _spear_crosses(other, shot, head, facing, own, room):
+		return false
+	return not _shield_hides(shot, head, [who, other], own)
 
 
 ## Speaks [param key] while the scene goes on: [param state]["done"] turns

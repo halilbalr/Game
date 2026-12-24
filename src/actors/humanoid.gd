@@ -876,9 +876,12 @@ func shaft() -> Array[Vector3]:
 	return [_weapon.global_transform * Vector3(mid.x, mid.y, box.position.z), _weapon.global_transform * Vector3(mid.x, mid.y, box.end.z)]
 
 
+## How far from upright (rad) a spear still counts as stood on its butt.
+const SPEAR_STANDS := 0.5
+
 ## Where that spear stands once he holds it at ease to speak: its point and
 ## its butt from his head, in his own space (metres, front is -Z).
-const EASED_SHAFT := [Vector3(-0.15, 1.2, -0.48), Vector3(0.5, -1.54, -0.36)]
+const EASED_SHAFT := [Vector3(0.21, 1.24, -0.45), Vector3(0.37, -1.53, -0.34)]
 
 
 ## The two ends his spear will have when he has lowered it to speak, with his
@@ -1154,7 +1157,7 @@ func _stance_pose() -> Pose:
 				p.fore_r = 1.1
 				p.weapon_pitch = 0.9
 		&"sentry":
-			p.arm_r = Vector3(0.3, 0.0, 0.22)
+			p.arm_r = Vector3(0.3, 0.0, 0.42)
 			p.fore_r = 0.75
 			p.weapon_pitch = PI * 0.5 - 0.04
 			p.shield_pos = Vector3(-0.3, 0.1, -0.04)
@@ -2045,7 +2048,7 @@ func _apply_ease(p: Pose, k: float) -> void:
 		p.arm_l = p.arm_l.lerp(Vector3(0.02, 0.0, -0.26), k)
 		p.fore_l = lerpf(p.fore_l, 0.3, k)
 	if weapon_kind == "spear" or weapon_kind == "long_spear":
-		p.arm_r = p.arm_r.lerp(Vector3(0.3, 0.0, 0.26), k)
+		p.arm_r = p.arm_r.lerp(Vector3(0.3, 0.0, 0.42), k)
 		p.fore_r = lerpf(p.fore_r, 0.78, k)
 		p.weapon_pitch = lerpf(p.weapon_pitch, PI * 0.5 - 0.04, k)
 
@@ -2104,7 +2107,8 @@ func _apply_talk(p: Pose, delta: float) -> void:
 		# They are held up to the gods, and shake with the words.
 		k *= 0.18
 	var armed := _weapon != null and _weapon.visible and _weapon.mesh != null
-	var right := k * (0.4 if armed else 1.0) * (0.0 if reach_r != null else 1.0)
+	# (A spear stood on its butt is leaned on, not waved about.)
+	var right := k * ((0.12 if weapon_kind in ["spear", "long_spear"] else 0.4) if armed else 1.0) * (0.0 if reach_r != null else 1.0)
 	var left := k * (0.25 if has_shield() else 1.0) * (0.0 if reach_l != null else 1.0)
 	var arm_r := (a[0] as Vector3).lerp(b[0], t)
 	var fore_r := lerpf(a[1], b[1], t)
@@ -2603,6 +2607,13 @@ func _apply(p: Pose) -> void:
 		_fore_r.rotation.x = p.fore_r
 		if _weapon != null and _weapon.visible and _weapon.mesh != null:
 			_wrist_r.rotation = Vector3(p.weapon_pitch - p.arm_r.x - p.fore_r - p.spine.x, p.weapon_yaw, 0.0)
+			var stood := 1.0 - absf(p.weapon_pitch - PI * 0.5) / SPEAR_STANDS
+			if stood > 0.0 and weapon_kind in ["spear", "long_spear"]:
+				# Stood on its butt it stands upright, however the arm is held out:
+				# else it leans in before his own face.
+				var arm := Basis.from_euler(p.spine) * Basis.from_euler(p.arm_r) * Basis(Vector3.RIGHT, p.fore_r)
+				var upright := (arm.inverse() * Basis(Vector3.RIGHT, p.weapon_pitch)).get_rotation_quaternion()
+				_wrist_r.quaternion = _wrist_r.quaternion.slerp(upright, minf(stood * 2.0, 1.0))
 		else:
 			# Nothing in the hand: the wrist lies straight.
 			_wrist_r.rotation = Vector3.ZERO

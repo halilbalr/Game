@@ -183,15 +183,14 @@ func _inside(gb: GeoBuilder) -> void:
 	for i in 5:
 		var a := i * 1.26 + 0.3
 		_log(gb, fire + Vector3(cos(a) * 0.55, 0.08, sin(a) * 0.55), fire + Vector3(cos(a) * -0.1, 0.24 + 0.03 * i, sin(a) * -0.1), 0.055, Color(0.13, 0.1, 0.08))
-	# The chair: a high back, arms ending in a ram's curl, a fleece thrown on it.
+	# The chair: a high back shod with bronze, no arms to it (he speaks with his
+	# hands), a fleece thrown on it.
 	var c: Vector3 = markers["chair"]
 	var oak := Color(0.5, 0.36, 0.24)
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-0.24, 0.26]:
-			gb.box(&"wood", Transform3D(Basis.IDENTITY, c + Vector3(sx * 0.33, 0.24 if sz > 0 else 0.62, sz)), Vector3(0.075, 0.48 if sz > 0 else 1.24, 0.075), oak, false, 0)
-		gb.box(&"wood", Transform3D(Basis.IDENTITY, c + Vector3(sx * 0.33, 0.72, 0.02)), Vector3(0.08, 0.06, 0.62), oak, false, 0)
-		gb.box(&"wood", Transform3D(Basis.IDENTITY, c + Vector3(sx * 0.33, 0.58, 0.28)), Vector3(0.06, 0.24, 0.06), oak, false, 0)
-		gb.cylinder(&"bronze", c + Vector3(sx * 0.33, 0.7, 0.3), 0.05, 0.05, 0.075, 10)
+			gb.box(&"wood", Transform3D(Basis.IDENTITY, c + Vector3(sx * 0.33, 0.22 if sz > 0 else 0.62, sz)), Vector3(0.075, 0.44 if sz > 0 else 1.24, 0.075), oak, false, 0)
+		gb.cylinder(&"bronze", c + Vector3(sx * 0.33, 1.24, -0.24), 0.05, 0.035, 0.1, 10)
 	gb.box(&"wood", Transform3D(Basis.IDENTITY, c + Vector3(0, 0.42, 0.02)), Vector3(0.68, 0.06, 0.58), oak, false, 0)
 	for i in 4:
 		gb.box(&"wood", Transform3D(Basis.IDENTITY, c + Vector3(-0.21 + i * 0.14, 0.86, -0.25)), Vector3(0.09, 0.74, 0.03), oak.darkened(0.08 * (i % 2)), false, 0)

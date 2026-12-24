@@ -686,7 +686,8 @@ func _the_wall() -> void:
 	hecuba.look_point = man.head_position()
 	await speak_over("priam_1", [
 		pic(ph + _out * 2.7 - _side * 1.1 - up * 0.5, ph - up * 0.1, ph + _out * 2.1 - _side * 0.9 - up * 0.4, ph - up * 0.05, 1.0, 30.0, {"follow": priam}),
-		pic(ph - _out * 1.5 - _side * 0.9 + up * 0.35, man.head_position(), ph - _out * 1.3 - _side * 0.75 + up * 0.3, man.head_position() + _out * 6.0, 1.0, 44.0),
+		# What he sees: down over the edge of the wall, his son alone before it.
+		pic(ph + _out * 2.3 - _side * 1.4 + up * 0.7, man.head_position() - up * 0.4, ph + _out * 2.7 - _side * 1.1 + up * 0.3, man.head_position() - up * 0.2, 1.0, 34.0),
 	])
 	await speak_over("priam_2", [
 		pic(ph + _out * 1.3 - _side * 0.55 - up * 0.06, ph - up * 0.04, ph + _out * 1.1 - _side * 0.45 - up * 0.04, ph - up * 0.03, 1.0, 26.0, {"follow": priam}),
@@ -1297,6 +1298,7 @@ func _build_hut() -> void:
 	# Its door to the east, to Troy.
 	hut.rotation.y = PI * 0.5
 	hut.build()
+	lamp_share = 0.45
 	Sfx.ambience(&"night")
 	Sfx.music(&"lament")
 
@@ -1456,6 +1458,7 @@ func _raised(old: Node3D) -> void:
 ## He lifts Hector on to the bier and the wagon himself (24.589).
 func _his_son() -> void:
 	mark("body")
+	lamp_share = 1.0
 	var up := Vector3.UP
 	var bier := hut.at("bier")
 	var body := _extra("hector_dead", bier + up * 0.57, bier + up * 0.57 + hut.global_basis * Vector3(0.34, 0, 0.94), "", "", 1.05)

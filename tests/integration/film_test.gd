@@ -301,11 +301,16 @@ func test_a_portrait_is_taken_from_the_side_the_shield_leaves_free() -> void:
 	await frames(2)
 	for side: float in [1.0, -1.0]:
 		# Act
+		man.at_ease = false
 		var picture: Dictionary = st.m.portrait(&"medium", man, 1.0, side)
+		for k in 60:
+			man._process(1.0 / 30.0)
 		# Assert
 		var disc := man.shield_disc()
 		for end: String in ["from", "to"]:
 			check(not Coverage.hides(disc[0], disc[1], picture[end], man.head_position()), "asked for from side %.0f: his face is seen over the shield" % side)
+	st.m.scene_end()
+	check(not man.at_ease, "and he raises it again when the scene is over")
 	await _clear(st)
 
 
