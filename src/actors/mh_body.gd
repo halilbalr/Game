@@ -443,7 +443,7 @@ static func sculpt_fit(body: String) -> Transform3D:
 
 
 ## The movements of the face a beard goes with: those of the jaw and mouth.
-const BEARD_MOVES := ["jaw", "smile", "frown", "wide", "round", "press", "sneer", "chin", "grimace", "part", "smirk_l", "smirk_r"]
+const BEARD_MOVES := ["jaw", "smile", "frown", "wide", "round", "press", "sneer", "chin", "grimace", "part", "smirk_l", "smirk_r", "bite", "pout"]
 static var _lip_lines: Dictionary = {}
 
 
@@ -655,3 +655,8 @@ const S_BROW_L := 17
 const S_BROW_R := 18
 const S_SMIRK_L := 19
 const S_SMIRK_R := 20
+## The lower lip against the upper teeth (f, v), the tongue's tip behind them
+## (l, th), and the lips thrust out (oo, w): made for speech (see [Viseme]).
+const S_BITE := 21
+const S_TONGUE := 22
+const S_POUT := 23

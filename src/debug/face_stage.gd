@@ -2,7 +2,9 @@ extends Node3D
 ## Debug stage: every mood of [FaceExpression] on one face after another, for
 ## screenshots. `-- --scene=faces` (`--who=andromache` for whose face,
 ## `--still` for faces that do not speak, `--tears=1`, `--turn=0.5` to turn
-## them (radians), `--near=sad,angry` for only those moods, `--bare` for no helmets).
+## them (radians), `--near=sad,angry` for only those moods, `--bare` for no helmets,
+## `--mouths` for the nine shapes of speech, A to H and X, instead of moods,
+## `--mouths=A,G` for some of them).
 
 
 func _ready() -> void:
@@ -13,6 +15,13 @@ func _ready() -> void:
 	var moods: Array = FaceExpression.MOODS.keys()
 	if Game.args.has("near"):
 		moods = Array(str(Game.args["near"]).split(","))
+	var mouths: Array = Viseme.SHAPES.keys() if Game.args.has("mouths") else []
+	if str(Game.args.get("mouths", "true")).length() < 4 or str(Game.args.get("mouths", "")).contains(","):
+		mouths = Array(str(Game.args["mouths"]).split(","))
+	if not mouths.is_empty():
+		moods = []
+		for m in mouths:
+			moods.append("neutral")
 	var cols := mini(5, moods.size())
 	var rows := ceili(moods.size() / float(cols))
 	for i in moods.size():
@@ -33,6 +42,10 @@ func _ready() -> void:
 		if Game.args.has("still"):
 			h.set("_talk_until", 0.0)
 			h.set("_face", FaceExpression.preset(h.mood))
+			if not mouths.is_empty():
+				var made := Viseme.at(str(mouths[i]).repeat(20), 30, 0.33, 0.8)
+				h.set("_said", made)
+				h.set("_jaw", made[Viseme.JAW])
 			h.set_process(false)
 			h.call("_shape_mouth")
 		else:

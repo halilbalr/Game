@@ -42,6 +42,14 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+# Tools whose output is in the game
+
+| Tool | Author | What it made | Where it is |
+|---|---|---|---|
+| [Rhubarb Lip Sync](https://github.com/halilbalr/rhubarb-lip-sync) (MIT) | Daniel S. Wolf | The mouth shapes of every recorded line | the third channel of `assets/audio/voice/<mission>/lips.json`, by `tools/audio/make_lips.py` |
+
+The program itself is not part of the game or of this repository.
+
 # Third-party art
 
 The world's photographed materials and photoscanned stones come from

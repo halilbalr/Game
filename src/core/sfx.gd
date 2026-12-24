@@ -45,6 +45,7 @@ var _voice_until: float = 0.0
 ## one digit a frame each (see tools/audio/make_voices.py).
 var _lips: String = ""
 var _lips_wide: String = ""
+var _lips_said: String = ""
 var _lip_rate: int = 30
 var _lip_cache: Dictionary = {}
 var _want_ambience: StringName = &""
@@ -225,6 +226,7 @@ func speak(group: String, key: String) -> float:
 	var track := str(_lip_tracks(group).get(key, "")).split("|")
 	_lips = track[0]
 	_lips_wide = track[1] if track.size() > 1 else ""
+	_lips_said = track[2] if track.size() > 2 else ""
 	return stream.get_length()
 
 
@@ -245,6 +247,14 @@ func voice_track() -> String:
 
 func voice_rate() -> int:
 	return _lip_rate
+
+
+## The shape of the speaker's mouth now (see [Viseme]), as Rhubarb heard the
+## line playing; empty when no one speaks or the line has no such track.
+func voice_mouth() -> PackedFloat32Array:
+	if _lips_said == "" or not _speech.playing:
+		return PackedFloat32Array()
+	return Viseme.at(_lips_said, _lip_rate, _speech.get_playback_position() + AudioServer.get_time_since_last_mix(), voice_level())
 
 
 ## How wide the speaker's mouth is drawn, 0 rounded ("oo") to 1 drawn back
@@ -292,6 +302,7 @@ func _lip_tracks(group: String) -> Dictionary:
 func hush_voice() -> void:
 	_lips = ""
 	_lips_wide = ""
+	_lips_said = ""
 	_speech.stop()
 	_forget(_speech.stream)
 	_speech.stream = null

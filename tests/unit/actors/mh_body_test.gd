@@ -7,7 +7,8 @@ extends TestCase
 const BONES := 43
 const SHAPES := ["jaw", "smile", "frown", "wide", "round", "brows_up", "brows_inner", "brows_down", "blink",
 	"eyes_wide", "squint",
-		"press", "sneer", "flare", "chin", "grimace", "part", "brow_l", "brow_r", "smirk_l", "smirk_r"]
+		"press", "sneer", "flare", "chin", "grimace", "part", "brow_l", "brow_r", "smirk_l", "smirk_r",
+		"bite", "tongue", "pout"]
 
 
 func _outfit(id: String) -> Dictionary:

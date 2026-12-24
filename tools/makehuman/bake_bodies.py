@@ -642,8 +642,10 @@ def trim_lashes(columns, v):
 # Expressions the face can make (see MHBody.SHAPES): each the sum of
 # MakeHuman's expression units named, for the body's own mix of peoples. A
 # unit may carry a share, and "@l" or "@r" for only that half of the face.
+# A name with "+" before it is one MakeHuman has no unit for, made here (see
+# MADE): the tongue, and the lip that a speaker sets against his teeth.
 SHAPES = [
-    ("jaw", ["mouth-open"]),
+    ("jaw", ["mouth-open", "+tongue-with-jaw"]),
     ("smile", ["mouth-corner-puller"]),
     ("frown", ["mouth-depression"]),
     ("wide", ["mouth-retraction"]),
@@ -664,13 +666,56 @@ SHAPES = [
     ("brow_r", ["eyebrows-right-up", "eyebrows-right-extern-up*0.7"]),
     ("smirk_l", ["mouth-corner-puller@l"]),
     ("smirk_r", ["mouth-corner-puller@r"]),
+    ("bite", ["mouth-elevation*0.7", "+lip-to-teeth"]),
+    ("tongue", ["+tongue-tip"]),
+    ("pout", ["mouth-protusion*0.55", "mouth-eversion*0.5"]),
 ]
+
+
+def lower_lip(targets):
+    """How much each vertex is the lower lip, 0 to 1: as far as MakeHuman
+    pushes it down when the lips are thrust out."""
+    d = targets.get("expression/units/caucasian/mouth-protusion")[:, 1]
+    return np.clip(-d / 0.147, 0.0, 1.0)
+
+
+def tongue_ahead(base):
+    """The tongue's vertices, and how far each lies from the root (0) to the
+    tip (1)."""
+    at = np.unique(base.faces_of("helper-tongue"))
+    z = base.v[at][:, 2]
+    return at, (z - z.min()) / (z.max() - z.min())
+
+
+def made_unit(base, targets, name):
+    """The offsets of a movement MakeHuman has no unit for, in its own
+    space (one unit is ten centimetres)."""
+    d = np.zeros((len(base.v), 3))
+    if name == "lip-to-teeth":
+        # f, v: the lower lip drawn up and in under the upper teeth's edge.
+        d += lower_lip(targets)[:, None] * np.array([0.0, 0.062, -0.04])
+        d[np.setdiff1d(np.arange(len(d)), np.unique(base.faces_of("body")))] = 0.0
+        return d
+    at, along = tongue_ahead(base)
+    if name == "tongue-with-jaw":
+        # The jaw carries the tongue down with it, the tip more than the root.
+        d[at] = along[:, None] * np.array([0.0, -0.13, -0.09])
+    elif name == "tongue-tip":
+        # l, th: the tip lifted to the back of the upper teeth.
+        k = np.clip((along - 0.35) / 0.65, 0.0, 1.0)
+        d[at] = (k * k * (3.0 - 2.0 * k))[:, None] * np.array([0.0, 0.05, 0.11])
+    else:
+        raise KeyError(name)
+    return d
 
 
 def shape_offsets(base, targets, eth, units):
     """The whole mesh moved by an expression's units, in MakeHuman's space."""
     d = np.zeros((len(base.v), 3))
     for u in units:
+        if u.startswith("+"):
+            d += made_unit(base, targets, u[1:])
+            continue
         u, _, half = u.partition("@")
         u, _, share = u.partition("*")
         one = np.zeros_like(d)

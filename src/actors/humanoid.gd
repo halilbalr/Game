@@ -313,6 +313,9 @@ var _seed: float = 0.0
 ## drawn (0 rounded, 1 wide), eased toward the voice's lip track.
 var _jaw: float = 0.0
 var _jaw_wide: float = 0.5
+## The mouth as it is now, in [Viseme]'s parts; [member _jaw] and
+## [member _jaw_wide] are read from it for the sculpted faces.
+var _said := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 ## While speaking or showing a feeling, the head wears copies of its
 ## materials that carry the jaw and the expression (figure.gdshader); they
 ## are taken off again when the face is still or far from the eye.
@@ -2155,18 +2158,22 @@ func _changed(i: int, v: float) -> bool:
 ## the material of his own while they move.
 func _shape_mh_face() -> void:
 	var f := _face
-	var talk := clampf(_jaw * 3.0, 0.0, 1.0)
-	var spread := (_jaw_wide - 0.5) * 2.0
+	var said := _said
+	# How far the mouth is busy with speech: what it does with feeling waits.
+	var talk := clampf(maxf(_jaw * 3.0, maxf(said[Viseme.PART], said[Viseme.ROUND])), 0.0, 1.0)
 	var w := _scratch_shapes
 	w.resize(_mh_sent.size())
 	w.fill(0.0)
-	w[MHBody.S_JAW] = _jaw * 0.5 * float(FaceActing.VOICE.get(_shown, 1.0))
-	w[MHBody.S_WIDE] = maxf(spread, 0.0) * 0.5 * talk
-	w[MHBody.S_ROUND] = maxf(-spread, 0.0) * 0.6 * talk
-	# Lips that speak are off the teeth; pressed, they are not speaking.
-	w[MHBody.S_PART] = 0.5 * talk
-	w[MHBody.S_PRESS] = f[FaceExpression.PRESS] * (1.0 - talk)
-	w[MHBody.S_SMILE] = maxf(f[FaceExpression.SMILE], 0.0)
+	w[MHBody.S_JAW] = _jaw * 0.55 * float(FaceActing.VOICE.get(_shown, 1.0))
+	w[MHBody.S_WIDE] = said[Viseme.WIDE]
+	w[MHBody.S_ROUND] = said[Viseme.ROUND] * 0.75
+	w[MHBody.S_POUT] = said[Viseme.POUT]
+	w[MHBody.S_PART] = said[Viseme.PART]
+	w[MHBody.S_BITE] = said[Viseme.BITE]
+	w[MHBody.S_TONGUE] = said[Viseme.TONGUE]
+	w[MHBody.S_PRESS] = maxf(f[FaceExpression.PRESS] * (1.0 - talk), said[Viseme.PRESS])
+	# Puckered lips pull the corners in, whatever he feels.
+	w[MHBody.S_SMILE] = maxf(f[FaceExpression.SMILE], 0.0) * (1.0 - 0.5 * said[Viseme.ROUND])
 	w[MHBody.S_FROWN] = maxf(-f[FaceExpression.SMILE], 0.0)
 	w[MHBody.S_CHIN] = f[FaceExpression.CHIN] * (1.0 - 0.6 * talk)
 	w[MHBody.S_SNEER] = f[FaceExpression.SNEER]
@@ -2243,6 +2250,7 @@ func _lower_lids(v: float) -> void:
 func _shut_mouth() -> void:
 	_jaw = 0.0
 	_jaw_wide = 0.5
+	_said.fill(0.0)
 	_flash = 0.0
 	if _mh != "":
 		if _mh_live or not _jaw_mats.is_empty():
@@ -2286,19 +2294,19 @@ func _face_life(delta: float) -> void:
 			_blink_in = 2.0 + 4.0 * Sculpt.noise(now, _seed) if Sculpt.noise(now * 3.0, _seed) > 0.15 else 0.25
 	var talking := now < _talk_until
 	var open := 0.0
-	var wide := 0.5
+	var mouth := PackedFloat32Array()
 	if talking:
 		if speaker == self and _speaker_voiced:
-			# The jaw and lips follow the voice actually playing.
+			# The jaw and lips make the sounds of the voice actually playing.
 			open = Sfx.voice_level()
-			wide = Sfx.voice_shape()
+			mouth = Sfx.voice_mouth()
+			if mouth.is_empty():
+				mouth = Viseme.plain(open, Sfx.voice_shape())
 		else:
-			# No recording: syllables three or four a second, never evenly.
-			open = absf(sin(now * 10.5 + _seed)) * (0.55 + 0.45 * sin(now * 3.1 + _seed * 2.0))
-			wide = 0.5 + 0.3 * sin(now * 5.3 + _seed)
-	# A mouth opens faster than it closes, and never jumps.
-	_jaw = lerpf(_jaw, open, 1.0 - exp(-(32.0 if open > _jaw else 17.0) * delta))
-	_jaw_wide = lerpf(_jaw_wide, wide, 1.0 - exp(-20.0 * delta))
+			# No recording: syllables of his own.
+			mouth = Viseme.babble(now, _seed)
+			open = mouth[Viseme.JAW]
+	_move_mouth(mouth, delta)
 	_turn_head(delta, talking)
 	# A face too far to read is not worked out at all.
 	var seen := _face_seen()
@@ -2308,6 +2316,17 @@ func _face_life(delta: float) -> void:
 		_shape_mouth()
 	elif not _jaw_mats.is_empty() or _mh_live:
 		_shut_mouth()
+
+
+## Brings the mouth to the shape [param to] (see [Viseme]; empty is at rest).
+## The track already runs one shape into the next, so this only takes the
+## edge off a picture that comes late.
+func _move_mouth(to: PackedFloat32Array, delta: float) -> void:
+	var k := 1.0 - exp(-(45.0 if not to.is_empty() else 12.0) * delta)
+	for i in Viseme.SIZE:
+		_said[i] = lerpf(_said[i], to[i] if not to.is_empty() else 0.0, k)
+	_jaw = _said[Viseme.JAW]
+	_jaw_wide = 0.5 + 0.5 * (_said[Viseme.WIDE] - _said[Viseme.ROUND])
 
 
 ## Turns the head to whoever speaks near him, to whom he speaks to, or to
@@ -2871,7 +2890,9 @@ func _taken_face(delta: float) -> void:
 		# Wide open in the struggle; half-lidded once still.
 		_set_lids(t > still_at + 0.25 and not look.get("blind", false))
 	var fight := Takedown.struggle(_taken_kind, t)
-	_jaw = lerpf(_jaw, 0.45 * fight * (0.6 + 0.4 * absf(sin(t * 9.0))), 1.0 - exp(-18.0 * delta))
+	var gasp := lerpf(_jaw, 0.45 * fight * (0.6 + 0.4 * absf(sin(t * 9.0))), 1.0 - exp(-18.0 * delta))
+	_said = Viseme.plain(gasp, _jaw_wide)
+	_jaw = gasp
 	if t > seize_at:
 		# Terror, then pain as the knife goes in, fading as he goes still.
 		var felt := FaceExpression.preset(&"afraid" if t < Takedown.at(_taken_kind, &"stab") else &"pain")

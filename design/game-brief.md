@@ -1044,6 +1044,21 @@ nods on the loud syllables; figures standing near turn their heads to whoever is
 before they look at the hero. Lines ending in "!" are spoken 5 % faster and
 1.5 dB louder, questions 3 % slower.
 
+**The mouth's shapes** (`src/actors/viseme.gd`, `tools/audio/make_lips.py`).
+Rhubarb Lip Sync (MIT, run offline from the user's fork) listens to every
+recorded line with the line's own words to go by, and its cues are kept as a
+third channel in `lips.json`: one letter per 1/30 s. A lips shut (m, b, p),
+B teeth nearly together, C open, D wide open, E a little rounded, F puckered,
+G lower lip to the upper teeth (f, v), H the tongue behind them (l), X at
+rest. `Viseme.at` mixes the letters within 85 ms of the moment by nearness,
+so one shape runs into the next; the two the ear would miss first, A and G,
+are made in full however short they are. The loudness (the open digits) says
+how far the jaw drops. Three shapes were added to the MakeHuman faces for
+it: the lip on the teeth, the tongue's tip, the lips thrust out; and the
+tongue now goes down with the jaw. A line without a recording is given
+syllables of its own (`Viseme.babble`). The open and wide digits still place
+the phrases, the nods and the brows.
+
 **Hands** (`src/actors/gesture.gd`). A speaker has a handful of gestures for
 each mood (an open hand, both hands out, the arm straight at the man, a fist
 before the chest, a hand to the heart, and so on), one flowing into the next
@@ -1064,7 +1079,7 @@ life or is in pain keeps that through the line. A mood is eleven numbers
   or bared, the chin bunched;
 - the lids wide or narrowed, the nose wrinkled.
 
-The MakeHuman faces have 21 baked shapes for them; the sculpted ones are
+The MakeHuman faces have 21 baked shapes for them (and three more for speech); the sculpted ones are
 moved by the shader as below. Folds deepen across the forehead, between the
 brows, beside the mouth and over the nose as the face makes them. A beard
 goes with its jaw. Grief, pain and fear shake the chin and brows a little,
