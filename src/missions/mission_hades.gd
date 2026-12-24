@@ -893,13 +893,16 @@ func _through(n: int, me: Vector3, her: Vector3) -> void:
 		0:
 			walk_hero(me, near, 1.5)
 			arms.tween_property(double.figure, "drive", 1.0, 1.9).set_delay(0.5)
-			roll(mid + right * 3.0 + Vector3(0.0, 0.05, 0.0), mid, mid + right * 2.45 + Vector3(0.0, 0.0, 0.0), mid, 4.6, 36.0)
+			# The picture follows her through him, and ends with the two of
+			# them back to back.
+			var both := near.lerp(past, 0.5) + breast
+			roll(mid + right * 3.0 + Vector3(0.0, 0.05, 0.0), mid, both + right * 2.9 + Vector3(0.0, 0.05, 0.0), both, 5.2, 36.0)
 			await wait(1.35)
 			mother.glide(past, 2.6)
-			create_tween().tween_property(mother, "gather", 0.3, 0.8)
-			await wait(1.7)
-			mother.appear(1.6)
-			await wait(1.5)
+			create_tween().tween_property(mother, "gather", 0.5, 0.8)
+			await wait(1.2)
+			mother.appear(1.0)
+			await wait(2.5)
 		1:
 			walk_hero(me, near, 1.3)
 			arms.tween_property(double.figure, "drive", 1.0, 1.7).set_delay(0.35)
