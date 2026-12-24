@@ -152,7 +152,9 @@ var blocking: bool = false
 ## (walking backward, leaning against the weight of the man he drags),
 ## beseech (on his knees, both hands held out: see [member reach_l]), grieve
 ## (seated, the brow in his hand, shaking), carry (a man in his arms), borne
-## (the man in them) and laid (out for burial).
+## (the man in them) and laid (out for burial); drift and drink (the dead: see
+## [Shade]), and embrace (arms opened and closed round someone: see [member
+## drive]).
 var stance: StringName = &"idle":
 	set(v):
 		if v != stance:
@@ -329,6 +331,8 @@ var _said := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 ## materials that carry the jaw and the expression (figure.gdshader); they
 ## are taken off again when the face is still or far from the eye.
 var _jaw_mats: Array[ShaderMaterial] = []
+## What a redressed face goes back to when it is still (see [method redress]).
+var _head_dress: Material
 ## What he feels now, from what he says (see [method speak_as]) or what is
 ## done to him: a mood of [FaceExpression].
 var mood: StringName = &"neutral"
@@ -392,6 +396,12 @@ var _taken_t: float = -1.0
 var reach_l: Variant = null
 var reach_r: Variant = null
 var reach_weight: float = 0.0
+## Whether the right hand is closed round something that is not a weapon (a
+## staff: see [method Shade.lean_on_staff]).
+var grasping: bool = false:
+	set(v):
+		grasping = v
+		_set_hands()
 ## The arm's two bones (m, in his own scale): shoulder to elbow, elbow to grip.
 const UPPER_ARM := 0.28
 const FOREARM := 0.3
@@ -419,7 +429,7 @@ var watching: bool = true
 var sleeping: bool = false
 ## Stances in which a figure is free to turn its head to look at someone.
 const LOOKING := [&"idle", &"sentry", &"sit", &"seated", &"wash", &"kneel", &"hold_child", &"pray", &"row", &"tie", &"cheer", &"perch",
-	&"beseech", &"carry"]
+	&"beseech", &"carry", &"drift"]
 ## Stances he is filmed in where they leave him, not where he stood before.
 const SETTLED := [&"sit", &"seated", &"wash", &"kneel", &"lie", &"beseech", &"grieve", &"dying", &"laid", &"trailed"]
 
@@ -948,6 +958,29 @@ func _curl_hand(left: bool, amount: float) -> void:
 			_skel.set_bone_pose_rotation(bone, q)
 
 
+## Draws him in other stuff than his own: every material on him is handed to
+## [param change] (Material -> Material), and what it returns is worn
+## instead. He casts no shadow after it. For the dead (see [Shade]).
+## Call it once he holds what he will hold.
+func redress(change: Callable) -> void:
+	for node in find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if mi.material_override != null:
+			mi.material_override = change.call(mi.material_override)
+		elif mi.mesh != null:
+			for i in mi.mesh.get_surface_count():
+				mi.set_surface_override_material(i, change.call(mi.get_active_material(i)))
+	_casters.clear()
+	if _mh != "":
+		_head_dress = _head_mesh.material_override
+
+
+## The material his face is drawn with now: his own copy while it moves.
+func face_material() -> ShaderMaterial:
+	return _head_mesh.material_override as ShaderMaterial if _head_mesh != null else null
+
+
 func _find_casters(n: Node) -> void:
 	for c in n.get_children():
 		if c is MeshInstance3D and (c as MeshInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
@@ -1071,7 +1104,7 @@ func is_standing() -> bool:
 ## True for one who can be spoken to: on his feet, seated or on his knees.
 func can_listen() -> bool:
 	return is_standing() or (not _dying and _down_t < 0.0 and _taken_t < 0.0 \
-		and stance in [&"seated", &"sit", &"wash", &"kneel", &"beseech", &"grieve"])
+		and stance in [&"seated", &"sit", &"wash", &"kneel", &"beseech", &"grieve", &"drift", &"drink"])
 
 
 ## True when this figure carries a shield.
@@ -1087,6 +1120,12 @@ func shield_disc() -> Array:
 		return [_shield.global_position, 0.0]
 	var box := part.mesh.get_aabb()
 	return [part.global_transform * box.get_center(), maxf(box.size.x, box.size.y) * 0.5 * part.global_basis.get_scale().x]
+
+
+## Shows the shield on his arm, or puts it out of the picture.
+func carry_shield(on: bool) -> void:
+	if _shield != null:
+		_shield.visible = on
 
 
 ## Changes the weapon in the right hand ("" for empty-handed).
@@ -1107,7 +1146,7 @@ func set_weapon(kind: String) -> void:
 func _set_hands() -> void:
 	var grip := stance in GRIPPING
 	var armed := weapon_kind != ""
-	var right_open := not armed and not grip
+	var right_open := not armed and not grip and not grasping
 	var left_open := str(look.get("shield", "none")) == "none" and not grip
 	if _mh != "":
 		# A hand at rest curls a little; one holding something closes on it.
@@ -1564,6 +1603,51 @@ func _stance_pose() -> Pose:
 			p.fore_r = 0.5
 			p.thigh_l = Vector3(0.1, 0.0, 0.03)
 			p.thigh_r = Vector3(0.1, 0.0, -0.03)
+		&"drift":
+			# One of the dead (see [Shade]): the feet hang together and trail
+			# behind, the head is bowed until he speaks, the arms are loose.
+			# The more he wants what is before him ([member drive], 0 to 1) the further both
+			# hands go out to it.
+			var t := Game.clock * 0.7 + _seed * 5.0
+			var want := clampf(drive, 0.0, 1.0)
+			p.thigh_l = Vector3(-0.16 + 0.05 * sin(t), 0.0, 0.03)
+			p.thigh_r = Vector3(-0.24 + 0.05 * sin(t + 0.9), 0.0, -0.03)
+			p.shin_l = -0.42
+			p.shin_r = -0.52
+			p.spine = Vector3(-0.06 - 0.2 * want + 0.02 * sin(t * 1.3), 0.05 * sin(t * 0.6), 0.03 * sin(t * 0.8))
+			p.head = Vector3((0.08 if Game.clock < _talk_until else -0.16) + 0.3 * want, 0.08 * sin(t * 0.5), 0.05 * sin(t * 0.7))
+			p.arm_l = Vector3(0.12 + 1.15 * want + 0.06 * sin(t * 1.1), 0.0, -0.14 - 0.06 * want)
+			p.fore_l = 0.32 + 0.12 * sin(t * 0.9) + 0.1 * want
+			p.arm_r = Vector3(0.1 + 1.3 * want + 0.06 * sin(t * 1.2 + 1.0), 0.0, 0.14 + 0.05 * want)
+			p.fore_r = 0.36 + 0.12 * sin(t * 0.8 + 2.0) + 0.05 * want
+		&"drink":
+			# Down on his knees and his hands over the pit, the shoulders
+			# lower than the hips, the face to the blood.
+			var t := _stance_t
+			var gulp := sin(t * 2.2)
+			p.body_y = -0.47
+			p.body_rot = Vector3(-1.0, 0.0, 0.0)
+			p.thigh_l = Vector3(1.05, 0.0, -0.12)
+			p.thigh_r = Vector3(0.95, 0.0, 0.12)
+			p.shin_l = -1.6
+			p.shin_r = -1.6
+			p.spine = Vector3(-0.72 + 0.03 * gulp, 0.0, 0.0)
+			p.head = Vector3(0.12 + 0.08 * sin(t * 2.2 + 0.6), 0.0, 0.0)
+			p.arm_l = Vector3(1.35, 0.0, -0.3)
+			p.fore_l = 0.95
+			p.arm_r = Vector3(1.25, 0.0, 0.3)
+			p.fore_r = 1.05
+		&"embrace":
+			# Both arms opened to someone and brought round her as
+			# [member drive] goes from 0 to 1; the head bends to her shoulder.
+			var k := clampf(drive, 0.0, 1.0)
+			var wide := sin(minf(k * 1.6, 1.0) * PI) * 0.45
+			p.arm_l = Vector3(lerpf(0.35, 1.32, k), 0.0, lerpf(-0.3, 0.34, k) - wide)
+			p.arm_r = Vector3(lerpf(0.35, 1.5, k), 0.0, lerpf(0.3, -0.34, k) + wide)
+			p.fore_l = lerpf(0.3, 1.05, k)
+			p.fore_r = lerpf(0.3, 0.95, k)
+			p.spine = Vector3(-0.05 - 0.14 * k, 0.0, 0.0)
+			p.head = Vector3(-0.04 - 0.2 * k, 0.12 * k, 0.1 * k)
 		&"pray":
 			var lifted := _in_sleeves(2.05, 0.55)
 			p.arm_l = Vector3(lifted.x, 0.0, -0.62)
@@ -1606,7 +1690,7 @@ func _on_seat(p: Pose, forth_l: float, forth_r: float) -> void:
 
 func _apply_locomotion(p: Pose, delta: float) -> void:
 	var static_pose := stance in [&"sit", &"seated", &"wash", &"kneel", &"lie", &"dying", &"hide", &"stifled", &"perch",
-		&"beseech", &"grieve", &"borne", &"laid", &"trailed"]
+		&"beseech", &"grieve", &"borne", &"laid", &"trailed", &"drift", &"drink"]
 	if static_pose:
 		return
 	var amp := clampf(speed / 4.6, 0.0, 1.0)
@@ -2553,7 +2637,8 @@ func _shut_mouth() -> void:
 			w[MHBody.S_BLINK] = _mh_blink
 			_send_shapes(w)
 			if not _jaw_mats.is_empty():
-				_head_mesh.material_override = MHBody.material(_mh, look["skin"], look["hair"], look["eyes"])
+				_head_mesh.material_override = _head_dress if _head_dress != null \
+					else MHBody.material(_mh, look["skin"], look["hair"], look["eyes"])
 				_jaw_mats.clear()
 			_sent[7] = -9.0
 			_sent[8] = 0.0

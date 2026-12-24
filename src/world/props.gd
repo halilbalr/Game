@@ -12,6 +12,13 @@ const TREE_KINDS := {
 	# The dark flame of the Mediterranean cypress, and the flat-topped pine.
 	"cypress": {"trunk": 1.0, "radius": 0.2, "crown": 1.15, "leaf": Color(0.1, 0.19, 0.09), "blobs": 11, "leaf_size": 0.75, "squash": 4.2},
 	"pine": {"trunk": 5.2, "radius": 0.3, "crown": 3.8, "leaf": Color(0.19, 0.29, 0.12), "blobs": 9, "leaf_size": 1.5, "squash": 0.38},
+	# The groves of Persephone (Odyssey 10.510): tall black poplars, and
+	# willows ("weep": how far their switches hang, m).
+	# "column": how high a crown as narrow as a flame goes above the trunk, m.
+	"poplar": {"trunk": 2.4, "radius": 0.24, "crown": 1.25, "leaf": Color(0.13, 0.145, 0.125), "blobs": 11, "leaf_size": 0.6, "squash": 1.5,
+		"bark": Color(0.42, 0.41, 0.39), "column": 8.5},
+	"willow": {"trunk": 2.7, "radius": 0.36, "crown": 2.7, "leaf": Color(0.21, 0.23, 0.19), "blobs": 5, "leaf_size": 0.8, "squash": 0.6,
+		"bark": Color(0.36, 0.34, 0.31), "weep": 2.9},
 }
 
 static var _leaf_material: ShaderMaterial
@@ -106,7 +113,7 @@ static func tree_mesh(kind: String, seed_value: int) -> ArrayMesh:
 	rng.seed = seed_value
 	var gb := GeoBuilder.new()
 	gb.chunk_size = 0.0
-	var bark := Color(0.9, 0.85, 0.78) if kind == "olive" else Color.WHITE
+	var bark: Color = k.get("bark", Color(0.9, 0.85, 0.78) if kind == "olive" else Color.WHITE)
 	var trunk_h: float = k["trunk"]
 	var r: float = k["radius"]
 	var crown: float = k["crown"]
@@ -130,6 +137,11 @@ static func tree_mesh(kind: String, seed_value: int) -> ArrayMesh:
 		var side := dir.cross(Vector3.UP).normalized()
 		var basis := Basis(side.cross(dir).normalized(), dir, side)
 		var length := crown * rng.randf_range(0.6, 0.9)
+		if k.has("column"):
+			# The stem goes on up through the crown.
+			if i == 0:
+				gb.cylinder(&"wood", top - Vector3(0.0, 0.1, 0.0), r * 0.5, r * 0.1, float(k["column"]) * 0.96, 6, bark, false, false, Basis.IDENTITY)
+			continue
 		gb.cylinder(&"wood", top - dir * 0.2, r * 0.42, r * 0.12, length, 6, bark, false, false, basis)
 		limbs.append(top + dir * length)
 	# Crown.
@@ -149,6 +161,13 @@ static func tree_mesh(kind: String, seed_value: int) -> ArrayMesh:
 		else:
 			bc = centre + Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.4, 0.8) * squash, rng.randf_range(-1, 1)) * crown * 0.55
 		var br := crown * rng.randf_range(0.42, 0.62)
+		if k.has("column"):
+			# One above another up the stem, widest a third of the way.
+			var v := (bi + 0.3) / blobs
+			var wide := (0.45 + 1.65 * v) if v < 0.33 else 1.0 - 0.80 * smoothstep(0.33, 1.0, v)
+			bc = top + Vector3(rng.randf_range(-0.3, 0.3) * wide, v * float(k["column"]), rng.randf_range(-0.3, 0.3) * wide)
+			br = crown * wide * rng.randf_range(0.7, 0.95)
+			centre = Vector3(top.x, bc.y - 0.3, top.z)
 		for qi in 13:
 			var d := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1) * squash, rng.randf_range(-1, 1))
 			if d.length() < 0.05:
@@ -172,6 +191,8 @@ static func tree_mesh(kind: String, seed_value: int) -> ArrayMesh:
 				norms.append(nrm)
 				uvs.append(cuv[idx])
 				cols.append(col)
+	if k.has("weep"):
+		_weep(rng, centre, crown, float(k["weep"]), leaf, verts, norms, uvs, cols)
 	var mesh := gb.build_mesh(Mats.all_local())
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -182,6 +203,34 @@ static func tree_mesh(kind: String, seed_value: int) -> ArrayMesh:
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh.surface_set_material(mesh.get_surface_count() - 1, leaf_material())
 	return mesh
+
+
+## A willow's switches, hung from the crown's edge almost to the ground.
+static func _weep(rng: RandomNumberGenerator, centre: Vector3, crown: float, fall: float, leaf: Color,
+		verts: PackedVector3Array, norms: PackedVector3Array, uvs: PackedVector2Array, cols: PackedColorArray) -> void:
+	for i in 110:
+		var a := rng.randf() * TAU
+		var r := sqrt(rng.randf_range(0.12, 1.0))
+		var out := Vector3(cos(a), 0.0, sin(a))
+		var top := centre + out * r * crown * 1.12 + Vector3(0.0, crown * 0.5 * (1.0 - r * r) + rng.randf_range(-0.2, 0.3), 0.0)
+		var length := fall * rng.randf_range(0.55, 1.1) * (0.55 + 0.45 * r)
+		var side := out.rotated(Vector3.UP, PI * 0.5 + rng.randf_range(-0.8, 0.8)) * rng.randf_range(0.16, 0.3)
+		var mid := top + out * 0.16 - Vector3(0.0, length * 0.45, 0.0)
+		var end := top + out * 0.2 - Vector3(0.0, length, 0.0)
+		var nrm := (out + Vector3(0.0, 0.35, 0.0)).normalized()
+		var shade := rng.randf_range(0.7, 1.2)
+		var rows: Array = [[top, 0.0, 0.8], [mid, 0.5, 1.0], [end, 1.0, 0.55]]
+		for j in 2:
+			var p: Array = rows[j]
+			var q: Array = rows[j + 1]
+			var pts: Array[Vector3] = [p[0] - side * p[2], p[0] + side * p[2], q[0] + side * q[2], q[0] - side * q[2]]
+			var at: Array[Vector2] = [Vector2(0.1, p[1]), Vector2(0.9, p[1]), Vector2(0.9, q[1]), Vector2(0.1, q[1])]
+			for idx: int in [0, 1, 2, 0, 2, 3]:
+				verts.append(pts[idx])
+				norms.append(nrm)
+				uvs.append(at[idx])
+				var dim := shade * (1.0 - 0.35 * at[idx].y)
+				cols.append(Color(leaf.r * dim, leaf.g * dim, leaf.b * dim))
 
 
 ## A pithos: the shoulder-high storage jar found sunk into Troy VIIa floors.

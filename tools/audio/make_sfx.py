@@ -950,6 +950,101 @@ def shout(i: int) -> np.ndarray:
     return finish(room(strain(x, 2.0, 2.0), 0.6, 0.18, 4000.0), -1.0)
 
 
+# --- the dead ----------------------------------------------------------------------
+
+def ghost_breath(dur: float) -> np.ndarray:
+    """Breath through a mouth that shapes no word: two moving formants on air."""
+    n = n_(dur)
+    k = np.linspace(0.0, 1.0, n)
+    f1 = 420.0 + 260.0 * np.sin(TAU * (k * rng.uniform(0.6, 1.4) + rng.uniform(0, 1)))
+    f2 = 1350.0 + 650.0 * np.sin(TAU * (k * rng.uniform(0.5, 1.2) + rng.uniform(0, 1)))
+    x = sweep(noise(n), f1, 7.0) + 0.7 * sweep(noise(n), f2, 9.0) + 0.05 * hp(noise(n), 5000.0)
+    return x * swell(n, rng.uniform(0.3, 0.6), 2.0)
+
+
+def shade_breath() -> np.ndarray:
+    """One of the dead setting out: a drawn, cold breath, close at hand."""
+    x = ghost_breath(rng.uniform(1.0, 1.4))
+    x += 0.35 * bp(noise(x.size), 180.0, 420.0) * swell(x.size, 0.4, 2.0)
+    return finish(room(x, 0.9, 0.35, 2600.0), -2.0)
+
+
+CRIES = [("bf_emma", "ˈiːːː…"), ("bm_george", "ˈɔːːː…"), ("af_bella", "ˈiːːː…"), ("am_onyx", "ˈuːːː…"), ("bf_isabella", "ˈuːːː…")]
+
+
+def shade_cry(i: int) -> np.ndarray:
+    """"Squeaking like bats": a thin cry, more air than voice, falling away
+    as he goes to mist."""
+    voice, ph = CRIES[i % len(CRIES)]
+    v = speak(voice, phonemes=ph, speed=0.62)
+    v = v / max(np.abs(v).max(), 1e-9)
+    up = 1.55 if voice[1] == "f" else 2.1
+    v = bend(v, up, up * 0.62)
+    n = max(v.size, n_(1.1))
+    body = pad(v, n)
+    # The voice only opens and shuts the breath; little of it is left bare.
+    shape = lp(np.abs(body), 14.0)
+    shape /= max(shape.max(), 1e-9)
+    air = bp(noise(n), 900.0, 4200.0) * shape * 1.6
+    x = 0.34 * hp(body, 500.0) + air + 0.12 * np.interp(np.arange(n), np.arange(n), np.roll(hp(body, 500.0), n_(0.017)))
+    x *= np.linspace(1.0, 0.0, n) ** 0.8
+    out = np.zeros(n + n_(0.9))
+    place(out, x, 0.0)
+    return finish(hall_mono(out, 1.6, 0.45), -2.0)
+
+
+def hall_mono(x: np.ndarray, seconds: float, wet: float) -> np.ndarray:
+    return hall(np.stack([x, x], axis=1), seconds, wet, 3200.0).mean(axis=1)
+
+
+def thousands() -> np.ndarray:
+    """All of them at once, with "an inhuman cry": forty voices rising."""
+    dur = 6.0
+    out = np.zeros(n_(dur + 1.5))
+    for k in range(34):
+        c = shade_cry(int(rng.integers(0, len(CRIES))))
+        c = bend(c, rng.uniform(0.75, 1.15), rng.uniform(0.6, 0.95))
+        at = dur * rng.uniform(0.0, 0.72) ** 0.8
+        place(out, c, at, 0.10 + 0.30 * at / dur)
+    n = out.size
+    out += bp(noise(n), 200.0, 900.0) * swell(n, 0.7, 2.0) * 0.5
+    return finish(hall_mono(out, 2.8, 0.45), -1.0)
+
+
+def dig() -> np.ndarray:
+    """A blade driven into turf, and the clod levered out."""
+    x = np.zeros(n_(0.85))
+    place(x, thud(0.22, 420.0, 0.05), 0.0, 1.0)
+    place(x, crackle(0.16, 260.0, 900.0, 5200.0) * env(n_(0.16), 0.004, 0.05), 0.0, 0.7)
+    tear = crackle(0.34, 420.0, 500.0, 3600.0) * swell(n_(0.34), 0.45, 2.0)
+    place(x, tear, 0.26, 0.55)
+    for _ in range(5):
+        place(x, thud(0.07, rng.uniform(500.0, 900.0), 0.018), rng.uniform(0.5, 0.75), rng.uniform(0.08, 0.2))
+    return finish(room(x, 0.2, 0.05), -2.0)
+
+
+def sow() -> np.ndarray:
+    """A handful of barley falling on turned earth."""
+    x = np.zeros(n_(0.6))
+    for _ in range(60):
+        n = n_(0.012)
+        tick = bp(noise(n), 1800.0, 7000.0) * env(n, 0.0006, 0.003)
+        place(x, tick, 0.12 + 0.36 * rng.beta(2.0, 3.0), rng.uniform(0.15, 0.6))
+    return finish(x, -7.0)
+
+
+def bleat(i: int) -> np.ndarray:
+    """A ram, and a ewe."""
+    dur = [0.95, 0.7][i % 2]
+    base = [210.0, 330.0][i % 2]
+    m = n_(dur)
+    tt = t_(m)
+    f = base * (1.0 + 0.05 * np.sin(TAU * 6.5 * tt) - 0.12 * tt / dur)
+    x = signal.sawtooth(TAU * np.cumsum(f) / SR) * (0.5 + 0.5 * np.sin(TAU * 12.0 * tt)) * np.sin(np.pi * np.minimum(tt / dur, 1.0)) ** 0.7
+    x = peak_eq(peak_eq(x, 850.0, 2.0, 2.6), 1900.0, 2.5, 1.8) + 0.12 * bp(noise(m), 900.0, 4000.0)
+    return finish(room(lp(x, 3600.0), 0.5, 0.14), -3.0)
+
+
 # --- ambience ----------------------------------------------------------------------
 
 def loopify(x: np.ndarray, length: int, fade: int) -> np.ndarray:
@@ -1234,6 +1329,31 @@ def amb_cave(seconds: float = 24.0) -> np.ndarray:
     return hall(wrap_fold(bed, length), 2.6, 0.45, 2200.0)
 
 
+def amb_erebus(seconds: float = 32.0) -> np.ndarray:
+    """The shore of the dead: a hollow wind, black water somewhere below, the
+    rivers falling behind the rock, and voices in it that are almost words."""
+    length = n_(seconds)
+    fade = n_(4.0)
+    total = length + fade
+    t = t_(total)
+    low = np.stack([lp(noise(total), 90.0, 3) * (1.0 + 0.4 * np.sin(TAU * t / 11.0 + c * 1.7)) for c in range(2)], axis=1)
+    bed = low * 1.1 + wind(total, 520.0, 1.0) * 0.55
+    # The wind finds a hollow and sings in it, two notes a low fifth apart,
+    # never quite steady.
+    for c, (f, p) in enumerate(((73.4, -0.5), (110.0, 0.5), (146.8, 0.1))):
+        hum = np.sin(TAU * np.cumsum(f * (1.0 + 0.004 * np.sin(TAU * t / (7.0 + c * 2.3)))) / SR)
+        hum *= (0.5 + 0.5 * np.sin(TAU * t / (9.0 + 3.0 * c) + c * 2.0)) ** 2
+        bed += pan(hum, p) * (0.055 if c < 2 else 0.028)
+    fall = lp(noise(total), 700.0) * 0.10
+    bed += pan(fall, 0.15)
+    bed = loopify(bed, length, fade)
+    bed = np.concatenate([bed, np.zeros((n_(4.0), 2))])
+    for _ in range(11):
+        sigh = ghost_breath(rng.uniform(1.4, 2.6))
+        scatter(bed, length, sigh, rng.uniform(0, seconds), rng.uniform(0.05, 0.14), rng.uniform(-1.0, 1.0))
+    return hall(wrap_fold(bed, length), 3.8, 0.55, 1900.0)
+
+
 def amb_strait(seconds: float = 24.0) -> np.ndarray:
     """The strait: Charybdis sucking down the sea with a roar, the surf on
     Scylla's cliff, spray and wind."""
@@ -1289,10 +1409,12 @@ EFFECTS = {
     "chop": (chop, 4), "sizzle": (sizzle, 3), "hiss": (hiss, 1), "knead": (knead, 3), "rope": (rope, 3),
     "pour": (pour, 1), "gulp": (gulp, 2), "bow_draw": (bow_draw, 2), "bow_loose": (bow_loose, 3),
     "wade": (wade, 6), "flood": (flood, 2),
+    "shade_breath": (shade_breath, 4), "shade_cry": (shade_cry, 5), "thousands": (thousands, 1), "dig": (dig, 4), "sow": (sow, 2),
+    "bleat": (bleat, 2),
 }
-VOICED = {"grunt", "hurt", "death", "shout", "effort", "roar", "gulp"}
-AMBIENCE = ["night", "day", "feast", "battle", "battle_far", "sack", "sea", "cave", "strait"]
-SEEDED = {"sea", "cave", "strait"}
+VOICED = {"grunt", "hurt", "death", "shout", "effort", "roar", "gulp", "shade_cry", "bleat"}
+AMBIENCE = ["night", "day", "feast", "battle", "battle_far", "sack", "sea", "cave", "strait", "erebus"]
+SEEDED = {"sea", "cave", "strait", "erebus"}
 
 
 def main() -> None:
@@ -1333,9 +1455,10 @@ def main() -> None:
             "battle": lambda: battle, "battle_far": lambda: far(battle),
             "sack": lambda: amb_sack(cries=cries, battle=battle),
             "sea": lambda: amb_sea(), "cave": lambda: amb_cave(), "strait": lambda: amb_strait(),
+            "erebus": lambda: amb_erebus(),
         }
         levels = {"night": -24.0, "day": -25.0, "feast": -21.0, "battle": -18.0, "battle_far": -22.0, "sack": -18.0,
-                  "sea": -22.0, "cave": -25.0, "strait": -18.0}
+                  "sea": -22.0, "cave": -25.0, "strait": -18.0, "erebus": -23.0}
         for name in AMBIENCE:
             if name not in wanted:
                 continue

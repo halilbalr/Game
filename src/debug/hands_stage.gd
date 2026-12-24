@@ -6,6 +6,8 @@ extends Node3D
 ## --play=<action>:<frames>,... presses each action through the real input and
 ## takes a picture that many frames later (<gallery_out>_<n>.png); "run" holds
 ## Forward and Sprint, "block" stays held, "-" waits. --side looks on from beside him.
+## --act=<work>, with --look=<pitch>, shows his hands at a piece of work (see
+## [method Viewmodel.act]) in eight pictures, a sixth of a second apart.
 
 var player: Player
 var battle: Battlefield
@@ -57,12 +59,31 @@ func _ready() -> void:
 		player.equip(str(Game.args["weapon"]))
 	if not Game.args.has("alone"):
 		battle.spawn("trojan_swordsman", Vector3(0, 0.1, -float(Game.args.get("gap", "1.9"))), PI, {"aware": true, "hold": not Game.args.has("play"), "engage_range": 0.0}).set("_stun", 1e6)
+	if Game.args.has("act"):
+		_work()
+		return
 	if Game.args.has("play"):
 		_play()
 		return
 	var gallery: Node = (load("res://src/debug/move_gallery.gd") as GDScript).new()
 	gallery.set("mission", self)
 	add_child(gallery)
+
+
+func _work() -> void:
+	player.combat_enabled = true
+	player.set_action(StringName(str(Game.args["act"])))
+	var ahead := player.eye_position() + Vector3(0.0, tan(float(Game.args.get("look", "-0.6"))), -1.0)
+	for i in 12:
+		await get_tree().physics_frame
+	for n in 8:
+		player.look_toward(ahead)
+		for i in 10:
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s_%d.png" % [Game.args["gallery_out"], n])
+	print("work: 8 pictures")
+	get_tree().quit()
 
 
 func _play() -> void:

@@ -319,14 +319,23 @@ func _place(k: float) -> void:
 		var up := Vector3.UP if absf((look - pos).normalized().dot(Vector3.UP)) < 0.98 else Vector3.FORWARD
 		camera.look_at(look, up)
 	camera.fov = lerpf(_shot["fov"], _shot["fov_to"], e)
-	if auto:
+	if auto or _shot.has("lit"):
 		_light_face()
+
+
+## Carries the lamp of the close-ups into the scripted shot now running, for
+## the face of [param who].
+func light(who: Humanoid) -> void:
+	if _shot.is_empty() or who == null:
+		return
+	_shot["lit"] = who
+	_face_light.visible = true
 
 
 ## Holds the lamp an arm's length before the face in the picture, up and to
 ## the side of the lens, however far off the camera stands.
 func _light_face() -> void:
-	var who: Variant = _shot.get("follow")
+	var who: Variant = _shot.get("lit", _shot.get("follow"))
 	if not (is_instance_valid(who) and who is Humanoid):
 		return
 	var face := (who as Humanoid).head_position()

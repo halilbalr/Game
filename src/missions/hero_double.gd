@@ -16,6 +16,8 @@ var enabled: bool = true
 ## How fast he goes when he is led through a picture (see
 ## [method Mission.walk_hero]), in m/s.
 var pace: float = 0.0
+## True while he has laid his weapon and shield down: his arms are free.
+var empty_handed: bool = false
 var _weapon: String = "-"
 
 
@@ -57,11 +59,12 @@ func stand() -> void:
 	figure.stance = stance
 	figure.speed = maxf(player.move_speed(), pace)
 	var held := player.current_weapon()
-	if held == "bow":
+	if held == "bow" or empty_handed:
 		held = ""
 	if held != _weapon:
 		_weapon = held
 		figure.set_weapon(held)
+	figure.carry_shield(not empty_handed)
 
 
 ## Shows him while the story's camera is out, and hides him from the

@@ -119,6 +119,11 @@ func wall_between(a: Node3D, b: Node3D) -> Dictionary:
 		PhysicsRayQueryParameters3D.create(a.global_position + up, b.global_position + up, 1))
 
 
+## What the player's blade can meet that is no soldier (the shades about the
+## pit, see [BloodWatch]): each has is_alive(), body_line() and receive_hit().
+var others: Array[Node3D] = []
+
+
 ## Everything hostile to [param side] that can be struck: soldiers and the
 ## player. The list is built once per physics tick and shared: do not modify it.
 func enemies_of(side: StringName) -> Array[Node3D]:
@@ -134,6 +139,10 @@ func enemies_of(side: StringName) -> Array[Node3D]:
 			out.append(s)
 	if player != null and player.side != side and player.is_alive():
 		out.append(player)
+	if player != null and player.side == side:
+		for o in others:
+			if is_instance_valid(o) and o.is_alive():
+				out.append(o)
 	_enemy_cache[side] = out
 	return out
 

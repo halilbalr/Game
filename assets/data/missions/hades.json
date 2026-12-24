@@ -2,16 +2,397 @@
   "loading": "Beyond the stream of Oceanus...",
   "text": {
     "title": "THE HOUSE OF THE DEAD",
-    "intro": "",
-    "death_title": "",
-    "death_text": "",
-    "end_title": "",
-    "end_text": ""
+    "intro": "For a year Odysseus and his men had feasted in the halls of Circe. When he asked her for the road home, she told him he had another journey to make first. He must sail to the house of Hades, and ask the blind prophet Tiresias. No man had ever gone there in a black ship.",
+    "death_title": "THE BLOOD IS DRUNK",
+    "death_text": "The dead drank it to the last drop, and went back into the dark. Tiresias never came, and there was no one left who could tell Odysseus the way home.",
+    "slain_title": "PALE FEAR",
+    "slain_text": "They closed about him in their thousands. No living man has ever found the way back from there.",
+    "end_title": "THE STREAM OF OCEAN",
+    "end_text": "The current bore the ship down the stream of Ocean, by oar at first, and then under a fair wind. Odysseus knew the way home now, and what it would cost him. On Circe's island they burned Elpenor in his armour, and heaped a mound over him, and set his oar on the top of it.",
+    "hint_sail": "W and S sail on or back water; A and D steer. Shift for all the speed she has.",
+    "hint_sail_touch": "Push the stick forward to sail on, back to back water, sideways to steer.",
+    "hint_hold": "Face them with your sword and they falter. A blow scatters them; your guard holds more of them at once. Watch behind you.",
+    "hint_run": "Run for the ship. Cut through any who reach for you: their touch is cold, and slows you."
   },
-  "objectives": {},
-  "shots": {},
-  "lines": {},
-  "moods": {},
-  "tuning": {},
-  "feats": {}
+  "objectives": {
+    "sail": "Sail on to the land without a sun",
+    "sail_sub": "The North Wind will carry her",
+    "walk": "Take the sheep up to the place where the two rivers meet",
+    "dig": "Dig the pit with your sword",
+    "dig_sub": "A cubit each way",
+    "milk": "Pour out milk and honey for the dead",
+    "wine": "Pour out sweet wine",
+    "water": "Pour out water",
+    "barley": "Scatter white barley over it",
+    "hold": "Let none of the dead come to the blood",
+    "hold_sub": "Until Tiresias has come",
+    "hold_mother": "Hold the blood for Tiresias",
+    "hold_mother_sub": "Not even for her",
+    "give": "Step back, and let Tiresias drink",
+    "let_her": "Let your mother come to the blood",
+    "embrace": "Take her in your arms",
+    "call": "Call to Ajax",
+    "run": "Run for the ship",
+    "run_sub": "Do not let them close about you",
+    "off": "Cast off the stern rope"
+  },
+  "shots": {
+    "mother_3": "close",
+    "elpenor_od": "medium",
+    "mother_4": "close",
+    "odysseus_4": "close",
+    "achilles_2": "close"
+  },
+  "lines": {
+    "circe_1": [
+      "Circe",
+      "Do not ask who will guide you, Odysseus. Set up the mast, spread the white sail, and sit still. The North Wind will carry her."
+    ],
+    "circe_2": [
+      "Circe",
+      "When you have crossed the stream of Ocean you will see a low shore, and the groves of Persephone, tall poplars, and willows that drop their fruit too soon. Beach her there, and go on, into the dank house of Hades."
+    ],
+    "eurylochus_1": [
+      "Eurylochus",
+      "The sun went down behind us, and I have waited for it, and it does not come. What land is this?"
+    ],
+    "odysseus_1": [
+      "Odysseus",
+      "The country of the Cimmerians. The sun never looks on them, not when he climbs, nor when he turns for home. They have only this. Hold on, all of you. She told me it would be so."
+    ],
+    "circe_3": [
+      "Circe",
+      "The dead will come for the blood in their crowds. Draw your sword and stay by the pit, and let none of them near it until you have heard Tiresias."
+    ],
+    "land": [
+      "",
+      "We ran her up on the black sand, and took out the sheep, and walked along the stream of Ocean until we came to the place Circe had told us of."
+    ],
+    "here": [
+      "Odysseus",
+      "This is the place. Perimedes, Eurylochus, hold the sheep. The pit I will dig myself."
+    ],
+    "vow": [
+      "Odysseus",
+      "You dead, who have no strength left, hear me. When I am home in Ithaca I will burn a heifer for you, the best in my halls. And for Tiresias alone a ram, black all over, the pride of my flocks."
+    ],
+    "blood": [
+      "",
+      "I took the sheep and cut their throats over the pit, and the dark blood ran in. And up out of Erebus they came, the souls of the dead."
+    ],
+    "gather": [
+      "",
+      "Brides, and boys who never married, and old men who had borne much, and many with the wounds of bronze in them, in armour still red. They came about the pit from every side, with a strange crying, and I turned pale with fear."
+    ],
+    "hold": [
+      "Odysseus",
+      "Burn the sheep, and pray to Hades and to dread Persephone! I will hold the blood."
+    ],
+    "back_1": [
+      "Odysseus",
+      "Back! Stand back from it!"
+    ],
+    "back_2": [
+      "Odysseus",
+      "Not a drop! Not for any of you!"
+    ],
+    "back_3": [
+      "Odysseus",
+      "Tiresias first! Where is Tiresias?"
+    ],
+    "behind": [
+      "Odysseus",
+      "Behind me!"
+    ],
+    "elpenor_see": [
+      "Odysseus",
+      "Elpenor! How did you come here, under the dark? You were quicker on foot than I was in my black ship."
+    ],
+    "elpenor_1": [
+      "Elpenor",
+      "Some god meant me harm, my lord, and I had drunk too much wine. I was asleep on Circe's roof. I heard you all stirring, and I forgot the ladder. I fell, and it broke my neck, and my soul came down here."
+    ],
+    "elpenor_2": [
+      "Elpenor",
+      "You left me lying there. No one has wept for me, no one has buried me. Do not sail home and leave me so. Burn me, with the armour I have, and heap me a mound by the grey sea. And set my oar on it, the one I pulled when I was alive, and with my friends."
+    ],
+    "elpenor_od": [
+      "Odysseus",
+      "All of this, poor man, I will do for you."
+    ],
+    "mother_seen": [
+      "Odysseus",
+      "Mother... She was alive. When I sailed for Troy, she was alive."
+    ],
+    "mother_held": [
+      "Odysseus",
+      "Not yet. I cannot let you, not even you. Not before Tiresias."
+    ],
+    "tiresias_1": [
+      "Tiresias",
+      "Son of Laertes. Unhappy man, why have you left the light of the sun, to look on the dead, and a country without joy? Stand away from the pit. Hold off your sharp sword, and let me drink, and I will tell you what is true."
+    ],
+    "tiresias_2": [
+      "Tiresias",
+      "You are looking for a sweet way home, Odysseus. A god will make it a bitter one. The Earthshaker does not forget. He is angry, because you took the sight from his own son."
+    ],
+    "tiresias_3": [
+      "Tiresias",
+      "Even so you may come home, all of you, if you keep your hands from the cattle of the Sun, on the island of Thrinacia. Harm them, and I see the end of your ship, and of your men. You will come home late, and alone, in a stranger's ship, and find trouble in your house."
+    ],
+    "tiresias_4": [
+      "Tiresias",
+      "Then, when you have paid those men for what they do there, take an oar on your shoulder, and walk, until you come to people who do not know the sea. And at the last, death will come to you, away from the sea, so gently, when you are old and at ease, with your people happy around you."
+    ],
+    "odysseus_2": [
+      "Odysseus",
+      "Then that is how the gods have spun it. But tell me this. My mother sits there, near the blood, and says nothing. She does not look her own son in the face. How can she know that it is me?"
+    ],
+    "tiresias_5": [
+      "Tiresias",
+      "That is soon told. Any of the dead you let come to the blood will speak to you, and speak the truth. And any you refuse will go back where they came from."
+    ],
+    "mother_1": [
+      "Anticleia",
+      "My child! How did you come here, under the dark, and you still living? Is it from Troy you are wandering, all this while? Have you not been home? Have you not seen your wife?"
+    ],
+    "odysseus_3": [
+      "Odysseus",
+      "I had to come, mother. I have had no rest since the day I followed Agamemnon. But you. What was it that killed you? Was it a long sickness? And tell me of my father, and the son I left. And my wife."
+    ],
+    "mother_2": [
+      "Anticleia",
+      "She waits for you, in your own house, with a heart that endures, and her nights and her days go by in tears. No one has your place. Telemachus keeps your lands. Your father does not come to town any more. In winter he sleeps in the ashes with the servants, and he grieves, and longs for you to come."
+    ],
+    "mother_3": [
+      "Anticleia",
+      "And that is how I died, too. No sickness took me. It was longing for you, for your ways and your kindness, my shining Odysseus. That took the sweet life out of me."
+    ],
+    "embrace": [
+      "",
+      "Three times I went to her, and my heart told me to hold her. Three times she went out of my hands, like a shadow, or like a dream."
+    ],
+    "odysseus_4": [
+      "Odysseus",
+      "Mother, why will you not stay for me? Let us hold each other, even here, and have our fill of weeping. Or has Persephone sent me only a shape, to make me grieve the more?"
+    ],
+    "mother_4": [
+      "Anticleia",
+      "Oh, my child. Persephone is not cheating you. This is how it is, when we die. The sinews do not hold the flesh and the bones any more. The fire has them. And the soul slips away, and flies, like a dream. Go back to the light now, quickly. And remember all this, and tell it to your wife."
+    ],
+    "achilles_1": [
+      "Shade of Achilles",
+      "Son of Laertes. Reckless man, what will you ever do to go beyond this? How did you dare come down to Hades, where the dead live on without their wits, the shapes of worn-out men?"
+    ],
+    "odysseus_5": [
+      "Odysseus",
+      "No man was ever as blest as you, Achilles, nor will be. We honoured you like a god when you were alive, and here you are great among the dead. Do not be bitter that you died."
+    ],
+    "achilles_2": [
+      "Shade of Achilles",
+      "Do not speak softly to me about death, Odysseus. I would rather be above the ground, a hired man on another man's field, a poor man with hardly enough to live on, than be king over all the dead who ever died."
+    ],
+    "achilles_3": [
+      "Shade of Achilles",
+      "But tell me about my son. Did he come to the war? Did he fight among the first?"
+    ],
+    "odysseus_6": [
+      "Odysseus",
+      "He ran ahead of all the rest. And when we sat inside the wooden horse, and the best of us wiped our eyes, and shook, I never once saw him turn pale. He sailed from Troy without a mark on him."
+    ],
+    "achilles_4": [
+      "",
+      "And the soul of Achilles went away with long strides over the meadow of asphodel, glad, because I had told him of his son."
+    ],
+    "ajax_od": [
+      "Odysseus",
+      "Ajax. Son of Telamon. Will you not forget your anger with me, even in death, over those cursed arms? I wish I had never won them. We grieved for you as we grieved for Achilles. Come here, my lord. Listen to me."
+    ],
+    "ajax_go": [
+      "",
+      "He gave me no answer. He went away after the other souls, into the dark."
+    ],
+    "thousands": [
+      "",
+      "I would have stayed, and seen others of the men of old. But the tribes of the dead came round me in their thousands, with an unearthly cry, and pale fear took hold of me."
+    ],
+    "run": [
+      "Odysseus",
+      "To the ship! Get aboard, all of you, and loose the ropes!"
+    ],
+    "row": [
+      "Odysseus",
+      "Row! Row, and do not look back!"
+    ]
+  },
+  "moods": {
+    "circe_1": "stern",
+    "circe_2": "neutral",
+    "circe_3": "urgent",
+    "eurylochus_1": "afraid",
+    "odysseus_1": "stern",
+    "here": "stern",
+    "vow": "pleading",
+    "hold": "urgent",
+    "back_1": "fierce",
+    "back_2": "fierce",
+    "back_3": "fierce",
+    "behind": "urgent",
+    "elpenor_see": "surprised",
+    "elpenor_1": "sad",
+    "elpenor_2": "pleading",
+    "elpenor_od": "sad",
+    "mother_seen": "surprised",
+    "mother_held": "pain",
+    "tiresias_1": "stern",
+    "tiresias_2": "stern",
+    "tiresias_3": "urgent",
+    "tiresias_4": "warm",
+    "odysseus_2": "sad",
+    "tiresias_5": "neutral",
+    "mother_1": "surprised",
+    "odysseus_3": "pleading",
+    "mother_2": "sad",
+    "mother_3": "warm",
+    "odysseus_4": "pleading",
+    "mother_4": "sad",
+    "achilles_1": "surprised",
+    "odysseus_5": "warm",
+    "achilles_2": "scornful",
+    "achilles_3": "pleading",
+    "odysseus_6": "glad",
+    "ajax_od": "pleading",
+    "run": "urgent",
+    "row": "urgent"
+  },
+  "tuning": {
+    "start_z": 640.0,
+    "sail_speed": 7.0,
+    "dig_seconds": 5.0,
+    "pour_seconds": 2.6,
+    "sow_seconds": 2.4,
+    "embrace_seconds": 1.5,
+    "throng": 30,
+    "throng_least": 12,
+    "unspilled_at": 0.75,
+    "every_side_at": 2,
+    "watch": {
+      "ring": 14.5,
+      "hold_range": 4.6,
+      "hold_deg": 22.0,
+      "block_deg": 48.0,
+      "nerve_seconds": 1.5,
+      "nerve_back": 4.0,
+      "drinker_nerve": 2.2,
+      "slip": 0.34,
+      "give": 0.35,
+      "lip": 0.95,
+      "sip": 0.03,
+      "away_min": 2.5,
+      "away_max": 5.0,
+      "berth": 0.85,
+      "waves": {
+        "first": [
+          {
+            "seconds": 10.0,
+            "coming": 1,
+            "speed": 1.35,
+            "every": 1.0
+          },
+          {
+            "seconds": 15.0,
+            "coming": 2,
+            "speed": 1.5,
+            "every": 1.9
+          },
+          {
+            "seconds": 19.0,
+            "coming": 3,
+            "speed": 1.6,
+            "every": 1.6
+          }
+        ],
+        "second": [
+          {
+            "seconds": 12.0,
+            "coming": 3,
+            "speed": 1.6,
+            "every": 1.5
+          },
+          {
+            "seconds": 18.0,
+            "coming": 4,
+            "speed": 1.75,
+            "every": 1.3
+          },
+          {
+            "seconds": 22.0,
+            "coming": 5,
+            "speed": 1.9,
+            "every": 1.0
+          }
+        ]
+      }
+    },
+    "chase": {
+      "front_speed": 3.7,
+      "front_lead": 17.0,
+      "front_give": 17.0,
+      "near": 4.5,
+      "cold_rise": 0.2,
+      "cold_fall": 0.16,
+      "touch": 0.24,
+      "touch_range": 1.05,
+      "slow": 0.45,
+      "reach_speed": 2.3,
+      "wake": 17.0,
+      "reachers": [
+        [
+          0.1,
+          -6.0
+        ],
+        [
+          0.19,
+          6.0
+        ],
+        [
+          0.28,
+          -5.5
+        ],
+        [
+          0.36,
+          -6.5
+        ],
+        [
+          0.44,
+          6.0
+        ],
+        [
+          0.52,
+          5.5
+        ],
+        [
+          0.6,
+          -6.0
+        ],
+        [
+          0.69,
+          6.0
+        ],
+        [
+          0.77,
+          -5.5
+        ],
+        [
+          0.86,
+          6.5
+        ]
+      ]
+    }
+  },
+  "feats": {
+    "unspilled": "The dead tasted less than a quarter of the blood",
+    "every_side": "You were never taken from behind: no more than two of them reached the pit",
+    "untouched": "None of the dead laid a hand on you on the way to the ship"
+  }
 }

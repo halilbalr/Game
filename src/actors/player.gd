@@ -42,13 +42,14 @@ var staged: bool = false
 ## narrowed to a few degrees, as through a glass, a turn moves the picture
 ## no faster than it would at the full field of view. 1.0 is unchanged.
 var look_scale: float = 1.0
+## How fast he goes, as a share of his own pace: a mission slows him (cold,
+## a man in his arms).
+var pace: float = 1.0
 ## Standing on a ship that carries him (see SeaMission.board): he does not
 ## walk, and the movement controls steer the ship instead.
 var riding: bool = false
 ## When false movement is frozen but looking is still allowed.
 var move_enabled: bool = true
-## What is left of his pace under a load (a man in his arms); 1 for none.
-var burden: float = 1.0
 var combat_enabled: bool = true
 var invulnerable: bool = false
 var camera: Camera3D
@@ -727,6 +728,14 @@ func _land_blow(e: Node3D, natural: float, aim: Vector3, w: Dictionary, id: Stri
 		if first:
 			_combo_left = 0.0
 		return
+	if result.get("mist", false):
+		# Clean through one of the dead (see Shade): no wound, nothing on the
+		# bronze, and the blow goes on into the next.
+		if first:
+			_shake = maxf(_shake, 0.12)
+			_combo_left = float(cfg.get("combo_window", 0.75)) + _attack_end - _attack_t
+		struck.emit(e, result)
+		return
 	Sfx.strike(e.global_position, current_weapon(), result)
 	if result.get("blocked", false) and battle != null:
 		# His shield takes it: sparks off the bronze, back toward the hero.
@@ -1212,6 +1221,9 @@ func _physics_process(delta: float) -> void:
 		eye_target = float(Data.tune("flow.slide_eye", 0.72))
 	if stoop or _bowled > 0.0:
 		eye_target = 0.62
+	elif hold_progress > 0.0 and focus != null and focus.action == &"dig":
+		# Down on one knee to it.
+		eye_target = minf(eye_target, 1.0)
 	_head.position.y = lerpf(_head.position.y, eye_target, 1.0 - exp(-12.0 * delta))
 
 	# Shield.
@@ -1247,7 +1259,7 @@ func _physics_process(delta: float) -> void:
 		_stamina_wait = 0.4
 	if blocking:
 		speed *= 0.6
-	speed *= burden
+	speed *= pace
 	# Water about his legs.
 	wading = 0.0 if riding else Water.depth_at(global_position)
 	if wading > 0.0:
@@ -1710,7 +1722,7 @@ func _grabbed_by_hands() -> void:
 func _on_work_beat(kind: StringName) -> void:
 	# A cry held in behind the hand: barely heard.
 	Sfx.play(kind, -6.0 if kind == &"chop" else (-21.0 if kind == &"grunt" else -9.0))
-	if kind == &"chop":
+	if kind in [&"chop", &"dig"]:
 		_shake = maxf(_shake, 0.25)
 
 

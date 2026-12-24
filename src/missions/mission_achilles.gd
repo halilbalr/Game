@@ -1493,7 +1493,7 @@ func _his_son() -> void:
 	body.settle()
 	rest.reparent(player, false)
 	rest.transform = Transform3D(Basis(up, PI * 0.5), Vector3(0.12, -0.02, -0.52))
-	player.burden = _tune("burden", 0.42)
+	player.pace = _tune("burden", 0.42)
 	player.set_action(&"bear")
 	_trace("bearing the body")
 	var wagon := hut.at("wagon")
@@ -1503,7 +1503,7 @@ func _his_son() -> void:
 	down.queue_free()
 	hud.set_objective("")
 	mark("wagon")
-	player.burden = 1.0
+	player.pace = 1.0
 	player.set_action(&"")
 	rest.reparent(self, false)
 	var bed := hut.at("bed")

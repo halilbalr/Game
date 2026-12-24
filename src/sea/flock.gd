@@ -6,15 +6,18 @@ extends RefCounted
 static var _cache: Dictionary = {}
 
 
-## A sheep facing -Z, standing on y 0. [param ram] adds horns and bulk.
-static func sheep_mesh(ram: bool) -> ArrayMesh:
-	var key := "ram" if ram else "ewe"
+## A sheep facing -Z, standing on y 0. [param ram] adds horns and bulk;
+## [param black] is black all over.
+static func sheep_mesh(ram: bool, black: bool = false) -> ArrayMesh:
+	var key := ("ram" if ram else "ewe") + ("_black" if black else "")
 	if _cache.has(key):
 		return _cache[key]
 	var gb := GeoBuilder.new()
 	gb.chunk_size = 0.0
 	var size := 1.25 if ram else 1.0
 	var wool := Color(0.82, 0.78, 0.68) if not ram else Color(0.62, 0.55, 0.45)
+	if black:
+		wool = Color(0.075, 0.066, 0.062)
 	var fleece := func(u: float, v: float) -> Vector3:
 		var th := PI * v
 		var lumpy := 1.0 + 0.07 * sin(u * TAU * 9.0) * sin(th * 7.0)
@@ -49,9 +52,9 @@ static func sheep_mesh(ram: bool) -> ArrayMesh:
 
 
 ## Puts a sheep at [param at] facing [param yaw]; returns its node.
-static func place(parent: Node3D, at: Vector3, yaw: float, ram: bool) -> MeshInstance3D:
+static func place(parent: Node3D, at: Vector3, yaw: float, ram: bool, black: bool = false) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	mi.mesh = sheep_mesh(ram)
+	mi.mesh = sheep_mesh(ram, black)
 	parent.add_child(mi)
 	mi.global_position = at
 	mi.rotation.y = yaw

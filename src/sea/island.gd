@@ -28,6 +28,13 @@ var cliffs: float = 0.0
 ## True for ground the player climbs: it keeps its full detail on phones,
 ## where a coarser grid can leave a step too steep to walk up.
 var walked: bool = false
+## False for ground whose trees and stones someone else sets out.
+var clothed: bool = true
+## Colours of the ground other than an Aegean island's: parameters of
+## island.gdshader (sand, wet_sand, rock, scrub, grass) by name.
+var tint: Dictionary = {}
+## What the ground is drawn with, once built.
+var material: ShaderMaterial
 ## The side, in metres, of the pieces the ground, scrub and boulders of an
 ## island walked on are drawn in, so those behind the eye are left out. One
 ## seen only from the sea is drawn whole: each piece is a draw call, and a
@@ -202,6 +209,9 @@ func build(parent: Node3D) -> void:
 	mat.set_shader_parameter("detail_scale", Game.detail())
 	if Mats.photo_wanted():
 		Mats.apply_photo(mat, Mats.ISLAND_PHOTO)
+	for key: String in tint:
+		mat.set_shader_parameter(key, tint[key])
+	material = mat
 	for j in nz:
 		for i in nx:
 			var x0 := center.x - half.x + i * step

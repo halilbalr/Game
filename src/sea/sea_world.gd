@@ -36,10 +36,21 @@ func set_preset(preset_name: String) -> void:
 	atmosphere.apply(preset, q, Game.lite, Game.lite_tier() if Game.lite else {})
 
 
+## The sky and air [param k] of the way (0 to 1) from the hour [param from] to
+## the hour [param to] (presets of [Atmosphere]): called again and again as
+## [param k] grows, the light goes over by degrees. Cheap enough for a few
+## times a second, not for every frame.
+func cross(from: String, to: String, k: float) -> void:
+	preset = from if k < 0.5 else to
+	atmosphere.show_hour(Atmosphere.mixed(Atmosphere.PRESETS[from], Atmosphere.PRESETS[to], k), int(Game.settings["quality"]),
+		Game.lite, Game.lite_tier() if Game.lite else {})
+
+
 ## Raises an island and keeps it for [method ground_height].
 func add_island(isle: Island) -> void:
 	isle.build(self)
-	isle.dress(self)
+	if isle.clothed:
+		isle.dress(self)
 	islands.append(isle)
 
 

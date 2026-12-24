@@ -32,6 +32,8 @@ uniform vec3 hair_tint = vec3(1.0);
 uniform vec3 iris_tint = vec3(0.34, 0.2, 0.1);
 // Grief: 0 dry, 1 tears down to the jaw. They wet the lower lid first.
 uniform float tears = 0.0;
+// A blind man's eyes: 0 clear, 1 a white film over iris and pupil.
+uniform float clouded = 0.0;
 // The folds a feeling cuts in the skin, 0 to 1 each: across the forehead,
 // between the brows, from the nose to the corners of the mouth, and over
 // the bridge of the nose; and those that age has left there for good.
@@ -316,6 +318,7 @@ void fragment() {
 		white = mix(white, vec3(0.6, 0.3, 0.26), 0.35 * tears);
 		col = mix(iris, vec3(0.02), smoothstep(0.33, 0.41, ring) * 0.85);
 		col = mix(vec3(0.004), col, smoothstep(0.14, 0.17, ring));
+		col = mix(col, vec3(0.34, 0.37, 0.37) * (0.8 + 0.4 * fibre), 0.86 * clouded);
 		col = mix(col, white, smoothstep(0.4, 0.44, ring));
 		wet = 1.0;
 	} else if (mh && kind == 9 && tears > 0.0) {

@@ -33,6 +33,8 @@ func _ready() -> void:
 		add_child((load("res://src/debug/body_stage.gd") as GDScript).new())
 	elif scene == "takedown":
 		add_child((load("res://src/debug/takedown_stage.gd") as GDScript).new())
+	elif scene == "shades":
+		add_child((load("res://src/debug/shade_stage.gd") as GDScript).new())
 	elif scene == "sirens":
 		add_child((load("res://src/debug/siren_stage.gd") as GDScript).new())
 	elif scene == "horses":
