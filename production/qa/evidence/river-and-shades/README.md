@@ -28,6 +28,7 @@ The House of the Dead has its own list in `hades/README.md`.
 | `achilles/lycaon_takes_the_spear.jpg`, `lycaon_pleads.jpg` | Lycaon holds the spear away and begs |
 | `achilles/achilles_asks_his_name.jpg`, `asteropaeus_answers.jpg` | Asteropaeus, grandson of a river, comes out against him |
 | `achilles/river_rises.jpg`, `river_answered.jpg` | The Scamander speaks to him, and is answered |
+| `achilles/river_turns_brown.jpg`, `river_rises_on_him.jpg`, `wave_before_him.jpg`, `wave_breaks.jpg` | The river in its anger, filmed and in play |
 | `achilles/fire_on_the_banks.jpg`, `fire_achilles_comes_out.jpg` | Hephaestus burns the banks, and he comes out of the water |
 | `achilles/hector_alone_at_the_gate.jpg`, `priam_on_the_wall.jpg`, `priam_pleads.jpg` | Hector stays outside; his father calls to him |
 | `achilles/scales_sink.jpg`, `deiphobus_who_is_athena.jpg` | The scales, and the brother who is not his brother |
@@ -35,6 +36,8 @@ The House of the Dead has its own list in `hades/README.md`.
 | `achilles/dragged.jpg`, `hecuba_on_the_wall.jpg` | Behind the chariot, and his mother seeing it |
 | `achilles/priam_at_the_door.jpg`, `achilles_speaks_to_priam.jpg`, `achilles_weeps.jpg` | The old man in the hut |
 | `achilles/body_is_given_back.jpg`, `hector_on_the_wagon.jpg`, `achilles_offers_truce.jpg`, `priam_answers.jpg` | The body carried out, and the days for burying him |
+| `web/odyssey_page.jpg`, `house_of_the_dead_in_chromium.jpg` | The packed browser version: the six episodes, and the new one begun |
+| `web/flood_in_the_browsers_renderer.jpg` | The river's flood with the lighter renderer that browsers use |
 | `carried/ram_*.jpg` | The Cyclops: the men go first, he hangs under the ram, his own view past the giant's hand, the giant speaks to it, he hears it |
 | `carried/nurse_and_beggar.jpg`, `nurse_knows_him.jpg` | The Bow: cloth, a seat that is sat on, a face that knows him |
 
@@ -99,6 +102,9 @@ where a test could hold it, given one that was seen to fail first.
 | For one frame Odysseus's own neck filled the picture, when the film gave him back his eyes | The figure that plays him in the film was put away a frame later than the camera | In the same moment; `film_test` |
 | The sheep were stiff blocks that rocked along | One rigid mesh, moved up and down by hand | `Sheep`; `sheep_test` |
 | The belly of the ram was a sheet of cloth before the eyes, the giant's hand a box, and he spoke to his ram afterwards, seen from behind | Made before there were sheep or hands to show | The ride is played and filmed with the real ram, giant and hero; `cyclops_escape_test` |
+| The river in flood looked like clouds lying on the water, and the wave like a white bank | One pattern of foam stretched over a river twice as wide, laid on evenly | Mud with threads and rafts of foam that go by with the stream, chop, foam against whatever stands in it, a crest that leans over and throws spray (stage `--scene=river`); `river_flow_test`, `wading_test` |
+| Going under the wave he saw the blue sea and the trees through the mud | The brown closed over him too slowly and too thin, and a little after the water did | It closes at once, and the water stands where it is drawn |
+| Once in some sixty runs the last Trojan at the ford was nowhere to be found, and the mission stood still | A blow's shove was added to a man's speed at every step until it died away: a heavy spear thrust sent him 172 m off, the hardest over 400 m, in every fight in the game | A blow drives a man back by metres, 0.9 for a common one and at most 3; `fluid_combat_test`. A man who has fled out of sight steadies and comes back, and the marker shows the last man when he stays far off; `fight_rejoin_test` |
 | Skin came through the tunic over Hector's collarbones as he lay on the wagon | The cloth there goes with the arms, and his are crossed | Where no opening shows it the skin lies deep inside, or is not there; `garment_test` |
 | A broken spear on the plain stood across a picture as a square beam | It was a box, and drawn in a batch that the film did not look through | Round, splintered, and left out when it is near the lens; `dropped_gear_test` |
 | The giant's knees were open tubes, and rags of his mantle stood up round his neck | The sculpted leg ended without a cap; the mantle was cut for another body | Capped; the mantle is gone |
@@ -122,3 +128,34 @@ were read.
 | GodotOceanWaves, SunshineClouds2, Waterways, JoltPhysics, recastnavigation, Effekseer, Terrain3D, spatio_temporal_voxel_layer | | Judged in an earlier pass: `../fork-pass/README.md` |
 | blender, polyhavenassets, map-anything, UniRig, Hunyuan3D | | Judged in an earlier pass: `../polyhaven/README.md` |
 
+
+
+## Run results
+
+| Check | How | Result |
+|---|---|---|
+| Tests | `tests/run_tests.gd`: 578 tests, 67,601 checks, 0 failed (a script error now fails the test it comes in) | OBSERVED |
+| All eleven missions, computer | `--mission=<id> --bot --god` (`--noalarm` for the horse): 11 of 11 reach their ending, 0 script errors | OBSERVED |
+| The same on a phone | with `--mobile --phone`: 11 of 11 reach their ending, 0 script errors | OBSERVED |
+| The same in web mode | with `--web`: 11 of 11 reach their ending, 0 script errors | OBSERVED |
+| The ford of `achilles` over and over | 20 runs: all go on to Lycaon, no Trojan ever farther than 29 m from the hero. Before the mending: 60 runs went on too, one other stood still; in 16 of the 36 looked at closely somebody was over 40 m off, the farthest 109 m | OBSERVED |
+| Packed web build | Chromium, software WebGL: starts, both poems' pages by keyboard, a mission begins, 0 errors | OBSERVED |
+| Frame rate on a real computer or phone | no graphics card here | NOT VERIFIED |
+| How the fighting feels in the hand | needs a person | NOT VERIFIED |
+| How voices, music and blows sound, and whether the lips keep time with them to the ear | no sound device here; the shapes are checked against the recordings' own times | NOT VERIFIED |
+
+All 33 were run on the final code, after the change to how far a blow drives
+a man. The ford was then played over and over by itself (below).
+
+The bot cannot be hurt and never sneaks: it shows that each mission can be
+finished, not that it is fair or fun.
+
+## Left as it is
+
+- Polyphemus still has the figure sculpted in code of the earlier versions. He
+  is the one person in the game without a MakeHuman body, and a close look at
+  his face beside the others shows it.
+- At the lowest graphics setting on a phone or in a browser everyone has the
+  lighter sculpted figure.
+- The browser version is larger: 131 MB to load against 107 MB before. Most of
+  it is the voices of the two new missions.

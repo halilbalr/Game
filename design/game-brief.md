@@ -332,6 +332,11 @@ the river's level, draws the hero downstream and sends waves: each is a
 ridge that comes on at 9.5 m/s from 46 m off, with its sound before it. Met
 with the shield up and turned to within about 60 degrees of it, it costs
 stamina; unmet, it takes him off his feet.
+In flood the water is mud: threads and rafts of foam go by on it with the
+stream, it stands in short chop (less round the eye, which is not a metre
+above it), and it foams against whatever is in its way. The crest of a wave
+leans over its foot and throws spray; with his eyes under it he sees nothing
+but brown. The stage `--scene=river` shows all of it.
 The sea along an island's shore is waded in the same way (`Water.depth_at`
 asks both): slower steps, spray, and blows that raise water, on the beach of
 the Cicones and the Cyclops's island.
@@ -447,7 +452,7 @@ metal. A helmet's sides swell out over the ears. Hide, linen and scales leave th
   heavy blow: slower, costlier, harder, and it breaks a guard. A shield
   raised within the parry window turns a blow aside and leaves the attacker
   reeling; a blow on a reeling man is a riposte. Strike with the shield up is
-  a shove (stagger and push, no wound). Jump while stepping aside or back is
+  a shove (stagger and 1.7 m back, no wound). Jump while stepping aside or back is
   a dodge with a moment of grace. Blows knock men back and freeze the world
   for an instant (hit stop). Soldiers wind up heavy blows of their own, more
   often the more skilled they are. Hits to the head do more; armour reduces
@@ -492,8 +497,10 @@ metal. A helmet's sides swell out over the ears. Hide, linen and scales leave th
   - how many men it strikes (`targets`) and where it aims (`aim`). A blow
     aimed at the head comes down on the head of any man it reaches above the
     hips (`Combat.aim_height`).
-  - how hard it knocks a man back (`push`) and how long it leaves him
-    reeling (`stagger`); the chop, cleave and drive do;
+  - how hard it knocks a man back (`push`: the times of a common blow's
+    0.9 m, 1.8 times that for a heavy one, never over 3 m; heroes half of it;
+    `Combat.knock_metres`) and how long it leaves him reeling (`stagger`);
+    the chop, cleave and drive do;
   - whether it cuts (`cut`, which severs) and from which side it comes
     (`from`; a struck man is turned the way the blow went);
   - for a running blow, a lunge of the body (`dash`, m/s).
@@ -609,7 +616,8 @@ them five times a second; the numbers are in `tuning.json`, `tactics`.
     or hero within 24 m 0.35.
   - **What he does:** below 0.3 he falters, giving ground behind his shield
     away from the men pressing him. Below 0.1 he runs. After 2.5 to 5.5 s he
-    steadies to 0.45 and comes back.
+    steadies to 0.45 and comes back, also when he has run out of sight of
+    every enemy.
   - **Grit:** a role's `grit` scales all of it (suitors 0.55, Myrmidons 1.3,
     the Cicone captain 1.4). Heroes and men the story needs keep their nerve.
   - **Missions:** a mission can break it outright (`Soldier.panic`): Athena's
@@ -1347,7 +1355,7 @@ than 9 m from the eye keeps its shared materials and costs nothing extra.
 
 | Check | How | State |
 |---|---|---|
-| Rules and formulas, fighting moves, touch controls and layout, figures, faces and clothes, film and light, sounds, sea and islands, walking along walls, walkable ground, horses | 570 tests, `tests/run_tests.gd` | Pass |
+| Rules and formulas, fighting moves, touch controls and layout, figures, faces and clothes, film and light, sounds, sea and islands, walking along walls, walkable ground, horses | 578 tests, `tests/run_tests.gd` | Pass |
 | Whole missions with real walking, fighting and use: all eleven, on a computer, a phone and in web mode | `--mission=<id> --bot --god` (`--noalarm` for the horse), also with `--mobile --phone` and with `--web` | Pass: 33 of 33 reach their ending, no script errors |
 | Android package is complete | Debug APK built and signed; a mission finished from its contents on the Linux engine | Pass |
 | The app builds on a real phone or tablet | — | Not verified |
