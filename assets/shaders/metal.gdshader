@@ -21,6 +21,11 @@ const mat3 ASKEW = mat3(vec3(0.36, 0.48, -0.8), vec3(-0.8, 0.6, 0.0), vec3(0.48,
 // colour, so that it is not black where there is nothing for it to mirror.
 const float MIRROR = 0.86;
 
+// What a surface is made of is read from the vertex alpha in tenths. Between
+// vertices a full alpha comes out a hair under 1, now here, now there, and
+// would be read as the tenth below: single pixels of skin in the hair.
+const float SLACK = 0.1;
+
 varying vec3 lp;
 varying vec3 ln;
 
@@ -50,7 +55,7 @@ void fragment() {
 	float m_hammer = hammer;
 	float m_tarnish = tarnish;
 	float m_scales = scales;
-	int kind = int(floor(COLOR.a * 10.0));
+	int kind = int(floor(COLOR.a * 10.0 + SLACK));
 	if (kind < 10) {
 		m_scales = 0.0;
 		if (kind == 9) { m_rough = 0.3; m_tarnish = 0.3; m_hammer = 1.0; }          // bronze

@@ -110,6 +110,11 @@ float fold(vec3 p, vec4 f) {
 	return clamp(max(max(brow, knit), max(side, nose)) * front, 0.0, 1.0);
 }
 
+// What a surface is made of is read from the vertex alpha in tenths. Between
+// vertices a full alpha comes out a hair under 1, now here, now there, and
+// would be read as the tenth below: single pixels of skin in the hair.
+const float SLACK = 0.1;
+
 varying vec3 lp;
 varying float v_sheen;
 varying float v_skin;
@@ -162,7 +167,7 @@ void hang(int kind, vec3 air, inout vec3 p, inout vec3 n) {
 
 void vertex() {
 	lp = VERTEX;
-	int part = int(floor(COLOR.a * 10.0));
+	int part = int(floor(COLOR.a * 10.0 + SLACK));
 	if (!mh && part <= 1) {
 		hang(part, blown.xyz * mat3(MODEL_MATRIX), VERTEX, NORMAL);
 	}
@@ -173,7 +178,7 @@ void vertex() {
 		vec3 eye = vec3(side * eye_at.x, eye_at.y, eye_at.z);
 		vec3 to_eye = VERTEX - eye;
 		float r = length(to_eye);
-		int kind = int(floor(COLOR.a * 10.0));
+		int kind = int(floor(COLOR.a * 10.0 + SLACK));
 		if (kind == 4) {
 			// The eyeball turns in its socket: yaw about y, then pitch.
 			float cy = cos(gaze.x);
@@ -269,7 +274,7 @@ void fragment() {
 	float m_dapple = dapple;
 	float m_sheen = sheen;
 	float m_strands = strands;
-	int kind = int(floor(COLOR.a * 10.0));
+	int kind = int(floor(COLOR.a * 10.0 + SLACK));
 	if (kind < 10) {
 		m_weave = 0.0; m_dapple = 0.0; m_sheen = 0.0; m_strands = 0.0;
 		if (kind == 9) { m_rough = 0.58; m_grain = 0.07; m_size = 90.0; m_sheen = 0.22; }       // skin
