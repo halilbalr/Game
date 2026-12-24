@@ -997,6 +997,12 @@ func has_shield() -> bool:
 	return look.get("shield", "none") != "none"
 
 
+## Shows the shield on his arm, or puts it out of the picture.
+func carry_shield(on: bool) -> void:
+	if _shield != null:
+		_shield.visible = on
+
+
 ## Changes the weapon in the right hand ("" for empty-handed).
 func set_weapon(kind: String) -> void:
 	weapon_kind = kind
@@ -1390,21 +1396,22 @@ func _stance_pose() -> Pose:
 			p.arm_r = Vector3(0.1 + 1.3 * want + 0.06 * sin(t * 1.2 + 1.0), 0.0, 0.14 + 0.05 * want)
 			p.fore_r = 0.36 + 0.12 * sin(t * 0.8 + 2.0) + 0.05 * want
 		&"drink":
-			# Down over the blood in the pit, the weight on both hands, the
-			# face to it.
+			# Down on his knees and his hands over the pit, the shoulders
+			# lower than the hips, the face to the blood.
 			var t := _stance_t
-			p.body_y = -0.52
-			p.thigh_l = Vector3(0.9, 0.0, -0.12)
-			p.thigh_r = Vector3(0.8, 0.0, 0.12)
-			p.shin_l = -2.3
-			p.shin_r = -2.3
-			p.body_rot = Vector3(-0.45, 0.0, 0.0)
-			p.spine = Vector3(-0.6 + 0.04 * sin(t * 2.2), 0.0, 0.0)
-			p.head = Vector3(-0.15 + 0.07 * sin(t * 2.2 + 0.6), 0.0, 0.0)
-			p.arm_l = Vector3(1.0, 0.0, -0.2)
-			p.fore_l = 0.35
-			p.arm_r = Vector3(0.95, 0.0, 0.2)
-			p.fore_r = 0.4
+			var gulp := sin(t * 2.2)
+			p.body_y = -0.47
+			p.body_rot = Vector3(-1.0, 0.0, 0.0)
+			p.thigh_l = Vector3(1.05, 0.0, -0.12)
+			p.thigh_r = Vector3(0.95, 0.0, 0.12)
+			p.shin_l = -1.6
+			p.shin_r = -1.6
+			p.spine = Vector3(-0.72 + 0.03 * gulp, 0.0, 0.0)
+			p.head = Vector3(0.12 + 0.08 * sin(t * 2.2 + 0.6), 0.0, 0.0)
+			p.arm_l = Vector3(1.35, 0.0, -0.3)
+			p.fore_l = 0.95
+			p.arm_r = Vector3(1.25, 0.0, 0.3)
+			p.fore_r = 1.05
 		&"embrace":
 			# Both arms opened to someone and brought round her as
 			# [member drive] goes from 0 to 1; the head bends to her shoulder.

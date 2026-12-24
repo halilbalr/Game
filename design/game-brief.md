@@ -737,9 +737,11 @@ the world keeps 1.0):
   Mobile and Compatibility. The thousands beyond the glade are one
   `MultiMesh` of cut-out figures in the mist (`multitude.gdshader`).
 - **Holding them off** (`BloodWatch`): one faced with the sword within 4.6 m
-  loses heart in 1.5 s at arm's length, more slowly further off; a guard
-  raised takes in twice as wide a front; a stroke scatters him at once. The
-  next always sets out from the side the hero is not looking at. The numbers
+  and 22 degrees of the way the hero looks loses heart in 1.5 s at arm's
+  length, more slowly further off; a guard raised takes in twice as wide a
+  front; a stroke scatters him at once. The next always sets out from the
+  side the hero is not looking at, so one who only stands and looks at the
+  pit loses four fifths of the blood in the first watch. The numbers
   are the mission's own (`"tuning"` in `hades.json`).
 
 **The look: stylised realism.** The world stays realistic; the people are

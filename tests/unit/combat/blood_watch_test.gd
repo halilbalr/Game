@@ -50,6 +50,38 @@ func test_nerve_runs_out_when_faced_and_comes_back_when_not() -> void:
 	near(BloodWatch.nerve_after(0.9, 9.0, false, 1.0, 4.6, 1.5, 4.0), 1.0, 0.0, "but never more than whole")
 
 
+## Sends one in on each of [param n] bearings while the man stands where the
+## watch puts him, and says how many were turned before they drank:
+## [param turns] true, he faces each as it comes; false, he only ever looks
+## at the pit.
+func _turned_of(n: int, turns: bool) -> int:
+	var cfg := _watch()
+	var man := Vector3(0.0, 0.0, 1.9)
+	var reach := float(cfg["hold_range"])
+	var half := deg_to_rad(float(cfg["hold_deg"]))
+	var broken := 0
+	for i in n:
+		var way := Vector3.BACK.rotated(Vector3.UP, TAU * (i + 0.5) / n)
+		var away := 14.0
+		var nerve := 1.0
+		while away > float(cfg["lip"]) and nerve > 0.0:
+			var at := way * away
+			var aim := (at - man) if turns else Vector3.FORWARD
+			var held := BloodWatch.held_by(man, aim, at, reach, half)
+			nerve = BloodWatch.nerve_after(nerve, STEP, held, man.distance_to(at), reach, float(cfg["nerve_seconds"]), float(cfg["nerve_back"]))
+			if not held:
+				away -= 1.5 * STEP
+		if nerve <= 0.0:
+			broken += 1
+	return broken
+
+
+func test_he_must_turn_to_hold_every_side() -> void:
+	check(_turned_of(24, true) == 24, "faced as they come, all 24 are turned")
+	var passive := _turned_of(24, false)
+	check(passive <= 16, "looking only at the pit he lets at least a third of 24 by (turned %d)" % passive)
+
+
 func test_blood_sinks_by_how_many_drink() -> void:
 	near(BloodWatch.blood_after(1.0, 0, 5.0, 0.03), 1.0, 0.0, "nobody drinks, nothing is lost")
 	near(BloodWatch.blood_after(1.0, 2, 5.0, 0.03), 0.7, 0.0001, "two drink twice as fast as one")

@@ -809,6 +809,8 @@ func _mother() -> void:
 		roll(me + Vector3(0.75, 1.75, 1.2), her + Vector3(0.0, 1.35, 0.0), me + Vector3(0.9, 1.8, 1.7), her + Vector3(1.8, 1.4, -6.0), 5.0, 40.0)
 	await _go(mother, _by_pit(6.0, -10.0), 4.8)
 	cut()
+	if double != null:
+		double.empty_handed = false
 	scene_end()
 	mother.scatter(0.0)
 
@@ -817,6 +819,8 @@ func _mother() -> void:
 ## story shows what they closed on.
 func _embraces(me: Vector3, her: Vector3) -> void:
 	player.move_enabled = false
+	if double != null:
+		double.empty_handed = true
 	for n in 3:
 		_settle(mother, her, me)
 		mother.figure.stance = &"embrace"

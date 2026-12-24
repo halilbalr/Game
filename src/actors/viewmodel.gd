@@ -1102,6 +1102,8 @@ func update(delta: float, move_speed: float, look_delta: Vector2, crouched: bool
 	body_yaw = 0.0
 	body_roll = 0.0
 	body_push = 0.0
+	# To dig, the sword is turned about in his fist, point down.
+	_weapon.rotation.x = PI if _shown == &"dig" else 0.0
 	# Doing something with both hands: the weapon and shield are put by.
 	var acting := _shown != &"" and not _shown in WITH_WEAPON
 	_act_root.visible = acting
@@ -1189,8 +1191,8 @@ func update(delta: float, move_speed: float, look_delta: Vector2, crouched: bool
 		var pry := sin(clampf((ph - 0.3) / 0.35, 0.0, 1.0) * PI)
 		# The blade meets the ground at the same slant however far he looks down.
 		var bowed := asin(clampf(-_act_root.global_basis.z.normalized().y, -1.0, 1.0))
-		pos = Vector3(0.03, -0.27, -0.64).lerp(Vector3(0.05, -0.10, -0.50), up) + Vector3(0.05, -0.02, 0.04) * pry
-		turned = Quaternion.from_euler(Vector3(-clampf(0.92 + bowed, 0.05, 1.35) - 0.16 * up + 0.24 * pry, 0.10, 0.12 + 0.35 * pry))
+		pos = Vector3(0.10, -0.15, -0.60).lerp(Vector3(0.15, 0.02, -0.47), up) + Vector3(0.05, -0.03, 0.05) * pry
+		turned = Quaternion.from_euler(Vector3(PI - clampf(1.3 + bowed, 0.35, 1.35) - 0.10 * up + 0.22 * pry, 0.22 + 0.25 * pry, -0.08 - 0.3 * pry))
 		if int((_act_t + 0.80) / 1.15) > _beat_n:
 			_beat_n = int((_act_t + 0.80) / 1.15)
 			_kick = 1.0

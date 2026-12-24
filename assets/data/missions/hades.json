@@ -255,7 +255,7 @@
     "odysseus_3": "pleading",
     "mother_2": "sad",
     "mother_3": "warm",
-    "odysseus_4": "pain",
+    "odysseus_4": "pleading",
     "mother_4": "sad",
     "achilles_1": "surprised",
     "odysseus_5": "warm",
@@ -280,8 +280,8 @@
     "watch": {
       "ring": 14.5,
       "hold_range": 4.6,
-      "hold_deg": 34.0,
-      "block_deg": 72.0,
+      "hold_deg": 22.0,
+      "block_deg": 48.0,
       "nerve_seconds": 1.5,
       "nerve_back": 4.0,
       "drinker_nerve": 2.2,
@@ -337,7 +337,7 @@
     },
     "chase": {
       "front_speed": 3.7,
-      "front_lead": 7.0,
+      "front_lead": 12.0,
       "front_give": 17.0,
       "near": 4.5,
       "cold_rise": 0.3,

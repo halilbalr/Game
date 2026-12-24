@@ -13,6 +13,9 @@ group_uniforms shade;
 // against a man (his scale).
 uniform float shade_ground = 0.0;
 uniform float shade_tall = 1.0;
+// How far he has let himself down, on his knees (m): he is whole from
+// there up, and no lower is he smoke than when he stands.
+uniform float shade_sink = 0.0;
 // 0 scattered to nothing, 1 gathered whole.
 uniform float shade_gather = 1.0;
 // 0 ashen, as the dead are; 1 the colour of life back in him: the blood.
@@ -36,7 +39,7 @@ varying vec3 shade_at;
 // the lower he is the more he wavers and trails, his clothes stir as if
 // under water, and all of him blows apart as he scatters.
 vec3 shade_drift(vec3 p, vec3 n, vec3 w, mat4 m, float time) {
-	float up = (w.y - shade_ground) / shade_tall;
+	float up = (w.y - shade_ground) / shade_tall + shade_sink;
 	float low = clamp(1.0 - up / 1.2, 0.0, 1.0);
 	low *= low;
 	float t = time * 0.8 + shade_seed * 7.0;
@@ -65,7 +68,7 @@ float shade_smoke(vec3 at, float time) {
 // How much of him there is at [at], where the smoke is [smoke]. [facing] is
 // how squarely the surface looks at the eye (0 edge on, 1 full).
 float shade_alpha(vec3 at, float smoke, float facing) {
-	float up = (at.y - shade_ground) / shade_tall;
+	float up = (at.y - shade_ground) / shade_tall + shade_sink;
 	float gone = 1.0 - shade_gather;
 	if (shade_tail > 0.5) {
 		// Threads of it, thickest at the knee, none on the ground.
@@ -97,7 +100,7 @@ vec3 shade_colour(vec3 c, float smoke) {
 
 // The light of his own: a cold edge, and the mist he is going to.
 vec3 shade_light(vec3 at, float smoke, float facing) {
-	float up = (at.y - shade_ground) / shade_tall;
+	float up = (at.y - shade_ground) / shade_tall + shade_sink;
 	float rim = pow(1.0 - facing, 2.0) * (0.45 + 1.1 * smoke);
 	float low = 1.0 - smoothstep(0.35, 1.35, up);
 	return shade_glow * shade_glow_energy * (rim * (1.0 - 0.6 * shade_life) + 0.015)

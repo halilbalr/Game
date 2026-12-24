@@ -62,6 +62,7 @@ var _wisps: CPUParticles3D
 var _to := Vector3.INF
 var _tw: Tween
 var _going: Tween
+var _afloat: float = HOVER
 ## The staff he leans on, if he has one (see [method lean_on_staff]).
 var _staff: MeshInstance3D
 var _gold: ShaderMaterial
@@ -169,7 +170,7 @@ func _send(key: StringName, value: Variant) -> void:
 		m.set_shader_parameter(key, value)
 	if _face != null:
 		_face.set_shader_parameter(key, value)
-	if _gold != null and key != &"shade_life":
+	if _gold != null and not key in [&"shade_life", &"shade_sink"]:
 		_gold.set_shader_parameter(key, value)
 
 
@@ -215,8 +216,9 @@ func lean_on_staff() -> void:
 	_staff.set_surface_override_material(0, _gold)
 	for key: StringName in _sent:
 		_gold.set_shader_parameter(key, _sent[key])
-	# Gold does not fade with him.
+	# Gold does not fade with him, nor waver.
 	_gold.set_shader_parameter(&"shade_life", 0.9)
+	_gold.set_shader_parameter(&"shade_sink", 1.6)
 	figure.grasping = true
 
 
@@ -224,11 +226,11 @@ func lean_on_staff() -> void:
 func _hold_staff(delta: float) -> void:
 	var down := figure.stance == &"drink"
 	var k := 1.0 - exp(-5.0 * delta)
-	_staff.position = _staff.position.lerp(Vector3(0.31, figure.position.y - 0.14, -0.36 if not down else -0.44), k if _staff.position != Vector3.ZERO else 1.0)
+	_staff.position = _staff.position.lerp(Vector3(0.31 if not down else 0.44, figure.position.y - 0.14, -0.36 if not down else -0.52), k if _staff.position != Vector3.ZERO else 1.0)
 	_staff.rotation = _staff.rotation.lerp(Vector3(-0.05 - 0.6 * figure.rotation.x, 0.0, -0.06) if not down else Vector3(0.10, 0.0, -0.10), k)
 	_staff.visible = figure.visible
 	var hand := float(_staff.get_meta(&"hand", 1.22))
-	hand = lerpf(hand, 0.80 if down else 1.22, k)
+	hand = lerpf(hand, 0.55 if down else 1.22, k)
 	_staff.set_meta(&"hand", hand)
 	figure.reach_r = _staff.global_transform * Vector3(0.0, hand, 0.0)
 	figure.reach_weight = 1.0
@@ -375,7 +377,11 @@ func _process(delta: float) -> void:
 		for key: StringName in _sent:
 			worn.set_shader_parameter(key, _sent[key])
 	_bob += delta
-	figure.position.y = HOVER + 0.045 * sin(_bob * 1.1) + 0.02 * sin(_bob * 2.3)
+	var float_to := 0.0 if figure.stance == &"drink" else HOVER
+	if absf(_afloat - float_to) > 0.001:
+		_afloat = lerpf(_afloat, float_to, 1.0 - exp(-4.0 * delta))
+		_send(&"shade_sink", (1.0 - _afloat / HOVER) * 1.15)
+	figure.position.y = _afloat + 0.045 * sin(_bob * 1.1) + 0.02 * sin(_bob * 2.3)
 	figure.rotation.z = 0.02 * sin(_bob * 0.7)
 	if _staff != null:
 		_hold_staff(delta)
