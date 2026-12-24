@@ -387,6 +387,12 @@ var _taken_t: float = -1.0
 var reach_l: Variant = null
 var reach_r: Variant = null
 var reach_weight: float = 0.0
+## Whether the right hand is closed round something that is not a weapon (a
+## staff: see [method Shade.lean_on_staff]).
+var grasping: bool = false:
+	set(v):
+		grasping = v
+		_set_hands()
 ## The arm's two bones (m, in his own scale): shoulder to elbow, elbow to grip.
 const UPPER_ARM := 0.28
 const FOREARM := 0.3
@@ -1009,7 +1015,7 @@ func set_weapon(kind: String) -> void:
 func _set_hands() -> void:
 	var grip := stance in GRIPPING
 	var armed := weapon_kind != ""
-	var right_open := not armed and not grip
+	var right_open := not armed and not grip and not grasping
 	var left_open := str(look.get("shield", "none")) == "none" and not grip
 	if _mh != "":
 		# A hand at rest curls a little; one holding something closes on it.
@@ -1368,8 +1374,8 @@ func _stance_pose() -> Pose:
 			p.shield_rot = Vector3(0.2, 1.35, 0.0)
 		&"drift":
 			# One of the dead (see [Shade]): the feet hang together and trail
-			# behind, the head is bowed, the arms are loose. The more he wants
-			# what is before him ([member drive], 0 to 1) the further both
+			# behind, the head is bowed until he speaks, the arms are loose.
+			# The more he wants what is before him ([member drive], 0 to 1) the further both
 			# hands go out to it.
 			var t := Game.clock * 0.7 + _seed * 5.0
 			var want := clampf(drive, 0.0, 1.0)
@@ -1378,7 +1384,7 @@ func _stance_pose() -> Pose:
 			p.shin_l = -0.42
 			p.shin_r = -0.52
 			p.spine = Vector3(-0.06 - 0.2 * want + 0.02 * sin(t * 1.3), 0.05 * sin(t * 0.6), 0.03 * sin(t * 0.8))
-			p.head = Vector3(-0.16 + 0.3 * want, 0.08 * sin(t * 0.5), 0.05 * sin(t * 0.7))
+			p.head = Vector3((0.08 if Game.clock < _talk_until else -0.16) + 0.3 * want, 0.08 * sin(t * 0.5), 0.05 * sin(t * 0.7))
 			p.arm_l = Vector3(0.12 + 1.15 * want + 0.06 * sin(t * 1.1), 0.0, -0.14 - 0.06 * want)
 			p.fore_l = 0.32 + 0.12 * sin(t * 0.9) + 0.1 * want
 			p.arm_r = Vector3(0.1 + 1.3 * want + 0.06 * sin(t * 1.2 + 1.0), 0.0, 0.14 + 0.05 * want)

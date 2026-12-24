@@ -38,6 +38,9 @@ func _ready() -> void:
 		s.figure.drive = float(Game.args.get("want", "0"))
 		if Game.args.has("stance"):
 			s.figure.stance = StringName(str(Game.args["stance"]))
+		if str(ids[i]) == "tiresias":
+			s.lean_on_staff()
+			s.blind()
 		if Game.args.has("talk"):
 			s.figure.set("_talk_until", 1e9)
 		if Game.args.has("mood"):

@@ -88,6 +88,8 @@ func prepare() -> void:
 		throng.append(_raise(Shade.of(str(kind[0]), i, str(kind[1]))))
 	elpenor = _raise(Shade.raise("elpenor"))
 	tiresias = _raise(Shade.raise("tiresias"))
+	tiresias.lean_on_staff()
+	tiresias.blind()
 	mother = _raise(Shade.raise("anticleia"))
 	ajax = _raise(Shade.raise("ajax"))
 	achilles = _raise(Shade.of("achilles", 0, "", 1.07))
@@ -99,6 +101,7 @@ func prepare() -> void:
 	watch.setup(pit, player, battle, throng, _t.get("watch", {}))
 	watch.hide_all(true, 0.0)
 	watch.reached.connect(_on_reached)
+	watch.rose.connect(_on_rose)
 	watch.turned.connect(func(_s: Shade, by_blade: bool) -> void:
 		if by_blade:
 			_bark(["back_1", "back_2", "back_3"][mini(int(_barked.get("n", 0)), 2)]))
@@ -521,6 +524,17 @@ func _on_reached(_s: Shade) -> void:
 	_bark("behind")
 
 
+## The last of them is the worst: their cry goes up all round, and those
+## beyond the glade press in to see.
+func _on_rose(at: int, of: int) -> void:
+	if at < of - 1 or of < 2 or autoplay:
+		return
+	Sfx.play(&"thousands", -9.0)
+	_shake(0.35)
+	var on := create_tween()
+	on.tween_method(func(k: float) -> void: land.press(pit.global_position, k, 11.0), 0.0, 0.35, 3.0)
+
+
 ## A word thrown at them in the thick of it, not one on top of another.
 func _bark(key: String) -> void:
 	var now := Time.get_ticks_msec() * 0.001
@@ -556,6 +570,7 @@ func _hold(name: String, key: String) -> void:
 			fail(text("death_title"), text("death_text"), "text_death_text")
 			await _never
 	watch.halt()
+	land.press(pit.global_position, 0.0, 11.0)
 	watch.widen(1.35)
 	hud.set_meter("", -1.0)
 	hud.set_objective("")
@@ -728,8 +743,9 @@ func _drinks(s: Shade, from: Vector3, lip: Vector3, level: float, life: float) -
 	across.y = 0.0
 	var out := across.normalized()
 	var side := out.cross(Vector3.UP)
-	roll(lip + side * 2.1 + out * 0.2 + Vector3(0.0, 0.55, 0.0), lip + Vector3(0.0, 0.7, 0.0), lip + side * 1.5 - out * 0.5 + Vector3(0.0, 0.4, 0.0),
-		lip + Vector3(0.0, 0.42, 0.0), 5.6, 38.0)
+	# From the side, all of him; then down with him to the blood.
+	roll(lip + side * 3.3 + out * 0.9 + Vector3(0.0, 1.05, 0.0), lip + out * 0.35 + Vector3(0.0, 1.0, 0.0), lip + side * 2.0 - out * 0.35 + Vector3(0.0, 0.62, 0.0),
+		lip + out * 0.1 + Vector3(0.0, 0.62, 0.0), 6.7, 40.0)
 	s.glide(lip, 1.3)
 	s.face(pit.global_position, 0.6)
 	await wait(1.0)

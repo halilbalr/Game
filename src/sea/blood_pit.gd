@@ -32,6 +32,8 @@ var dug: float = -1.0
 var blood: float = 0.0:
 	set(v):
 		blood = clampf(v, 0.0, 1.0)
+		if _light != null:
+			_light.light_color = COLD.lerp(Color(0.86, 0.50, 0.46), 0.5 * smoothstep(0.0, 0.5, blood))
 		if blood > 0.0:
 			_show_liquid(BLOOD, 0.18 + 0.72 * blood)
 			_steam.emitting = blood > 0.05
@@ -46,12 +48,25 @@ var _liquid_mat: StandardMaterial3D
 var _steam: CPUParticles3D
 var _grain: MultiMeshInstance3D
 var _is_blood: bool = false
+var _soil: StandardMaterial3D
+## What little light the place has gathers over the pit: hands at work there
+## must be seen.
+var _light: OmniLight3D
+const COLD := Color(0.62, 0.74, 0.82)
 
 
 ## Raises the swell, drawn with the island's own [param ground]; not dug.
 func build(ground: Material) -> void:
 	name = "BloodPit"
 	_ground = ground
+	_soil = _earth_stuff()
+	_light = OmniLight3D.new()
+	_light.light_color = COLD
+	_light.light_energy = 0.85
+	_light.light_specular = 0.15
+	_light.omni_range = 5.5
+	_light.position.y = 2.7
+	add_child(_light)
 	_earth = MeshInstance3D.new()
 	add_child(_earth)
 	_liquid_mat = StandardMaterial3D.new()
@@ -145,12 +160,32 @@ func dig(share: float) -> void:
 		var r2 := s * 1.03 + o * (0.50 + 0.10 * rough)
 		return Vector3(cos(a) * r2, SWELL + heap + 0.004 - 0.03 * o * o, sin(a) * r2)
 	var tone := func(u: float, v: float) -> Color:
-		var wet := Color(0.16, 0.125, 0.10) if v < 0.5 else Color(0.27, 0.22, 0.18)
+		var wet := (Color(0.50, 0.42, 0.35) if v < 0.5 else Color(0.86, 0.74, 0.62)) if _soil.albedo_texture != null \
+			else (Color(0.16, 0.125, 0.10) if v < 0.5 else Color(0.27, 0.22, 0.18))
 		return wet.darkened(0.45 * Sculpt.noise(floorf(u * 40.0) + 3.0, floorf(v * 8.0) + 9.0))
-	Sculpt.grid(gb, &"tint", 40, 8, soil, tone, true, below)
+	Sculpt.grid(gb, &"earth", 40, 8, soil, tone, true, below)
 	var mats := Mats.all().duplicate()
 	mats[&"island"] = _ground
+	mats[&"earth"] = _soil
 	_earth.mesh = gb.build_mesh(mats)
+
+
+## Turned earth, quite matt: the photographed set laid from three sides, or
+## plain colour where photographs are not used.
+static func _earth_stuff() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	m.roughness = 1.0
+	m.metallic_specular = 0.05
+	if Mats.photo_wanted():
+		m.albedo_texture = load("res://assets/polyhaven/earth/albedo.jpg")
+		m.normal_enabled = true
+		m.normal_scale = 1.3
+		m.normal_texture = load("res://assets/polyhaven/earth/normal.jpg")
+		m.uv1_triplanar = true
+		m.uv1_scale = Vector3.ONE * 0.9
+	return m
 
 
 ## The distance to the pit's square side in the direction [param a].
@@ -170,7 +205,7 @@ func _show_liquid(stuff: Color, level: float) -> void:
 	_liquid_mat.albedo_color = stuff
 	# Blood keeps a little of its own colour where no light falls.
 	_liquid_mat.emission_enabled = _is_blood
-	_liquid_mat.emission = Color(0.055, 0.002, 0.002)
+	_liquid_mat.emission = Color(0.115, 0.005, 0.005)
 
 
 ## White barley scattered over it ([param share] of the handful).

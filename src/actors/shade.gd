@@ -62,6 +62,9 @@ var _wisps: CPUParticles3D
 var _to := Vector3.INF
 var _tw: Tween
 var _going: Tween
+## The staff he leans on, if he has one (see [method lean_on_staff]).
+var _staff: MeshInstance3D
+var _gold: ShaderMaterial
 
 
 ## The dead man of role [param role_id] (characters.json): his outfit, his
@@ -166,6 +169,8 @@ func _send(key: StringName, value: Variant) -> void:
 		m.set_shader_parameter(key, value)
 	if _face != null:
 		_face.set_shader_parameter(key, value)
+	if _gold != null and key != &"shade_life":
+		_gold.set_shader_parameter(key, value)
 
 
 ## The smoke he goes down to from the hips: he has a tunic and knees, and
@@ -192,6 +197,46 @@ func _add_tail(h: Humanoid) -> void:
 	own.render_priority = 1
 	mi.material_override = own
 	h.attach(&"hips", mi)
+
+
+## Gives him the golden staff of Tiresias (Odyssey 11.91): it stands beside
+## him and goes where he goes, his right hand closed round it.
+func lean_on_staff() -> void:
+	var gb := GeoBuilder.new()
+	gb.chunk_size = 0.0
+	Sculpt.lathe(gb, &"gold", Transform3D.IDENTITY, PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.010, 0.01), Vector2(0.0115, 0.6),
+		Vector2(0.0125, 1.2), Vector2(0.012, 1.56), Vector2(0.018, 1.572), Vector2(0.018, 1.59), Vector2(0.012, 1.602), Vector2(0.022, 1.628),
+		Vector2(0.025, 1.652), Vector2(0.019, 1.68), Vector2(0.0, 1.692)]), 12, Color.WHITE)
+	_staff = MeshInstance3D.new()
+	_staff.mesh = gb.build_mesh(Mats.all())
+	_staff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_staff)
+	_gold = cloth(_staff.get_active_material(0)) as ShaderMaterial
+	_staff.set_surface_override_material(0, _gold)
+	for key: StringName in _sent:
+		_gold.set_shader_parameter(key, _sent[key])
+	# Gold does not fade with him.
+	_gold.set_shader_parameter(&"shade_life", 0.9)
+	figure.grasping = true
+
+
+## Where his hand is on it: at the breast as he stands, lower as he kneels.
+func _hold_staff(delta: float) -> void:
+	var down := figure.stance == &"drink"
+	var k := 1.0 - exp(-5.0 * delta)
+	_staff.position = _staff.position.lerp(Vector3(0.31, figure.position.y - 0.14, -0.36 if not down else -0.44), k if _staff.position != Vector3.ZERO else 1.0)
+	_staff.rotation = _staff.rotation.lerp(Vector3(-0.05 - 0.6 * figure.rotation.x, 0.0, -0.06) if not down else Vector3(0.10, 0.0, -0.10), k)
+	_staff.visible = figure.visible
+	var hand := float(_staff.get_meta(&"hand", 1.22))
+	hand = lerpf(hand, 0.80 if down else 1.22, k)
+	_staff.set_meta(&"hand", hand)
+	figure.reach_r = _staff.global_transform * Vector3(0.0, hand, 0.0)
+	figure.reach_weight = 1.0
+
+
+## Clouds his eyes: he sees nothing in the light, and everything else.
+func blind() -> void:
+	_send(&"clouded", 1.0)
 
 
 ## Puffs of the mist he goes to, about his knees and left behind him.
@@ -332,6 +377,8 @@ func _process(delta: float) -> void:
 	_bob += delta
 	figure.position.y = HOVER + 0.045 * sin(_bob * 1.1) + 0.02 * sin(_bob * 2.3)
 	figure.rotation.z = 0.02 * sin(_bob * 0.7)
+	if _staff != null:
+		_hold_staff(delta)
 	if _was != Vector3.INF and delta > 0.0:
 		var v := (global_position - _was) / delta
 		if v.length() < 20.0:

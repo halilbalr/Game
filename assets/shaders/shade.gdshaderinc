@@ -87,8 +87,9 @@ float shade_alpha(vec3 at, float smoke, float facing) {
 // The colour of him: [c] is what he was made of (linear).
 vec3 shade_colour(vec3 c, float smoke) {
 	float luma = dot(c, vec3(0.299, 0.587, 0.114));
-	// Pale ash, the lights and darks of the living man still in it.
-	vec3 ash = vec3(0.72, 0.77, 0.79) * (0.03 + 0.72 * pow(luma, 0.8));
+	// Ash, the lights and darks of the living man still in it: never so pale
+	// that the shape of his face or the folds of his clothes go.
+	vec3 ash = vec3(0.72, 0.77, 0.79) * (0.022 + 0.52 * luma);
 	// A breath of what he wore and was.
 	ash = mix(ash, c, 0.12) * (0.8 + 0.4 * smoke);
 	return mix(ash, c * 0.92, shade_life);
