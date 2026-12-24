@@ -717,6 +717,31 @@ the world keeps 1.0):
   They share the materials already drawn, so they add triangles, never draw
   calls.
 
+**Shades.** The dead of *Odyssey* 11 are the game's own people gone to mist
+(`src/actors/shade.gd`, `assets/shaders/shade.gdshaderinc`).
+- **What is still his:** the face and all it can do (speech, moods, the eyes),
+  the clothes and armour he died in, ashen, with the lights and darks of the
+  living man left in them and a cold light along his edge.
+- **What is not:** from the waist down he thins to rising threads and is
+  nothing before the ground. He hangs 20 cm over it and never steps: he
+  glides, leans into the way he goes and leaves his mist behind him. He casts
+  no shadow.
+- **Gather and scatter** (`gather`, 0 to 1): he comes together out of the air
+  and blows apart into it. A blade goes clean through; it frightens him, it
+  does no harm.
+- **The blood** (`life`, 0 to 1): as he drinks, the colour of the living comes
+  back into him.
+- **How it is drawn:** `Humanoid.redress` hands every material on the figure
+  to `Shade.cloth`, which puts the look into a copy of that material's own
+  shader, so the dead need no meshes of their own and work in Forward+,
+  Mobile and Compatibility. The thousands beyond the glade are one
+  `MultiMesh` of cut-out figures in the mist (`multitude.gdshader`).
+- **Holding them off** (`BloodWatch`): one faced with the sword within 4.6 m
+  loses heart in 1.5 s at arm's length, more slowly further off; a guard
+  raised takes in twice as wide a front; a stroke scatters him at once. The
+  next always sets out from the side the hero is not looking at. The numbers
+  are the mission's own (`"tuning"` in `hades.json`).
+
 **The look: stylised realism.** The world stays realistic; the people are
 drawn the way a modern stylised action game draws them, without copying
 any one game. `figure.gdshader` lights them in two broad tones with a soft

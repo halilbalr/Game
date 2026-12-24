@@ -112,3 +112,72 @@ func test_the_next_comes_where_he_is_not_looking() -> void:
 	check(aside > 150, "most come from outside his view (%d of 200)" % aside)
 	check(seen.size() >= 3, "and not always from the same side (%d)" % seen.size())
 	check(BloodWatch.fresh_angle(PackedFloat32Array(), PackedFloat32Array(), 0.0, 0.5) == -1, "nobody left, nobody comes")
+
+
+func test_nobody_is_let_through_the_living() -> void:
+	# Arrange
+	var man := Vector3(0.0, 0.0, 2.0)
+	# Act, Assert
+	near(BloodWatch._clear_of(Vector3(0.2, 0.0, 2.1), man, 0.9).distance_to(man), 0.9, 0.001, "one too close is put aside")
+	eq(BloodWatch._clear_of(Vector3(3.0, 0.0, 2.0), man, 0.9), Vector3(3.0, 0.0, 2.0), "one far enough is left where he is")
+	near(BloodWatch._clear_of(man, man, 0.9).distance_to(man), 0.9, 0.001, "and one on the very spot goes somewhere")
+
+
+## A watch over a pit with [param n] of the dead about it, in the tree.
+func _set_up(n: int, waves: Array) -> BloodWatch:
+	var tree := Engine.get_main_loop() as SceneTree
+	var field := Battlefield.new()
+	var hero := Player.new()
+	hero.side = &"achaean"
+	field.player = hero
+	tree.root.add_child(field)
+	var pit := BloodPit.new()
+	field.add_child(pit)
+	pit.build(StandardMaterial3D.new())
+	var shades: Array[Shade] = []
+	for i in n:
+		var s := Shade.of("achaean", i)
+		field.add_child(s)
+		shades.append(s)
+	var watch := BloodWatch.new()
+	field.add_child(watch)
+	var cfg := _watch().duplicate()
+	cfg["waves"] = {"test": waves}
+	watch.setup(pit, null, field, shades, cfg)
+	return watch
+
+
+func test_nobody_moves_on_the_blood_once_the_watch_is_halted() -> void:
+	# Arrange: two on the way, and one at the blood.
+	var watch := _set_up(4, [{"seconds": 30.0, "coming": 3, "speed": 1.5, "every": 1.0}])
+	watch.begin("test")
+	for i in 3:
+		watch.comers[i].doing = BloodWatch.Doing.COMING if i < 2 else BloodWatch.Doing.DRINKING
+		watch.battle.others.append(watch.comers[i].shade)
+	# Act: a scene begins.
+	watch.halt()
+	# Assert
+	check(not watch.on, "they no longer come")
+	for i in 3:
+		check(watch.comers[i].doing == BloodWatch.Doing.GONE, "number %d goes back" % i)
+	check(watch.battle.others.is_empty(), "and none of them can be struck at")
+	eq(watch.turned_back, 0, "which is nobody's doing")
+	watch.battle.player.free()
+	watch.battle.queue_free()
+
+
+func test_a_stroke_turns_one_back_and_once() -> void:
+	# Arrange
+	var watch := _set_up(3, [{"seconds": 30.0, "coming": 0, "speed": 1.5, "every": 1.0}])
+	watch.begin("test")
+	# Act: a stroke goes through him, and again before he is gone.
+	var s := watch.comers[0].shade
+	watch.comers[0].doing = BloodWatch.Doing.COMING
+	watch._on_struck(s)
+	watch._on_struck(s)
+	# Assert
+	eq(watch.turned_back, 1, "one blow, one turned back")
+	check(watch.comers[0].doing == BloodWatch.Doing.GONE, "he is mist")
+	near(watch.blood, 1.0, 0.0, "and the blood is all there")
+	watch.battle.player.free()
+	watch.battle.queue_free()
