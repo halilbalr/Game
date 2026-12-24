@@ -743,7 +743,13 @@ func _picture(kind: StringName, who: Humanoid, hearer: Humanoid, speaker: Dictio
 				# So near that the hand is out of the picture: so is the spear.
 				if not subject.shaft().is_empty():
 					shot["bare"] = subject
-			elif _spear_crosses(subject, shot, speaker, other):
+			elif _spear_crosses(who, shot, seen, speaker, other, SPEAR_SWAY):
+				if spare.is_empty():
+					spare = shot
+				continue
+			var facing := who if subject == hearer else hearer
+			if facing != null and _spear_crosses(facing, shot, seen, other if facing == hearer else speaker,
+					speaker if facing == hearer else other):
 				if spare.is_empty():
 					spare = shot
 				continue
@@ -774,15 +780,22 @@ func _picture(kind: StringName, who: Humanoid, hearer: Humanoid, speaker: Dictio
 	return {}
 
 
-## True when the spear in [param subject]'s own hand comes before his face in
-## [param shot]: as he holds it now, or as he will to speak.
-func _spear_crosses(subject: Humanoid, shot: Dictionary, speaker: Dictionary, other: Dictionary) -> bool:
-	var head: Vector3 = speaker["head"]
-	var ahead: Vector3 = speaker["ahead"] if other.is_empty() else (other["head"] as Vector3) - head
+## How far (m) a speaker's own spear is kept from the line to his face: it
+## sways with his hand as he speaks.
+const SPEAR_SWAY := 0.2
+
+
+## True when the spear in [param man]'s hand comes before the face at
+## [param seen] in [param shot]: as he holds it now, or as he will to speak or
+## listen. [param own] is [param man] as [method _cast] has him, [param other]
+## the one he faces, {} for nobody.
+func _spear_crosses(man: Humanoid, shot: Dictionary, seen: Vector3, own: Dictionary, other: Dictionary, room: float = 0.13) -> bool:
+	var head: Vector3 = own["head"]
+	var ahead: Vector3 = own["ahead"] if other.is_empty() else (other["head"] as Vector3) - head
 	ahead.y = 0.0
-	for shaft: Array[Vector3] in [subject.shaft(), subject.eased_shaft(head, ahead.normalized())]:
-		if not shaft.is_empty() and (Coverage.crosses(shaft[0], shaft[1], shot["from"], head) \
-				or Coverage.crosses(shaft[0], shaft[1], shot["to"], head)):
+	for shaft: Array[Vector3] in [man.shaft(), man.eased_shaft(head, ahead.normalized())]:
+		if not shaft.is_empty() and (Coverage.crosses(shaft[0], shaft[1], shot["from"], seen, room) \
+				or Coverage.crosses(shaft[0], shaft[1], shot["to"], seen, room)):
 			return true
 	return false
 
@@ -814,7 +827,9 @@ func _best_side(speaker: Dictionary, other: Dictionary, pair: Array) -> float:
 		if not (_in_view(close["from"], speaker["head"], pair) and _in_view(wide["from"], speaker["head"], pair)):
 			continue
 		var over := Coverage.frame(&"over" if not other.is_empty() else &"medium", speaker, other, side)
-		if not _spear_crosses(pair[0], Coverage.frame(&"medium", speaker, other, side), speaker, other) \
+		var medium := Coverage.frame(&"medium", speaker, other, side)
+		if not _spear_crosses(pair[0], medium, speaker["head"], speaker, other, SPEAR_SWAY) \
+				and (pair[1] == null or not _spear_crosses(pair[1], close, speaker["head"], other, speaker)) \
 				and not _shield_hides(over, speaker["head"], pair, speaker):
 			return side
 		if fair == 0.0:
@@ -895,9 +910,22 @@ static func pic(from: Vector3, look_from: Vector3, to: Vector3, look_to: Vector3
 
 ## A picture of [param who] in the way of [Coverage] ([param kind]: close,
 ## medium, two, over, low, hero), with [param other] the one he faces, from
-## [param side] (1 or -1). For figures that no line of theirs is filming.
+## [param side] (1 or -1), or from the other side when from this one a spear
+## is before his face. For figures that no line of theirs is filming.
 func portrait(kind: StringName, who: Humanoid, seconds: float, side: float = 1.0, other: Humanoid = null) -> Dictionary:
-	var out := Coverage.frame(kind, _cast(who), _cast(other) if other != null else {}, side)
+	var own := _cast(who)
+	var facing := _cast(other) if other != null else {}
+	var out := {}
+	for from_side: float in [side, -side]:
+		var shot := Coverage.frame(kind, own, facing, from_side)
+		if out.is_empty():
+			out = shot
+		if (kind == &"close" or not _spear_crosses(who, shot, own["head"], own, facing, SPEAR_SWAY)) \
+				and (other == null or not _spear_crosses(other, shot, own["head"], facing, own)):
+			out = shot
+			break
+	if kind == &"close" and not who.shaft().is_empty():
+		out["bare"] = who
 	out["seconds"] = seconds
 	out["follow"] = who
 	out["carry"] = other if kind == &"over" and other != null else who

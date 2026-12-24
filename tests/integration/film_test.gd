@@ -243,6 +243,49 @@ func test_a_spearman_is_filmed_from_the_side_his_spear_leaves_free() -> void:
 	await _clear(st)
 
 
+func test_no_spear_is_before_the_face_that_speaks_to_a_friend() -> void:
+	# Arrange: two spearmen face to face, near enough to lay a hand on each other.
+	var st := _stage(6.0)
+	st.other.visible = false
+	var men: Array[Humanoid] = []
+	for i in 2:
+		var stand := Node3D.new()
+		st.other.get_parent().add_child(stand)
+		stand.global_position = Vector3(0.0, 0.0, -0.8 + 1.6 * i)
+		stand.rotation.y = PI * (1 - i)
+		var man := Humanoid.new()
+		stand.add_child(man)
+		man.setup("menelaus", (Data.characters["outfits"]["menelaus"] as Dictionary).duplicate(), i, "spear")
+		man.stance = &"idle"
+		man.at_ease = true
+		for k in 60:
+			man._process(1.0 / 30.0)
+		men.append(man)
+	await frames(2)
+	for apart: float in [1.0, 1.3, 1.6, 2.0, 2.5]:
+		(men[1].get_parent() as Node3D).global_position.z = -0.8 + apart
+		var him: Dictionary = st.m._cast(men[0])
+		var other: Dictionary = st.m._cast(men[1])
+		st.m._film_side = st.m._best_side(him, other, men)
+		for kind: StringName in [&"close", &"medium", &"over"]:
+			# Act
+			var taken: Array[Dictionary] = [st.m._picture(kind, men[0], men[1], him, other),
+				st.m.portrait(kind, men[0], 1.0, 1.0, men[1]), st.m.portrait(kind, men[0], 1.0, -1.0, men[1])]
+			# Assert
+			if kind == &"close":
+				for picture in taken:
+					check(picture.get("bare") == men[0], "at %.1f m: his own spear is left out of a close picture" % apart)
+			for i in taken.size():
+				for man in men:
+					if taken[i].get("bare") == man:
+						continue
+					var shaft := man.shaft()
+					for end: String in ["from", "to"]:
+						check(not Coverage.crosses(shaft[0], shaft[1], taken[i][end], men[0].head_position()),
+							"%s at %.1f m, picture %d: %s spear is out of the way" % [kind, apart, i, "his own" if man == men[0] else "his friend's"])
+	await _clear(st)
+
+
 func test_a_follower_stands_still_while_he_is_filmed_and_follows_again_after() -> void:
 	# Arrange
 	var st := _stage(4.0)

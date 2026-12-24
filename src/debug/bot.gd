@@ -99,6 +99,9 @@ func _physics_process(_delta: float) -> void:
 		_repath = 24
 		_path = NavigationServer3D.map_get_path(p.get_world_3d().navigation_map, here, dest, true)
 		_path_i = 1
+		if not _path.is_empty() and _path[-1].distance_to(dest) > here.distance_to(dest):
+			# A place off the mesh, and he nearer to it than the mesh comes: straight on.
+			_path.clear()
 	# Wedged at a corner he turned too early for, he goes right up to it first.
 	var near := 1.1 if _stuck < 2 else 0.35
 	while _path_i < _path.size() and Vector2(here.x - _path[_path_i].x, here.z - _path[_path_i].z).length() < near:

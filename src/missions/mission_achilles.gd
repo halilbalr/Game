@@ -1441,6 +1441,10 @@ func _his_son() -> void:
 	player.move_enabled = true
 	if double != null:
 		double.stance = &"idle"
+	# Out by the door first: the way to the bier lies through no wall.
+	var step := hut.at("door") + out * 1.0
+	objective("body", step + up * 0.4)
+	await reach(step, 1.7)
 	objective("body", bier + up * 0.8)
 	var lift := add_interactable(bier + up * 0.7, text("body_prompt"), 1.6, 2.6, 0.2)
 	await used(lift)
