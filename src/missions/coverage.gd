@@ -19,6 +19,8 @@ const FARTHEST_OVER := 11.0
 ## The nearest (m, for one of common size) the camera comes to the one who
 ## listens, when the picture is of the other alone.
 const CLEAR := 0.98
+## How far out his shoulder and elbow come, as a share of that.
+const SHOULDER := 0.58
 
 
 ## The pictures a line is cut into, as [[kind, share of the line], …]. Kinds:
@@ -122,12 +124,16 @@ static func frame(kind: StringName, who: Dictionary, to: Dictionary, side: float
 
 ## A place for the camera [param at] metres (ahead, to the side) from a face,
 ## swung round toward his profile until it is [param room] metres clear of the
-## one who stands [param apart] before him: a man at another's knees is not
-## filmed from inside him.
+## one who stands [param apart] before him, and sees past his shoulder: a man
+## at another's knees is not filmed from inside him, nor from behind his arm.
 static func _beside(at: Vector2, apart: float, room: float, a: Vector3, b: Vector3) -> Vector3:
 	var swung := at
+	var stands := Vector2(apart, 0.0)
 	for i in 24:
-		if room <= 0.0 or swung.distance_to(Vector2(apart, 0.0)) >= room:
+		if room <= 0.0:
+			break
+		var past := Geometry2D.get_closest_point_to_segment(stands, Vector2.ZERO, swung).distance_to(stands)
+		if swung.distance_to(stands) >= room and past >= room * SHOULDER:
 			break
 		swung = swung.rotated(0.06)
 	return a * swung.x + b * swung.y

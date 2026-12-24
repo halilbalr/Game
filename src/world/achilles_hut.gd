@@ -28,7 +28,7 @@ const FLOOR := 0.22
 var markers := {
 	"chair": Vector3(0.0, FLOOR, -1.86),
 	"seat": Vector3(0.0, FLOOR + 0.02, -1.72),
-	"kneel": Vector3(0.0, FLOOR, -1.02),
+	"kneel": Vector3(0.0, FLOOR, -0.9),
 	"stool": Vector3(1.35, FLOOR, -1.0),
 	"hearth": Vector3(0.0, FLOOR, 1.1),
 	"door": Vector3(0.0, FLOOR, FRONT),

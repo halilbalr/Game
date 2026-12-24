@@ -76,7 +76,7 @@ func test_over_the_shoulder_the_shoulder_is_in_front_and_to_one_side() -> void:
 
 func test_the_camera_keeps_clear_of_one_who_stands_close() -> void:
 	# Arrange: a man at another's knees, and two at arm's length.
-	for apart: float in [1.0, 1.2, 1.6, 2.4]:
+	for apart: float in [0.75, 1.0, 1.2, 1.6, 2.4]:
 		for low: float in [0.0, -0.8]:
 			var a := _man(Vector3(0, low, 0), Vector3(0, 0, -1))
 			var b := _man(Vector3(0, 0, -apart), Vector3(0, 0, 1))
@@ -88,6 +88,13 @@ func test_the_camera_keeps_clear_of_one_who_stands_close() -> void:
 				for end: String in ["from", "to"]:
 					var off: Vector3 = (shot[end] as Vector3) - other
 					check(Vector2(off.x, off.z).length() > 0.9, "%s %s at %.1f m: %.2f m from him" % [kind, end, apart, Vector2(off.x, off.z).length()])
+					if kind == &"react":
+						continue
+					# And his shoulder is not before the face.
+					var him := Vector2(other.x, other.z)
+					var face := Vector2((a["head"] as Vector3).x, (a["head"] as Vector3).z)
+					var past := Geometry2D.get_closest_point_to_segment(him, face, Vector2((shot[end] as Vector3).x, (shot[end] as Vector3).z)).distance_to(him)
+					check(past > 0.5, "%s %s at %.1f m: seen %.2f m past the middle of him" % [kind, end, apart, past])
 
 
 func test_a_shield_before_the_face_hides_it() -> void:

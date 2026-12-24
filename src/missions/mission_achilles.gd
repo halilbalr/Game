@@ -1365,7 +1365,7 @@ func _the_old_man() -> void:
 	priam.stance = &"beseech"
 	var me := hero_figure()
 	# His arms round the knees, and his lips to the hands (24.478).
-	var hands := seat + ahead * 0.34 + up * 0.78
+	var hands := seat + ahead * 0.42 + up * 0.76
 	priam.reach_l = hands - aside * 0.1
 	priam.reach_r = hands + aside * 0.1
 	if me != null:
