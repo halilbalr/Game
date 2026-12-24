@@ -109,8 +109,9 @@ func prepare() -> void:
 			role = "eurymachus"
 		elif i == seats.size() - 4:
 			role = "antinous"
-		var s := spawn(role, seat[0], seat[1], {"stance": &"sit", "hold": true, "invulnerable": true, "engage_range": 0.0,
+		var s := spawn(role, seat[0], seat[1], {"stance": &"seated", "hold": true, "invulnerable": true, "engage_range": 0.0,
 			"variant": i * 2 + 1})
+		s.figure.seat_top = Hall.BENCH_TOP
 		s.civilian = true
 		if role == "antinous":
 			antinous = s
@@ -151,7 +152,8 @@ func run() -> void:
 	scene_begin()
 	await wait(0.5)
 	if double != null:
-		double.stance = &"sit"
+		double.stance = &"seated"
+		double.figure.seat_top = Hall.STOOL_TOP
 	await card(9.0, false, _opening())
 	hud.fade(0.0, 1.5 if not autoplay else 0.1)
 	if not await _footbath():

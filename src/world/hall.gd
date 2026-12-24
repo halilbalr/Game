@@ -26,6 +26,9 @@ const WALL := 0.7
 const HEIGHT := 6.0
 ## Where Telemachus set Odysseus's stool, by the threshold (Odyssey 20.257).
 const STOOL := Vector3(-3.6, 0.0, 8.6)
+## How high the seats are: the stool's, and the suitors' benches' (metres).
+const STOOL_TOP := 0.44
+const BENCH_TOP := 0.43
 ## The line of the axes, from the seated archer's eye to beyond the last.
 const AXES_FROM_Z := 6.2
 const AXES_SPACING := 1.0
@@ -192,6 +195,12 @@ func _furniture(gb: GeoBuilder) -> void:
 			for k in 2:
 				seats.append([Vector3(side * 5.45, 0.0, z - 0.55 + k * 1.1), PI * 0.5 * side])
 	markers["seats"] = seats
+	# The stool by the threshold, plain and worn, where the beggar sits.
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			gb.box(&"wood_dark", Transform3D(Basis.from_euler(Vector3(sz * 0.1, 0.0, -sx * 0.1)), STOOL + Vector3(sx * 0.17, STOOL_TOP * 0.5 - 0.02, sz * 0.15)),
+				Vector3(0.05, STOOL_TOP - 0.03, 0.05), Color.WHITE, false, 0)
+	gb.box(&"wood_dark", Transform3D(Basis.IDENTITY, STOOL + Vector3(0, STOOL_TOP - 0.025, 0)), Vector3(0.46, 0.05, 0.4), Color.WHITE, false, 0)
 	# The mixing bowl for the wine on its stand, near the far end.
 	var krater := Vector3(-1.6, 0.0, -8.6)
 	gb.cylinder(&"wood_dark", krater, 0.18, 0.12, 0.7, 10, Color.WHITE, true)

@@ -252,6 +252,9 @@ var called: String = ""
 var at_ease: bool = false
 ## His shield hangs on his back by its strap, and his left hand is free.
 var slung: bool = false
+## How high the seat under him is (metres), for the stances &"seated" and
+## &"grieve": a chair, a stool, a bench. (&"sit" is on the ground.)
+var seat_top: float = 0.46
 var _rise_pose: Pose = null
 var _dying: bool = false
 var _death_t: float = 0.0
@@ -414,10 +417,10 @@ var watching: bool = true
 ## Asleep: the eyes stay shut.
 var sleeping: bool = false
 ## Stances in which a figure is free to turn its head to look at someone.
-const LOOKING := [&"idle", &"sentry", &"sit", &"wash", &"kneel", &"hold_child", &"pray", &"row", &"tie", &"cheer", &"perch",
+const LOOKING := [&"idle", &"sentry", &"sit", &"seated", &"wash", &"kneel", &"hold_child", &"pray", &"row", &"tie", &"cheer", &"perch",
 	&"beseech", &"carry"]
 ## Stances he is filmed in where they leave him, not where he stood before.
-const SETTLED := [&"sit", &"wash", &"kneel", &"lie", &"beseech", &"grieve", &"dying", &"laid", &"trailed"]
+const SETTLED := [&"sit", &"seated", &"wash", &"kneel", &"lie", &"beseech", &"grieve", &"dying", &"laid", &"trailed"]
 
 
 static func _pick(options: Variant, variant: int) -> Variant:
@@ -907,7 +910,7 @@ const EASED_SHIELD := Vector3(-0.45, -0.91, 0.05)
 ## lowered it to speak, with his head at [param head] and facing [param ahead].
 func eased_shield(head: Vector3, ahead: Vector3) -> Array:
 	var now := shield_disc()
-	if stance in [&"idle", &"guard"] and not slung:
+	if stance in [&"idle", &"guard"] and not slung and not blocking and speed <= EASE_SPEED:
 		var way := Basis(ahead.cross(Vector3.UP), Vector3.UP, -ahead).scaled(global_basis.get_scale())
 		now[0] = head + way * EASED_SHIELD
 	return now
@@ -1169,6 +1172,21 @@ func _stance_pose() -> Pose:
 			p.shield_rot = Vector3(0.0, 1.1, 0.0)
 			p.arm_l = Vector3(0.1, 0.0, -0.2)
 			p.fore_l = 0.5
+		&"seated":
+			# On a chair or a bench: upright, his feet on the floor, one a
+			# little forward, his hands on his thighs. He breathes, and now
+			# and then he shifts his weight.
+			var t := _stance_t + _seed
+			_on_seat(p, 0.2, -0.12)
+			p.spine = Vector3(-0.06 + 0.012 * sin(t * 1.5), 0.03 * sin(t * 0.31), 0.03 * sin(t * 0.23))
+			p.head = Vector3(0.02, 0.0, 0.03 * sin(t * 0.4))
+			p.arm_l = Vector3(0.36, 0.0, -0.1)
+			p.fore_l = 0.92
+			p.arm_r = Vector3(0.28, 0.0, 0.12)
+			p.fore_r = 1.02
+			p.weapon_pitch = 1.2
+			p.shield_pos = Vector3(-0.36, -0.05, 0.0)
+			p.shield_rot = Vector3(0.3, 1.3, 0.0)
 		&"sit":
 			p.body_y = -0.78
 			p.thigh_l = Vector3(1.42, 0.0, -0.12)
@@ -1480,11 +1498,7 @@ func _stance_pose() -> Pose:
 			var fit := smoothstep(-0.2, 0.7, sin(t * 0.62))
 			var shake := sin(t * 11.0) * 0.022 * fit
 			var draw := sin(t * 1.3)
-			p.body_y = -0.78
-			p.thigh_l = Vector3(1.42, 0.0, -0.16)
-			p.thigh_r = Vector3(1.38, 0.0, 0.16)
-			p.shin_l = -1.3
-			p.shin_r = -1.38
+			_on_seat(p, 0.05, -0.16)
 			p.spine = Vector3(-0.52 + 0.04 * draw + shake, 0.06, 0.0)
 			p.head = Vector3(-0.3 + 0.05 * draw + shake, -0.08, 0.04)
 			p.arm_l = Vector3(0.72, 0.0, 0.18)
@@ -1562,8 +1576,28 @@ func _stance_pose() -> Pose:
 	return p
 
 
+## From the seat to the hip joints of one who sits on it (metres).
+const SEAT_FLESH := 0.1
+
+
+## Puts his hips on a seat [member seat_top] high and both feet on the floor
+## before it, the lower legs as far forward of upright as [param forth_l] and
+## [param forth_r] (radians).
+func _on_seat(p: Pose, forth_l: float, forth_r: float) -> void:
+	var size := global_basis.get_scale().y if is_inside_tree() else scale.y
+	var hips := seat_top / maxf(size, 0.01) + SEAT_FLESH
+	p.body_y = hips - _hip_height
+	# The knees as high as his own lower legs hold them.
+	var knees := _hip_height + _thigh_l.position.y + _shin_l.position.y
+	var lift := acos(clampf((hips + _thigh_l.position.y - knees) / _shin_l.position.length(), -0.5, 0.9))
+	p.thigh_l = Vector3(lift, 0.0, -0.16)
+	p.thigh_r = Vector3(lift, 0.0, 0.16)
+	p.shin_l = forth_l - lift
+	p.shin_r = forth_r - lift
+
+
 func _apply_locomotion(p: Pose, delta: float) -> void:
-	var static_pose := stance in [&"sit", &"wash", &"kneel", &"lie", &"dying", &"hide", &"stifled", &"perch",
+	var static_pose := stance in [&"sit", &"seated", &"wash", &"kneel", &"lie", &"dying", &"hide", &"stifled", &"perch",
 		&"beseech", &"grieve", &"borne", &"laid", &"trailed"]
 	if static_pose:
 		return
@@ -2042,6 +2076,10 @@ func _apply_inertia(p: Pose, delta: float) -> void:
 	p.body_rot.z += clampf(atan(flat * _yaw_rate / 9.8), -0.16, 0.16)
 
 
+## Faster than this (m/s) a man carries his shield, and does not let it hang.
+const EASE_SPEED := 0.6
+
+
 ## Arms at rest while people speak: the shield let down at his side and the
 ## spear stood upright, clear of his face and of whoever he faces.
 func _apply_ease(p: Pose, k: float) -> void:
@@ -2050,7 +2088,7 @@ func _apply_ease(p: Pose, k: float) -> void:
 		p.shield_rot = Vector3(0.12, PI, 0.0)
 		p.arm_l = Vector3(0.04, 0.0, -0.16)
 		p.fore_l = 0.22
-	if k <= 0.0 or not stance in [&"idle", &"guard"] or blocking or _attack_t >= 0.0 or speed > 0.6:
+	if k <= 0.0 or not stance in [&"idle", &"guard"] or blocking or _attack_t >= 0.0 or speed > EASE_SPEED:
 		return
 	if has_shield() and not slung:
 		p.shield_pos = p.shield_pos.lerp(Vector3(-0.38, -0.3, 0.04), k)
@@ -2103,7 +2141,7 @@ func _apply_talk(p: Pose, delta: float) -> void:
 	var k := _talk_k
 	# The head goes with the stresses of the voice, as the brows do.
 	p.head.x -= (0.02 + 0.05 * level + 0.07 * _flash) * k
-	if not stance in [&"idle", &"sit", &"wash", &"kneel", &"pray", &"cheer", &"sentry", &"guard"] or blocking or _attack_t >= 0.0:
+	if not stance in [&"idle", &"sit", &"seated", &"wash", &"kneel", &"pray", &"cheer", &"sentry", &"guard"] or blocking or _attack_t >= 0.0:
 		p.spine.x -= 0.05 * k
 		p.head.y += 0.06 * sin(now * 0.7 + _seed) * k
 		return
@@ -2141,7 +2179,7 @@ func _apply_talk(p: Pose, delta: float) -> void:
 	p.fore_l = lerpf(p.fore_l, fore_l + beat * 0.7, left)
 	p.spine += (a[4] as Vector3).lerp(b[4], t) * k
 	p.head += (a[5] as Vector3).lerp(b[5], t) * k
-	if stance == &"sit":
+	if stance == &"sit" or stance == &"seated":
 		# He looks up to speak.
 		p.head.x = lerpf(p.head.x, maxf(p.head.x, -0.18), k)
 	if stance != &"pray":
@@ -2150,7 +2188,7 @@ func _apply_talk(p: Pose, delta: float) -> void:
 			p.arm_r.x = lerpf(p.arm_r.x, Gesture.under_chin(p.arm_r.x, p.fore_r, -p.head.x, past), k)
 		if reach_l == null:
 			p.arm_l.x = lerpf(p.arm_l.x, Gesture.under_chin(p.arm_l.x, p.fore_l, -p.head.x), k)
-	if not stance in [&"sit", &"wash", &"kneel"]:
+	if not stance in [&"sit", &"seated", &"wash", &"kneel"]:
 		var turn := lerpf(a[6], b[6], t) * k
 		p.body_rot.y += turn
 		# His feet stay where they are: the turn is taken up at the hips.

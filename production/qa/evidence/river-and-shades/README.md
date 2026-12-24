@@ -35,6 +35,10 @@ no graphics card, from the game's own mission cameras or debug stages.
 | Arms in sleeves are raised no higher than the cloth goes | Everyone in a tunic or robe |
 | Spray made of small drops drawn out the way they fly, in place of round puffs | Every river, shore and ship |
 | Smoke that billows | Every hearth, pyre and burning town |
+| Dust and spray the sun shines through: gold against a low sun, not the colour of the sky behind | Every fight, chariot and shore |
+| A spear stood on its butt stands upright, clear of its owner's face | Every spearman at ease or on watch |
+| A camera shut in by a shield looks round the speaker for a clear view before it settles for a hidden face | Every conversation |
+| A shield can be slung on the back by its strap | Achilles with Lycaon at his knees |
 
 ## The owner's repositories
 

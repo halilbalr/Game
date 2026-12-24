@@ -513,7 +513,8 @@ func _hephaestus() -> void:
 	Sfx.play(&"thunder")
 	var top := Vector3(mid.x, level, z)
 	if not autoplay:
-		walk_hero(mid, shore, 15.0)
+		# On the bank, and still, by the time the river begs.
+		walk_hero(mid, shore, _line_seconds("fire_1", 13.0))
 	flood.ebb(13.0)
 	await speak_over("fire_1", [
 		pic(top + Vector3(-7.0, 0.8, 0) + down * 9.0, top + Vector3(14, 3.5, 0) - down * 14.0, top + Vector3(-6.0, 1.3, 0) + down * 7.0,
@@ -1315,7 +1316,7 @@ func _the_old_man() -> void:
 	if double != null:
 		double.enabled = true
 		double.dress("achilles_hut", 1.07)
-		double.stance = &"sit"
+		double.stance = &"seated"
 	player.combat_enabled = false
 	player.move_enabled = false
 	player.stoop = true
@@ -1445,11 +1446,11 @@ func _raised(old: Node3D) -> void:
 	# To the stool, and down on it.
 	old.global_position = stool + (seat - stool).normalized() * 0.12
 	old.rotation.y = yaw_to(stool, seat)
-	priam.stance = &"sit"
+	priam.stance = &"seated"
 	priam.settle()
 	place_player(seat, yaw_to(seat, stool))
 	if double != null:
-		double.stance = &"sit"
+		double.stance = &"seated"
 		double.stand()
 		double.figure.settle()
 	_film_last = priam
