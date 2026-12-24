@@ -44,14 +44,24 @@ const PRESETS := {
 		"exposure": 1.25, "disk": 2.2, "sky_exposure": 1.0,
 		"contrast": 1.12, "saturation": 1.0, "shadows": Color(0.95, 1.0, 1.06), "lights": Color(1.04, 1.0, 0.96),
 	},
+	# The sun on the sea's edge, going down red: "all the ways were darkened"
+	# (Odyssey 11.12).
+	"dusk": {
+		"sun_dir": Vector3(-0.90, 0.055, -0.12), "sun_color": Color(1.0, 0.46, 0.22), "sun_energy": 1.35,
+		"zenith": Color(0.075, 0.115, 0.24), "horizon": Color(0.62, 0.30, 0.20), "ground": Color(0.12, 0.10, 0.10),
+		"ambient": 0.8, "stars": 0.15, "clouds": 0.5, "sun_glow": 1.5, "moon": false,
+		"fog_color": Color(0.42, 0.25, 0.22), "fog_density": 0.0022, "vol_density": 0.007,
+		"exposure": 1.1, "disk": 16.0, "sky_exposure": 1.0,
+		"contrast": 1.12, "saturation": 1.1, "shadows": Color(0.94, 0.99, 1.08), "lights": Color(1.05, 1.0, 0.93),
+	},
 	# The land at the edge of the world that the sun never looks on, shrouded
 	# in mist and cloud (Odyssey 11.13-19): a grey light from nowhere, the
 	# far trees gone at a stone's throw.
 	"erebus": {
-		"sun_dir": Vector3(-0.35, 0.80, 0.45), "sun_color": Color(0.66, 0.80, 0.92), "sun_energy": 0.55,
-		"ambient_color": Color(0.15, 0.185, 0.21),
+		"sun_dir": Vector3(-0.35, 0.80, 0.45), "sun_color": Color(0.66, 0.80, 0.92), "sun_energy": 0.85,
+		"ambient_color": Color(0.19, 0.23, 0.255),
 		"zenith": Color(0.035, 0.047, 0.056), "horizon": Color(0.17, 0.205, 0.22), "ground": Color(0.05, 0.06, 0.065),
-		"ambient": 1.0, "stars": 0.0, "clouds": 0.0, "sun_glow": 0.0, "moon": true,
+		"ambient": 1.0, "stars": 0.0, "clouds": 0.0, "sun_glow": 0.0, "moon": false,
 		"fog_color": Color(0.165, 0.20, 0.215), "fog_density": 0.017, "vol_density": 0.018,
 		"exposure": 1.3, "disk": 0.0, "sky_exposure": 1.0,
 		"contrast": 1.14, "saturation": 0.92, "shadows": Color(0.94, 1.0, 1.04), "lights": Color(1.02, 1.0, 0.97),
@@ -120,6 +130,12 @@ func _init() -> void:
 ## [param tier] refines that tier: "shadow" (metres), "splits" (2 or 4) and
 ## "glow" (bool). See [constant Game.LITE_TIERS].
 func apply(preset_name: String, quality: int = 1, mobile: bool = false, tier: Dictionary = {}) -> void:
+	show_hour(PRESETS.get(preset_name, PRESETS["day"]), quality, mobile, tier)
+
+
+## Applies [param hour], a preset or a mix of two (see [method mixed]); the
+## rest as [method apply].
+func show_hour(hour: Dictionary, quality: int = 1, mobile: bool = false, tier: Dictionary = {}) -> void:
 	_mobile = mobile
 	_tier = tier
 	if mobile and not _sky_frozen:
@@ -130,7 +146,7 @@ func apply(preset_name: String, quality: int = 1, mobile: bool = false, tier: Di
 		sky_material.shader = frozen
 		env.sky.radiance_size = Sky.RADIANCE_SIZE_64
 		env.sky.process_mode = Sky.PROCESS_MODE_QUALITY
-	_preset = PRESETS.get(preset_name, PRESETS["day"])
+	_preset = hour
 	var p := _preset
 	var dir: Vector3 = (p["sun_dir"] as Vector3).normalized()
 	sun.look_at_from_position(dir * 100.0, Vector3.ZERO, Vector3.UP)
@@ -161,6 +177,10 @@ func apply(preset_name: String, quality: int = 1, mobile: bool = false, tier: Di
 	else:
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_sky_contribution = 1.0
+	if p.has("sky_share"):
+		# Between an hour lit by its sky and one lit by a flat colour.
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+		env.ambient_light_sky_contribution = p["sky_share"]
 	env.ambient_light_energy = p["ambient"]
 	# The OpenGL renderer used in browsers shows the same scene brighter and
 	# hazier than the Vulkan ones: pull exposure and fog back to match.
@@ -178,6 +198,42 @@ func apply(preset_name: String, quality: int = 1, mobile: bool = false, tier: Di
 	env.fog_height_density = 0.02
 	_apply_quality(quality)
 	set_fire(_fire)
+
+
+## The hour [param k] of the way (0 to 1) from preset [param a] to preset
+## [param b]: colours, mist and light cross over together. Where their suns
+## stand far apart the one goes out before the other comes up, so no light
+## is ever seen to swing across the sky. For [method show_hour].
+static func mixed(a: Dictionary, b: Dictionary, k: float) -> Dictionary:
+	if k <= 0.0:
+		return a
+	if k >= 1.0:
+		return b
+	var out := {}
+	for key: String in a:
+		var from: Variant = a[key]
+		var to: Variant = b.get(key, from)
+		if from is Color:
+			out[key] = (from as Color).lerp(to, k)
+		elif from is float:
+			out[key] = lerpf(from, to, k)
+		else:
+			out[key] = from if k < 0.5 else to
+	var dir_a := (a["sun_dir"] as Vector3).normalized()
+	var dir_b := (b["sun_dir"] as Vector3).normalized()
+	if dir_a.angle_to(dir_b) < 0.7:
+		out["sun_dir"] = dir_a.slerp(dir_b, k)
+	else:
+		var up := absf(1.0 - 2.0 * k)
+		out["sun_dir"] = dir_a if k < 0.5 else dir_b
+		out["sun_color"] = a["sun_color"] if k < 0.5 else b["sun_color"]
+		out["sun_energy"] = float((a if k < 0.5 else b)["sun_energy"]) * up
+		out["disk"] = float((a if k < 0.5 else b)["disk"]) * up
+		out["sun_glow"] = float((a if k < 0.5 else b)["sun_glow"]) * up
+	if a.has("ambient_color") != b.has("ambient_color"):
+		out["ambient_color"] = b.get("ambient_color", a.get("ambient_color"))
+		out["sky_share"] = 1.0 - k if b.has("ambient_color") else k
+	return out
 
 
 func _apply_quality(quality: int) -> void:
