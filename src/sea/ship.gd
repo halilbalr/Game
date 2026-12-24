@@ -467,10 +467,11 @@ static func _materials() -> Dictionary:
 	return mats
 
 
-## Spray thrown off the stem: white drops flung up and aft, falling back.
+## Spray thrown off the stem: fine drops flung up and aft that spread as
+## they fall back, in whatever light there is.
 static func _bow_spray() -> CPUParticles3D:
 	var p := CPUParticles3D.new()
-	p.amount = 60
+	p.amount = 150
 	p.lifetime = 1.3
 	p.local_coords = false
 	p.emitting = false
@@ -481,10 +482,15 @@ static func _bow_spray() -> CPUParticles3D:
 	p.gravity = Vector3(0, -9.8, 0)
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	p.emission_box_extents = Vector3(0.9, 0.2, 0.4)
-	p.scale_amount_min = 0.25
-	p.scale_amount_max = 0.9
+	p.scale_amount_min = 0.1
+	p.scale_amount_max = 0.5
+	var spread := Curve.new()
+	spread.max_value = 2.0
+	spread.add_point(Vector2(0.0, 0.45))
+	spread.add_point(Vector2(1.0, 1.7))
+	p.scale_amount_curve = spread
 	var fade := Gradient.new()
-	fade.set_color(0, Color(1, 1, 1, 0.85))
+	fade.set_color(0, Color(1, 1, 1, 0.6))
 	fade.set_color(1, Color(1, 1, 1, 0.0))
 	p.color_ramp = fade
 	var quad := QuadMesh.new()
@@ -492,7 +498,12 @@ static func _bow_spray() -> CPUParticles3D:
 	var m := StandardMaterial3D.new()
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	# Lit, so that it is no brighter than the evening it is thrown up in.
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	m.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
+	m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	m.roughness = 1.0
+	m.disable_receive_shadows = true
 	m.vertex_color_use_as_albedo = true
 	m.albedo_color = Color(0.92, 0.96, 0.97)
 	var dot := GradientTexture2D.new()

@@ -139,7 +139,8 @@ func halt() -> void:
 			_turn_back(c, false, true)
 
 
-## Nobody to be seen (true), or all of them about the glade again.
+## Nobody to be seen, and the watch lets go of them (true), or all of them
+## about the glade again.
 func hide_all(away: bool, seconds: float = 1.2) -> void:
 	_still = away
 	for c in comers:
@@ -249,8 +250,10 @@ func _physics_process(delta: float) -> void:
 	if pit == null:
 		return
 	if not on:
-		for c in comers:
-			_idle(c, delta)
+		# Sent away, they are the story's to stand where it wants them.
+		if not _still:
+			for c in comers:
+				_idle(c, delta)
 		return
 	t += delta
 	var wave := wave_at(waves, t)

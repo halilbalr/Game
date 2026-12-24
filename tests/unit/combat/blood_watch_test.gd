@@ -213,3 +213,22 @@ func test_a_stroke_turns_one_back_and_once() -> void:
 	near(watch.blood, 1.0, 0.0, "and the blood is all there")
 	watch.battle.player.free()
 	watch.battle.queue_free()
+
+
+func test_the_watch_lets_go_of_them_once_they_are_sent_away() -> void:
+	# Arrange: the watch is over, and all of them are sent out of sight.
+	var watch := _set_up(3, [])
+	watch.hide_all(true, 0.0)
+	# Act: the story stands one of them somewhere else, and time goes on.
+	var beach := Vector3(4.0, 1.0, 90.0)
+	watch.comers[0].shade.stand(beach, 0.0)
+	watch._physics_process(STEP)
+	# Assert
+	eq(watch.comers[0].shade.global_position, beach, "he stays where the story put him")
+	# Act: they are called back about the glade.
+	watch.hide_all(false, 0.0)
+	watch._physics_process(STEP)
+	# Assert
+	check(watch.comers[0].shade.global_position.distance_to(watch.pit.global_position) < 40.0, "and then he has his place in the ring again")
+	watch.battle.player.free()
+	watch.battle.queue_free()

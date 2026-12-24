@@ -51,7 +51,7 @@ func _init() -> void:
 	preset = "evening"
 	music = [&"odyssey", &"erebus", &"shades", &"lament"]
 	ambience = [&"sea", &"erebus"]
-	outfits = ["odysseus", "achaean", "oarsman", "elpenor", "tiresias", "anticleia", "achilles", "ajax"]
+	outfits = ["odysseus", "achaean", "oarsman", "elpenor", "tiresias", "anticleia", "achilles_shade", "ajax"]
 
 
 func build_islands() -> void:
@@ -92,7 +92,8 @@ func prepare() -> void:
 	tiresias.blind()
 	mother = _raise(Shade.raise("anticleia"))
 	ajax = _raise(Shade.raise("ajax"))
-	achilles = _raise(Shade.of("achilles", 0, "", 1.07))
+	# Bareheaded and with no shield: his arms went to Odysseus after him.
+	achilles = _raise(Shade.of("achilles_shade", 0, "", 1.07))
 	achilles.figure.called = "Shade of Achilles"
 	watch = BloodWatch.new()
 	watch.name = "BloodWatch"
@@ -419,7 +420,9 @@ func _slaughter() -> void:
 	_put_hero(_by_pit(-0.9, 1.75), sheep[0].global_position + Vector3(0.0, 0.7, 0.0))
 	if not autoplay and not _skipping:
 		var face_at := _by_pit(-0.9, 1.75) + Vector3(0.0, 1.55, 0.0)
-		_next(func() -> void: roll(face_at + Vector3(-1.5, 0.05, -1.3), face_at, face_at + Vector3(-1.2, 0.0, -1.0), face_at, 2.4, 32.0))
+		_next(func() -> void:
+			roll(face_at + Vector3(-1.5, 0.05, -1.3), face_at, face_at + Vector3(-1.2, 0.0, -1.0), face_at, 2.4, 32.0)
+			cinema.light(hero_figure()))
 		hero_figure().hear(&"fierce", 2.4)
 		hero_figure().attack(&"slash", 0.75, 0.15, 0.7)
 		await wait(0.85)
@@ -504,8 +507,9 @@ func _gathering() -> void:
 		if not _skipping:
 			hero_figure().hear(&"afraid", s * 0.3)
 			var eye := _by_pit(0.0, 1.9) + Vector3(0.0, 1.58, 0.0)
-			_next(func() -> void: roll(eye + Vector3(0.55, -0.12, -1.35), eye, eye + Vector3(0.35, -0.05, -0.95), eye + Vector3(0.0, 0.02, 0.0),
-				s * 0.26, 34.0))
+			_next(func() -> void:
+				roll(eye + Vector3(0.55, -0.12, -1.35), eye, eye + Vector3(0.35, -0.05, -0.95), eye + Vector3(0.0, 0.02, 0.0), s * 0.26, 34.0)
+				cinema.light(hero_figure()))
 			await wait(s * 0.24)
 		if not _skipping:
 			# From over the trees: the pit, and one living man, and all of them.
@@ -711,6 +715,7 @@ func _tiresias() -> void:
 		var hers := mother.figure.head_position()
 		mother.figure.look_point = hers + Vector3(-1.0, -0.8, 1.4)
 		roll(hers + Vector3(-1.5, 0.0, 1.3), hers, hers + Vector3(-1.2, 0.05, 1.0), hers, 3.2, 32.0)
+		cinema.light(mother.figure)
 		await wait(3.1)
 		mother.figure.look_point = null
 		cut()
@@ -794,6 +799,7 @@ func _mother() -> void:
 		var head := mother.figure.head_position()
 		mother.figure.hear(&"surprised", 2.2)
 		roll(head + Vector3(-0.75, -0.02, 1.15), head, head + Vector3(-0.6, 0.0, 0.92), head, 2.3, 32.0)
+		cinema.light(mother.figure)
 		await wait(2.2)
 		cut()
 	for key: String in ["mother_1", "odysseus_3", "mother_2", "mother_3"]:
@@ -909,6 +915,7 @@ func _through(n: int, me: Vector3, her: Vector3) -> void:
 			var face_at := near + Vector3(0.0, 1.52, 0.0)
 			roll(face_at + ahead * 1.55 + right * 0.85, face_at - Vector3(0.0, 0.16, 0.0), face_at + ahead * 1.15 + right * 0.62,
 				face_at - Vector3(0.0, 0.06, 0.0), _line_seconds("embrace", 8.5) + 0.8, 34.0)
+			cinema.light(double.figure)
 			await wait(0.7)
 			mother.scatter(1.1)
 			var state := {"done": false}
@@ -948,6 +955,7 @@ func _heroes() -> void:
 		achilles.figure.hear(&"glad", 2.4)
 		var head := achilles.figure.head_position()
 		roll(head + Vector3(0.6, -0.05, 1.25), head, head + Vector3(0.45, 0.0, 1.0), head, 2.4, 32.0)
+		cinema.light(achilles.figure)
 		create_tween().tween_property(achilles, "life", 0.75, 1.8)
 		await wait(2.3)
 		var s := _line_seconds("achilles_4", 6.5)
@@ -976,17 +984,33 @@ func _ajax(me: Vector3, apart: Vector3) -> void:
 	player.move_enabled = true
 	scene_begin()
 	_put_hero(me, apart + Vector3(0.0, 1.6, 0.0))
-	await speak("ajax_od")
-	if not autoplay and not _skipping:
+	if autoplay or _skipping:
+		await speak("ajax_od")
+	else:
 		var head := ajax.figure.head_position()
 		var eyes := me + Vector3(0.0, 1.55, 0.0)
 		var toward := eyes - head
 		toward.y = 0.0
 		toward = toward.normalized()
 		var aside := toward.cross(Vector3.UP)
+		var state := {"done": false}
+		var s := _line_seconds("ajax_od", 17.0)
+		_speak_flag("ajax_od", state)
+		await wait(s * 0.34)
+		if not _skipping:
+			# The other's face, who stands with his back to him and hears it.
+			ajax.figure.hear(&"stern", s + 9.0)
+			roll(head - toward * 1.5 - aside * 0.75, head + toward * 0.3 - aside * 0.12, head - toward * 1.3 - aside * 0.6, head + toward * 0.3 - aside * 0.12, s * 0.32, 32.0)
+			cinema.light(ajax.figure)
+			await wait(s * 0.31)
+		if not _skipping:
+			_next(func() -> void:
+				roll(eyes - toward * 1.55 + aside * 0.6, eyes, eyes - toward * 1.2 + aside * 0.45, eyes, s * 0.36, 32.0)
+				cinema.light(hero_figure()))
+		await until(func() -> bool: return state["done"] or _skipping)
 		# He has heard. The head comes round, and only the head.
-		ajax.figure.hear(&"stern", 9.0)
-		roll(head + toward * 1.5 + aside * 0.8, head, head + toward * 1.15 + aside * 0.55, head, 6.6, 32.0)
+		roll(head + toward * 1.0 + aside * 1.1 + Vector3(0.0, 0.06, 0.0), head, head + toward * 0.82 + aside * 0.9, head, 6.6, 32.0)
+		cinema.light(ajax.figure)
 		await wait(1.1)
 		ajax.figure.look_point = eyes
 		await wait(3.4)
@@ -995,8 +1019,11 @@ func _ajax(me: Vector3, apart: Vector3) -> void:
 		await wait(1.9)
 	if not autoplay and not _skipping:
 		var away := land.round_glade(PI + 0.85, 19.0)
-		_next(func() -> void: roll(me + Vector3(1.0, 1.85, 1.5), apart + Vector3(0.0, 1.4, 0.0), me + Vector3(0.7, 1.8, 1.1), apart + Vector3(-1.5, 1.4, -3.0),
-			_line_seconds("ajax_go", 6.0) + 2.0, 36.0))
+		# Past the shoulder of the one who is left standing.
+		var out := (apart - me).normalized()
+		var left := Vector3.UP.cross(out)
+		_next(func() -> void: roll(me - out * 2.3 + left * 1.0 + Vector3(0.0, 1.85, 0.0), apart + Vector3(0.0, 1.4, 0.0),
+			me - out * 1.8 + left * 0.9 + Vector3(0.0, 1.8, 0.0), apart.lerp(away, 0.4) + Vector3(0.0, 1.4, 0.0), _line_seconds("ajax_go", 6.0) + 2.0, 36.0))
 		ajax.figure.look_point = null
 		await wait(0.8)
 		_go(ajax, away, _line_seconds("ajax_go", 6.0) + 0.8)
@@ -1033,7 +1060,9 @@ func _thousands() -> void:
 		if not _skipping:
 			hero_figure().hear(&"afraid", s * 0.6)
 			var eye := me + Vector3(0.0, 1.58, 0.0)
-			_next(func() -> void: roll(eye + Vector3(-0.6, -0.1, -1.3), eye, eye + Vector3(-0.4, 0.0, -0.85), eye, s * 0.6, 34.0))
+			_next(func() -> void:
+				roll(eye + Vector3(-0.6, -0.1, -1.3), eye, eye + Vector3(-0.4, 0.0, -0.85), eye, s * 0.6, 34.0)
+				cinema.light(hero_figure()))
 		await until(func() -> bool: return state["done"] or _skipping)
 		cut()
 	scene_end()
@@ -1253,14 +1282,22 @@ func _away() -> void:
 		_speak_flag("row", state)
 		await wait(5.8)
 		if not _skipping:
-			# He does look back.
-			hero_figure().hear(&"sad", 7.0)
-			_next(func() -> void: roll(Vector3(2.3, 3.7, 5.6), Vector3(0.0, 3.6, 9.6), Vector3(1.7, 3.6, 6.6), Vector3(0.0, 3.65, 9.6), 5.0, 36.0, ship))
-			await wait(4.8)
+			# He does look back, over his shoulder, and there they stand.
+			var helmsman := hero_figure()
+			helmsman.hear(&"sad", 7.0)
+			player.look_toward(ship.to_global(Vector3(9.0, 2.0, 16.0)))
+			var head := ship.to_local(helmsman.head_position())
+			_next(func() -> void:
+				roll(head + Vector3(1.3, 0.12, 0.85), head, head + Vector3(1.02, 0.06, 0.66), head, 3.6, 34.0, ship)
+				cinema.light(helmsman))
+			await wait(3.4)
+		if not _skipping:
+			_next(func() -> void: roll(Vector3(2.6, 3.9, 5.6), Vector3(1.2, 3.1, 12.0), Vector3(2.4, 3.8, 6.4), Vector3(1.3, 3.2, 12.0), 3.8, 30.0, ship))
+			await wait(3.6)
 		if not _skipping:
 			sea_world.cross("erebus", "dusk", 0.75)
 			land.gathered = 0.0
-			_next(func() -> void: roll(Vector3(15.0, 5.0, -21.0), Vector3(0.0, 4.0, 2.0), Vector3(20.0, 7.5, -30.0), Vector3(0.0, 4.0, 4.0), 8.0, 42.0, ship))
+			_next(func() -> void: roll(Vector3(15.0, 5.0, -21.0), Vector3(0.0, 4.0, 2.0), Vector3(20.0, 7.5, -30.0), Vector3(0.0, 4.0, 4.0), 10.0, 42.0, ship))
 			await wait(7.6)
 		await hud.fade(1.0, 1.0 if not _skipping else 0.2)
 		cut()
