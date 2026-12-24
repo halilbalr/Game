@@ -4,11 +4,13 @@ A first-person telling of the siege of Troy, after Homer. Play an Achaean
 attacker or a Trojan defender in a Late Bronze Age city rebuilt from the
 excavations at Hisarlik.
 
-This is a vertical slice: the whole city, five story missions at Troy and a free walk,
-and two episodes of Odysseus' voyage home at sea.
-Everything in it (buildings, clothes and armour, weapons, textures, sound) is
-generated in code. The one exception is the people's bodies, which are made
-from MakeHuman (see *The people* below).
+This is a vertical slice: the whole city, eleven missions, five from the Iliad
+and six from the Odyssey, and a free walk.
+Buildings, clothes and armour, weapons and sound effects are generated in
+code. The people's bodies are made from MakeHuman (see *The people* below),
+and stone, earth and wood are photographed materials from Poly Haven
+(`THIRD_PARTY.md`). The voices are synthetic, and the mouths follow what is
+said sound by sound (Rhubarb Lip Sync).
 
 ## Play it
 
@@ -166,21 +168,30 @@ has been heard.
 
 ## The modes
 
+From the Odyssey, but played at Troy, and the free walk:
+
 | Mode | You are | What happens |
 |---|---|---|
 | **The Wooden Horse** | Odysseus, attacker | Keep the men silent inside the horse while Helen calls to them by their wives' names. Climb down at night. Go through the sleeping city without rousing the watch. Kill the guard at the Scaean Gate, lift the bar, and let the army in. Then fight with Menelaus to the house of Deiphobus. |
-| **The Scaean Gate** | Hector, defender | Find Andromache and your son at the gate. Lead the sortie to the oak. Hold the ground against two Achaean attacks. Then the Myrmidons come, led by a man in the armour of Achilles. |
+| **Walk the City** | Hector, at peace | Walk Troy by daylight. Near a place of note, press **Tab** to read what is known about it. |
+
+The Iliad:
+
+| Mode | You are | What happens |
+|---|---|---|
 | **The Duel** | Menelaus, under the truce | Walk out before the Scaean Gate while both hosts sit to watch. Wear Paris down with your spear. When he is spent, take him by the helmet strap. If you let him rise, the fight goes on. Taken, he is carried off in the mist. |
 | **Diomedes' Day** | Diomedes, with Athena's gift | Athena fills your strength: the men on the plain give way before you. Pandarus shoots at you from the Trojan line; kill him. Take on Aeneas until Aphrodite carries her son out of the fight. Athena bids you not fight the gods. Go back to the lines. |
 | **The Night Raid on Rhesus** | Odysseus, with Diomedes | After the heron has flown on your right, go through the dark to the Thracian camp. Take the men in their sleep, and Rhesus last, in the middle of them. If the camp wakes, fight in the firelight. Untie the white horses and lead them home. |
-| **Walk the City** | Hector, at peace | Walk Troy by daylight. Near a place of note, press **Tab** to read what is known about it. |
+| **The Scaean Gate** | Hector, defender | Find Andromache and your son at the gate. Lead the sortie to the oak. Hold the ground against two Achaean attacks. Then the Myrmidons come, led by a man in the armour of Achilles. |
+| **Achilles and Hector** | Achilles | Drive the Trojans into the Scamander and kill in the ford, until the river itself rises against you and Hephaestus burns it back. Run Hector down along the wall and keep him from the gate. Fight him before his father's eyes. Then, by night, an old man comes to your hut to ask for his son. |
 
-Under **The Voyage Home** on the title screen:
+The Odyssey, on the way home:
 
 | Mode | You are | What happens |
 |---|---|---|
 | **The Cicones** | Odysseus, at Ismarus | Dawn on the strand after the sack: the Cicones of the inland come down from the hills. Rouse your drunken men, form the line before the ships and hold it through the morning. At evening fall back to the ship and row out under their spears. |
 | **The Cyclops** | Odysseus, at sea | Row to the land of the Cyclopes and climb to the cave with twelve men. Polyphemus comes home and shuts the door with a stone. Cut a stake from his club, harden it in the fire, give him wine and your name, Nobody. Blind him as he sleeps, get out clinging under a ram, and row away while he hurls rocks at the sound of your voice. |
+| **The House of the Dead** | Odysseus, at the edge of the world | Dig a pit, pour the offerings and let the blood of the sheep run into it. The dead come in their thousands: hold them off with your sword until Tiresias has drunk. Speak with your mother, whom you cannot hold, with Achilles, and with Ajax, who will not answer. Then run for the ship. |
 | **The Sirens** | Odysseus, at sea | Soften wax for the crew's ears and be bound to the mast. The song pulls your eyes to the meadow: look away. Then take the steering oar through the strait, close under Scylla's cliff and clear of Charybdis. |
 | **The Bow** | Odysseus, home on Ithaca as a beggar | In your own hall the suitors fail to string your bow. Take it from Eumaeus and string it. Shoot an arrow through the rings of twelve axes. From the threshold, shoot Antinous. Then fight the suitors with Telemachus, Eumaeus and Philoetius. |
 

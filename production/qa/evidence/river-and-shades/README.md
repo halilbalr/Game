@@ -18,6 +18,26 @@ no graphics card, from the game's own mission cameras or debug stages.
 - **Mouths that make the sounds.** Rhubarb Lip Sync listens to every recorded
   line in the game; the lips take the shape of what is said.
 
+## Pictures
+
+The House of the Dead has its own list in `hades/README.md`.
+
+| Picture | Shows |
+|---|---|
+| `achilles/ford_the_bank.jpg`, `ford_in_the_water.jpg` | The fight on the bank and out into the ford, in play |
+| `achilles/lycaon_takes_the_spear.jpg`, `lycaon_pleads.jpg` | Lycaon holds the spear away and begs |
+| `achilles/achilles_asks_his_name.jpg`, `asteropaeus_answers.jpg` | Asteropaeus, grandson of a river, comes out against him |
+| `achilles/river_rises.jpg`, `river_answered.jpg` | The Scamander speaks to him, and is answered |
+| `achilles/fire_on_the_banks.jpg`, `fire_achilles_comes_out.jpg` | Hephaestus burns the banks, and he comes out of the water |
+| `achilles/hector_alone_at_the_gate.jpg`, `priam_on_the_wall.jpg`, `priam_pleads.jpg` | Hector stays outside; his father calls to him |
+| `achilles/scales_sink.jpg`, `deiphobus_who_is_athena.jpg` | The scales, and the brother who is not his brother |
+| `achilles/hector_the_last_blow.jpg`, `hector_struck.jpg`, `hector_falls.jpg` | The opening at the collarbone |
+| `achilles/dragged.jpg`, `hecuba_on_the_wall.jpg` | Behind the chariot, and his mother seeing it |
+| `achilles/priam_at_the_door.jpg`, `achilles_speaks_to_priam.jpg`, `achilles_weeps.jpg` | The old man in the hut |
+| `achilles/body_is_given_back.jpg`, `hector_on_the_wagon.jpg`, `achilles_offers_truce.jpg`, `priam_answers.jpg` | The body carried out, and the days for burying him |
+| `carried/ram_*.jpg` | The Cyclops: the men go first, he hangs under the ram, his own view past the giant's hand, the giant speaks to it, he hears it |
+| `carried/nurse_and_beggar.jpg`, `nurse_knows_him.jpg` | The Bow: cloth, a seat that is sat on, a face that knows him |
+
 ### Carried to the rest of the game
 
 | What | Where it shows |
