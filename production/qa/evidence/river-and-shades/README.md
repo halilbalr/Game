@@ -24,10 +24,28 @@ no graphics card, from the game's own mission cameras or debug stages.
 |---|---|
 | Tunics, robes and mantles of cloth that was draped on each body by simulation, with skirts that swing, are lifted by the legs and take the wind | Everyone without armour, in every mission |
 | No gap between chin and neck when somebody looks up | Every face in a close-up |
+| Veils of one piece of cloth, pinned over the brow, that turn with the head and lie on the shoulders | Hecuba, Penelope, Anticleia and every veiled woman |
 | Fire made of tongues of flame | Every torch, hearth, brazier and burning house |
 | A blow coming from outside the picture glows at that edge of it; none is wound up for less than 0.45 s | Every fight |
 | A champion's rush: he backs away, gathers himself, and comes at a run | Aeneas, the captain of the Cicones, Asteropaeus, Hector |
-| Water that slows, splashes and floats what falls in it | Wherever there is a river or a shore |
+| Water that slows and splashes | The river, and the shores of the Cicones and the Cyclops |
 | Soldiers who follow their way over any ground | Every battle |
 | The camera keeps clear of the listener's head and of raised shields | Every conversation |
+
+## The owner's repositories
+
+Every repository of the owner's was listed; those that could bear on a game
+were read.
+
+| Repository | Licence | What came of it |
+|---|---|---|
+| rhubarb-lip-sync | MIT | **Used.** Built from the owner's fork and run once, offline, over all recorded lines. What it hears is written as letters into each mission's `lips.json`; nothing of the program ships in the game |
+| gamedev-craft | MIT | **Used** as a list to check against. From it: at most two attack at once (the game had it), a least wind-up of 0.45 s, attackers outside the picture are shown, a champion's rush that is telegraphed for 0.8 s |
+| bonedry, cinematic-skill, lemo-opuscar-filmstyles- | | Read, not used: they write prompts for AI video or web pages, not game scenes |
+| iris, blender-anything | | Not used: need a service or a program window this work has no use for |
+| VoiceStudio | AGPL | Not used: its licence would bind the game, and the voices are made with Kokoro already |
+| sculta | GPL | Not used: its licence would bind the game |
+| gtavi-claudecode | | Not used: a browser game in another engine |
+| GodotOceanWaves, SunshineClouds2, Waterways, JoltPhysics, recastnavigation, Effekseer, Terrain3D, spatio_temporal_voxel_layer | | Judged in an earlier pass: `../fork-pass/README.md` |
+| blender, polyhavenassets, map-anything, UniRig, Hunyuan3D | | Judged in an earlier pass: `../polyhaven/README.md` |
 

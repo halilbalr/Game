@@ -138,11 +138,17 @@ func test_a_veil_goes_with_the_head_and_lies_on_the_robe() -> void:
 			elif verts[i].y < neck - 0.16:
 				held = maxf(held, w)
 			if i % 7 == 0 and verts[i].y < neck - 0.1:
-				var near := 0
+				# (By the middle ones of the four points nearest: a fold has two sides.)
+				var near: Array[Vector2] = []
 				for k in under.size():
-					if under[k].distance_squared_to(verts[i]) < under[near].distance_squared_to(verts[i]):
-						near = k
-				through += 1 if (verts[i] - under[near]).dot(out[near]) < -0.002 else 0
+					var d := under[k].distance_squared_to(verts[i])
+					if near.size() < 4 or d < near[3].x:
+						near.append(Vector2(d, (verts[i] - under[k]).dot(out[k])))
+						near.sort_custom(func(p: Vector2, q: Vector2) -> bool: return p.x < q.x)
+						near.resize(mini(near.size(), 4))
+				var off := near.map(func(v: Vector2) -> float: return v.y)
+				off.sort()
+				through += 1 if off[1] + off[2] < -0.004 else 0
 		# Assert
 		check(loose > 0.95, "%s: over the brow it follows her head (%.2f)" % [key, loose])
 		check(held < 0.05, "%s: on her back it does not (%.2f)" % [key, held])

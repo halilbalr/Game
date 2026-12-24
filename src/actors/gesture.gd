@@ -26,7 +26,8 @@ const MADE := {
 	&"fist": [Vector3(0.95, 0.0, 0.16), 1.65, Vector3(0.0, 0.0, -0.2), 0.5, Vector3(-0.12, 0.06, 0.0), Vector3(-0.08, 0.0, 0.0), 0.05],
 	# The hand laid on the heart.
 	&"heart": [Vector3(0.62, 0.0, -0.42), 1.85, Vector3(0.1, 0.0, -0.08), 0.3, Vector3(-0.06, 0.05, 0.02), Vector3(-0.12, 0.08, 0.05), 0.04],
-	# The hand to the brow, the head sunk.
+	# The hand toward the brow, the head sunk ([method under_chin] keeps it
+	# from hiding his face).
 	&"brow": [Vector3(1.28, 0.0, -0.3), 2.15, Vector3(0.18, 0.0, 0.1), 0.6, Vector3(-0.2, 0.0, 0.03), Vector3(-0.34, 0.12, 0.05), 0.06],
 	# The arm swept out over the land.
 	&"sweep": [Vector3(1.15, 0.0, 0.85), 0.35, Vector3(0.1, 0.0, -0.12), 0.35, Vector3(0.03, -0.2, 0.0), Vector3(0.04, -0.28, 0.0), -0.16],
@@ -72,6 +73,39 @@ static func at(mood: StringName, seed: float, t: float) -> Dictionary:
 	var n := int(beat)
 	var k := clampf((beat - n) / FLOW, 0.0, 1.0)
 	return {"was": _nth(made, seed, n - 1), "now": _nth(made, seed, n), "k": k * k * (3.0 - 2.0 * k)}
+
+
+## The lengths of an arm (m): shoulder to elbow, elbow to fingertips; how far the
+## shoulder and the chin stand over the spine's joint, and how much lower a hand
+## held out before him has to be for each radian the head is bowed (m).
+const UPPER := 0.27
+const LOWER := 0.44
+const SHOULDER := 0.42
+const CHIN := 0.52
+const SINKS := 0.4
+
+
+## The lift of an arm ([param arm], radians from hanging) bent [param fore] at
+## the elbow, brought down as far as it takes to keep the hand below the chin
+## of a head bowed by [param bowed]: a hand before the mouth hides what the
+## face says. An arm flung up past the head is left alone by [param past], 0 to 1.
+static func under_chin(arm: float, fore: float, bowed: float, past: float = 0.0) -> float:
+	var top := CHIN - SINKS * maxf(bowed, 0.0)
+	if past >= 1.0 or _height(arm, fore) <= top:
+		return arm
+	var low := minf(-0.35, arm)
+	var high := arm
+	for i in 10:
+		var mid := (low + high) * 0.5
+		if _height(mid, fore) > top:
+			high = mid
+		else:
+			low = mid
+	return lerpf(low, arm, clampf(past, 0.0, 1.0))
+
+
+static func _height(arm: float, fore: float) -> float:
+	return SHOULDER - UPPER * cos(arm) - LOWER * cos(arm + fore)
 
 
 ## The [param n]-th gesture of a line: never the same twice running. Before

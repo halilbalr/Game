@@ -1517,10 +1517,10 @@ func _stance_pose() -> Pose:
 			p.body_y = -0.82
 			p.body_rot = Vector3(PI * 0.5, 0.0, 0.0)
 			p.head = Vector3(-0.12, 0.0, 0.0)
-			p.arm_l = Vector3(0.3, 0.0, 0.18)
-			p.fore_l = 0.95
-			p.arm_r = Vector3(0.3, 0.0, -0.18)
-			p.fore_r = 0.95
+			p.arm_l = Vector3(0.05, -1.0, -0.06)
+			p.fore_l = 1.3
+			p.arm_r = Vector3(0.1, 0.92, 0.06)
+			p.fore_r = 1.42
 			p.thigh_l = Vector3(0.0, 0.0, 0.02)
 			p.thigh_r = Vector3(0.0, 0.0, -0.02)
 		&"pray":
@@ -2098,6 +2098,15 @@ func _apply_talk(p: Pose, delta: float) -> void:
 	p.fore_l = lerpf(p.fore_l, fore_l + beat * 0.7, left)
 	p.spine += (a[4] as Vector3).lerp(b[4], t) * k
 	p.head += (a[5] as Vector3).lerp(b[5], t) * k
+	if stance == &"sit":
+		# He looks up to speak.
+		p.head.x = lerpf(p.head.x, maxf(p.head.x, -0.18), k)
+	if stance != &"pray":
+		var past := lerpf(1.0 if g["was"] == &"raise" else 0.0, 1.0 if g["now"] == &"raise" else 0.0, t)
+		if reach_r == null:
+			p.arm_r.x = lerpf(p.arm_r.x, Gesture.under_chin(p.arm_r.x, p.fore_r, -p.head.x, past), k)
+		if reach_l == null:
+			p.arm_l.x = lerpf(p.arm_l.x, Gesture.under_chin(p.arm_l.x, p.fore_l, -p.head.x), k)
 	if not stance in [&"sit", &"wash", &"kneel"]:
 		var turn := lerpf(a[6], b[6], t) * k
 		p.body_rot.y += turn

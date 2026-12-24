@@ -1205,6 +1205,10 @@ before the chest, a hand to the heart, and so on), one flowing into the next
 about every 2.3 s and beating time with the voice. A man with a weapon
 speaks with the free hand; one holding a child or an oar keeps his hands
 where they are.
+A speaking hand never comes before the speaker's face: whatever the gesture,
+the arm is let down till its fingertips are under the chin, lower still when
+the head is bowed (`Gesture.under_chin`); only an arm flung up goes past it.
+One who speaks seated looks up to do it.
 
 **Faces with feeling** (`src/actors/face_acting.gd`, `face_expression.gd`).
 Each line has a mood: the mission's `"moods"` entry for its key, or, failing
