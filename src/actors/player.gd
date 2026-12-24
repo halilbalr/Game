@@ -1188,6 +1188,9 @@ func _physics_process(delta: float) -> void:
 		eye_target = float(Data.tune("flow.slide_eye", 0.72))
 	if stoop:
 		eye_target = 0.62
+	elif hold_progress > 0.0 and focus != null and focus.action == &"dig":
+		# Down on one knee to it.
+		eye_target = minf(eye_target, 1.0)
 	_head.position.y = lerpf(_head.position.y, eye_target, 1.0 - exp(-12.0 * delta))
 
 	# Shield.

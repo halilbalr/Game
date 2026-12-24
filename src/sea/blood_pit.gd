@@ -160,7 +160,7 @@ func dig(share: float) -> void:
 		var r2 := s * 1.03 + o * (0.50 + 0.10 * rough)
 		return Vector3(cos(a) * r2, SWELL + heap + 0.004 - 0.03 * o * o, sin(a) * r2)
 	var tone := func(u: float, v: float) -> Color:
-		var wet := (Color(0.50, 0.42, 0.35) if v < 0.5 else Color(0.86, 0.74, 0.62)) if _soil.albedo_texture != null \
+		var wet := (Color(0.44, 0.40, 0.37) if v < 0.5 else Color(0.74, 0.68, 0.63)) if _soil.albedo_texture != null \
 			else (Color(0.16, 0.125, 0.10) if v < 0.5 else Color(0.27, 0.22, 0.18))
 		return wet.darkened(0.45 * Sculpt.noise(floorf(u * 40.0) + 3.0, floorf(v * 8.0) + 9.0))
 	Sculpt.grid(gb, &"earth", 40, 8, soil, tone, true, below)

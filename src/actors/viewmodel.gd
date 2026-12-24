@@ -297,8 +297,9 @@ func _take_up(kind: StringName) -> void:
 ## Work done with the weapon in the hand.
 const WITH_WEAPON: Array[StringName] = [&"chop", &"dig", &"cut"]
 
-## What the jug of &"pour" holds.
+## What the jug of &"pour" holds, and how high what it runs onto lies (world y).
 var pouring := Color(0.12, 0.012, 0.035)
+var pouring_onto: float = 0.0
 
 
 ## Emits [signal beat] once each time [param period] seconds of the work pass.
@@ -374,12 +375,16 @@ func _prop(kind: StringName) -> Node3D:
 					var c := Vector3(sx * (0.048 + 0.052 * cos(a)), 0.09 + 0.055 * sin(a), 0.0)
 					return c + Vector3(sx * cos(a), sin(a), 0.0) * cos(u * TAU) * 0.008 + Vector3(0.0, 0.0, sin(u * TAU) * 0.012)
 				Sculpt.grid(gb, &"tint", 6, 9, ear, clay.darkened(0.15), true, null)
-			# What runs from it: a unit length straight down, stretched to fit.
+			# What runs from it: thrown a little forward as it leaves the lip,
+			# drawn as it falls one metre and stretched to fit.
 			var run := MeshInstance3D.new()
 			var sgb := GeoBuilder.new()
 			sgb.chunk_size = 0.0
-			Sculpt.lathe(sgb, &"tint", Transform3D.IDENTITY, PackedVector2Array([Vector2(0.0, -1.0), Vector2(0.55, -0.98), Vector2(0.62, -0.6),
-				Vector2(0.8, -0.25), Vector2(1.0, 0.0)]), 7, Color.WHITE, 1.0, 2)
+			var stream := func(u: float, v: float) -> Vector3:
+				var fallen := v * v
+				var r := lerpf(0.0085, 0.0045, v)
+				return Vector3(cos(u * TAU) * r, -fallen + sin(u * TAU) * r * (1.0 - v), -0.42 * v + sin(u * TAU) * r)
+			Sculpt.grid(sgb, &"tint", 7, 14, stream, Color.WHITE, true, null)
 			var wet := StandardMaterial3D.new()
 			wet.roughness = 0.06
 			wet.metallic_specular = 0.8
@@ -563,7 +568,7 @@ func _act_pose(delta: float) -> void:
 			# Held out over the pit and tipped: it runs while Use is held.
 			var tip := smoothstep(0.0, 0.16, progress) * (1.0 - smoothstep(0.93, 1.0, progress))
 			var jug: Node3D = _props[&"pour"]
-			jug.position = Vector3(0.05, -0.27, -0.50).lerp(Vector3(0.03, -0.15, -0.60), tip)
+			jug.position = Vector3(0.05, -0.27, -0.50).lerp(Vector3(0.03, -0.11, -0.66), tip)
 			jug.rotation = Vector3(-0.1 - 1.72 * tip - 0.25 * progress, 0.12, 0.05 * sin(t * 2.1))
 			hr = jug.position + jug.basis * Vector3(0.105, 0.06, 0.02)
 			hl = jug.position + jug.basis * Vector3(-0.055, -0.10, 0.03)
@@ -577,12 +582,12 @@ func _act_pose(delta: float) -> void:
 			if run.visible:
 				var mat := (run as MeshInstance3D).mesh.surface_get_material(0) as StandardMaterial3D
 				mat.albedo_color = pouring
-				# Straight down, whichever way he looks, thinning as it falls.
-				var down := (_act_root.global_basis.inverse() * Vector3.DOWN).normalized()
+				# Down to what it fills, whichever way he looks.
+				var up := (_act_root.global_basis.inverse() * Vector3.UP).normalized()
 				var lip := jug.transform * Vector3(0.0, 0.17, -0.036)
-				var x := Vector3.RIGHT.slide(down).normalized()
-				var thick := 0.0075 + 0.0012 * sin(t * 19.0)
-				run.transform = jug.transform.affine_inverse() * Transform3D(Basis(x * thick, -down * 1.35, x.cross(-down) * thick), lip)
+				var x := Vector3.RIGHT.slide(up).normalized()
+				var fall := clampf((_act_root.global_transform * lip).y - pouring_onto, 0.05, 3.0)
+				run.transform = jug.transform.affine_inverse() * Transform3D(Basis(x * (1.0 + 0.15 * sin(t * 19.0)), up * fall, x.cross(up) * sqrt(fall)), lip)
 				_every(2.4, &"pour")
 		&"sow":
 			# A handful from the bowl, cast out over the pit, and another.
@@ -1182,8 +1187,10 @@ func update(delta: float, move_speed: float, look_delta: Vector2, crouched: bool
 		var ph := fposmod(_act_t / 1.15, 1.0)
 		var up := smoothstep(0.55, 0.95, ph) if ph > 0.3 else 1.0 - pow(ph / 0.3, 3.0)
 		var pry := sin(clampf((ph - 0.3) / 0.35, 0.0, 1.0) * PI)
-		pos = Vector3(0.05, -0.36, -0.52).lerp(Vector3(0.07, -0.16, -0.48), up) + Vector3(0.05, 0.02, 0.05) * pry
-		turned = Quaternion.from_euler(Vector3(-1.32 - 0.12 * up + 0.35 * pry, 0.10, 0.12 + 0.35 * pry))
+		# The blade meets the ground at the same slant however far he looks down.
+		var bowed := asin(clampf(-_act_root.global_basis.z.normalized().y, -1.0, 1.0))
+		pos = Vector3(0.03, -0.27, -0.64).lerp(Vector3(0.05, -0.10, -0.50), up) + Vector3(0.05, -0.02, 0.04) * pry
+		turned = Quaternion.from_euler(Vector3(-clampf(0.92 + bowed, 0.05, 1.35) - 0.16 * up + 0.24 * pry, 0.10, 0.12 + 0.35 * pry))
 		if int((_act_t + 0.80) / 1.15) > _beat_n:
 			_beat_n = int((_act_t + 0.80) / 1.15)
 			_kick = 1.0

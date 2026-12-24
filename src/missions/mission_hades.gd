@@ -366,9 +366,12 @@ func _rite() -> void:
 	await speak("here")
 	scene_end()
 	mark("rite")
+	# At the edge of it.
+	_put_hero(_by_pit(0.0, 1.3), pit.global_position + Vector3(0.0, 0.2, 0.0))
 	await _work("dig", "Dig the pit", &"dig", _num("dig_seconds", 5.0), func(k: float) -> void: pit.dig(k))
 	var hand := player.viewmodel
 	var held := _num("pour_seconds", 2.6)
+	hand.pouring_onto = pit.global_position.y + 0.12
 	hand.pouring = Color(0.80, 0.72, 0.52)
 	await _work("milk", "Pour milk and honey", &"pour", held, func(k: float) -> void: pit.pour(BloodPit.MILK, 0.16 * k))
 	hand.pouring = Color(0.20, 0.015, 0.05)
