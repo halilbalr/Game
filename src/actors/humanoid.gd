@@ -415,7 +415,7 @@ var sleeping: bool = false
 const LOOKING := [&"idle", &"sentry", &"sit", &"wash", &"kneel", &"hold_child", &"pray", &"row", &"tie", &"cheer", &"perch",
 	&"beseech", &"carry"]
 ## Stances he is filmed in where they leave him, not where he stood before.
-const SETTLED := [&"sit", &"wash", &"kneel", &"lie", &"beseech", &"grieve", &"dying", &"laid", &"dragged"]
+const SETTLED := [&"sit", &"wash", &"kneel", &"lie", &"beseech", &"grieve", &"dying", &"laid", &"trailed"]
 
 
 static func _pick(options: Variant, variant: int) -> Variant:
@@ -1523,7 +1523,7 @@ func _stance_pose() -> Pose:
 			p.fore_r = 1.42
 			p.thigh_l = Vector3(0.0, 0.0, 0.02)
 			p.thigh_r = Vector3(0.0, 0.0, -0.02)
-		&"dragged":
+		&"trailed":
 			# On his back, drawn along by the feet: the arms trail after him.
 			p.body_y = -0.82
 			p.body_rot = Vector3(PI * 0.5, 0.0, 0.0)
@@ -1556,7 +1556,7 @@ func _stance_pose() -> Pose:
 
 func _apply_locomotion(p: Pose, delta: float) -> void:
 	var static_pose := stance in [&"sit", &"wash", &"kneel", &"lie", &"dying", &"hide", &"stifled", &"perch",
-		&"beseech", &"grieve", &"borne", &"laid", &"dragged"]
+		&"beseech", &"grieve", &"borne", &"laid", &"trailed"]
 	if static_pose:
 		return
 	var amp := clampf(speed / 4.6, 0.0, 1.0)

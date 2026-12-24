@@ -335,6 +335,8 @@ stamina; unmet, it takes him off his feet.
 The sea along an island's shore is waded in the same way (`Water.depth_at`
 asks both): slower steps, spray, and blows that raise water, on the beach of
 the Cicones and the Cyclops's island.
+Spray is drops, not puffs: handfuls of small ones drawn out the way they fly,
+fading as they come at the eye (`Impact.splash`).
 
 **The chase** (`src/missions/chase.gd`, pure rules, unit-tested; numbers under
 `tuning.chase`). Hector's pace depends on the gap: under 9 m he finds
@@ -857,6 +859,10 @@ brazier, pyre and burning house is made of tongues of flame: upright drops
 eaten away by noise that streams up them, white-gold at the heart and red at
 the ragged edge. `Fire.spread` lets one burn over all of a thing, a tree's
 crown or the rushes along a bank.
+What burns all over keeps its flames: they stand where they are born, tongue
+beside tongue (`Fire.spread`). A tree takes fire from within (`Fire.take_tree`):
+it runs through the crown, the leaves go black, thin and glow here and there,
+embers go up and billowed smoke stands over it.
 
 **The plain.**
 - **Meadows** (`Clutter.meadow_spots`): 120 patches of green grass with

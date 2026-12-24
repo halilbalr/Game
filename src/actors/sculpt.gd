@@ -277,6 +277,9 @@ static func noise(a: float, b: float) -> float:
 ## man across the field costs a fraction of one at arm's length.
 static func mesh_with_lods(gb: GeoBuilder, mats: Dictionary) -> ArrayMesh:
 	var plain := gb.build_mesh(mats)
+	if plain.get_surface_count() == 0:
+		# Nothing to wear on that part (a head under a draped veil).
+		return plain
 	var importer := ImporterMesh.new()
 	for i in plain.get_surface_count():
 		var st := SurfaceTool.new()

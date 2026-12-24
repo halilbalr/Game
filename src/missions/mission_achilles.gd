@@ -1174,7 +1174,7 @@ func _behind_the_chariot(at: Vector3) -> void:
 	driver.stance = &"helm"
 	driver.reach_l = null
 	var body := _extra("hector_dead", at, at + _out, "", "", 1.05)
-	body.stance = &"dragged"
+	body.stance = &"trailed"
 	body.sleeping = true
 	body.settle()
 	var trail := body.get_parent() as Node3D
@@ -1266,7 +1266,7 @@ func _behind_the_chariot(at: Vector3) -> void:
 		pic(by - on_way * 4.6 - beside * 3.0 + up * 1.5, by - on_way * 1.9 + up * 0.35, by - on_way * 2.4 - beside * 3.6 + up * 1.7,
 			by + on_way * 0.4 + up * 0.6, holds[0], 44.0, {"follow": car, "carry": car}),
 		# From the wall, over his father's shoulder.
-		pic(ph - _out * 2.6 - _side * 1.1 + up * 2.0, under + up * 0.5, ph - _out * 2.3 - _side * 0.9 + up * 1.9, going + up * 0.5, holds[1], 30.0),
+		pic(ph - _out * 2.6 - _side * 1.1 + up * 2.0, under + up * 0.5, ph - _out * 2.3 - _side * 0.9 + up * 1.9, going + up * 0.5, holds[1], 24.0),
 		pic(hh + _out * 1.9 + _side * 0.9 - up * 0.1, hh - up * 0.02, hh + _out * 1.5 + _side * 0.7, hh, holds[2], 30.0, {"follow": hecuba}),
 		pic(ph + up * 5.0 - _out * 2.0, off + up * 1.0, ph + up * 7.0 - _out * 2.5, at_car.call(holds[0] + holds[1] + holds[2] + holds[3]) + up * 1.0, holds[3], 17.0),
 	])

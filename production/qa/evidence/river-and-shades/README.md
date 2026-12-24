@@ -30,7 +30,11 @@ no graphics card, from the game's own mission cameras or debug stages.
 | A champion's rush: he backs away, gathers himself, and comes at a run | Aeneas, the captain of the Cicones, Asteropaeus, Hector |
 | Water that slows and splashes | The river, and the shores of the Cicones and the Cyclops |
 | Soldiers who follow their way over any ground | Every battle |
-| The camera keeps clear of the listener's head and of raised shields | Every conversation |
+| The camera keeps clear of the listener's head, of raised shields, and of either man's spear | Every conversation and every portrait |
+| A speaker's hands stay under his chin, and one who speaks seated looks up: nothing hides the face | Every conversation |
+| Arms in sleeves are raised no higher than the cloth goes | Everyone in a tunic or robe |
+| Spray made of small drops drawn out the way they fly, in place of round puffs | Every river, shore and ship |
+| Smoke that billows | Every hearth, pyre and burning town |
 
 ## The owner's repositories
 
