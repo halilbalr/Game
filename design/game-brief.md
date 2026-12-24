@@ -675,11 +675,16 @@ under the clothes and not drawn.
   on the head by a fit of the sculpted skull to this one.
   A headband or a diadem is drawn tight round this man's own hair and brow
   (`MHBody.bound`), so no lock of it comes through.
+  Hair is laid in strands that fall from the whorl of the crown with a slight
+  wave (`flow` in `figure.gdshader`, the `scalp` material); a strand finer
+  than a pixel fades out instead of glittering. None grows on the ears.
 - **The face:** eleven blend shapes from MakeHuman's expression units, mixed
   for the body's people: jaw, smile, frown, lips drawn back or rounded,
   brows up, inner brows up, brows down, blink, eyes wide, squint. Speech,
   moods, blinks and sleep drive them from the same values as before (see
-  `FaceExpression`); the eyes turn in the shader. The skin is painted per
+  `FaceExpression`); the eyes turn in the shader. The skin of the throat goes
+  with the jaw (a blend shape of its own, made from the jaw's), so no gap opens
+  under the chin of one who shouts. The skin is painted per
   vertex from MakeHuman's skin texture (lips, the skin round the eyes) and
   tinted to the outfit's skin tone; the brows are painted in the hair's
   colour.
@@ -713,7 +718,8 @@ under the clothes and not drawn.
   one that goes back; between steps it hangs, lags and takes the wind. Under
   one who sits it lies along his thighs and falls from his knees; under one
   who kneels it folds beneath him; on one who lies it lies on his legs. It
-  never goes through a leg. The skin it always hides is not drawn. Beyond
+  never goes through a leg. The skin it always hides is not drawn; where the
+  neck of a tunic stands open the breast is seen inside it. Beyond
   30 m it hangs without swinging.
 - **Hands:** the fingers close round whatever the hand holds (weapon, shield
   grip, oar) and hang half-curled when empty. The weapon sits where the
@@ -855,7 +861,8 @@ The drawn fall:
 - It bounces once or twice (restitution 0.22), with the shock thrown into
   the limbs and head, and lies along the slope of the ground it fell on.
 - Weapons and shields leave the hands as rigid bodies (at most 24, frozen
-  after 12 s).
+  after 12 s). A round shield falls as the disc it is: it topples, rolls a
+  little and lies flat.
 
 **Hands that touch.** Work that touches another man uses first-person hands
 drawn at their true depth (the ordinary ones are drawn pulled toward the
@@ -1188,6 +1195,8 @@ plans for it:
   but the camera swings out until it is clear of the speaker, never past his
   profile (`Coverage.SHOULDER`, `PROFILE`). A picture of two opens its angle
   until both heads are in it, however low one of them kneels.
+  Spears stuck in the ground or lying within 1.4 m of the lens are not drawn
+  while it stands there.
 - **To whom he speaks:** the hero's words go to whoever spoke last, else to
   the one he looks at, the nearer first; one who sits or kneels hears him as
   well as one who stands (`Humanoid.can_listen`).
