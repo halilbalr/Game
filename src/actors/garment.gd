@@ -205,6 +205,18 @@ static var _cells: Dictionary = {}
 ## [param p] (from the spine's joint), moved off garment [param key] so that it
 ## lies at least [param off] metres outside the cloth: for what is worn over it.
 static func over(key: String, p: Vector3, off: float = 0.012) -> Vector3:
+	return _clear_of(key, p, off, 1.0)
+
+
+## [param p] (from the spine's joint), moved in under garment [param key] so
+## that it lies at least [param off] metres inside the cloth: for the skin.
+static func under(key: String, p: Vector3, off: float = 0.012) -> Vector3:
+	return _clear_of(key, p, off, -1.0)
+
+
+## [param p] moved [param off] metres clear of the cloth on one [param side]
+## of it: 1 outside, -1 inside.
+static func _clear_of(key: String, p: Vector3, off: float, side: float) -> Vector3:
 	const CELL := 0.04
 	if not _cells.has(key):
 		var made := {}
@@ -247,7 +259,7 @@ static func over(key: String, p: Vector3, off: float = 0.012) -> Vector3:
 					var here: Variant = cells.get(at_cell + Vector3i(x, y, z))
 					if here == null:
 						continue
-					var n: Vector3 = here[1]
+					var n: Vector3 = here[1] * side
 					var to := p - (here[0] as Vector3)
 					# How far short of clear it is of this patch of cloth, if
 					# it lies over or under it and not off to its side.

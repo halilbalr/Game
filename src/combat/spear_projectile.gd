@@ -16,6 +16,7 @@ var _age: float = 0.0
 
 
 func _ready() -> void:
+	add_to_group(&"shafts")
 	var mi := MeshInstance3D.new()
 	mi.mesh = Gear.weapon_mesh("arrow" if arrow else "spear", Mats.all())
 	# Carry the mesh so its balance point is the node origin.

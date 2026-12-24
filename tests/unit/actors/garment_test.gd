@@ -165,3 +165,46 @@ func test_a_veil_laid_aside_is_gone() -> void:
 	# Assert
 	check(her._veil == null, "and then does not")
 	her.free()
+
+
+## Through the neck of a tunic one sees his skin, not the inside of the cloth,
+## and none of that skin comes out through it.
+func test_there_is_skin_inside_the_neck_of_it() -> void:
+	for key: String in ["man_a:tunic", "old_man:robe", "woman_a:robe"]:
+		# Arrange
+		var body := str(Garment.info(key)["body"])
+		var spine := MHBody.joint(body, "spine")
+		var ring: Array = MHBody.info(body)["fit"]["trunk"][-1]
+		var top := Vector3(0.0, spine.y + float(ring[0]) + 0.03, spine.z + float(ring[5]))
+		var skin := _solid(MHBody.skin_mesh(body, key))
+		var cloth := _solid(Garment.mesh(key))
+		# Act: look straight down round the neck, from just above the collar.
+		var bare := 0
+		var through := 0
+		var worst := 0.0
+		for a in 24:
+			for r: float in [0.075, 0.09, 0.105, 0.12, 0.14]:
+				var from := top + Vector3(sin(TAU * a / 24.0) * r, 0.05, cos(TAU * a / 24.0) * r)
+				var on := cloth.intersect_ray(from, Vector3.DOWN)
+				var under := skin.intersect_ray(from, Vector3.DOWN)
+				var inside := on.is_empty() or (on["position"] as Vector3).y < top.y - 0.2
+				if inside and absf(sin(TAU * a / 24.0)) > 0.8:
+					# At the sides of the neck there is a shoulder below, always.
+					through += 1
+					bare += 0 if under.is_empty() or (under["position"] as Vector3).y < top.y - 0.2 else 1
+				elif not on.is_empty() and not under.is_empty():
+					worst = maxf(worst, (under["position"] as Vector3).y - (on["position"] as Vector3).y)
+		# Assert
+		eq(bare, through, "%s: skin is seen wherever the neck of it is open (%d places)" % [key, through])
+		check(worst < 0.004, "%s: skin stands %.1f mm out of the cloth" % [key, worst * 1000.0])
+
+
+func _solid(mesh: ArrayMesh) -> TriangleMesh:
+	var arrays := mesh.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var faces := PackedVector3Array()
+	for i in arrays[Mesh.ARRAY_INDEX] as PackedInt32Array:
+		faces.append(verts[i])
+	var out := TriangleMesh.new()
+	out.create_from_faces(faces)
+	return out

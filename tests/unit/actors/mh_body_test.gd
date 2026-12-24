@@ -411,3 +411,70 @@ func test_the_neck_goes_with_the_head() -> void:
 					break
 		check(met > 12, "%s: neck and head meet at %d points" % [body, met])
 		check(widest < 0.003, "%s: they part by %.0f mm" % [body, widest * 1000.0])
+
+
+## A mouth that opens in speech takes the skin under the chin with it: where
+## head and neck meet they stay together.
+func test_the_throat_goes_with_the_jaw() -> void:
+	for body: String in ["man_a", "old_man", "woman_b"]:
+		# Arrange
+		var at := MHBody.joint(body, "head")
+		var head := MHBody._own(body, "head_pos", 4).to_vector3_array()
+		var moved := {}
+		var idx := MHBody._own(body, "shape_jaw_index", 4).to_int32_array()
+		var off := MHBody._own(body, "shape_jaw_pos", 4).to_vector3_array()
+		for k in idx.size():
+			moved[idx[k]] = off[k]
+		var mesh := MHBody.skin_mesh(body)
+		eq(mesh.get_blend_shape_count(), 1, "%s: the skin has the jaw's shape" % body)
+		if mesh.get_blend_shape_count() == 0:
+			continue
+		var skin := mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array
+		var goes := mesh.surface_get_blend_shape_arrays(0)[0][Mesh.ARRAY_VERTEX] as PackedVector3Array
+		# Act: where a point of the neck lies on one of the head, how far the
+		# one goes from the other when the jaw drops all the way.
+		var met := 0
+		var widest := 0.0
+		var feet := 0.0
+		for v in skin.size():
+			if skin[v].y < 1.0:
+				feet = maxf(feet, goes[v].length())
+			if absf(skin[v].y - at.y) > 0.1:
+				continue
+			for i in head.size():
+				if skin[v].distance_squared_to(head[i] + at) < 0.0000003:
+					met += 1
+					widest = maxf(widest, (goes[v] - (moved.get(i, Vector3.ZERO) as Vector3)).length())
+					break
+		# Assert
+		check(met > 20, "%s: they meet (%d points)" % [body, met])
+		check(widest < 0.002, "%s: a slit of %.1f mm opens" % [body, widest * 1000.0])
+		check(feet == 0.0, "%s: nothing else of him moves with it" % body)
+
+
+func test_no_hair_grows_on_the_ears() -> void:
+	for body: String in MHBody.manifest()["bodies"]:
+		# Arrange: the outermost point of each ear.
+		var tags := MHBody._topo("head_tag", 1)
+		var head := MHBody._own(body, "head_pos", 4).to_vector3_array()
+		var ears: Array[Vector3] = []
+		for sx: float in [-1.0, 1.0]:
+			var tip := Vector3.ZERO
+			for i in head.size():
+				if int(tags[i]) == MHBody.TAG_SKIN and head[i].x * sx > tip.x * sx:
+					tip = head[i]
+			ears.append(tip)
+		var hair := MHBody.hair_mesh(body, {"hair": Color.BLACK, "long_hair": true, "skin": Color(0.7, 0.5, 0.4)})
+		var arrays := hair.surface_get_arrays(0)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var faces := PackedVector3Array()
+		for i in arrays[Mesh.ARRAY_INDEX] as PackedInt32Array:
+			faces.append(verts[i])
+		var shell := TriangleMesh.new()
+		shell.create_from_faces(faces)
+		# Act: look at each ear from its own side.
+		for tip in ears:
+			var side := signf(tip.x)
+			var met := shell.intersect_ray(tip + Vector3(side * 0.2, 0.0, 0.0), Vector3(-side, 0.0, 0.0))
+			# Assert
+			check(met.is_empty() or absf((met["position"] as Vector3).x) < absf(tip.x), "%s: hair lies over the ear" % body)

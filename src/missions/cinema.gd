@@ -184,6 +184,7 @@ func _start(picture: Dictionary, is_auto: bool) -> void:
 	if _focus <= 0.0:
 		_focus = _focus_to
 	_place(0.0)
+	_clear_shafts()
 	_turn_lens(0.0)
 	camera.make_current()
 
@@ -199,6 +200,31 @@ func _unhand(who: Humanoid) -> void:
 	_bare = who
 	if who != null:
 		who.show_in_hand(false)
+
+
+## How near the lens (m) a spear stuck in the ground is left out of the picture,
+## and how much of its length lies either side of its middle (m).
+const TOO_NEAR := 1.4
+const SHAFT_HALF := 1.2
+var _left_out: Array[Node3D] = []
+
+
+## Leaves out of the picture any spear or arrow stuck or lying so near the
+## lens that it would stand across it like a beam, and puts back those the
+## camera has left.
+func _clear_shafts() -> void:
+	var seen: Array[Node3D] = []
+	if is_rolling():
+		for n: Node3D in get_tree().get_nodes_in_group(&"shafts"):
+			var along := n.global_basis.z.normalized() * SHAFT_HALF
+			var at := Geometry3D.get_closest_point_to_segment(camera.global_position, n.global_position - along, n.global_position + along)
+			if at.distance_to(camera.global_position) < TOO_NEAR and (n.visible or n in _left_out):
+				n.visible = false
+				seen.append(n)
+	for n in _left_out:
+		if is_instance_valid(n) and n not in seen:
+			n.visible = true
+	_left_out = seen
 
 
 ## A blink of black, clearing over [param seconds]: the cut from the
@@ -262,6 +288,7 @@ func cut() -> void:
 	_shot = {}
 	_queue = []
 	_unhand(null)
+	_clear_shafts()
 	auto = false
 	_face_light.visible = false
 	_smooth_edges(false)
@@ -347,6 +374,7 @@ func _process(delta: float) -> void:
 		_drift_cam = _drift_cam.lerp(_come("carry"), give)
 		_drift_look = _drift_look.lerp(_come("follow"), give)
 		_place(k)
+		_clear_shafts()
 		_turn_lens(delta)
 		# A close-up holds on its last frame until the next speaker or the
 		# scene's end; a scripted shot hands back the view when it is done.

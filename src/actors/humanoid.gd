@@ -202,6 +202,7 @@ var _head_mesh: MeshInstance3D
 ## figure sculpted whole in code.
 var _mh: String = ""
 var _skel: Skeleton3D
+var _skin: MeshInstance3D
 var _gear: MeshInstance3D
 var _hair: MeshInstance3D
 var _wrist_l: Node3D
@@ -713,6 +714,7 @@ func _setup_mh(body: String, weapon: String, variant: int) -> void:
 	var skin_mi := MeshInstance3D.new()
 	skin_mi.name = "Skin"
 	skin_mi.mesh = MHBody.skin_mesh(body, draped)
+	_skin = skin_mi
 	skin_mi.skin = MHBody.skin(body)
 	skin_mi.material_override = mat
 	_skel.add_child(skin_mi)
@@ -2513,6 +2515,9 @@ func _send_shapes(w: PackedFloat32Array) -> void:
 			_head_mesh.set_blend_shape_value(i, w[i])
 			if _hair.get_blend_shape_count() > 0 and MHBody.shapes()[i] in MHBody.BEARD_MOVES:
 				_hair.set_blend_shape_value(i, w[i])
+			if i == MHBody.S_JAW:
+				# The throat goes with the chin.
+				_skin.set_blend_shape_value(0, w[i])
 			_mh_sent[i] = w[i]
 		live = live or w[i] > 0.0
 	_mh_live = live
@@ -2924,6 +2929,19 @@ func _add_debris(rb: RigidBody3D) -> void:
 	rb.get_tree().create_timer(12.0).timeout.connect(rb.set.bind(&"freeze", true))
 
 
+## A shield of [param size] as it meets the ground: thin at the rim and thick
+## in the middle, so that it rolls and topples and never stands on its edge.
+static func _disc(size: Vector3) -> ConvexPolygonShape3D:
+	const RIM := 14
+	var pts := PackedVector3Array([Vector3(0, 0, -size.z * 0.5), Vector3(0, 0, size.z * 0.5)])
+	for k in RIM:
+		pts.append(Vector3(cos(TAU * k / RIM) * size.x * 0.5, sin(TAU * k / RIM) * size.y * 0.5, 0.0))
+	var out := ConvexPolygonShape3D.new()
+	out.points = pts
+	return out
+
+
+## Lets [param mesh], worn or held at [param from], fly free as a rigid body.
 func _fling(host: Node, from: Node3D, mesh: Mesh, velocity: Vector3, mass: float) -> void:
 	var size := mesh.get_aabb().size * from.global_basis.get_scale()
 	var centre := mesh.get_aabb().get_center() * from.global_basis.get_scale()
@@ -2933,9 +2951,14 @@ func _fling(host: Node, from: Node3D, mesh: Mesh, velocity: Vector3, mass: float
 	rb.mass = mass
 	rb.continuous_cd = true
 	var cs := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = size.max(Vector3.ONE * 0.03)
-	cs.shape = box
+	if size.z < minf(size.x, size.y) * 0.5:
+		cs.shape = _disc(size)
+		# (Or it would bowl away over the plain like a wheel.)
+		rb.angular_damp = 1.5
+	else:
+		var box := BoxShape3D.new()
+		box.size = size.max(Vector3.ONE * 0.03)
+		cs.shape = box
 	cs.position = centre
 	rb.add_child(cs)
 	var vis := MeshInstance3D.new()

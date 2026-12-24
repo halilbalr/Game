@@ -294,6 +294,7 @@ func shoot_arrow(archer: Node3D, side: StringName, from: Vector3, velocity: Vect
 func drop_spear(pos: Vector3) -> void:
 	var node := Node3D.new()
 	add_child(node)
+	node.add_to_group(&"shafts")
 	var y := TroyLayout.height(pos.x, pos.z)
 	if absf(y - pos.y) > 1.0:
 		y = pos.y

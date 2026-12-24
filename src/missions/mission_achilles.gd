@@ -1131,7 +1131,7 @@ func _the_opening_in_the_bronze() -> void:
 	man.stance = &"spent"
 	Sfx.play_at(&"fall", a)
 	Impact.dust(battle, a + up * 0.1, 0.9)
-	man.drop_shield(aside * 1.4 - line * 0.6)
+	man.drop_shield(-aside * 3.0 - line * 0.6)
 	man.set_weapon("")
 	await wait(1.5)
 	man.remove_helmet()

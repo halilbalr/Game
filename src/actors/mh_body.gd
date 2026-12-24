@@ -207,10 +207,12 @@ static func _paint(bytes: PackedByteArray) -> PackedColorArray:
 	return out
 
 
-static func _with_lods(arrays: Array, blend_shapes: Array = []) -> ArrayMesh:
+static func _with_lods(arrays: Array, blend_shapes: Array = [], names: Array = []) -> ArrayMesh:
 	var importer := ImporterMesh.new()
 	importer.set_blend_shape_mode(Mesh.BLEND_SHAPE_MODE_RELATIVE)
-	for s: String in (shapes() if not blend_shapes.is_empty() else []):
+	if names.is_empty() and not blend_shapes.is_empty():
+		names = shapes()
+	for s: String in names:
 		importer.add_blend_shape(s)
 	importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, blend_shapes)
 	importer.generate_lods(25.0, 60.0, [])
@@ -219,7 +221,8 @@ static func _with_lods(arrays: Array, blend_shapes: Array = []) -> ArrayMesh:
 
 ## The skinned skin of [param body]: the neck, both arms with the hands and
 ## both legs with the feet. Shared by every figure with this body. Under
-## garment [param under] (see [Garment]) the limbs are drawn in a little, so
+## garment [param under] (see [Garment]) the skin of the breast is added, for
+## the opening of its neck, and the limbs are drawn in a little, so
 ## that no thigh comes through the cloth that lies on it.
 static func skin_mesh(body: String, under: String = "") -> ArrayMesh:
 	var key := "skin:" + body + (":" + under if under != "" else "")
@@ -251,9 +254,150 @@ static func skin_mesh(body: String, under: String = "") -> ArrayMesh:
 		if under != "":
 			index = _uncovered(body, verts, bones, weights, index, Garment.info(under))
 		arrays[Mesh.ARRAY_INDEX] = index
-		_meshes[key] = _with_lods(arrays)
+		if under != "":
+			_add_breast(body, under, arrays)
+		var jaw := []
+		jaw.resize(Mesh.ARRAY_MAX)
+		jaw[Mesh.ARRAY_VERTEX] = _throat_shape(body, arrays[Mesh.ARRAY_VERTEX])
+		jaw[Mesh.ARRAY_NORMAL] = arrays[Mesh.ARRAY_NORMAL]
+		_meshes[key] = _with_lods(arrays, [jaw], ["jaw"])
 		Humanoid.build_ms += Time.get_ticks_msec() - t0
 	return _meshes[key]
+
+
+## How far from the head's edge the skin of the throat goes with the jaw (m).
+const THROAT := 0.045
+
+
+static var _throats: Dictionary = {}
+
+
+## How far each point of the neck, [param verts], goes when the jaw of
+## [param body] drops: with the chin where the two skins meet under it, and
+## less and less down the throat. Without it a slit opens behind the chin of
+## everyone who speaks.
+static func _throat_shape(body: String, verts: PackedVector3Array) -> PackedVector3Array:
+	if _throats.has(body):
+		var known: PackedVector3Array = (_throats[body] as PackedVector3Array).duplicate()
+		known.resize(verts.size())
+		return known
+	var out := PackedVector3Array()
+	out.resize(verts.size())
+	var pos := _own(body, "head_pos", 4).to_vector3_array()
+	var tags := _topo("head_tag", 1)
+	var idx := _own(body, "shape_jaw_index", 4).to_int32_array()
+	var off := _own(body, "shape_jaw_pos", 4).to_vector3_array()
+	var at := joint(body, "head")
+	var drop := {}
+	for k in idx.size():
+		drop[idx[k]] = off[k]
+	# The lower part of the face's skin, moved by the jaw or not.
+	var low: Array[int] = []
+	for i in pos.size():
+		if int(tags[i]) == TAG_SKIN and pos[i].y < 0.12:
+			low.append(i)
+	for v in verts.size():
+		var p := verts[v] - at
+		if absf(p.x) > 0.1 or p.y > 0.1 or p.y < -0.09:
+			continue
+		var sum := Vector3.ZERO
+		var share := 0.0
+		var near := THROAT
+		for i in low:
+			var d := p.distance_to(pos[i])
+			if d < THROAT:
+				near = minf(near, d)
+				var w := 1.0 / (d * d + 1e-7)
+				sum += (drop.get(i, Vector3.ZERO) as Vector3) * w
+				share += w
+		if share > 0.0:
+			out[v] = sum / share * (1.0 - smoothstep(0.0, THROAT, near))
+	_throats[body] = out
+	return out.duplicate()
+
+
+## Rows and columns of the skin of the breast.
+const BREAST := Vector2i(8, 36)
+## How far out from the middle it is drawn (m).
+const BARE := 0.11
+## How far inside the cloth it lies (m).
+const UNDER := 0.013
+
+
+## Adds to the skin's [param arrays] the breast and shoulders of [param body]
+## as the neck of garment [param worn] leaves them bare, just inside its cloth.
+## (The bake keeps no trunk: it is always clothed.)
+static func _add_breast(body: String, worn: String, arrays: Array) -> void:
+	var trunk: Array = (info(body).get("fit", {}) as Dictionary).get("trunk", [])
+	if trunk.size() < 5:
+		return
+	var rings := trunk.slice(trunk.size() - 5)
+	# It begins inside the skin of the neck.
+	var top: Array = (rings[-1] as Array).duplicate()
+	for m in [1, 2, 3]:
+		top[m] = float(top[m]) * 0.86
+	rings[-1] = top
+	var spine := joint(body, "spine")
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var norms: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var cols: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+	var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var shaded := arrays[Mesh.ARRAY_TEX_UV2] != null
+	var uv2 := arrays[Mesh.ARRAY_TEX_UV2] as PackedVector2Array if shaded else PackedVector2Array()
+	# The colour of the neck at the collar.
+	var tone := Color(0, 0, 0, 0)
+	var seen := 0.0
+	for i in verts.size():
+		var p := verts[i] - spine
+		if absf(p.y - float(top[0])) < 0.02 and Vector2(p.x, p.z).length() < 0.1:
+			tone += cols[i]
+			seen += 1.0
+	tone = tone / maxf(seen, 1.0) if seen > 0.0 else Color(0.5, 0.5, 0.5, 0.95)
+	var chest := (manifest()["bones"] as Array).find("spine")
+	var base := verts.size()
+	var at := PackedVector3Array()
+	for r in BREAST.x:
+		for c in BREAST.y:
+			var p := Sculpt.loft_point(rings, float(c) / BREAST.y, float(r) / (BREAST.x - 1))
+			# It goes down under the cloth before it comes to the shoulder,
+			# which moves with the arm.
+			var past := maxf(absf(p.x) - BARE, 0.0)
+			at.append(Garment.under(worn, Vector3(signf(p.x) * minf(absf(p.x), BARE), p.y - past, p.z), UNDER))
+	for r in BREAST.x:
+		for c in BREAST.y:
+			var along := at[r * BREAST.y + (c + 1) % BREAST.y] - at[r * BREAST.y + posmod(c - 1, BREAST.y)]
+			var up := at[mini(r + 1, BREAST.x - 1) * BREAST.y + c] - at[maxi(r - 1, 0) * BREAST.y + c]
+			var n := up.cross(along).normalized()
+			var p := at[r * BREAST.y + c]
+			if n.dot(p - Vector3(0.0, 0.3, 0.0)) < 0.0:
+				n = -n
+			verts.append(p + spine)
+			norms.append(n)
+			cols.append(tone)
+			uv2.append(Vector2.ZERO)
+			for k in 4:
+				bones.append(chest if k == 0 else 0)
+				weights.append(1.0 if k == 0 else 0.0)
+	for r in BREAST.x - 1:
+		for c in BREAST.y:
+			var a := base + r * BREAST.y + c
+			var b := base + r * BREAST.y + (c + 1) % BREAST.y
+			for t: Array in [[a, b, a + BREAST.y], [b, b + BREAST.y, a + BREAST.y]]:
+				# (Front faces are wound clockwise.)
+				var out := (verts[t[1]] - verts[t[0]]).cross(verts[t[2]] - verts[t[0]]).dot(norms[t[0]])
+				index.append(t[0])
+				index.append(t[2] if out > 0.0 else t[1])
+				index.append(t[1] if out > 0.0 else t[2])
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_COLOR] = cols
+	arrays[Mesh.ARRAY_BONES] = bones
+	arrays[Mesh.ARRAY_WEIGHTS] = weights
+	arrays[Mesh.ARRAY_INDEX] = index
+	if shaded:
+		arrays[Mesh.ARRAY_TEX_UV2] = uv2
 
 
 ## How much of its girth a limb keeps where cloth hides it.
@@ -555,6 +699,8 @@ static func reset() -> void:
 	_meshes.clear()
 	_mats.clear()
 	_skins.clear()
+	_throats.clear()
+	_bounds.clear()
 
 
 ## Carries a point of this body's head (its joint's space) into the
@@ -614,6 +760,12 @@ static func lip_line(body: String) -> Vector3:
 	return _lip_lines[body]
 
 
+## Where the ears are on the sculpted skull seen from the side (z, y), and how
+## far they reach from there: the baked heads are fitted to it.
+const EAR_AT := Vector2(0.0055, 0.119)
+const EAR_SIZE := Vector2(0.0155, 0.028)
+
+
 ## Hair on the scalp and, for a bearded look, a beard: shells over this
 ## head's own skin, thick where hair grows and sunk under it where none
 ## does (the sculpted head's rules for where, see [method FigureMesh._scalp]
@@ -655,9 +807,12 @@ static func hair_mesh(body: String, look: Dictionary) -> ArrayMesh:
 	for i in n:
 		if int(tags[i]) != TAG_SKIN:
 			continue
-		var d := (to_sculpt(body, pos[i]) - FigureMesh.HEAD_C).normalized()
+		var on_skull := to_sculpt(body, pos[i])
+		var d := (on_skull - FigureMesh.HEAD_C).normalized()
 		dirs[i] = d
-		hair_m[i] = FigureMesh._scalp(d, long_hair)
+		# No hair grows on the ears: it lies behind them.
+		var ear := smoothstep(1.0, 1.3, ((Vector2(on_skull.z, on_skull.y) - EAR_AT) / EAR_SIZE).length())
+		hair_m[i] = FigureMesh._scalp(d, long_hair) * ear
 		if beard:
 			var db := Vector3(d.x, d.y + lift, d.z).normalized()
 			# The lips stay bare, the lower fuller than the upper; under the
