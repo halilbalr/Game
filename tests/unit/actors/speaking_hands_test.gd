@@ -34,3 +34,15 @@ func test_no_hand_is_held_before_the_face_that_speaks() -> void:
 			var hidden := _hidden(man, stance, mood)
 			check(hidden <= 3, "%s, %s: a hand before his face %d times of 140" % [stance, mood, hidden])
 	man.queue_free()
+
+
+func test_one_in_a_robe_lifts_the_elbow_no_higher_than_the_sleeve_goes() -> void:
+	var woman := Humanoid.new()
+	tree.root.add_child(woman)
+	woman.setup("hecuba", (Data.characters["outfits"]["hecuba"] as Dictionary).duplicate(), 0, "")
+	check(woman._cloth != null, "she wears draped cloth")
+	woman.stance = &"pray"
+	woman.settle()
+	check(woman._cur.arm_r.x <= Humanoid.SLEEVE_LIFT + 0.01 and woman._cur.arm_l.x <= Humanoid.SLEEVE_LIFT + 0.01, "the elbows stay down")
+	check(woman._wrist_r.global_position.y > woman._arm_r.global_position.y + 0.1, "and the hands are held up")
+	woman.queue_free()

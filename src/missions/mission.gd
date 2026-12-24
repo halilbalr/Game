@@ -911,17 +911,19 @@ static func pic(from: Vector3, look_from: Vector3, to: Vector3, look_to: Vector3
 ## A picture of [param who] in the way of [Coverage] ([param kind]: close,
 ## medium, two, over, low, hero), with [param other] the one he faces, from
 ## [param side] (1 or -1), or from the other side when from this one a spear
-## is before his face. For figures that no line of theirs is filming.
+## or a shield is before his face. For figures that no line of theirs is filming.
 func portrait(kind: StringName, who: Humanoid, seconds: float, side: float = 1.0, other: Humanoid = null) -> Dictionary:
 	var own := _cast(who)
 	var facing := _cast(other) if other != null else {}
 	var out := {}
 	for from_side: float in [side, -side]:
 		var shot := Coverage.frame(kind, own, facing, from_side)
+		# (A shield as he holds it now, and as he will if he speaks.)
 		if out.is_empty():
 			out = shot
 		if (kind == &"close" or not _spear_crosses(who, shot, own["head"], own, facing, SPEAR_SWAY)) \
-				and (other == null or not _spear_crosses(other, shot, own["head"], facing, own)):
+				and (other == null or not _spear_crosses(other, shot, own["head"], facing, own)) \
+				and not _shield_hides(shot, own["head"], [who, other], own) and not _shield_hides(shot, own["head"], [null, who, other], own):
 			out = shot
 			break
 	if kind == &"close" and not who.shaft().is_empty():

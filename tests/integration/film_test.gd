@@ -286,6 +286,29 @@ func test_no_spear_is_before_the_face_that_speaks_to_a_friend() -> void:
 	await _clear(st)
 
 
+func test_a_portrait_is_taken_from_the_side_the_shield_leaves_free() -> void:
+	# Arrange: he stands behind his shield.
+	var st := _stage(6.0)
+	st.other.visible = false
+	var stand := Node3D.new()
+	st.other.get_parent().add_child(stand)
+	var man := Humanoid.new()
+	stand.add_child(man)
+	man.setup("achilles", (Data.characters["outfits"]["achilles"] as Dictionary).duplicate(), 0, "long_spear")
+	man.stance = &"guard"
+	for k in 60:
+		man._process(1.0 / 30.0)
+	await frames(2)
+	for side: float in [1.0, -1.0]:
+		# Act
+		var picture: Dictionary = st.m.portrait(&"medium", man, 1.0, side)
+		# Assert
+		var disc := man.shield_disc()
+		for end: String in ["from", "to"]:
+			check(not Coverage.hides(disc[0], disc[1], picture[end], man.head_position()), "asked for from side %.0f: his face is seen over the shield" % side)
+	await _clear(st)
+
+
 func test_a_follower_stands_still_while_he_is_filmed_and_follows_again_after() -> void:
 	# Arrange
 	var st := _stage(4.0)

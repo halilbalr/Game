@@ -16,25 +16,28 @@ var _phase: float = 0.0
 var _lit: bool = true
 
 
-static func _soft_texture() -> GradientTexture2D:
-	var g := Gradient.new()
-	g.set_color(0, Color(1, 1, 1, 1))
-	g.set_color(1, Color(1, 1, 1, 0))
-	g.add_point(0.35, Color(1, 1, 1, 0.6))
-	var t := GradientTexture2D.new()
-	t.gradient = g
-	t.fill = GradientTexture2D.FILL_RADIAL
-	t.fill_from = Vector2(0.5, 0.5)
-	t.fill_to = Vector2(0.5, 0.0)
-	t.width = 64
-	t.height = 64
-	return t
+## A puff of smoke: soft at the edge and billowed within (white, the shape in
+## the alpha).
+static func _puff_texture() -> ImageTexture:
+	const SIDE := 96
+	var noise := FastNoiseLite.new()
+	noise.seed = 61
+	noise.frequency = 0.034
+	noise.fractal_octaves = 4
+	var img := Image.create(SIDE, SIDE, false, Image.FORMAT_RGBA8)
+	for y in SIDE:
+		for x in SIDE:
+			var r := Vector2(x + 0.5, y + 0.5).distance_to(Vector2(SIDE, SIDE) * 0.5) / (SIDE * 0.5)
+			var billow := 0.5 + 0.5 * noise.get_noise_2d(x, y)
+			var a := smoothstep(0.0, 0.55, (1.0 - r) * 1.15 - (1.0 - billow) * 0.55)
+			img.set_pixel(x, y, Color(1, 1, 1, a * (0.55 + 0.45 * billow) * smoothstep(1.0, 0.8, r)))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
 
 
 static func _ensure_meshes() -> void:
 	if _flame_mesh != null:
 		return
-	var tex := _soft_texture()
 	var noise := FastNoiseLite.new()
 	noise.seed = 24
 	noise.frequency = 0.045
@@ -53,7 +56,7 @@ static func _ensure_meshes() -> void:
 	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	sm.vertex_color_use_as_albedo = true
-	sm.albedo_texture = tex
+	sm.albedo_texture = _puff_texture()
 	sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	sm.billboard_keep_scale = true
 	_smoke_mesh = QuadMesh.new()
@@ -118,6 +121,11 @@ func _init(flame_size: float = 0.25, with_smoke: bool = false, shadows: bool = f
 		sp.gravity = Vector3(0.5, 0.6, 0.2)
 		sp.scale_min = size * 2.0
 		sp.scale_max = size * 4.0
+		# No two puffs are turned alike, and each turns as it goes.
+		sp.angle_min = -180.0
+		sp.angle_max = 180.0
+		sp.angular_velocity_min = -14.0
+		sp.angular_velocity_max = 14.0
 		var ssc := Curve.new()
 		ssc.add_point(Vector2(0.0, 0.3))
 		ssc.add_point(Vector2(1.0, 1.6))
@@ -171,13 +179,97 @@ func _init(flame_size: float = 0.25, with_smoke: bool = false, shadows: bool = f
 
 ## Lets it burn over all of a thing rather than in one place: [param radius]
 ## metres to each side and [param high] up and down, with [param more] times
-## the flames. Its light and smoke stay as they are.
+## the flames. They stay on what burns, tongue beside tongue.
 func spread(radius: float, high: float, more: float = 1.0) -> void:
+	_cling(Vector3(radius, high, radius), size * 1.7, size * 3.4, int(_flames.amount * more))
+
+
+## Sets fire to [param tree] (a mesh of [method Props.tree_mesh]) from
+## [param after] seconds on: it runs through the crown in [param takes]
+## seconds, the leaves go black and thin, and smoke stands over it.
+func take_tree(tree: MeshInstance3D, after: float = 0.0, takes: float = 3.0) -> void:
+	var box := tree.mesh.get_aabb()
+	var by := tree.scale.x
+	var wide := maxf(box.size.x, box.size.z) * by
+	global_position = tree.global_position + Vector3(0, (box.position.y + box.size.y * 0.52) * by, 0)
+	_cling(Vector3(box.size.x * 0.3, box.size.y * 0.24, box.size.z * 0.3) * by, wide * 0.17, wide * 0.42, 56 if Game.lite else 110)
+	light.position = Vector3(0, 0, 0)
+	light.omni_range = wide * 3.0
+	if _smoke != null:
+		var sp := _smoke.process_material as ParticleProcessMaterial
+		sp.emission_sphere_radius = wide * 0.3
+		sp.scale_min = wide * 0.7
+		sp.scale_max = wide * 1.2
+		_smoke.amount = 26 if Game.lite else 54
+		_smoke.position = Vector3(0, box.size.y * 0.3 * by, 0)
+	var leaves := Props.leaf_material().duplicate() as ShaderMaterial
+	tree.set_surface_override_material(tree.mesh.get_surface_count() - 1, leaves)
+	_flames.amount_ratio = 0.0
+	if _smoke != null:
+		_smoke.amount_ratio = 0.0
+	_base_energy = 0.0
+	var tw := create_tween().set_parallel()
+	tw.tween_property(_flames, "amount_ratio", 1.0, takes).set_delay(after)
+	if _smoke != null:
+		tw.tween_property(_smoke, "amount_ratio", 1.0, takes).set_delay(after)
+	tw.tween_property(self, "_base_energy", 7.0, takes).set_delay(after)
+	tw.tween_method(func(k: float) -> void: leaves.set_shader_parameter("scorch", k), 0.0, 1.0, takes * 2.2).set_delay(after + takes * 0.3)
+
+
+## Flames that keep to the box of [param half] sides about the fire, from
+## [param small] to [param large] metres, [param count] of them; and embers
+## going up from it.
+func _cling(half: Vector3, small: float, large: float, count: int) -> void:
 	var pm := _flames.process_material as ParticleProcessMaterial
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	pm.emission_box_extents = Vector3(radius, high, radius)
-	_flames.amount = maxi(int(_flames.amount * more), 4)
-	_flames.visibility_aabb = _flames.visibility_aabb.grow(radius)
+	pm.emission_box_extents = half
+	pm.spread = 30.0
+	pm.initial_velocity_min = 0.1 * large
+	pm.initial_velocity_max = 0.35 * large
+	pm.gravity = Vector3(0.0, 0.35 * large, 0.0)
+	pm.scale_min = small
+	pm.scale_max = large
+	pm.turbulence_enabled = false
+	var grows := Curve.new()
+	grows.add_point(Vector2(0.0, 0.35))
+	grows.add_point(Vector2(0.3, 1.0))
+	grows.add_point(Vector2(0.75, 0.9))
+	grows.add_point(Vector2(1.0, 0.45))
+	var tex := CurveTexture.new()
+	tex.curve = grows
+	pm.scale_curve = tex
+	_flames.amount = maxi(count, 4)
+	_flames.lifetime = 0.8 + 0.12 * large
+	_flames.visibility_aabb = AABB(-half, half * 2.0).grow(large * 2.0)
+	_flames.visibility_range_end = maxf(_flames.visibility_range_end, 160.0)
+	_flames.add_child(_embers(half, large))
+
+
+static func _embers(half: Vector3, large: float) -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = half
+	pm.direction = Vector3.UP
+	pm.spread = 26.0
+	pm.initial_velocity_min = 0.8
+	pm.initial_velocity_max = 1.4 + 0.8 * large
+	pm.gravity = Vector3(0.5, 0.7, 0.2)
+	pm.turbulence_enabled = true
+	pm.turbulence_noise_strength = 1.4
+	pm.turbulence_noise_scale = 4.0
+	pm.scale_min = 0.6
+	pm.scale_max = 1.6
+	pm.color_ramp = Impact.ember_ramp()
+	p.process_material = pm
+	p.draw_pass_1 = Impact.ember_mesh()
+	p.amount = 10 if Game.lite else 26
+	p.lifetime = 2.6
+	p.preprocess = 0.4
+	p.visibility_aabb = AABB(-half, half * 2.0).grow(9.0)
+	p.visibility_range_end = 70.0
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return p
 
 
 func _process(_delta: float) -> void:

@@ -547,12 +547,9 @@ func _light_the_banks() -> void:
 	var step := 2 if Game.lite else 1
 	for i in range(0, trees.size(), step):
 		var tree := trees[i] as Node3D
-		var fire := Fire.new(0.95, i % 2 == 0)
-		fire.spread(1.9, 1.5, 2.0)
+		var fire := Fire.new(0.95, not Game.lite or i % 4 == 0)
 		add_child(fire)
-		fire.global_position = tree.global_position + Vector3(0, 4.4, 0) * tree.scale.y
-		fire.scale = Vector3.ONE * 0.05
-		fire.create_tween().tween_property(fire, "scale", Vector3.ONE * 1.5, 2.2).set_delay(0.25 * i)
+		fire.take_tree(tree, 0.25 * i, 2.4)
 		_bank_fires.append(fire)
 	# And the rushes and the galingale at the water's edge (21.351).
 	for i in range(0, 10, step):
@@ -566,7 +563,7 @@ func _light_the_banks() -> void:
 		low.create_tween().tween_property(low, "scale", Vector3(1.4, 1.2, 2.4), 1.6).set_delay(0.5 + 0.3 * i)
 		_bank_fires.append(low)
 	_glow = create_tween()
-	_glow.tween_method(func(k: float) -> void: world.atmosphere.set_fire(k), 0.0, 0.32, 4.0)
+	_glow.tween_method(func(k: float) -> void: world.atmosphere.set_fire(k), 0.0, 0.5, 5.0)
 	for i in (3 if Game.lite else 6):
 		var z := player.global_position.z - 26.0 + i * 11.0
 		var puff := _steam_puff()
@@ -1177,12 +1174,22 @@ func _behind_the_chariot(at: Vector3) -> void:
 	driver.stance = &"helm"
 	driver.reach_l = null
 	var body := _extra("hector_dead", at, at + _out, "", "", 1.05)
-	body.stance = &"laid"
+	body.stance = &"dragged"
 	body.sleeping = true
 	body.settle()
 	var trail := body.get_parent() as Node3D
-	# Along under the wall and then away over the plain.
-	var way: Array[Vector3] = [_w(48.0, 48.0), _w(44.0, 0.0), _w(60.0, -34.0), _w(104.0, -44.0), _w(170.0, -20.0)]
+	var thong := MeshInstance3D.new()
+	var strand := CylinderMesh.new()
+	strand.top_radius = 0.014
+	strand.bottom_radius = 0.014
+	strand.height = 1.0
+	strand.radial_segments = 6
+	thong.mesh = strand
+	thong.material_override = StandardMaterial3D.new()
+	(thong.material_override as StandardMaterial3D).albedo_color = Color(0.32, 0.2, 0.11)
+	add_child(thong)
+	# Along beyond the ditch and then away over the plain, well clear of the oak.
+	var way: Array[Vector3] = [_w(66.0, 74.0), _w(61.0, 38.0), _w(68.0, 12.0), _w(98.0, 4.0), _w(180.0, 26.0)]
 	var curve := Curve3D.new()
 	for i in way.size():
 		var tangent := (way[mini(i + 1, way.size() - 1)] - way[maxi(i - 1, 0)]) * 0.2
@@ -1203,9 +1210,15 @@ func _behind_the_chariot(at: Vector3) -> void:
 			car.roll_on(pace, dt)
 			var back := _g(curve.sample_baked(maxf(d - 3.4, 0.0)), 0.02)
 			var tail := _g(curve.sample_baked(maxf(d - 1.6, 0.0)), 0.02)
-			trail.global_position = back.lerp(tail, 0.55)
-			trail.rotation.y = yaw_to(back, tail) + PI + 0.05 * sin(d * 1.7)
-			trail.rotation.z = 0.12 * sin(d * 1.3)
+			# By the feet, flat on the ground as it goes, and jolted by it.
+			trail.global_position = back.lerp(tail, 0.4)
+			trail.look_at(tail, up)
+			trail.rotate_object_local(Vector3.BACK, 0.12 * sin(d * 1.3))
+			trail.rotate_object_local(up, 0.05 * sin(d * 1.7))
+			var feet := trail.global_position + (tail - back).normalized() * 0.95 + up * 0.14
+			var bar := car.global_position + (back - tail).normalized() * 0.4 + up * 0.42
+			thong.global_position = (feet + bar) * 0.5
+			thong.global_basis = Basis(Quaternion(up, (bar - feet).normalized())).scaled_local(Vector3(1.0, feet.distance_to(bar), 1.0))
 			gone["dust"] += dt
 			if gone["dust"] > 0.12:
 				gone["dust"] = 0.0
@@ -1220,8 +1233,11 @@ func _behind_the_chariot(at: Vector3) -> void:
 	var ph := priam.head_position()
 	hecuba.look_point = _w(50.0, 10.0) + up
 	priam.look_point = _w(50.0, 10.0) + up
+	# How long each picture holds, as shares of the line.
+	var holds: Array[float] = [1.2, 0.9, 1.2, 1.0]
+	var share := _line_seconds("dragged", 12.0) / (holds[0] + holds[1] + holds[2] + holds[3])
 	var veil := func() -> void:
-		await wait(9.2)
+		await wait((holds[0] + holds[1]) * share + 1.2)
 		if not _skipping and is_instance_valid(hecuba):
 			hecuba.reach_l = hecuba.head_position() + Vector3(0, 0.12, 0) + _side * 0.12
 			hecuba.reach_r = hecuba.head_position() + Vector3(0, 0.12, 0) - _side * 0.12
@@ -1236,17 +1252,30 @@ func _behind_the_chariot(at: Vector3) -> void:
 			hecuba.reach_r = null
 			hecuba.stance = &"pray"
 	veil.call()
+	# Where the car is as each of them opens.
+	var at_car := func(held: float) -> Vector3:
+		return _g(curve.sample_baked(minf(pace * share * held, whole)), 0.0)
+	var by: Vector3 = at_car.call(0.0)
+	var on_way: Vector3 = (at_car.call(1.0) - by).normalized()
+	var beside := on_way.cross(up)
+	var under: Vector3 = at_car.call(holds[0])
+	var going: Vector3 = at_car.call(holds[0] + holds[1])
+	var off: Vector3 = at_car.call(holds[0] + holds[1] + holds[2])
 	await speak_over("dragged", [
-		pic(_w(56.0, 20.0) + up * 0.7, _w(47.0, 40.0) + up * 0.9, _w(57.0, 18.0) + up * 0.8, _w(46.0, 4.0) + up * 0.6, 1.0, 44.0),
-		pic(ph - _out * 1.7 - _side * 0.4 + up * 0.35, _w(46.0, -6.0), ph - _out * 1.5 - _side * 0.2 + up * 0.35, _w(64.0, -36.0), 0.9, 48.0),
-		pic(hh + _out * 1.9 + _side * 0.9 - up * 0.1, hh - up * 0.02, hh + _out * 1.5 + _side * 0.7, hh, 1.2, 30.0, {"follow": hecuba}),
-		pic(ph + up * 6.0 - _out * 3.0, _w(90.0, -40.0), ph + up * 8.0 - _out * 3.5, _w(130.0, -36.0), 0.9, 42.0),
+		# Beside him, going with the wheels.
+		pic(by - on_way * 4.6 - beside * 3.0 + up * 1.5, by - on_way * 1.9 + up * 0.35, by - on_way * 2.4 - beside * 3.6 + up * 1.7,
+			by + on_way * 0.4 + up * 0.6, holds[0], 44.0, {"follow": car, "carry": car}),
+		# From the wall, over his father's shoulder.
+		pic(ph - _out * 2.6 - _side * 1.1 + up * 2.0, under + up * 0.5, ph - _out * 2.3 - _side * 0.9 + up * 1.9, going + up * 0.5, holds[1], 30.0),
+		pic(hh + _out * 1.9 + _side * 0.9 - up * 0.1, hh - up * 0.02, hh + _out * 1.5 + _side * 0.7, hh, holds[2], 30.0, {"follow": hecuba}),
+		pic(ph + up * 5.0 - _out * 2.0, off + up * 1.0, ph + up * 7.0 - _out * 2.5, at_car.call(holds[0] + holds[1] + holds[2] + holds[3]) + up * 1.0, holds[3], 17.0),
 	])
 	await hud.fade(1.0, 1.4)
 	gone["on"] = false
 	scene_end()
 	car.queue_free()
 	trail.queue_free()
+	thong.queue_free()
 
 
 # --- the house of Achilles -----------------------------------------------------------

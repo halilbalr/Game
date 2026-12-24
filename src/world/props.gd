@@ -22,19 +22,28 @@ static var _leaf_material: ShaderMaterial
 const LEAF_SHADER := "shader_type spatial;
 render_mode cull_disabled, depth_draw_opaque;
 uniform sampler2D leaf_tex : filter_linear_mipmap, repeat_disable;
+// How far fire has had it: 0 green, 1 black and thin (Fire.take_tree).
+uniform float scorch : hint_range(0.0, 1.0) = 0.0;
+varying vec3 where;
 void vertex() {
 	// The crown breathes in the wind, and each spray flutters at its edge.
 	vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float slow = sin(TIME * 1.1 + at.x * 0.35 + at.z * 0.27);
 	float quick = sin(TIME * 4.3 + at.x * 2.1 + at.y * 2.7 + UV.x * 5.0);
+	where = VERTEX;
 	VERTEX += vec3(0.05 * slow + 0.018 * quick, 0.014 * quick, 0.03 * slow - 0.012 * quick);
 }
 void fragment() {
 	float a = texture(leaf_tex, UV).a;
-	if (a < 0.4) {
+	// Burnt, the paler leaves are gone and the rest are coal, glowing here and there.
+	if (a < 0.4 + 0.44 * scorch) {
 		discard;
 	}
 	vec3 col = COLOR.rgb * 0.78 * mix(0.7, 1.12, clamp((a - 0.7) / 0.3, 0.0, 1.0));
+	float patch_ = 0.5 + 0.5 * sin(where.x * 2.3 + 1.7 * sin(where.y * 1.9)) * sin(where.z * 2.6 + where.y * 1.3);
+	float burnt = smoothstep(0.0, 0.35, scorch * 1.35 - patch_ * 0.35);
+	col = mix(col, vec3(0.05, 0.035, 0.025), burnt * 0.94);
+	EMISSION = vec3(1.6, 0.38, 0.05) * burnt * smoothstep(0.72, 1.0, patch_ * (0.86 + 0.14 * sin(TIME * 3.0 + where.x * 5.0)));
 	ALBEDO = OUTPUT_IS_SRGB ? pow(col, vec3(1.0 / 2.2)) : col;
 	ROUGHNESS = 0.75;
 	SPECULAR = 0.25;

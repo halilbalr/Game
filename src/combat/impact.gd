@@ -21,6 +21,30 @@ static var _grow: CurveTexture
 static var _shrink: CurveTexture
 
 
+## A handful of drops of all sizes, each longer than it is broad (white, the
+## shape in the alpha). The same every time.
+static func _spatter() -> ImageTexture:
+	var wide := 48
+	var high := 72
+	var img := Image.create(wide, high, false, Image.FORMAT_RGBA8)
+	img.fill(Color(1, 1, 1, 0))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 21
+	for i in 15:
+		# Few great ones, many small.
+		var r := lerpf(1.0, 5.2, pow(rng.randf(), 2.6))
+		var long := r * rng.randf_range(1.5, 2.6)
+		var at := Vector2(rng.randf_range(r + 1.0, wide - r - 1.0), rng.randf_range(long + 1.0, high - long - 1.0))
+		for y in range(int(at.y - long), int(at.y + long) + 1):
+			for x in range(int(at.x - r), int(at.x + r) + 1):
+				var d := Vector2((x + 0.5 - at.x) / r, (y + 0.5 - at.y) / long).length()
+				var a := clampf((1.0 - d) * 1.8, 0.0, 1.0)
+				if a > 0.0:
+					img.set_pixel(x, y, Color(1, 1, 1, maxf(img.get_pixel(x, y).a, a)))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
 static func _ensure() -> void:
 	if _spark_mesh != null:
 		return
@@ -70,16 +94,24 @@ static func _ensure() -> void:
 	_dust_mesh.material = dm
 	var dg := Gradient.new()
 	# Paler than the ground it rose from, as dust in the air is.
-	dg.set_color(0, Color(0.8, 0.74, 0.62, 0.0))
-	dg.set_color(1, Color(0.8, 0.74, 0.62, 0.0))
-	dg.add_point(0.1, Color(0.82, 0.76, 0.64, 0.6))
-	dg.add_point(0.5, Color(0.8, 0.74, 0.63, 0.32))
+	dg.set_color(0, Color(0.86, 0.73, 0.54, 0.0))
+	dg.set_color(1, Color(0.86, 0.73, 0.54, 0.0))
+	dg.add_point(0.1, Color(0.88, 0.75, 0.56, 0.6))
+	dg.add_point(0.5, Color(0.86, 0.73, 0.55, 0.32))
 	_dust_ramp = GradientTexture1D.new()
 	_dust_ramp.gradient = dg
-	# Water thrown up: grey-white drops that fall back, lit as the day is.
+	# Water thrown up: grey-white drops that fall back, lit as the day is. Each
+	# quad is a handful of them, drawn out the way they fly; one that comes
+	# right at the eye fades before it fills the view.
 	var wm := dm.duplicate() as StandardMaterial3D
+	wm.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
+	wm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	wm.albedo_texture = _spatter()
+	wm.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	wm.distance_fade_min_distance = 0.35
+	wm.distance_fade_max_distance = 1.3
 	_drop_mesh = QuadMesh.new()
-	_drop_mesh.size = Vector2(0.16, 0.16)
+	_drop_mesh.size = Vector2(0.17, 0.26)
 	_drop_mesh.material = wm
 	var wg := Gradient.new()
 	wg.set_color(0, Color(0.93, 0.96, 0.96, 0.85))
@@ -239,6 +271,7 @@ static func splash(parent: Node, pos: Vector3, amount: float = 1.0) -> GPUPartic
 	pm.color_ramp = _drop_ramp
 	p.process_material = pm
 	p.draw_pass_1 = _drop_mesh
+	p.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
 	p.amount = maxi(int(float(Data.tune("impact.drops", 34)) * amount * (0.5 if Game.lite else 1.0)), 4)
 	p.lifetime = 0.55 + 0.35 * minf(amount, 1.5)
 	p.one_shot = true
@@ -249,6 +282,17 @@ static func splash(parent: Node, pos: Vector3, amount: float = 1.0) -> GPUPartic
 	p.emitting = true
 	p.get_tree().create_timer(p.lifetime + 1.0).timeout.connect(p.queue_free)
 	return p
+
+
+## A glowing point and how it dies, for embers over a fire.
+static func ember_mesh() -> Mesh:
+	_ensure()
+	return _spark_mesh
+
+
+static func ember_ramp() -> Texture2D:
+	_ensure()
+	return _spark_ramp
 
 
 ## The soft round puff the dust is drawn with, for other spray and mist.

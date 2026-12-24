@@ -29,6 +29,8 @@ group_uniforms;
 
 varying float age;
 varying vec2 own;
+// How much finer the noise is on a great flame than on a torch's.
+varying float finer;
 
 void vertex() {
 	age = INSTANCE_CUSTOM.y;
@@ -41,14 +43,15 @@ void vertex() {
 	vec3 x = normalize(cross(vec3(0.0, 1.0, 0.0), z));
 	vec3 y = cross(z, x);
 	float size = length(MODEL_MATRIX[1].xyz);
+	finer = clamp(0.8 + size * 0.35, 1.0, 2.2);
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(vec4(x * size, 0.0), vec4(y * size, 0.0), vec4(z * size, 0.0), MODEL_MATRIX[3]);
 }
 
 void fragment() {
 	float up = 1.0 - UV.y;
 	float across = UV.x * 2.0 - 1.0;
-	float slow = texture(noise_tex, vec2(UV.x * 0.4, UV.y * 0.35 + TIME * rise * 0.35) + own).r;
-	float fine = texture(noise_tex, vec2(UV.x * 1.1, UV.y * 0.55 + TIME * rise * 0.8) + own.yx).r;
+	float slow = texture(noise_tex, vec2(UV.x * 0.4, UV.y * 0.35) * finer + vec2(0.0, TIME * rise * 0.35) + own).r;
+	float fine = texture(noise_tex, vec2(UV.x * 1.1, UV.y * 0.55) * finer + vec2(0.0, TIME * rise * 0.8) + own.yx).r;
 	// It sways, more the higher it stands.
 	across += (slow - 0.5) * 1.5 * up;
 	// Soft at the foot, narrowing upward: a shape with no edge of its own.

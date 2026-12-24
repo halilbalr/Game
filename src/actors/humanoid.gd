@@ -415,7 +415,7 @@ var sleeping: bool = false
 const LOOKING := [&"idle", &"sentry", &"sit", &"wash", &"kneel", &"hold_child", &"pray", &"row", &"tie", &"cheer", &"perch",
 	&"beseech", &"carry"]
 ## Stances he is filmed in where they leave him, not where he stood before.
-const SETTLED := [&"sit", &"wash", &"kneel", &"lie", &"beseech", &"grieve", &"dying", &"laid"]
+const SETTLED := [&"sit", &"wash", &"kneel", &"lie", &"beseech", &"grieve", &"dying", &"laid", &"dragged"]
 
 
 static func _pick(options: Variant, variant: int) -> Variant:
@@ -1523,11 +1523,23 @@ func _stance_pose() -> Pose:
 			p.fore_r = 1.42
 			p.thigh_l = Vector3(0.0, 0.0, 0.02)
 			p.thigh_r = Vector3(0.0, 0.0, -0.02)
+		&"dragged":
+			# On his back, drawn along by the feet: the arms trail after him.
+			p.body_y = -0.82
+			p.body_rot = Vector3(PI * 0.5, 0.0, 0.0)
+			p.head = Vector3(0.2, 0.5, 0.0)
+			p.arm_l = Vector3(2.75, 0.0, -0.42)
+			p.fore_l = 0.25
+			p.arm_r = Vector3(2.45, 0.0, 0.6)
+			p.fore_r = 0.5
+			p.thigh_l = Vector3(0.1, 0.0, 0.03)
+			p.thigh_r = Vector3(0.1, 0.0, -0.03)
 		&"pray":
-			p.arm_l = Vector3(2.05, 0.0, -0.62)
-			p.arm_r = Vector3(2.05, 0.0, 0.62)
-			p.fore_l = 0.55
-			p.fore_r = 0.55
+			var lifted := _in_sleeves(2.05, 0.55)
+			p.arm_l = Vector3(lifted.x, 0.0, -0.62)
+			p.arm_r = Vector3(lifted.x, 0.0, 0.62)
+			p.fore_l = lifted.y
+			p.fore_r = lifted.y
 			p.spine = Vector3(0.12, 0.0, 0.0)
 			p.head = Vector3(0.35, 0.0, 0.0)
 		_:
@@ -1544,7 +1556,7 @@ func _stance_pose() -> Pose:
 
 func _apply_locomotion(p: Pose, delta: float) -> void:
 	var static_pose := stance in [&"sit", &"wash", &"kneel", &"lie", &"dying", &"hide", &"stifled", &"perch",
-		&"beseech", &"grieve", &"borne", &"laid"]
+		&"beseech", &"grieve", &"borne", &"laid", &"dragged"]
 	if static_pose:
 		return
 	var amp := clampf(speed / 4.6, 0.0, 1.0)
@@ -2038,6 +2050,20 @@ func _apply_ease(p: Pose, k: float) -> void:
 		p.weapon_pitch = lerpf(p.weapon_pitch, PI * 0.5 - 0.04, k)
 
 
+## The highest an upper arm goes in draped cloth (radians from hanging) before
+## the sleeve is dragged off the shoulder.
+const SLEEVE_LIFT := 1.3
+
+
+## An arm raised [param arm] and bent [param fore] at the elbow, as one in a
+## sleeve raises it: the elbow no higher than the cloth lets it, and the hand
+## brought up by the elbow's bend instead.
+func _in_sleeves(arm: float, fore: float) -> Vector2:
+	if _cloth == null or arm <= SLEEVE_LIFT:
+		return Vector2(arm, fore)
+	return Vector2(SLEEVE_LIFT, minf(fore + (arm - SLEEVE_LIFT) * 0.85, 1.9))
+
+
 ## Acting a line: his hands and his body say it with him, by its mood (see
 ## [Gesture]), and he nods on the stresses. A man with a weapon in his right
 ## hand speaks with it held lower, or with the left; one holding a child or
@@ -2092,6 +2118,9 @@ func _apply_talk(p: Pose, delta: float) -> void:
 		var bent := fore_l
 		fore_l = fore_r
 		fore_r = bent
+	var sleeve := _in_sleeves(arm_r.x, fore_r)
+	arm_r.x = sleeve.x
+	fore_r = sleeve.y
 	p.arm_r = p.arm_r.lerp(arm_r + Vector3(beat * 0.5, 0.0, 0.0), right)
 	p.fore_r = lerpf(p.fore_r, fore_r + beat, right)
 	p.arm_l = p.arm_l.lerp(arm_l + Vector3(beat * 0.4, 0.0, 0.0), left)
