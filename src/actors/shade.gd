@@ -30,6 +30,8 @@ static var _tail: ArrayMesh
 static var _smoke_shader: Shader
 
 var figure: Humanoid
+## Told when a blade goes through him, as `func(shade: Shade)`.
+var struck: Callable = Callable()
 ## 0 scattered to nothing, 1 whole.
 var gather: float = 1.0:
 	set(v):
@@ -59,6 +61,7 @@ var _bob: float = 0.0
 var _wisps: CPUParticles3D
 var _to := Vector3.INF
 var _tw: Tween
+var _going: Tween
 
 
 ## The dead man of role [param role_id] (characters.json): his outfit, his
@@ -235,8 +238,32 @@ func _add_wisps(size: float) -> void:
 	add_child(_wisps)
 
 
+## Whether there is enough of him to strike at.
+func is_alive() -> bool:
+	return gather > 0.45 and is_visible_in_tree()
+
+
+## The line of his body, for a blow to meet (see Player).
+func body_line() -> PackedVector3Array:
+	var low := 0.25 if figure.stance != &"drink" else 0.1
+	return PackedVector3Array([global_position + Vector3(0.0, low, 0.0),
+		figure.head_position() if figure.stance == &"drink" else global_position + Vector3(0.0, 1.7 * figure.scale.y, 0.0)])
+
+
+## A blade has gone through him. Bronze does the dead no harm.
+func receive_hit(_attacker: Node3D, _damage: float, _height: float, _dir: Vector3, _weapon: String = "",
+		_heavy: bool = false, _blow: Dictionary = {}) -> Dictionary:
+	if not is_alive():
+		return {}
+	if struck.is_valid():
+		struck.call(self)
+	return {"mist": true, "blocked": false, "killed": false, "damage": 0.0, "zone": &"body"}
+
+
 ## Sets him at [param at] (on the ground), facing [param yaw].
 func stand(at: Vector3, yaw: float) -> void:
+	if _going != null and _going.is_valid():
+		_going.kill()
 	global_position = at
 	rotation.y = yaw
 	_was = at
@@ -277,12 +304,14 @@ func _to_gather(to: float, seconds: float) -> void:
 
 ## Carries him to [param to] over [param seconds], drifting, never stepping.
 func glide(to: Vector3, seconds: float) -> void:
+	if _going != null and _going.is_valid():
+		_going.kill()
 	if seconds <= 0.0:
 		global_position = to
 		return
-	var tw := create_tween()
-	tw.tween_property(self, "global_position", to, seconds).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	await tw.finished
+	_going = create_tween()
+	_going.tween_property(self, "global_position", to, seconds).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await _going.finished
 
 
 ## Colour comes (or goes) over [param seconds].

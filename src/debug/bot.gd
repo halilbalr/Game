@@ -64,6 +64,10 @@ func _physics_process(_delta: float) -> void:
 		return
 	var here := p.global_position
 	var enemy := mission.battle.nearest_enemy(here, p.side, 40.0)
+	var watch: BloodWatch = mission.get("watch")
+	if watch != null and watch.on:
+		# The dead about the blood: the one nearest to it, wherever he stands.
+		enemy = watch.most_pressing()
 	var goal := mission.hud.marker_position()
 	var dest := Vector3.INF
 	var fight := false

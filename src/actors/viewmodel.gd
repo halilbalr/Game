@@ -259,7 +259,10 @@ func setup(look: Dictionary) -> void:
 ## Puts the hands to [param kind] ("" to take up weapon and shield again):
 ## &"helm" (on the tiller at [param anchor], a node with children "GripL"
 ## and "GripR"), &"bound", &"wax", &"chop", &"fire", &"bowl", &"stake", &"cling",
-## &"stifle" (both hands over the mouth at [param anchor]).
+## &"stifle" (both hands over the mouth at [param anchor]), &"dig" (the sword
+## driven into the ground), &"cut" (one slow stroke of it), &"pour" (a jug of
+## [member pouring]), &"sow" (barley from a bowl), &"reach" (both arms held out
+## to someone, closing as the work goes on).
 func act(kind: StringName, anchor: Node3D = null) -> void:
 	action = kind
 	_anchor = anchor
@@ -284,11 +287,18 @@ func _take_up(kind: StringName) -> void:
 	_hand_r.visible = not touching
 	if kind in [&"fire", &"stake"]:
 		_prop(&"stake").visible = true
-	elif kind in [&"bowl", &"wax", &"bound", &"cling"]:
+	elif kind in [&"bowl", &"wax", &"bound", &"cling", &"pour", &"sow"]:
 		_prop(kind).visible = true
 	elif kind == &"bow":
 		for k: StringName in [&"bow", &"arrow", &"cord"]:
 			_prop(k).visible = true
+
+
+## Work done with the weapon in the hand.
+const WITH_WEAPON: Array[StringName] = [&"chop", &"dig", &"cut"]
+
+## What the jug of &"pour" holds.
+var pouring := Color(0.12, 0.012, 0.035)
 
 
 ## Emits [signal beat] once each time [param period] seconds of the work pass.
@@ -351,6 +361,65 @@ func _prop(kind: StringName) -> Node3D:
 				Color(0.46, 0.33, 0.18))
 			Sculpt.lathe_hard(gb, &"tint", Transform3D.IDENTITY, PackedVector2Array([Vector2(0.0, 0.07), Vector2(0.124, 0.07)]), 18,
 				Color(0.18, 0.02, 0.04))
+		&"pour":
+			# A two-handled jug, its mouth toward -Z when it is tipped.
+			var clay := Color(0.55, 0.32, 0.19)
+			Sculpt.lathe(gb, &"tint", Transform3D.IDENTITY, PackedVector2Array([Vector2(0.0, -0.13), Vector2(0.045, -0.13),
+				Vector2(0.085, -0.05), Vector2(0.095, 0.02), Vector2(0.06, 0.09), Vector2(0.034, 0.125), Vector2(0.036, 0.16),
+				Vector2(0.05, 0.175), Vector2(0.042, 0.172), Vector2(0.026, 0.13), Vector2(0.0, 0.12)]), 16,
+				func(_u: float, v: float) -> Color: return Color(0.16, 0.10, 0.08) if (v > 0.36 and v < 0.41) or (v > 0.47 and v < 0.49) else clay)
+			for sx: float in [-1.0, 1.0]:
+				var ear := func(u: float, v: float) -> Vector3:
+					var a := lerpf(-1.25, 1.25, v)
+					var c := Vector3(sx * (0.048 + 0.052 * cos(a)), 0.09 + 0.055 * sin(a), 0.0)
+					return c + Vector3(sx * cos(a), sin(a), 0.0) * cos(u * TAU) * 0.008 + Vector3(0.0, 0.0, sin(u * TAU) * 0.012)
+				Sculpt.grid(gb, &"tint", 6, 9, ear, clay.darkened(0.15), true, null)
+			# What runs from it: a unit length straight down, stretched to fit.
+			var run := MeshInstance3D.new()
+			var sgb := GeoBuilder.new()
+			sgb.chunk_size = 0.0
+			Sculpt.lathe(sgb, &"tint", Transform3D.IDENTITY, PackedVector2Array([Vector2(0.0, -1.0), Vector2(0.55, -0.98), Vector2(0.62, -0.6),
+				Vector2(0.8, -0.25), Vector2(1.0, 0.0)]), 7, Color.WHITE, 1.0, 2)
+			var wet := StandardMaterial3D.new()
+			wet.roughness = 0.06
+			wet.metallic_specular = 0.8
+			run.mesh = sgb.build_mesh({&"tint": wet, &"figure": wet})
+			run.name = "Run"
+			run.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			node.add_child(run)
+		&"sow":
+			# A shallow bowl heaped with white barley.
+			Sculpt.lathe_hard(gb, &"hide", Transform3D.IDENTITY, PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.05, 0.0),
+				Vector2(0.095, 0.03), Vector2(0.115, 0.065), Vector2(0.108, 0.067), Vector2(0.085, 0.035), Vector2(0.0, 0.025)]), 18,
+				Color(0.42, 0.30, 0.17))
+			var heap := func(u: float, v: float) -> Vector3:
+				var r := v * 0.106
+				return Vector3(cos(u * TAU) * r, 0.062 + 0.026 * (1.0 - v * v) + 0.004 * Sculpt.noise(floorf(u * 16.0), floorf(v * 8.0)), sin(u * TAU) * r)
+			Sculpt.grid(gb, &"tint", 16, 8, heap, func(u: float, v: float) -> Color:
+				return Color(0.80, 0.72, 0.53).darkened(0.3 * Sculpt.noise(floorf(u * 32.0), floorf(v * 9.0))), true, Vector3(0, -1, 0))
+			var grain := CPUParticles3D.new()
+			var corn := SphereMesh.new()
+			corn.radius = 0.004
+			corn.height = 0.013
+			corn.radial_segments = 4
+			corn.rings = 2
+			var pale := StandardMaterial3D.new()
+			pale.albedo_color = Color(0.86, 0.80, 0.64)
+			corn.material = pale
+			grain.name = "Grain"
+			grain.mesh = corn
+			grain.emitting = false
+			grain.one_shot = true
+			grain.explosiveness = 0.85
+			grain.amount = 26
+			grain.lifetime = 0.9
+			grain.local_coords = false
+			grain.direction = Vector3(-0.35, 0.05, -1.0)
+			grain.spread = 24.0
+			grain.initial_velocity_min = 0.6
+			grain.initial_velocity_max = 1.5
+			grain.gravity = Vector3(0.0, -7.0, 0.0)
+			node.add_child(grain)
 		&"wax":
 			# A cake of honey-sweet wax, softened in the hands.
 			var cake := func(u: float, v: float) -> Vector3:
@@ -490,6 +559,66 @@ func _act_pose(delta: float) -> void:
 			er = Vector3(0.28, -0.5 + 0.2 * lift, -0.1)
 			roll_l = 0.8
 			roll_r = -0.8
+		&"pour":
+			# Held out over the pit and tipped: it runs while Use is held.
+			var tip := smoothstep(0.0, 0.16, progress) * (1.0 - smoothstep(0.93, 1.0, progress))
+			var jug: Node3D = _props[&"pour"]
+			jug.position = Vector3(0.05, -0.27, -0.50).lerp(Vector3(0.03, -0.15, -0.60), tip)
+			jug.rotation = Vector3(-0.1 - 1.72 * tip - 0.25 * progress, 0.12, 0.05 * sin(t * 2.1))
+			hr = jug.position + jug.basis * Vector3(0.105, 0.06, 0.02)
+			hl = jug.position + jug.basis * Vector3(-0.055, -0.10, 0.03)
+			er = Vector3(0.36, -0.46, -0.06)
+			el = Vector3(-0.30, -0.62, -0.02)
+			roll_r = -1.2
+			roll_l = 0.9
+			body_pitch = -0.05 * tip
+			var run: Node3D = jug.get_node("Run")
+			run.visible = tip > 0.75
+			if run.visible:
+				var mat := (run as MeshInstance3D).mesh.surface_get_material(0) as StandardMaterial3D
+				mat.albedo_color = pouring
+				# Straight down, whichever way he looks, thinning as it falls.
+				var down := (_act_root.global_basis.inverse() * Vector3.DOWN).normalized()
+				var lip := jug.transform * Vector3(0.0, 0.17, -0.036)
+				var x := Vector3.RIGHT.slide(down).normalized()
+				var thick := 0.0075 + 0.0012 * sin(t * 19.0)
+				run.transform = jug.transform.affine_inverse() * Transform3D(Basis(x * thick, -down * 1.35, x.cross(-down) * thick), lip)
+				_every(2.4, &"pour")
+		&"sow":
+			# A handful from the bowl, cast out over the pit, and another.
+			var bowl: Node3D = _props[&"sow"]
+			bowl.position = Vector3(-0.10, -0.29, -0.44)
+			bowl.rotation = Vector3(0.12, 0.0, 0.1)
+			hl = bowl.position + Vector3(-0.09, 0.0, 0.02)
+			roll_l = 0.8
+			var ph := fposmod(t / 1.05, 1.0) if progress > 0.0 else 0.0
+			var dip := bowl.position + Vector3(0.03, 0.10, 0.03)
+			var far_out := Vector3(0.16, -0.12, -0.72)
+			var cast := smoothstep(0.38, 0.62, ph) * (1.0 - smoothstep(0.74, 1.0, ph))
+			hr = dip.lerp(far_out, cast) + Vector3(0.0, 0.07 * sin(clampf(ph / 0.4, 0.0, 1.0) * PI) * (1.0 - cast), 0.0)
+			er = Vector3(0.33, -0.5, 0.0)
+			roll_r = 0.9 - 1.5 * cast
+			if progress > 0.0 and int((t + 0.45) / 1.05) > _beat_n:
+				_beat_n = int((t + 0.45) / 1.05)
+				var grain: CPUParticles3D = bowl.get_node("Grain")
+				grain.position = bowl.transform.affine_inverse() * far_out
+				grain.restart()
+				beat.emit(&"sow")
+		&"reach":
+			# Both arms held out to her, and closing.
+			var k := smoothstep(0.0, 1.0, clampf(progress, 0.0, 1.0))
+			var rise := smoothstep(0.0, 0.45, progress)
+			var shut := smoothstep(0.45, 1.0, progress)
+			var tremble := 0.004 * sin(t * 13.0)
+			hl = Vector3(-0.20, -0.42, -0.36).lerp(Vector3(-0.25, -0.13, -0.60), rise).lerp(Vector3(-0.05, -0.16, -0.50), shut)
+			hr = Vector3(0.20, -0.42, -0.36).lerp(Vector3(0.25, -0.12, -0.60), rise).lerp(Vector3(0.06, -0.12, -0.52), shut)
+			hl.y += tremble
+			hr.y -= tremble
+			el = Vector3(-0.36, -0.52, -0.02)
+			er = Vector3(0.36, -0.52, -0.02)
+			roll_l = 1.1
+			roll_r = -1.1
+			body_push = 0.10 * k
 		&"takedown", &"takedown_low":
 			_takedown_pose()
 			return
@@ -969,7 +1098,7 @@ func update(delta: float, move_speed: float, look_delta: Vector2, crouched: bool
 	body_roll = 0.0
 	body_push = 0.0
 	# Doing something with both hands: the weapon and shield are put by.
-	var acting := _shown != &"" and _shown != &"chop"
+	var acting := _shown != &"" and not _shown in WITH_WEAPON
 	_act_root.visible = acting
 	_right.visible = not acting
 	if _has_shield:
@@ -1047,6 +1176,26 @@ func update(delta: float, move_speed: float, look_delta: Vector2, crouched: bool
 			_kick = 1.0
 		body_pitch = -0.045 * _kick + 0.02 * k
 		body_push = 0.04 * k
+	elif _shown == &"dig":
+		# The blade driven down two-handed into the turf, and levered over.
+		_act_t += delta
+		var ph := fposmod(_act_t / 1.15, 1.0)
+		var up := smoothstep(0.55, 0.95, ph) if ph > 0.3 else 1.0 - pow(ph / 0.3, 3.0)
+		var pry := sin(clampf((ph - 0.3) / 0.35, 0.0, 1.0) * PI)
+		pos = Vector3(0.05, -0.36, -0.52).lerp(Vector3(0.07, -0.16, -0.48), up) + Vector3(0.05, 0.02, 0.05) * pry
+		turned = Quaternion.from_euler(Vector3(-1.32 - 0.12 * up + 0.35 * pry, 0.10, 0.12 + 0.35 * pry))
+		if int((_act_t + 0.80) / 1.15) > _beat_n:
+			_beat_n = int((_act_t + 0.80) / 1.15)
+			_kick = 1.0
+			beat.emit(&"dig")
+		body_pitch = -0.05 * _kick - 0.02 * pry
+		body_push = 0.05 * (1.0 - up)
+	elif _shown == &"cut":
+		# One long stroke, drawn toward him.
+		_act_t += delta
+		var k := smoothstep(0.15, 1.0, progress)
+		pos = Vector3(-0.10, -0.17, -0.62).lerp(Vector3(0.24, -0.30, -0.40), k)
+		turned = Quaternion.from_euler(Vector3(-0.35 - 0.3 * k, 1.15 - 0.75 * k, 0.5))
 	# The hand never goes past the arm's length: a blow that would reach
 	# further carries the body after it instead (see [member body_push]).
 	var reach := pos - WEAPON_SHOULDER

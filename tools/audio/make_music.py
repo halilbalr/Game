@@ -688,10 +688,67 @@ def sirens() -> np.ndarray:
     return mix.render(4.4, -20.0, 1.0)
 
 
+def erebus() -> np.ndarray:
+    """The land of the dead: a low drone, a reed that keeps falling back to
+    the half step over it, and far voices that hold a note and let it go."""
+    beat = 60.0 / 44.0
+    beds = [("D2", ["D3", "A3", "D4"]), ("Eb2", ["Bb2", "Eb3", "G3"]), ("D2", ["D3", "A3", "F4"]), ("C2", ["C3", "G3", "Eb4"]),
+            ("Bb1", ["Bb2", "F3", "D4"]), ("D2", ["D3", "A3", "D4"])]
+    span = 8 * beat
+    mix = Mix(len(beds) * span)
+    for i, (bass, notes) in enumerate(beds):
+        at = i * span
+        mix.add(pad(hz(bass) * 2.0, span * 1.15, 380.0, 3.0), at, 0.27)
+        for j, name in enumerate(notes):
+            mix.add(pad(hz(name), span * 1.15, 800.0, 3.5), at, 0.07, (j - 1) * 0.45)
+        for j, name in enumerate(notes[1:]):
+            mix.add(choir(hz(name) * 2.0, span * 0.9, "oo"), at + (0.6 + j) * beat, 0.055, -0.6 + 1.2 * j, 0.95)
+        # One low string, struck and left to ring.
+        mix.add(lyre(hz(bass) * 2.0, 4.0), at, 0.2, -0.2, 0.8)
+        mix.add(lyre(hz(notes[2]), 3.4), at + 5 * beat, 0.09, 0.35, 0.8)
+    tune = [("-", 1), ("A4", 2), ("Bb4", 1), ("A4", 4), ("G4", 3), ("F4", 1), ("Eb4", 3), ("-", 1),
+            ("-", 1), ("D5", 3), ("C5", 1), ("A4", 3), ("G4", 2), ("Ab4", 1), ("G4", 1), ("Eb4", 3), ("-", 1),
+            ("F4", 3), ("D4", 1), ("F4", 1), ("G4", 3), ("Eb4", 2), ("D4", 5), ("-", 1)]
+    melody(mix, aulos, tune, 0.0, beat, 0.15, 0.5, 0.0, 0.95)
+    return mix.render(5.0, -21.0, 0.3)
+
+
+def shades() -> np.ndarray:
+    """The dead closing in: a heart beating on a slack skin, a low pulse
+    that climbs by half steps, and voices that crowd each other."""
+    beat = 60.0 / 76.0
+    bars = 16
+    bar = 4 * beat
+    mix = Mix(bars * bar)
+    roots = ["D2", "D2", "Eb2", "D2", "D2", "F2", "Eb2", "D2", "D2", "D2", "Eb2", "F2", "Gb2", "F2", "Eb2", "D2"]
+    for b in range(bars):
+        at = b * bar
+        thick = 0.55 + 0.45 * min(b / 10.0, 1.0)
+        for k in range(4):
+            # Lub-dub, and a rest in which one listens.
+            if k % 2 == 0:
+                mix.add(frame_drum(1.0, True), at + k * beat, 0.5 * thick, 0.0, 0.25)
+                mix.add(frame_drum(0.6, True), at + (k + 0.36) * beat, 0.32 * thick, 0.0, 0.25)
+        mix.add(pulse(hz(roots[b]) * 2.0, bar, 2.0 / beat, 520.0), at, 0.2 * thick)
+        mix.add(pad(hz(roots[b]) * 3.0, bar * 1.2, 900.0, 0.8), at, 0.06, 0.3)
+        if b % 2 == 1:
+            mix.add(rattle(0.6), at + 3.5 * beat, 0.1, 0.5, 0.6)
+    # Voices a half step apart, coming in one over another.
+    for b, (a, c) in enumerate([("D4", "Eb4"), ("F4", "Gb4"), ("A4", "Bb4"), ("C5", "Db5")] * 2):
+        at = b * 2 * bar
+        mix.add(choir(hz(a), 2 * bar, "oo"), at, 0.075, -0.6, 0.95)
+        mix.add(choir(hz(c), 1.6 * bar, "oo"), at + 0.4 * bar, 0.06, 0.6, 0.95)
+    melody(mix, aulos, [("-", 8), ("A4", 1), ("Bb4", 3), ("-", 4), ("D5", 1), ("Eb5", 3), ("-", 4), ("F5", 1), ("Eb5", 1),
+                        ("Db5", 2), ("-", 12), ("A4", 1), ("Bb4", 3), ("-", 4), ("Gb5", 1), ("F5", 1), ("Eb5", 2)],
+           0.0, beat, 0.09, 1.0, 0.2, 0.9)
+    return mix.render(3.6, -19.0, 0.7)
+
+
 TRACKS = {"theme": theme, "battle": battle, "night": night, "lament": lament, "lyre": lyre_air,
-          "sea": sea, "sirens": sirens, "odyssey": odyssey}
+          "sea": sea, "sirens": sirens, "odyssey": odyssey,
+          "erebus": erebus, "shades": shades}
 # Tracks seeded by their own name, so rendering one alone gives the same file.
-SEEDED = {"sea": 2201, "sirens": 2202, "odyssey": 2203}
+SEEDED = {"sea": 2201, "sirens": 2202, "odyssey": 2203, "erebus": 2204, "shades": 2205}
 
 
 def write_ogg(path: Path, x: np.ndarray) -> None:

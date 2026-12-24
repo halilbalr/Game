@@ -179,6 +179,7 @@ LEXICON = {
     "Theban": "θˈiːbən",
     "Thrinacia": "θɹɪnˈeɪʃə",
     "Eurylochus": "jʊəɹˈɪləkəs",
+    "Perimedes": "pˌɛɹɪmˈiːdiːz",
 }
 NAME = re.compile(r"\b(" + "|".join(sorted(LEXICON, key=len, reverse=True)) + r")\b")
 

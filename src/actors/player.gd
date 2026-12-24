@@ -42,6 +42,9 @@ var staged: bool = false
 ## narrowed to a few degrees, as through a glass, a turn moves the picture
 ## no faster than it would at the full field of view. 1.0 is unchanged.
 var look_scale: float = 1.0
+## How fast he goes, as a share of his own pace: a mission slows him (cold,
+## deep water).
+var pace: float = 1.0
 ## Standing on a ship that carries him (see SeaMission.board): he does not
 ## walk, and the movement controls steer the ship instead.
 var riding: bool = false
@@ -719,6 +722,14 @@ func _land_blow(e: Node3D, natural: float, aim: Vector3, w: Dictionary, id: Stri
 		if first:
 			_combo_left = 0.0
 		return
+	if result.get("mist", false):
+		# Clean through one of the dead (see Shade): no wound, nothing on the
+		# bronze, and the blow goes on into the next.
+		if first:
+			_shake = maxf(_shake, 0.12)
+			_combo_left = float(cfg.get("combo_window", 0.75)) + _attack_end - _attack_t
+		struck.emit(e, result)
+		return
 	Sfx.strike(e.global_position, current_weapon(), result)
 	if result.get("blocked", false) and battle != null:
 		# His shield takes it: sparks off the bronze, back toward the hero.
@@ -1212,6 +1223,7 @@ func _physics_process(delta: float) -> void:
 		_stamina_wait = 0.4
 	if blocking:
 		speed *= 0.6
+	speed *= pace
 	# A man walks slower backward and to the side than ahead.
 	if input.y > 0.1:
 		speed *= lerpf(1.0, float(_cfg.get("back_speed_scale", 0.62)), clampf(input.y, 0.0, 1.0))
@@ -1664,7 +1676,7 @@ func _grabbed_by_hands() -> void:
 func _on_work_beat(kind: StringName) -> void:
 	# A cry held in behind the hand: barely heard.
 	Sfx.play(kind, -6.0 if kind == &"chop" else (-21.0 if kind == &"grunt" else -9.0))
-	if kind == &"chop":
+	if kind in [&"chop", &"dig"]:
 		_shake = maxf(_shake, 0.25)
 
 

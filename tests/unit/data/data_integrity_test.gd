@@ -22,8 +22,11 @@ func test_every_role_names_an_outfit_and_weapons_that_exist() -> void:
 	for role_id: String in chars["roles"]:
 		var role: Dictionary = chars["roles"][role_id]
 		check(outfits.has(role["outfit"]), "%s outfit %s" % [role_id, role["outfit"]])
-		# The hero's side and those he fights: Trojans, the Cicones of Ismarus, the suitors.
-		check(str(role["side"]) in ["achaean", "trojan", "cicone", "suitor"], "%s side" % role_id)
+		# The hero's side and those he fights: Trojans, the Cicones of Ismarus, the suitors; and the
+		# dead, who are on nobody's side and are never spawned as soldiers (see Shade).
+		check(str(role["side"]) in ["achaean", "trojan", "cicone", "suitor", "shade"], "%s side" % role_id)
+		if str(role["side"]) == "shade":
+			check(bool(role.get("civilian", false)), "%s: nobody is set to kill the dead" % role_id)
 		check(float(role["health"]) > 0.0, "%s health" % role_id)
 		for w: String in role["weapons"]:
 			check(weapons.has(w), "%s weapon %s" % [role_id, w])
