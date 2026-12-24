@@ -81,3 +81,17 @@ func test_followers_walk_two_by_two_beside_and_behind_the_leader() -> void:
 		check(absf(p.x) > 0.8, "to one side, not at his heels (x %.1f)" % p.x)
 	check(signf(slots[0].x) != signf(slots[1].x), "the first two on either side")
 	check(slots[2].z > slots[0].z, "the next pair a rank further back")
+
+
+func test_a_man_out_of_the_picture_is_told_on_the_side_he_is_on() -> void:
+	var look := Basis.IDENTITY  # (looking along -z, his right is +x)
+	var half := deg_to_rad(50.0)
+	check(Tactics.beyond_view(Vector3.ZERO, look, Vector3(0.5, 0, -3), half) == Vector2.ZERO, "one before him is in the picture")
+	var right := Tactics.beyond_view(Vector3.ZERO, look, Vector3(3, 0, 0), half)
+	check(right.x > 0.9 and absf(right.y) < 0.1, "one at his right is told at the right (%s)" % right)
+	var left := Tactics.beyond_view(Vector3.ZERO, look, Vector3(-3, 0, 0.5), half)
+	check(left.x < -0.9 and left.y > 0.0, "one at his left and a little behind, at the left and lower (%s)" % left)
+	var back := Tactics.beyond_view(Vector3.ZERO, look, Vector3(0.1, 0, 3), half)
+	check(back.y > 0.9, "one behind him, at the bottom (%s)" % back)
+	var turned := Tactics.beyond_view(Vector3.ZERO, Basis(Vector3.UP, PI), Vector3(3, 0, 0), half)
+	check(turned.x < -0.9, "turned about, the same man is at his left (%s)" % turned)

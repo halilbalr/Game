@@ -157,7 +157,7 @@ static func sparks(parent: Node, pos: Vector3, dir: Vector3, amount: float = 1.0
 static func dust(parent: Node, pos: Vector3, amount: float = 1.0) -> GPUParticles3D:
 	if parent == null or not parent.is_inside_tree():
 		return null
-	if River.depth_at(pos) > float(Data.tune("water.splash_from", 0.08)):
+	if Water.depth_at(pos) > float(Data.tune("water.splash_from", 0.08)):
 		return splash(parent, pos, amount)
 	_ensure()
 	var p := GPUParticles3D.new()
@@ -201,6 +201,8 @@ static func splash(parent: Node, pos: Vector3, amount: float = 1.0) -> GPUPartic
 	var top := pos
 	if River.here != null:
 		top.y = maxf(River.here.level_at(pos.z) + River.here.wave_at(pos.z), pos.y)
+	else:
+		top.y = Water.surface_at(pos)
 	var m := StandardMaterial3D.new()
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
@@ -217,7 +219,7 @@ static func splash(parent: Node, pos: Vector3, amount: float = 1.0) -> GPUPartic
 	var goes := 0.9 + 0.7 * amount
 	var tw := ring.create_tween().set_parallel()
 	tw.tween_property(ring, "scale", Vector3.ONE * (1.5 + 3.2 * amount), goes).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-	tw.tween_property(ring, "position", ring.position + River.downstream(pos.z) * 0.5 * goes, goes)
+	tw.tween_property(ring, "position", ring.position + (River.downstream(pos.z) * 0.5 * goes if River.here != null else Vector3.ZERO), goes)
 	tw.tween_property(m, "albedo_color:a", 0.0, goes)
 	tw.chain().tween_callback(ring.queue_free)
 	var p := GPUParticles3D.new()

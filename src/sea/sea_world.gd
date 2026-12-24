@@ -9,11 +9,19 @@ var sea: Sea
 var islands: Array[Island] = []
 var preset: String = "day"
 var nav_region: NavigationRegion3D
+## The one now in the game, null on dry land.
+static var here: SeaWorld
+
+
+func _exit_tree() -> void:
+	if here == self:
+		here = null
 
 
 ## Sets up sky and sea for [param preset_name] ("day", "evening", "night").
 func setup(preset_name: String) -> void:
 	name = "SeaWorld"
+	here = self
 	atmosphere = Atmosphere.new()
 	atmosphere.fog_floor = 0.0
 	add_child(atmosphere)
@@ -72,6 +80,15 @@ func ground_height(x: float, z: float) -> float:
 	for isle in islands:
 		h = maxf(h, isle.height(x, z))
 	return h
+
+
+## How deep the sea is over feet at [param p] on an island's shore (m): 0 on
+## dry land, and for whoever stands on a deck or a rock over the bottom.
+static func shore_depth(p: Vector3) -> float:
+	# (The swell runs out along the shore: a third of it is left there.)
+	if not is_instance_valid(here) or p.y > 0.6 or here.ground_height(p.x, p.z) < p.y - 0.5:
+		return 0.0
+	return maxf(here.sea.height(p.x, p.z) * 0.33 - p.y, 0.0)
 
 
 ## Bakes where men can walk ashore, within [param area].

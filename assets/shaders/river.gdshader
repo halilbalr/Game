@@ -128,11 +128,11 @@ void fragment() {
 		float r = length((at.xz - stains[i].xy) * vec2(1.0, 0.62)) / max(stains[i].z, 0.01);
 		blood += stains[i].w * smoothstep(1.0, 0.1, r + (fbm - 0.4) * 0.5);
 	}
-	blood = clamp(blood, 0.0, 0.85);
+	blood = clamp(blood, 0.0, 0.8);
 	vec3 near_now = mix(near_color, vec3(0.2, 0.15, 0.09), fury * 0.7);
 	vec3 far_now = mix(far_color, vec3(0.075, 0.055, 0.035), fury * 0.7);
-	near_now = mix(near_now, vec3(0.2, 0.012, 0.008), blood);
-	far_now = mix(far_now, vec3(0.09, 0.006, 0.005), blood);
+	near_now = mix(near_now, vec3(0.105, 0.02, 0.013), blood);
+	far_now = mix(far_now, vec3(0.05, 0.011, 0.008), blood);
 	SPECULAR = 0.25;
 	ROUGHNESS = mix(roughness, 0.6, foam);
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY

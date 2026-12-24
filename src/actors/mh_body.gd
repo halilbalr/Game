@@ -231,6 +231,7 @@ static func skin_mesh(body: String, under: String = "") -> ArrayMesh:
 		var bones := _topo("body_bones", 4).to_int32_array()
 		var weights := _topo("body_weights", 4).to_float32_array()
 		_tuck_neck(body, verts, bones, weights)
+		_weld_neck(body, verts, bones, weights)
 		if under != "":
 			_draw_in(body, verts, bones, weights, Garment.info(under))
 		arrays[Mesh.ARRAY_VERTEX] = verts
@@ -290,6 +291,62 @@ static func _draw_in(body: String, verts: PackedVector3Array, bones: PackedInt32
 		verts[i] = on + (p - on) * lerpf(1.0, HIDDEN_GIRTH, hidden)
 
 
+## How far down from the head's own edge the neck still goes with it (m).
+const WELD := 0.055
+
+
+## Joins the neck to the head: where the two meet, the skin goes with the head
+## altogether, and less and less below, so that no gap opens under the chin
+## however far he throws his head back.
+static func _weld_neck(body: String, verts: PackedVector3Array, bones: PackedInt32Array, weights: PackedFloat32Array) -> void:
+	var names: Array = manifest()["bones"]
+	var head := names.find("head")
+	var chest := names.find("spine")
+	var at := joint(body, "head")
+	var trunk: Array = (info(body).get("fit", {}) as Dictionary).get("trunk", [])
+	# (Inside the collar it stays with the chest: see _tuck_neck.)
+	var collar := joint(body, "spine").y + float((trunk[-1] as Array)[0]) if not trunk.is_empty() else -INF
+	# The head's points near its lower edge, by the 3 cm cell they lie in.
+	const CELL := 0.03
+	var cells := {}
+	for p in _own(body, "head_pos", 4).to_vector3_array():
+		var here := p + at
+		var cell := Vector3i((here / CELL).floor())
+		if not cells.has(cell):
+			cells[cell] = []
+		(cells[cell] as Array).append(here)
+	for i in verts.size():
+		var p := verts[i]
+		if absf(p.x - at.x) > 0.12 or p.y < at.y - 0.12 or p.y > at.y + 0.12:
+			continue
+		var limb := false
+		for k in 4:
+			var b := bones[i * 4 + k]
+			if weights[i * 4 + k] > 0.05 and b != head and b != chest:
+				limb = true
+		if limb:
+			continue
+		var near := WELD
+		var cell := Vector3i((p / CELL).floor())
+		for x in range(-2, 3):
+			for y in range(-2, 3):
+				for z in range(-2, 3):
+					var there: Variant = cells.get(cell + Vector3i(x, y, z))
+					if there != null:
+						for q: Vector3 in there:
+							near = minf(near, p.distance_to(q))
+		var goes := (1.0 - smoothstep(0.002, WELD, near)) * smoothstep(0.004, 0.025, p.y - collar)
+		var had := 0.0
+		for k in 4:
+			if bones[i * 4 + k] == head:
+				had += weights[i * 4 + k]
+		if goes <= had:
+			continue
+		for k in 4:
+			bones[i * 4 + k] = head if k == 0 else chest
+			weights[i * 4 + k] = goes if k == 0 else (1.0 - goes if k == 1 else 0.0)
+
+
 ## The triangles of [param index] less those of the hips and thighs that
 ## garment [param worn] always hides, however he stands, sits or kneels.
 static func _uncovered(body: String, verts: PackedVector3Array, bones: PackedInt32Array, weights: PackedFloat32Array,
@@ -299,14 +356,23 @@ static func _uncovered(body: String, verts: PackedVector3Array, bones: PackedInt
 	var from := joint(body, "hips").y + float(worn.get("hem", -0.36)) + 0.17
 	if str(worn.get("kind", "tunic")) == "robe":
 		from = joint(body, "shin_l").y + 0.06
+	var arms: Array[int] = [names.find("arm_l"), names.find("arm_r")]
+	var shoulder := joint(body, "arm_l")
 	var hidden := PackedByteArray()
 	hidden.resize(verts.size())
 	for i in verts.size():
 		var leg := 0.0
+		var arm := 0.0
 		for k in 4:
 			if bones[i * 4 + k] in legs:
 				leg += weights[i * 4 + k]
-		hidden[i] = 1 if leg > 0.5 and verts[i].y > from else 0
+			elif bones[i * 4 + k] in arms:
+				arm += weights[i * 4 + k]
+		if leg > 0.5:
+			hidden[i] = 1 if verts[i].y > from else 0
+		elif arm > 0.02 and verts[i].y > shoulder.y - 0.06:
+			# The shoulder, inside the sleeve.
+			hidden[i] = 1
 	var out := PackedInt32Array()
 	for t in range(0, index.size(), 3):
 		if hidden[index[t]] + hidden[index[t + 1]] + hidden[index[t + 2]] < 3:

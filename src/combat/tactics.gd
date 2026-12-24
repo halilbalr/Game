@@ -121,3 +121,18 @@ static func formation_slot(i: int, spacing: float) -> Vector3:
 	var rank := i / 2 + 1
 	var side := 1.0 if i % 2 == 0 else -1.0
 	return Vector3(side * spacing * (0.6 + 0.5 * rank), 0.0, 0.9 + rank * spacing * 0.8)
+
+
+## Where at the edge of the picture a man at [param at] is, when he who looks
+## from [param eye] with [param view] cannot see him: x to the right, y down
+## (a man behind him is below), of length 1. Zero when he is in the picture,
+## which reaches [param half_view] radians to either side.
+static func beyond_view(eye: Vector3, view: Basis, at: Vector3, half_view: float) -> Vector2:
+	var to := at - eye
+	var ahead := -view.z
+	var off := wrapf(atan2(ahead.z, ahead.x) - atan2(to.z, to.x), -PI, PI)
+	if absf(off) <= half_view:
+		return Vector2.ZERO
+	# (His right is where the angle falls.) At the side it stands level; it
+	# sinks to the bottom of the picture as he comes round behind.
+	return Vector2(-sin(off), maxf(-cos(off), 0.0)).normalized()

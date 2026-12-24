@@ -85,3 +85,28 @@ func test_sea_floor_falls_away_below_the_strand() -> void:
 			under += 1
 			check(h < -0.6, "at %.0f m the bottom is %.2f m, a bar the troughs would show" % [i * 1.5, h])
 	check(under > 10, "the bearing reaches open water")
+
+
+## On an island's shore a man stands in the sea as he would in a river; on the
+## dry beach, on a deck over the bottom, or where no sea is, he does not.
+func test_the_sea_can_be_waded_along_a_shore() -> void:
+	# Arrange
+	var world := SeaWorld.new()
+	world.sea = Sea.new()
+	world.sea.swell = 0.0
+	world.islands.append(Island.new(Vector2.ZERO, Vector2(120.0, 90.0), 20.0, 3))
+	SeaWorld.here = world
+	# Act: out from the middle to the first ground 0.6 m under.
+	var x := 0.0
+	while x < 400.0 and world.ground_height(x, 0.0) > -0.6:
+		x += 0.25
+	var foot := Vector3(x, world.ground_height(x, 0.0), 0.0)
+	# Assert
+	check(Water.depth_at(foot) >= 0.6, "%.2f m of sea over his feet" % Water.depth_at(foot))
+	near(Water.surface_at(foot), 0.0, 1e-4, "and its face is where the sea is")
+	near(Water.depth_at(Vector3(0.0, world.ground_height(0.0, 0.0), 0.0)), 0.0, 1e-6, "none inland")
+	near(Water.depth_at(Vector3(x, foot.y + 0.58, 0.0)), 0.0, 1e-6, "none for one on a plank over it")
+	SeaWorld.here = null
+	near(Water.depth_at(foot), 0.0, 1e-6, "and none where there is no sea")
+	world.sea.free()
+	world.free()

@@ -381,3 +381,33 @@ func test_the_lashes_are_a_fine_line_along_the_lids() -> void:
 				area += (pos[index[i + 1]] - pos[index[i]]).cross(pos[index[i + 2]] - pos[index[i]]).length() * 0.5
 		# Assert: four lines, each some 30 mm long and at most 1.8 mm wide.
 		check(area > 0.00004 and area < 0.00022, "%s: the lashes cover %.0f square millimetres" % [body, area * 1e6])
+
+
+## However far back he throws his head, no gap opens between his chin and his
+## neck: where the two skins meet they go the same way.
+func test_the_neck_goes_with_the_head() -> void:
+	for body: String in MHBody.manifest()["bodies"]:
+		var at := MHBody.joint(body, "head")
+		var back := Basis(Vector3.RIGHT, 0.7)
+		var head := MHBody.head_mesh(body).surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array
+		var arrays := MHBody.skin_mesh(body).surface_get_arrays(0)
+		var skin := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+		var bones := arrays[Mesh.ARRAY_BONES] as PackedInt32Array
+		var weights := arrays[Mesh.ARRAY_WEIGHTS] as PackedFloat32Array
+		var bone := (MHBody.manifest()["bones"] as Array).find("head")
+		var met := 0
+		var widest := 0.0
+		for i in skin.size():
+			var p := skin[i] - at
+			if p.y < -0.12 or p.y > 0.06 or Vector2(p.x, p.z).length() > 0.12:
+				continue
+			for q in head:
+				if q.distance_squared_to(p) < 1e-6:
+					met += 1
+					var w := 0.0
+					for k in 4:
+						w += weights[i * 4 + k] if bones[i * 4 + k] == bone else 0.0
+					widest = maxf(widest, (back * q).distance_to(p.lerp(back * p, w)))
+					break
+		check(met > 12, "%s: neck and head meet at %d points" % [body, met])
+		check(widest < 0.003, "%s: they part by %.0f mm" % [body, widest * 1000.0])

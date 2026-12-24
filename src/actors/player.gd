@@ -1249,7 +1249,7 @@ func _physics_process(delta: float) -> void:
 		speed *= 0.6
 	speed *= burden
 	# Water about his legs.
-	wading = 0.0 if riding else River.depth_at(global_position)
+	wading = 0.0 if riding else Water.depth_at(global_position)
 	if wading > 0.0:
 		speed *= Combat.wade(wading, float(Data.tune("water.hero_slowest", 0.6)), Data.tuning.get("water", {}))
 	# A man walks slower backward and to the side than ahead.

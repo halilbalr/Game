@@ -23,6 +23,8 @@ var _out: Vector3
 var _side: Vector3
 var _river_men: Array[Soldier] = []
 var _allies: Array[Soldier] = []
+## The sky reddening over the burning banks.
+var _glow: Tween
 var _bank_fires: Array[Fire] = []
 var _steam: Array[GPUParticles3D] = []
 var _barking: bool = false
@@ -124,8 +126,10 @@ func _trees() -> void:
 		var z := 262.0 + i * 8.5 + rng.randf_range(-2.0, 2.0)
 		var bank := 1.0 if i % 3 != 0 else -1.0
 		var x := TroyLayout.scamander_x(z) + bank * rng.randf_range(17.0, 22.0)
-		if absf(z - FORD.z) < 9.0 and bank > 0.0:
-			x += 9.0
+		if absf(z - FORD.z) < 15.0 and bank > 0.0:
+			# (None where the fight is: nothing hangs in his eyes there.)
+			z = FORD.z + 16.0 * signf(z - FORD.z)
+			x += 5.0
 		var tree := MeshInstance3D.new()
 		tree.mesh = Props.tree_mesh(kinds[i % 3], 40 + i)
 		tree.scale = Vector3.ONE * (0.8 if i % 3 == 0 else 1.25)
@@ -528,6 +532,9 @@ func _hephaestus() -> void:
 	for s in _steam:
 		s.queue_free()
 	_steam.clear()
+	# (A scene skipped is over before the sky has finished reddening.)
+	if _glow != null:
+		_glow.kill()
 	world.atmosphere.set_fire(0.0)
 	Sfx.ambience(&"battle_far")
 
@@ -540,13 +547,26 @@ func _light_the_banks() -> void:
 	var step := 2 if Game.lite else 1
 	for i in range(0, trees.size(), step):
 		var tree := trees[i] as Node3D
-		var fire := Fire.new(1.5, i % 2 == 0)
+		var fire := Fire.new(0.95, i % 2 == 0)
+		fire.spread(1.9, 1.5, 2.0)
 		add_child(fire)
-		fire.global_position = tree.global_position + Vector3(0, 2.4, 0)
+		fire.global_position = tree.global_position + Vector3(0, 4.4, 0) * tree.scale.y
 		fire.scale = Vector3.ONE * 0.05
-		create_tween().tween_property(fire, "scale", Vector3.ONE * 1.6, 2.2).set_delay(0.25 * i)
+		fire.create_tween().tween_property(fire, "scale", Vector3.ONE * 1.5, 2.2).set_delay(0.25 * i)
 		_bank_fires.append(fire)
-	create_tween().tween_method(func(k: float) -> void: world.atmosphere.set_fire(k), 0.0, 0.5, 4.0)
+	# And the rushes and the galingale at the water's edge (21.351).
+	for i in range(0, 10, step):
+		var z := player.global_position.z - 38.0 + i * 8.0
+		var edge := _shallow(z, 0.02) + Vector3(1.6, 0.1, 0)
+		var low := Fire.new(0.5, i % 3 == 0)
+		low.spread(1.4, 0.12, 2.4)
+		add_child(low)
+		low.global_position = edge
+		low.scale = Vector3.ONE * 0.05
+		low.create_tween().tween_property(low, "scale", Vector3(1.4, 1.2, 2.4), 1.6).set_delay(0.5 + 0.3 * i)
+		_bank_fires.append(low)
+	_glow = create_tween()
+	_glow.tween_method(func(k: float) -> void: world.atmosphere.set_fire(k), 0.0, 0.32, 4.0)
 	for i in (3 if Game.lite else 6):
 		var z := player.global_position.z - 26.0 + i * 11.0
 		var puff := _steam_puff()
@@ -628,6 +648,7 @@ func _man_the_wall() -> void:
 
 func _the_wall() -> void:
 	mark("wall")
+	hud.toast("", 0.0)
 	preset = "evening"
 	world.set_preset(preset, Game.settings["quality"])
 	_man_the_wall()
@@ -654,6 +675,7 @@ func _the_wall() -> void:
 		await reach(_w(46.0, 5.0), 10.0)
 	await until(func() -> bool: return player.global_position.distance_to(_gp) < 52.0)
 	hud.set_objective("")
+	mark("pleas")
 	scene_begin()
 	var here := _w(46.0, 5.0)
 	place_player(here, yaw_to(here, at))
@@ -912,13 +934,19 @@ func _the_duel() -> void:
 	hector.rotation.y = yaw_to(stand, from)
 	var on := create_tween()
 	on.tween_property(deiphobus, "global_position", beside, 3.2)
-	on.tween_callback(func() -> void: brother.speed = 0.0)
+	on.tween_property(brother, "speed", 0.0, 0.1)
 	var man := hector.figure
 	await speak_over("deiphobus_1", [
 		pic(_g(stand + _side * 2.6 + _out * 1.4) + up * 1.3, stand + up * 1.5, _g(stand + _side * 2.2 + _out * 1.0) + up * 1.4, beside + up * 1.5, 1.0, 44.0),
 		pic(stand + (beside - stand).normalized() * -0.9 + _out * 0.75 + up * 1.72, beside + up * 1.6, stand + (beside - stand).normalized() * -0.7 + _out * 0.65 + up * 1.7,
 			beside + up * 1.62, 1.1, 34.0),
 	])
+	# Turned to him, to say it to his face.
+	on.kill()
+	brother.speed = 0.0
+	deiphobus.global_position = beside
+	deiphobus.rotation.y = yaw_to(beside, stand)
+	hector.rotation.y = yaw_to(stand, beside)
 	await speak_over("hector_2", [portrait(&"over", man, 1.0, 1.0, brother), portrait(&"close", man, 1.4, 1.0, brother)])
 	# Out to meet each other.
 	var a := _w(68.5, 28.6)
@@ -1256,6 +1284,8 @@ func _the_old_man() -> void:
 	player.combat_enabled = false
 	player.move_enabled = false
 	player.stoop = true
+	# Nothing in his hands: they are what the old man has come for.
+	player.weapons.clear()
 	player.heal(100.0)
 	var seat := hut.at("seat")
 	var door := hut.at("door")
@@ -1307,11 +1337,18 @@ func _the_old_man() -> void:
 	_film_last = priam
 	await wait(0.8)
 	await speak("priam_4")
-	await speak("priam_5")
-	await speak("priam_6")
+	# The two of them, and then the face of the one who has to hear it.
+	var between := seat.lerp(kneel, 0.5)
+	var two := pic(between + aside * 2.3 + ahead * 0.25 + up * 1.2, between + up * 1.0, between + aside * 1.95 + ahead * 0.2 + up * 1.12, between + up * 0.98, 1.0, 40.0)
+	await speak_over("priam_5", [two, portrait(&"close", me, 1.1, -1.0, priam)] if me != null else [two])
 	if me != null:
 		me.mood = &"sad"
-	await speak("priam_7")
+	await speak_over("priam_6", [portrait(&"close", priam, 1.0, -1.0, me), portrait(&"close", me, 0.8, 1.0, priam)] if me != null else [two])
+	await speak_over("priam_7", [
+		portrait(&"close", priam, 1.0, 1.0, me),
+		pic(hands + aside * 0.95 + ahead * 0.42 + up * 0.3, hands + ahead * 0.1 + up * 0.06, hands + aside * 0.8 + ahead * 0.36 + up * 0.26, hands + ahead * 0.08 + up * 0.08, 0.7, 34.0),
+		portrait(&"close", priam, 0.8, 1.0, me),
+	])
 	# Both of them, and the fire.
 	if double != null:
 		double.stance = &"grieve"

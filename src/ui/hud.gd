@@ -37,6 +37,8 @@ var _book: Label
 var _fade: ColorRect
 var _vignette: ColorRect
 var _vignette_mat: ShaderMaterial
+## The unseen blow told at the edge of the picture (see [method _tell_unseen]).
+var _blow := Vector3.ZERO
 var _overlay: Control
 var _boss: Soldier
 var _marker: Variant = null
@@ -59,6 +61,8 @@ const VIGNETTE := "
 shader_type canvas_item;
 uniform float amount = 0.0;
 uniform float low_health = 0.0;
+// A blow coming from out of sight: which way (x right, y down) and how near.
+uniform vec3 blow = vec3(0.0);
 void fragment() {
 	vec2 p = UV - vec2(0.5);
 	float d = length(p * vec2(1.0, 0.8));
@@ -66,6 +70,11 @@ void fragment() {
 	float pulse = 0.85 + 0.15 * sin(TIME * 5.0);
 	float a = edge * (amount + low_health * pulse * 0.55);
 	COLOR = vec4(0.45, 0.01, 0.01, clamp(a, 0.0, 0.85));
+	if (blow.z > 0.0) {
+		float way = dot(normalize(p + vec2(1e-4)), blow.xy);
+		float glow = smoothstep(0.3, 0.62, length(p)) * smoothstep(0.55, 1.0, way) * blow.z;
+		COLOR = mix(COLOR, vec4(1.0, 0.55, 0.14, 1.0), glow * 0.75);
+	}
 }
 "
 
@@ -434,6 +443,32 @@ func show_end(title: String, text: String, buttons: Dictionary, success: bool) -
 		first.grab_focus()
 
 
+## A blow wound up at the hero by a man he cannot see glows at that edge of the
+## picture, the stronger the nearer it is to falling.
+func _tell_unseen(delta: float) -> void:
+	var most := 0.0
+	var where := Vector2.ZERO
+	var show := float(Data.tune("combat.unseen_warning", 1.0))
+	if show > 0.0 and player.is_alive() and player.control_enabled and mission != null and mission.battle != null:
+		var view := player.camera.global_basis
+		var size := get_viewport().get_visible_rect().size
+		var half := atan(tan(deg_to_rad(player.camera.fov) * 0.5) * size.x / maxf(size.y, 1.0)) * 0.92
+		for man in mission.battle.soldiers:
+			if not is_instance_valid(man) or man.side == player.side:
+				continue
+			var near := (man as Soldier).aiming_at(player)
+			if near > most:
+				var at := Tactics.beyond_view(player.camera.global_position, view, (man as Soldier).eye_position(), half)
+				if at != Vector2.ZERO:
+					most = near
+					where = at
+	_blow.z = move_toward(_blow.z, most * show, delta * (9.0 if most > _blow.z else 4.0))
+	if most > 0.0:
+		_blow.x = where.x
+		_blow.y = where.y
+	_vignette_mat.set_shader_parameter("blow", _blow)
+
+
 func _process(delta: float) -> void:
 	# Counted in game time, so a line stays up through a pause.
 	_speech_left = maxf(_speech_left - delta, 0.0)
@@ -454,6 +489,7 @@ func _process(delta: float) -> void:
 	_hurt = maxf(_hurt - delta * 0.9, 0.0)
 	if player != null:
 		_vignette_mat.set_shader_parameter("amount", _hurt)
+		_tell_unseen(delta)
 		var frac := player.health / maxf(player.max_health, 1.0)
 		_vignette_mat.set_shader_parameter("low_health", clampf((0.4 - frac) / 0.4, 0.0, 1.0) if player.is_alive() else 1.0)
 		var focus := player.focus

@@ -76,6 +76,7 @@
     "hit_stop": 0.06,
     "ai_heavy_chance": 0.22,
     "ai_heavy_windup": 0.42,
+    "unseen_warning": 1.0,
     "ai_heavy_damage": 1.5,
     "crit_chance": 0.08,
     "crit_riposte": 0.3,
@@ -105,6 +106,7 @@
     "sleeper_scale": 0.3
   },
   "ai": {
+    "least_windup": 0.45,
     "walk_speed": 1.5,
     "run_speed": 4.4,
     "engage_range": 24.0,

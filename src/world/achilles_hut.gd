@@ -196,7 +196,7 @@ func _inside(gb: GeoBuilder) -> void:
 	for i in 4:
 		gb.box(&"wood", Transform3D(Basis.IDENTITY, c + Vector3(-0.21 + i * 0.14, 0.86, -0.25)), Vector3(0.09, 0.74, 0.03), oak.darkened(0.08 * (i % 2)), false, 0)
 	gb.box(&"wood", Transform3D(Basis.IDENTITY, c + Vector3(0, 1.25, -0.24)), Vector3(0.8, 0.12, 0.09), oak, false, 0)
-	_fleece(gb, c + Vector3(0, 0.46, 0.02), Vector2(0.62, 0.6), Color(0.78, 0.73, 0.62))
+	_fleece(gb, c + Vector3(0, 0.46, 0.02), Vector2(0.62, 0.6), Color(0.5, 0.45, 0.37))
 	# The table drawn up beside it, with bread, meat and the mixing cup.
 	var t := Vector3(-1.55, FLOOR, -1.7)
 	gb.cylinder(&"wood", t + Vector3(0, 0.6, 0), 0.52, 0.54, 0.05, 20, oak)
@@ -219,7 +219,7 @@ func _inside(gb: GeoBuilder) -> void:
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
 			gb.box(&"wood", Transform3D(Basis.IDENTITY, bed + Vector3(sx * 0.68, 0.24, sz * 1.08)), Vector3(0.1, 0.48, 0.1), oak, false, 0)
-	_fleece(gb, bed + Vector3(0, 0.44, 0), Vector2(1.42, 2.2), Color(0.8, 0.75, 0.66))
+	_fleece(gb, bed + Vector3(0, 0.44, 0), Vector2(1.42, 2.2), Color(0.52, 0.47, 0.4))
 	gb.box(&"cloth", Transform3D(Basis(Vector3.UP, 0.08), bed + Vector3(0.05, 0.5, 0.45)), Vector3(1.5, 0.05, 1.2), Color(0.42, 0.1, 0.12), false, 0)
 	# Chests against the walls: what Thetis packed for him (16.221-224).
 	for spec: Array in [[Vector3(-3.1, FLOOR, -4.3), 0.0, Vector3(1.2, 0.6, 0.62)], [Vector3(-3.25, FLOOR, 1.9), 1.57, Vector3(0.95, 0.5, 0.55)]]:
@@ -339,6 +339,16 @@ func _fires() -> void:
 		torch.position = p
 		add_child(torch)
 		fires.append(torch)
+	# What the fire throws back off the logs and the thatch, so that a face
+	# turned from it is dim and not lost.
+	var bounce := OmniLight3D.new()
+	bounce.light_color = Color(0.86, 0.72, 0.6)
+	bounce.light_energy = 0.55
+	bounce.light_specular = 0.0
+	bounce.omni_range = 8.0
+	bounce.omni_attenuation = 0.6
+	bounce.position = Vector3(0.0, FLOOR + 2.3, (BACK + FRONT) * 0.5 - 0.8)
+	add_child(bounce)
 
 
 ## The rest of the camp, in the dark: huts, black ships drawn up, a few fires.

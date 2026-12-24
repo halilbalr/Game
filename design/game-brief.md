@@ -323,6 +323,28 @@ is worth nothing, and only an old man's hands bring him back.
 What he does to the body (22.395-404) is seen once, from the wall, far off, and
 not dwelt on.
 
+**The water** (`src/world/river.gd`, `river.gdshader`; numbers in
+`tuning.json` under `water`). Depth is measured under each man's feet
+(`River.depth_at`). Whoever stands in it goes slower the deeper it is, down to
+0.42 of his pace at the breast (`Combat.wade`), throws spray at every step,
+and floats when he falls dead in it. A flood (`src/world/flood.gd`) raises
+the river's level, draws the hero downstream and sends waves: each is a
+ridge that comes on at 9.5 m/s from 46 m off, with its sound before it. Met
+with the shield up and turned to within about 60 degrees of it, it costs
+stamina; unmet, it takes him off his feet.
+
+**The chase** (`src/missions/chase.gd`, pure rules, unit-tested; numbers under
+`tuning.chase`). Hector's pace depends on the gap: under 9 m he finds
+18 % more, past 16 m he spares himself, so he is never caught on the plain
+and never lost. Twice he makes for the gate at a steady 6.4 m/s. He is
+turned when the hero is nearer to it than he is by 1.5 m and within 26 m, or
+within 4 m of him; else he is let in and the day is lost. The hero hardly
+tires in it (`sprint_cost`).
+
+**The champion's rush** (`Soldier.swoop_every`): from ten paces he comes on at
+a run with his blow drawn back. It is told by a cry and the glint of the
+point, can be parried or stepped out of, and leaves him open when it misses.
+
 ## The House of the Dead
 
 `src/missions/mission_hades.gd`, `assets/data/missions/hades.json`. The player is
@@ -568,6 +590,11 @@ them five times a second; the numbers are in `tuning.json`, `tactics`.
   - Reading a blow wound up against him (`Player.winding_up`): he steps
     back from it or gets his shield up (blocks 85 %). The chance is
     skill x 0.75.
+- **Every blow can be seen coming.** No man's blow is wound up for less than
+  0.45 s (`ai.least_windup`). One aimed at the hero by a man outside the
+  picture glows bronze at that edge of it, at the bottom when he is behind,
+  and brightens until it falls (`Tactics.beyond_view`, `Soldier.aiming_at`,
+  `combat.unseen_warning`, 0 for none).
 - **Nerve** (`Soldier.nerve`, `Tactics.nerve_drift`):
   - **Drain and recovery:** it drains while his side is outnumbered within
     8 m and while he is below 35 % of his life, and comes back at even
@@ -658,6 +685,25 @@ under the clothes and not drawn.
   (`ao_strength` of the sky's light, `ao_light` of the sun's). A bake that
   no longer fits a mesh is ignored, and a test fails when the body files
   change without a rebake.
+- **Clothes that hang** (`src/actors/garment.gd`): everyone who wears no
+  armour is dressed in real cloth, a tunic to the knee or a robe to the
+  ankle. `tools/makehuman/bake_clothes.py` cuts it as it was cut then (two
+  straight pieces, sewn at the shoulders and sides), lets it fall over each
+  body in a small cloth simulation, lowers the arms in it and girds it, so
+  that it blouses over the belt and falls in its own folds. What it writes
+  (`assets/bodies/clothes.bin`, 2.5 MB for nine garments) is one skinned mesh
+  a garment, shared by everyone of that body; the dye, the woven border at
+  hem, cuffs and neck, the shade in the folds and the threads are painted by
+  `garment.gdshader`. A mantle is laid on the cloth and pinned at both
+  shoulders.
+- **Skirts that go with the legs** (`src/actors/skirts.gd`): eight bones
+  round the hips, and eight at the knees of a robe, swing as damped springs.
+  In front the cloth is lifted by the thigh that comes forward, behind by the
+  one that goes back; between steps it hangs, lags and takes the wind. Under
+  one who sits it lies along his thighs and falls from his knees; under one
+  who kneels it folds beneath him; on one who lies it lies on his legs. It
+  never goes through a leg. The skin it always hides is not drawn. Beyond
+  30 m it hangs without swinging.
 - **Hands:** the fingers close round whatever the hand holds (weapon, shield
   grip, oar) and hang half-curled when empty. The weapon sits where the
   closed fingers leave room for a shaft.
@@ -799,6 +845,12 @@ mesh drawn many times, batched per 64 m tile so distant tiles drop out.
 Thinning the grass with distance, after Spatial Gardener, was built and
 measured: it saved at most 2.2 % of the triangles and added draw calls, so
 it was left out.
+
+**Fire** (`src/world/fire.gd`, `flame.gdshader`). Every torch, hearth,
+brazier, pyre and burning house is made of tongues of flame: upright drops
+eaten away by noise that streams up them, white-gold at the heart and red at
+the ragged edge. `Fire.spread` lets one burn over all of a thing, a tree's
+crown or the rushes along a bank.
 
 **The plain.**
 - **Meadows** (`Clutter.meadow_spots`): 120 patches of green grass with

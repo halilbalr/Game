@@ -1,0 +1,92 @@
+extends TestCase
+## The draped tunics and robes (see Garment) on every body that wears them.
+
+
+func _keys() -> Array:
+	return (Garment.manifest().get("garments", {}) as Dictionary).keys()
+
+
+func test_every_body_has_the_clothes_its_people_wear() -> void:
+	check(_keys().size() >= 9, "%d garments baked" % _keys().size())
+	var outfits: Dictionary = Data.characters["outfits"]
+	for id: String in outfits:
+		for variant in 12:
+			var look := Humanoid.resolve_look(id, outfits[id], variant)
+			if look["armor"] != "none" or look["cyclops"]:
+				continue
+			var body := MHBody.pick(look)
+			check(Garment.of(body, look) != "", "%s (%s) has nothing to wear on %s" % [id, "robe" if look["robe"] else "tunic", body])
+
+
+func test_a_man_in_armour_is_not_draped() -> void:
+	check(Garment.of("man_a", {"armor": "bronze", "robe": false}) == "", "bronze is worn over a tunic of its own")
+
+
+func test_each_point_hangs_on_bones_that_are_there() -> void:
+	for key: String in _keys():
+		var body := str(Garment.info(key)["body"])
+		var sk := MHBody.skeleton(body)
+		var first := sk.get_bone_count()
+		Garment.add_bones(sk, body)
+		check(sk.get_bone_count() == first + 2 * Skirts.AROUND, "%s: the skirts have their bones" % key)
+		check(Garment.skin(body).get_bind_count() == sk.get_bone_count(), "%s: and each is bound" % key)
+		var arrays := Garment.mesh(key).surface_get_arrays(0)
+		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		var worst := 1.0
+		var most := 0
+		for i in range(0, weights.size(), 4):
+			worst = minf(worst, weights[i] + weights[i + 1] + weights[i + 2] + weights[i + 3])
+			most = maxi(most, maxi(maxi(bones[i], bones[i + 1]), maxi(bones[i + 2], bones[i + 3])))
+		check(worst > 0.97, "%s: a point held by only %.2f" % [key, worst])
+		check(most < sk.get_bone_count(), "%s: a point on bone %d" % [key, most])
+		sk.free()
+
+
+## The bones' rest is the pose the cloth was baked in: unbent, it lies as baked.
+func test_at_rest_no_bone_moves_the_cloth() -> void:
+	for key: String in _keys():
+		var body := str(Garment.info(key)["body"])
+		var sk := MHBody.skeleton(body)
+		Garment.add_bones(sk, body)
+		var skin := Garment.skin(body)
+		for i in range(sk.get_bone_count() - 2 * Skirts.AROUND, sk.get_bone_count()):
+			var moved := sk.get_bone_global_rest(i) * skin.get_bind_pose(i)
+			check(moved.is_equal_approx(Transform3D.IDENTITY), "%s: %s is off by %s" % [key, sk.get_bone_name(i), moved.origin])
+		sk.free()
+
+
+func test_an_arm_cut_off_takes_its_sleeve() -> void:
+	var key := "man_a:tunic"
+	var whole := Garment.mesh(key).surface_get_arrays(0)
+	var left: Array[StringName] = [&"arm_l"]
+	var cut := Garment.mesh(key, left).surface_get_arrays(0)
+	var gone := (whole[Mesh.ARRAY_INDEX] as PackedInt32Array).size() - (cut[Mesh.ARRAY_INDEX] as PackedInt32Array).size()
+	check(gone > 900, "%d triangles of sleeve went" % (gone / 3))
+	var arm := (MHBody.manifest()["bones"] as Array).find("arm_l")
+	check(arm not in (cut[Mesh.ARRAY_BONES] as PackedInt32Array), "and nothing is left hanging on the arm")
+
+
+func test_what_is_worn_over_it_lies_outside_it() -> void:
+	var key := "old_man:robe"
+	var inside := Vector3(0.05, 0.25, 0.06)
+	var out := Garment.over(key, inside, 0.012)
+	check(out.z > inside.z + 0.03, "a point in his back comes out behind him (%s)" % out)
+	var clear := Vector3(0.0, 0.2, 0.6)
+	check(Garment.over(key, clear, 0.012) == clear, "and one that is clear stays")
+
+
+## Nothing of the skin that a garment hides is drawn, and what shows is.
+func test_the_skin_under_it_is_left_out() -> void:
+	for key: String in ["man_a:tunic", "woman_a:robe"]:
+		var body := str(Garment.info(key)["body"])
+		var bare: PackedInt32Array = MHBody.skin_mesh(body).surface_get_arrays(0)[Mesh.ARRAY_INDEX]
+		var arrays := MHBody.skin_mesh(body, key).surface_get_arrays(0)
+		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		check(index.size() < bare.size(), "%s: less skin is drawn (%d of %d)" % [key, index.size() / 3, bare.size() / 3])
+		var hem := MHBody.joint(body, "hips").y + float(Garment.info(key)["hem"])
+		var feet := 0
+		for i in index:
+			feet += 1 if verts[i].y < hem else 0
+		check(feet > 300, "%s: his feet are still there" % key)

@@ -35,16 +35,19 @@ static func _ensure_meshes() -> void:
 	if _flame_mesh != null:
 		return
 	var tex := _soft_texture()
-	var fm := StandardMaterial3D.new()
-	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	fm.vertex_color_use_as_albedo = true
-	fm.albedo_texture = tex
-	fm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	fm.billboard_keep_scale = true
-	fm.disable_fog = true
+	var noise := FastNoiseLite.new()
+	noise.seed = 24
+	noise.frequency = 0.045
+	noise.fractal_octaves = 3
+	var img := noise.get_seamless_image(96, 96)
+	img.generate_mipmaps()
+	var fm := ShaderMaterial.new()
+	fm.shader = preload("res://assets/shaders/flame.gdshader")
+	fm.set_shader_parameter("noise_tex", ImageTexture.create_from_image(img))
 	_flame_mesh = QuadMesh.new()
+	# Taller than wide, and standing on the point it burns from.
+	_flame_mesh.size = Vector2(0.95, 1.35)
+	_flame_mesh.center_offset = Vector3(0.0, 0.42, 0.0)
 	_flame_mesh.material = fm
 	var sm := StandardMaterial3D.new()
 	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -164,6 +167,17 @@ func _init(flame_size: float = 0.25, with_smoke: bool = false, shadows: bool = f
 		light.distance_fade_length = 12.0
 		if _smoke != null:
 			_smoke.amount = maxi(8, _smoke.amount / 2)
+
+
+## Lets it burn over all of a thing rather than in one place: [param radius]
+## metres to each side and [param high] up and down, with [param more] times
+## the flames. Its light and smoke stay as they are.
+func spread(radius: float, high: float, more: float = 1.0) -> void:
+	var pm := _flames.process_material as ParticleProcessMaterial
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(radius, high, radius)
+	_flames.amount = maxi(int(_flames.amount * more), 4)
+	_flames.visibility_aabb = _flames.visibility_aabb.grow(radius)
 
 
 func _process(_delta: float) -> void:

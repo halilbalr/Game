@@ -30,6 +30,13 @@ by **Blender**'s Cycles renderer, run as Blender's Python module (`bpy`), by
 `tools/blender/bake_ao.py`. Blender is GPL; what it renders from our own
 data is ours, and no part of Blender ships with the game.
 
+## The clothes (`clothes.bin`, `clothes.json`)
+
+Tunics and robes draped over the bodies above by our own cloth simulation in
+`tools/makehuman/bake_clothes.py` (numpy, scipy and numba, which run it and do
+not ship). The pattern, the simulation and the output are the project's own; no
+garment of MakeHuman's or anyone else's went in.
+
 ## Licence
 
 MakeHuman's code is under the AGPL 3. Its assets (base mesh, targets,

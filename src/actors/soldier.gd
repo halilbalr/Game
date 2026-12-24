@@ -600,7 +600,7 @@ func _maybe_throw() -> void:
 
 func _begin_attack() -> void:
 	var slow := 1.0 + (1.0 - skill) * 0.4
-	var windup := float(weapon.get("windup", 0.3)) * slow + 0.14
+	var windup := maxf(float(weapon.get("windup", 0.3)) * slow + 0.14, float(Data.tune("ai.least_windup", 0.45)))
 	# Now and then a practised man winds up a heavy blow: slow enough to
 	# see coming, hard enough to drive through a held shield.
 	_attack_heavy = randf() < float(Data.tune("combat.ai_heavy_chance", 0.22)) * skill * 1.6 and not civilian
@@ -1272,6 +1272,18 @@ func _swoop_to(stage: StringName) -> void:
 		swooped.emit(stage)
 
 
+## How near a blow of his at [param who] is to falling: 0 when he aims none,
+## then rising to 1 as it lands.
+func aiming_at(who: Node3D) -> float:
+	if target != who or not is_alive() or _stun > 0.0:
+		return 0.0
+	if _swoop in [&"gather", &"rush"]:
+		return 0.8
+	if not _attack_pending:
+		return 0.0
+	return clampf(1.0 - _attack_timer / 0.6, 0.15, 1.0)
+
+
 ## Which part of a rush he is in, &"" when none (see [member swoop_every]).
 func swoop_stage() -> StringName:
 	return _swoop
@@ -1379,7 +1391,7 @@ func _step(delta: float) -> void:
 		desired = _travel_velocity(delta)
 	if _stun > 0.0:
 		desired = Vector3.ZERO
-	wading = River.depth_at(global_position)
+	wading = Water.depth_at(global_position)
 	if wading > 0.0:
 		desired *= Combat.wade(wading, float(Data.tune("water.slowest", 0.42)), Data.tuning.get("water", {}))
 	if _down_left > 0.0:
