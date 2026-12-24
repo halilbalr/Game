@@ -39,6 +39,32 @@ no graphics card, from the game's own mission cameras or debug stages.
 | A spear stood on its butt stands upright, clear of its owner's face | Every spearman at ease or on watch |
 | A camera shut in by a shield looks round the speaker for a clear view before it settles for a hidden face | Every conversation |
 | A shield can be slung on the back by its strap | Achilles with Lycaon at his knees |
+| The bearer's side of a shield: tanned hide to the edge, the rim folded over it, arm band and strap | Every round shield, and the hero's own as he lifts it |
+| Those who sit on a chair or a bench sit on it, feet on the floor | The suitors at their tables, the beggar on a stool he now has, Achilles, Priam |
+| The hero speaks to whoever is at his feet, not to the man standing across the room | Odysseus hushing Eurycleia |
+| A picture of two holds both heads when one of them kneels | Every conversation |
+| Headbands and diadems are drawn tight round the wearer's own hair | Everyone bareheaded |
+| Worn metal is not a perfect mirror, so gold is not black in a dark room | All metal |
+
+## Defects found and fixed
+
+Found by looking at the pictures and by playing, each fixed in the code and,
+where a test could hold it, given one that was seen to fail first.
+
+| Seen | Cause | Now |
+|---|---|---|
+| Speakers in grief, fear or pain held a hand before their own face (up to 78 of 140 moments) | The gestures were made for calm speech | `Gesture.under_chin`; `speaking_hands_test` |
+| A spear across Hector's face, a shield before Achilles's | The camera weighed only the speaker's own spear | Both men's spears and shields count, in talk and in portraits; `film_test` |
+| Lycaon begged for his life behind the hero's shield | Every place for the camera was blocked, and the first blocked one was taken | It looks round him first; the shield goes on the hero's back; `film_test` |
+| Achilles sat *in* his chair, the seat at his waist; the suitors on the floor behind their benches | The only sitting pose was for the ground | The stance `seated`; `seated_test` |
+| Odysseus told Telemachus, seven metres off, to be silent, with the nurse at his feet | Only people on their feet could be spoken to | `Humanoid.can_listen`; `film_test` |
+| Priam's diadem came out of his hair in black pieces | A plain ring, sunk in the hair; metal with nothing to mirror | `MHBody.bound`; `hair_band_test` |
+| Dust round Hector's chariot was lavender | Lit by the sky behind the eye only | The sun shines through it |
+| Fire hung above the burning elms in loose drops | One flame per tree, over it | Flames that cling to the crown; `fire_test` |
+| Spray like snowballs | Round puffs | Drops along their flight |
+| The oak stood in the chariot's way, the body floated and faced the wrong way | The route was laid without the ground under it | The route goes round, he trails by the feet |
+| The bot stood outside the hut wall with the body to fetch | The next goal was beyond a wall the paths do not cross | The way leads out by the door first |
+| Sleeves turned inside out on raised arms | The upper arm went higher than the cloth | `Humanoid.SLEEVE_LIFT` |
 
 ## The owner's repositories
 

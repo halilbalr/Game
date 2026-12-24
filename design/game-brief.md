@@ -426,7 +426,8 @@ Values live in `assets/data/weapons.json`; this table is the intent.
 | Javelin | *akon* | — | Thrown only. |
 
 Shields: ox-hide round shield with bronze boss (*aspis*), tower shield
-(*sakos*, Ajax). Helmets: boar's-tusk helmet (worn by Odysseus on the night
+(*sakos*, Ajax). Seen from the bearer's side a round shield is tanned hide
+with the bronze rim folded over its edge, an arm band and a slack strap. Helmets: boar's-tusk helmet (worn by Odysseus on the night
 raid, *Iliad* 10.261-265), bronze helmet with horsehair crest. Body armour:
 bronze cuirass, linen corslet, bronze greaves for the "well-greaved Achaeans".
 The bronze is worn closed, after the panoply found at Dendra: the corslet
@@ -672,6 +673,8 @@ under the clothes and not drawn.
   head's own scalp and jaw, where the sculpted head's rules say hair grows.
   Helmets, crests, veils, diadems and long locks are still sculpted, and set
   on the head by a fit of the sculpted skull to this one.
+  A headband or a diadem is drawn tight round this man's own hair and brow
+  (`MHBody.bound`), so no lock of it comes through.
 - **The face:** eleven blend shapes from MakeHuman's expression units, mixed
   for the body's people: jaw, smile, frown, lips drawn back or rounded,
   brows up, inner brows up, brows down, blink, eyes wide, squint. Speech,
@@ -1152,11 +1155,20 @@ plans for it:
   where a wall, a tree, a bystander or the man's own spear does not cross the
   line to the head. If the front is shut off the camera goes round him; in a
   close-up his spear is left out. Shields are lowered to speak, and
-  followers stand still while they are filmed.
+  followers stand still while they are filmed. When every planned place is
+  shut off the camera looks round the speaker for an open one before it
+  takes a worse picture. The listener's shoulder may stand in the picture,
+  but the camera swings out until it is clear of the speaker, never past his
+  profile (`Coverage.SHOULDER`, `PROFILE`). A picture of two opens its angle
+  until both heads are in it, however low one of them kneels.
+- **To whom he speaks:** the hero's words go to whoever spoke last, else to
+  the one he looks at, the nearer first; one who sits or kneels hears him as
+  well as one who stands (`Humanoid.can_listen`).
 - **The light:** a soft lamp stays an arm's length from the face, by the
   mission's hour (`cinema.lamp` in `tuning.json`), and nearer and dimmer
   when somebody stands close before him, or it would hang behind that one's
-  head.
+  head. Where a hearth already lights the faces a mission asks for less of
+  it (`lamp_share`).
 - **The teller's voice** (a line with no name) belongs to nobody in the
   picture: no lips move to it. It is heard over the hero's face, or over
   whom the mission's `"shots"` entry names.
@@ -1214,7 +1226,13 @@ where they are.
 A speaking hand never comes before the speaker's face: whatever the gesture,
 the arm is let down till its fingertips are under the chin, lower still when
 the head is bowed (`Gesture.under_chin`); only an arm flung up goes past it.
-One who speaks seated looks up to do it.
+One who speaks seated looks up to do it. A spear stood on its butt stands
+upright beside a man who talks, and a shield can be slung on the back by its
+strap (`Humanoid.slung`) when the scene needs both hands and a clear view.
+
+**Sitting.** `&"sit"` is on the ground; `&"seated"` is on whatever is
+`Humanoid.seat_top` metres high (a chair, a bench, a stool): the thighs on
+the seat, the feet on the floor. `&"grieve"` is seated and bowed over.
 
 **Faces with feeling** (`src/actors/face_acting.gd`, `face_expression.gd`).
 Each line has a mood: the mission's `"moods"` entry for its key, or, failing

@@ -454,10 +454,11 @@ func _the_river() -> void:
 	flood.swell(_tune("rise", 0.3), 7.0)
 	Sfx.play(&"thunder", -6.0)
 	Sfx.ambience(&"battle")
+	var face := hero_figure().head_position() if hero_figure() != null else top + up * 0.75
 	await speak_over("scamander_2", [
 		pic(top - down * 16.0 + up * 0.5 + Vector3(-5, 0, 0), top - down * 34.0 + up * 0.5, top - down * 11.0 + up * 0.7 + Vector3(-3, 0, 0),
 			top - down * 40.0 + up * 1.2, 1.0, 40.0),
-		pic(top + down * 3.2 + up * 0.55 + Vector3(1.5, 0, 0), top + up * 1.35, top + down * 2.4 + up * 0.7 + Vector3(1.1, 0, 0), top + up * 1.45, 1.0, 40.0),
+		pic(top + down * 3.2 + up * 0.55 + Vector3(1.5, 0, 0), face - up * 0.1, top + down * 2.4 + up * 0.7 + Vector3(1.1, 0, 0), face, 1.0, 40.0),
 	])
 	scene_end()
 	hud.set_fade(0.0)
