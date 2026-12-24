@@ -21,7 +21,7 @@ func test_feats_score_of_no_feats_is_zero_of_zero() -> void:
 
 func test_every_feats_table_has_text() -> void:
 	# Arrange
-	var ids := ["horse", "gate", "ithaca", "rhesus", "cyclops", "sirens", "ismarus", "duel", "diomedes"]
+	var ids := ["horse", "gate", "ithaca", "rhesus", "cyclops", "sirens", "ismarus", "duel", "diomedes", "achilles", "hades"]
 	for id: String in ids:
 		# Act
 		var feats: Dictionary = Data.mission(id).get("feats", {})

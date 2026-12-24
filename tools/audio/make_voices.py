@@ -69,6 +69,23 @@ CAST = {
     "Leodes": ("am_echo", 0.94, 1.0, "dry"),
     "Suitor": ("am_liam", 1.02, 1.0, "dry"),
     "Eurycleia": ("bf_isabella", 0.86, 1.0, "dry"),
+    # The river, the wall and the hut. Achilles: young, and used to being
+    # heard; Priam is the oldest voice in the war.
+    "Achilles": ("am_michael*am_fenrir", 0.95, 1.0, "dry"),
+    "Lycaon": ("am_puck", 1.0, 1.0, "dry"),
+    "Asteropaeus": ("bm_lewis*am_onyx", 0.96, 1.0, "dry"),
+    "Scamander": ("bm_george*am_onyx", 0.8, 0.8, "god"),
+    "Priam": ("am_santa*bm_george", 0.84, 1.0, "dry"),
+    "Hecuba": ("bf_isabella*bf_emma", 0.88, 1.0, "dry"),
+    "Myrmidon": ("am_liam", 1.02, 1.0, "field"),
+    # The dead. They are his own people, so they sound like people; the
+    # place they stand in is what is strange.
+    "Circe": ("bf_alice*bf_isabella", 0.88, 1.0, "god"),
+    "Elpenor": ("am_puck*am_liam", 0.92, 1.0, "shade"),
+    "Tiresias": ("bm_george*am_santa", 0.82, 0.97, "shade"),
+    "Anticleia": ("bf_emma*bf_isabella", 0.86, 1.0, "shade"),
+    "Shade of Achilles": ("am_michael*am_fenrir", 0.88, 1.0, "shade"),
+    "Eurylochus": ("am_eric", 0.98, 1.0, "dry"),
     # Two voices in one: the Sirens sing together ("our two voices").
     "Sirens": ("bf_alice+af_nicole", 0.82, 1.0, "sirens"),
 }
@@ -85,6 +102,9 @@ LATER_LINES = {
              "menelaus_4", "paris_4", "sword_breaks", "menelaus_5", "drag", "helmet_flung", "mist",
              "seeks", "agamemnon_1"],
 }
+# Missions made later still: all their jobs come after everything above, in
+# this order. Add a new mission at the end.
+LATER_MISSIONS = ["achilles", "hades"]
 
 # The model's dictionary does not know Homer. Phonemes for the names it gets
 # wrong, in the notation espeak-ng produces for British English.
@@ -135,6 +155,30 @@ LEXICON = {
     "Melanthius": "mɪlˈanθɪəs",
     "Eurycleia": "jʊəɹɪklˈaɪə",
     "Cronos": "kɹˈəʊnɒs",
+    "Hecuba": "hˈɛkjʊbə",
+    "Lycaon": "laɪkˈeɪɒn",
+    "Asteropaeus": "ˌastəɹəpˈiːəs",
+    "Pelegon": "pˈɛlɪɡɒn",
+    "Axius": "ˈaksɪəs",
+    "Peleus": "pˈiːliəs",
+    "Peleides": "pɪlˈaɪdiːz",
+    "Phthia": "fθˈaɪə",
+    "Hephaestus": "hɪfˈiːstəs",
+    "Phoebus": "fˈiːbəs",
+    "Tiresias": "taɪɹˈiːsɪəs",
+    "Anticleia": "ˌantɪklˈaɪə",
+    "Elpenor": "ɛlpˈiːnɔː",
+    "Circe": "sˈɜːsi",
+    "Persephone": "pəsˈɛfəni",
+    "Erebus": "ˈɛɹɪbəs",
+    "Cimmerians": "sɪmˈɪəɹɪənz",
+    "Oceanus": "əʊsˈɪənəs",
+    "Hades": "hˈeɪdiːz",
+    "Neoptolemus": "nˌiːɒptˈɒlɪməs",
+    "Telamon": "tˈɛləmən",
+    "Theban": "θˈiːbən",
+    "Thrinacia": "θɹɪnˈeɪʃə",
+    "Eurylochus": "jʊəɹˈɪləkəs",
 }
 NAME = re.compile(r"\b(" + "|".join(sorted(LEXICON, key=len, reverse=True)) + r")\b")
 
@@ -199,6 +243,16 @@ def effect(x: np.ndarray, kind: str, seed: int) -> np.ndarray:
     if kind == "sirens":
         # Over the water from the meadow: a wide, bright, lingering sound.
         return reverb(x, 3.4, 0.5, 7000.0, seed)
+    if kind == "shade":
+        # One of the dead: his own voice with a breath running under it that
+        # is not his, in a place with no walls near. The words stay clear.
+        rng = np.random.default_rng(seed + 77)
+        b, a = signal.butter(1, 14.0 / (RATE / 2), "low")
+        loud = np.maximum(signal.lfilter(b, a, np.abs(x)), 0.0)
+        b, a = signal.butter(2, [900.0 / (RATE / 2), 5200.0 / (RATE / 2)], "band")
+        air = signal.lfilter(b, a, rng.standard_normal(x.size)) * loud
+        b, a = signal.butter(2, 210.0 / (RATE / 2), "high")
+        return reverb(signal.lfilter(b, a, x) * 0.92 + air * 0.55, 2.3, 0.3, 3200.0, seed)
     if kind == "field":
         # A shout across open ground.
         b, a = signal.butter(2, 250.0 / (RATE / 2), "high")
@@ -288,7 +342,7 @@ def render(kokoro, speaker: str, text: str, seed: int) -> np.ndarray:
             else:
                 parts.append(np.zeros(int(gap * RATE)))
     x = np.concatenate(parts)
-    if kind not in ("god", "giant", "sirens"):
+    if kind not in ("god", "giant", "sirens", "shade"):
         x = warm(x)
     x = level(x)
     lips = lip_track(x)
@@ -381,27 +435,39 @@ def main() -> None:
     kokoro = Kokoro(str(model / "kokoro-v1.0.onnx"), str(model / "voices-v1.0.bin"))
 
     jobs = []
-    for path in sorted(MISSIONS.glob("*.json")):
-        data = json.loads(path.read_text(encoding="utf-8"))
-        mission = path.stem
-        for key, entry in data.get("lines", {}).items():
-            if key not in LATER_LINES.get(mission, []):
-                jobs.append((mission, key, entry[0], entry[1]))
-        for key in NARRATED:
-            body = data.get("text", {}).get(key, "")
-            if body:
-                jobs.append((mission, "text_" + key, "", body.split("\n\n")[0]))
-    for path in sorted(MISSIONS.glob("*.json")):
-        data = json.loads(path.read_text(encoding="utf-8"))
-        for key in LATER_NARRATED:
-            body = data.get("text", {}).get(key, "")
+    files = sorted(MISSIONS.glob("*.json"))
+    later = [MISSIONS / f"{m}.json" for m in LATER_MISSIONS if (MISSIONS / f"{m}.json").exists()]
+    first = [p for p in files if p not in later]
+
+    def add(path: Path, narrated: list) -> None:
+        for key in narrated:
+            body = json.loads(path.read_text(encoding="utf-8")).get("text", {}).get(key, "")
             if body:
                 jobs.append((path.stem, "text_" + key, "", body.split("\n\n")[0]))
+
+    def add_lines(path: Path) -> None:
+        for key, entry in json.loads(path.read_text(encoding="utf-8")).get("lines", {}).items():
+            if key not in LATER_LINES.get(path.stem, []):
+                jobs.append((path.stem, key, entry[0], entry[1]))
+
+    for path in first:
+        add_lines(path)
+        add(path, NARRATED)
+    for path in first:
+        add(path, LATER_NARRATED)
     for mission, keys in LATER_LINES.items():
         lines = json.loads((MISSIONS / f"{mission}.json").read_text(encoding="utf-8")).get("lines", {})
         for key in keys:
             if key in lines:
                 jobs.append((mission, key, lines[key][0], lines[key][1]))
+    # A new mission's lines go last, and their seeds by their own place in it,
+    # so that neither mission moves the other's.
+    seeds = [1000 + i for i in range(len(jobs))]
+    for n, path in enumerate(later):
+        before = len(jobs)
+        add_lines(path)
+        add(path, NARRATED + LATER_NARRATED)
+        seeds += [5000 + 1000 * n + i for i in range(len(jobs) - before)]
 
     total = 0.0
     tracks: dict = {}
@@ -412,7 +478,7 @@ def main() -> None:
             continue
         if speaker not in CAST:
             print(f"no voice cast for '{speaker}', using the narrator", file=sys.stderr)
-        x, lips = render(kokoro, speaker, text, seed=1000 + i)
+        x, lips = render(kokoro, speaker, text, seed=seeds[i])
         write_wav(OUT / mission / f"{key}.wav", x)
         tracks.setdefault(mission, {})[key] = lips
         total += x.size / RATE

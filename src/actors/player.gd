@@ -200,7 +200,7 @@ func configure(id: String, data: Dictionary) -> void:
 	max_stamina = float(_cfg.get("max_stamina", 100.0))
 	stamina = max_stamina
 	weapons.assign(data.get("weapons", ["sword"]))
-	_long_spear = id == "hector"
+	_long_spear = bool(data.get("long_spear", false))
 	spears = int(_cfg.get("spear_capacity", 2)) if "spear" in weapons else 0
 	arrows = int(Data.weapons.get("bow", {}).get("quiver", 12)) if "bow" in weapons else 0
 	_eye = float(_cfg.get("eye_height", 1.62))

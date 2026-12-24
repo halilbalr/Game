@@ -208,7 +208,7 @@ func setup(look: Dictionary) -> void:
 	add_child(_left)
 	var shield_kind: String = look.get("shield", "none")
 	_has_shield = shield_kind != "none"
-	_shield_radius = {"round_great": 0.58, "tower": 0.6, "crescent": 0.37}.get(shield_kind, 0.44)
+	_shield_radius = float(Gear.SHIELD_RADIUS.get(shield_kind, 0.44))
 	if _has_shield:
 		_shield = MeshInstance3D.new()
 		_shield.mesh = Gear.shield_mesh(shield_kind, look.get("shield_hide", Color(0.4, 0.28, 0.18)), mats, "view")

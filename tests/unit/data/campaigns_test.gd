@@ -30,17 +30,20 @@ func test_each_episode_names_a_book_of_its_own_poem() -> void:
 
 
 func test_the_horse_and_the_voyage_are_the_odyssey_and_the_war_the_iliad() -> void:
-	for id: String in ["duel", "diomedes", "rhesus", "gate"]:
+	for id: String in ["duel", "diomedes", "rhesus", "gate", "achilles"]:
 		eq(Campaign.poem_of(_data(), id), "iliad", id)
-	for id: String in ["horse", "ismarus", "cyclops", "sirens", "ithaca"]:
+	for id: String in ["horse", "ismarus", "cyclops", "hades", "sirens", "ithaca"]:
 		eq(Campaign.poem_of(_data(), id), "odyssey", id)
 	eq(Campaign.poem_of(_data(), "roam"), "", "the walk is in neither")
 
 
 func test_each_episode_leads_to_the_next_and_the_last_to_none() -> void:
 	eq(Campaign.next_after(_data(), "duel"), "diomedes")
-	eq(Campaign.next_after(_data(), "gate"), "", "the end of the Iliad")
+	eq(Campaign.next_after(_data(), "gate"), "achilles")
+	eq(Campaign.next_after(_data(), "achilles"), "", "the end of the Iliad")
 	eq(Campaign.next_after(_data(), "horse"), "ismarus")
+	eq(Campaign.next_after(_data(), "cyclops"), "hades")
+	eq(Campaign.next_after(_data(), "hades"), "sirens")
 	eq(Campaign.next_after(_data(), "sirens"), "ithaca")
 	eq(Campaign.next_after(_data(), "ithaca"), "", "the end of the Odyssey")
 	eq(Campaign.next_after(_data(), "roam"), "", "nothing follows the walk")
@@ -50,9 +53,9 @@ func test_a_poem_is_taken_up_at_its_first_untold_episode() -> void:
 	eq(Campaign.resume(_data(), "iliad", {}), "duel")
 	eq(Campaign.resume(_data(), "iliad", {"duel": {}, "rhesus": {}}), "diomedes", "a gap is told first")
 	eq(Campaign.resume(_data(), "odyssey", {"duel": {}}), "horse", "the other poem's do not count")
-	var all := {"duel": {}, "diomedes": {}, "rhesus": {}, "gate": {}}
+	var all := {"duel": {}, "diomedes": {}, "rhesus": {}, "gate": {}, "achilles": {}}
 	eq(Campaign.resume(_data(), "iliad", all), "duel", "told to the end, it begins again")
-	eq(Campaign.told(_data(), "iliad", {"duel": {}, "horse": {}}), Vector2i(1, 4))
+	eq(Campaign.told(_data(), "iliad", {"duel": {}, "horse": {}}), Vector2i(1, 5))
 
 
 func test_what_is_told_is_remembered_and_the_best_feats_kept() -> void:

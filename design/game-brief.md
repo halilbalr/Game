@@ -32,8 +32,8 @@ victory offers the next of the same poem.
 
 | Poem | Episodes, in order |
 |---|---|
-| **The Iliad** | The Duel (3), Diomedes' Day (5), The Night Raid (10), The Scaean Gate (6 and 16) |
-| **The Odyssey** | The Wooden Horse (4 and 8), The Cicones (9), The Cyclops (9), The Sirens (12), The Bow (21 and 22) |
+| **The Iliad** | The Duel (3), Diomedes' Day (5), The Night Raid (10), The Scaean Gate (6 and 16), Achilles and Hector (21, 22 and 24) |
+| **The Odyssey** | The Wooden Horse (4 and 8), The Cicones (9), The Cyclops (9), The House of the Dead (11), The Sirens (12), The Bow (21 and 22) |
 
 The Wooden Horse is Troy's end, but it is in the *Odyssey* that it is told
 (by Helen and Menelaus, and by Demodocus), so it opens the second poem. Walk
@@ -48,15 +48,18 @@ the City stands outside both.
 | **The Duel** (Troy, the truce) | Menelaus | *Iliad* 3.1-382 | Under the truce, go out before the Scaean Gate to fight Paris while both hosts watch. Take his spear on the shield and cast your own, fight him with the sword until it breaks on his helmet, seize him by the crest and drag him toward the Achaeans until the strap breaks, and see Aphrodite carry him off in the mist. |
 | **Diomedes' Day** (Troy, the plain) | Diomedes | *Iliad* 5.1-432 | With Athena's gift the day is his: his prowess meter starts half full. Hold the plain, kill Pandarus, who shoots at him from the Trojan line, take on Aeneas until Aphrodite lifts her son away, and go back to the lines when Athena bids him not fight the gods. |
 | **The Night Raid on Rhesus** (Troy, the Thracian camp) | Odysseus, with Diomedes | *Iliad* 10.274-500 | After the heron has flown on the right, take the Thracians in their sleep and Rhesus last. Untie his white horses and lead them back to the Achaean lines. |
+| **Achilles and Hector** (Troy, the river, the wall, the hut) | Achilles | *Iliad* 21.34-382, 22.25-404, 24.468-676 | Kill in the ford of the Scamander until the river itself rises against him, run Hector down along the wall and keep him from the gate, fight him before his father's eyes, and by night give the old man back his son. |
 | **Walk the City** | — | Excavation record | Free exploration of Troy by day with a chronicle of what is known about each place. |
 | **The Cicones** (the voyage home) | Odysseus | *Odyssey* 9.39-66 | At dawn on the strand of Ismarus, rouse the six men lying drunk by the fires, form the line before the ships, hold it through the morning against the Cicones of the inland, and as the sun goes down fall back to the ship and row out under their spears. |
 | **The Cyclops** (the voyage home) | Odysseus | *Odyssey* 9.105-566 | Row to the land of the Cyclopes, climb to the cave with twelve men, be shut in by Polyphemus, cut and harden a stake from his club, make him drunk and give your name as Nobody, blind him in his sleep, get out under the rams, and row away under the boulders he throws. |
+| **The House of the Dead** (the voyage home) | Odysseus | *Odyssey* 11 | Sail out of the light to the grove of Persephone, dig the pit and pour the offerings, hold the thronging dead from the blood with the sword until Tiresias has drunk, speak with his mother and three times fail to hold her, and get away before the dead come in their thousands. |
 | **The Sirens** (the voyage home) | Odysseus | *Odyssey* 12.37-259 | Stop the crew's ears with wax, be bound to the mast and resist the song as the ship passes the Sirens' meadow, then take the steering oar through the strait between Charybdis and Scylla, who takes six men from the benches. |
 | **The Bow** (Ithaca) | Odysseus, as a beggar | *Odyssey* 21-22 | In the hall on Ithaca, watch the suitors fail to string the bow, string it, send an arrow through the rings of twelve axes, shoot Antinous from the threshold, and fight the suitors with Telemachus, Eumaeus and Philoetius until Athena's aegis breaks them. |
 
-Later missions (roadmap, not built): the fight at the ships, Achilles and Hector,
-Priam's ransom. The duel, Diomedes' day and the night raid on Rhesus are built
-(see *The duel, Diomedes' day and the night raid* below).
+Later missions (roadmap, not built): the fight at the ships. The duel,
+Diomedes' day and the night raid on Rhesus are built (see *The duel, Diomedes'
+day and the night raid* below), and so are *Achilles and Hector* and *The House
+of the Dead* (sections of their own below).
 
 ## The voyage home
 
@@ -273,6 +276,85 @@ their heads and switch their tails. Stage: `--scene=horses --pace=<m/s>`.
 silently, so the bot runs reach the alarm branch of the raid, not the quiet
 one. Autoplay covers the quiet branch's script, not its play. Nobody has played
 these missions yet; the numbers in their data files are a first pass.
+
+## Achilles and Hector
+
+`src/missions/mission_achilles.gd`, `assets/data/missions/achilles.json` (all
+its numbers are in the file's `tuning` block). The player is Achilles, on the
+day after Patroclus: the strongest man in the war, and the one least able to
+stop. The mission is built to be felt as a fall and a return: he kills without
+effort, then even the river is sick of him, then he has what he wanted and it
+is worth nothing, and only an old man's hands bring him back.
+
+1. **The ford** (*Iliad* 21.1-210). The Trojans are driven into the Scamander.
+   The fight is in the water: men wade, blows and steps throw spray, and the
+   water slows everyone in it, the hero least. Lycaon, son of Priam, unarmed,
+   gets under his spear and clasps his knees ("So, friend, you die also");
+   the player strikes, or nothing goes on. Asteropaeus, who casts with both
+   hands at once, stands against him.
+2. **The river** (21.211-382). Scamander speaks: his stream is choked with the
+   dead. The water rises to the hero's waist and the current takes him. Great
+   waves come down on him one at a time: each is heard and seen first, and is
+   met behind the shield (Block); one that is not takes him off his feet.
+   He must work his way to the bank between them. Then the fire of Hephaestus
+   runs along the bank and the river gives him up. No god is seen.
+3. **The wall** (22.1-213). The gate is shut and Hector stands before it
+   alone. Priam and Hecuba call down to him from the wall. He waits until he
+   sees the hero's face, and runs. The chase goes along the wall, past the wild
+   fig tree, out by the wagon road and round by the two springs. Hector runs
+   as fast as he must to keep ahead; when he makes for the gate the hero has to
+   take the inside line and turn him back, or he is let in and the day is lost.
+   Archers on the wall shoot at whoever comes under it.
+4. **The duel** (22.214-363). Athena stands by Hector in the likeness of his
+   brother Deiphobus, and he turns. He asks for an oath ("there are no oaths
+   between lions and men"). The hero casts and Hector ducks it; Athena puts the
+   spear back in his hand; Hector casts and the shield throws it off; he calls
+   to Deiphobus for another, and there is no one there. He draws his sword.
+   The fight that follows is the longest in the game, in phases (one table in
+   `tuning.phases`: how he fights, what he says, what the wall cries): he
+   measures, he swoops like an eagle from ten paces off, he throws himself
+   away. The armour he wears is Achilles' own and nothing goes through it but
+   at the collarbone: spent, he leaves it open, and the last blow is the
+   player's.
+5. **The hut** (24.468-676). Night, and a fire. Priam comes in alone, kneels
+   and kisses the hands that killed his son. The scene belongs to the faces.
+   The player raises the old man, and lays the body on the wagon himself.
+
+What he does to the body (22.395-404) is seen once, from the wall, far off, and
+not dwelt on.
+
+## The House of the Dead
+
+`src/missions/mission_hades.gd`, `assets/data/missions/hades.json`. The player is
+Odysseus, a year after Polyphemus, sent by Circe to ask a dead man the way
+home. There is one fight in it and nobody to kill: the pillar here is that the
+dead are not enemies, they are people he knew.
+
+1. **Out of the light** (*Odyssey* 11.1-22). The ship runs west with the wind
+   Circe gave, and the sun goes down over her bow for the last time. The mist
+   closes. The player has the helm; the shore of the Cimmerians comes up black.
+2. **The pit** (11.23-50; the instructions, 10.504-540). Persephone's grove,
+   tall poplars and willows. With his own hands he digs the pit a cubit each
+   way with his sword, pours milk and honey, wine, and water, scatters the
+   barley, and cuts the throats of the ram and the black ewe over it (seen as
+   the poem says it: the dark blood runs into the pit).
+3. **The dead** (11.36-50, 11.84-89). They come up out of Erebus: brides,
+   young men, old men, girls, men in the bloody armour they were killed in, with
+   an eerie cry. The sword holds them off the blood: the hero stands over the
+   pit and turns them back, on every side, until Tiresias comes. Bronze does
+   not hurt them, it frightens them: a shade that is faced or struck at goes to
+   mist and gathers again further off. Those who reach the pit drink; if too
+   much is drunk Tiresias cannot speak.
+4. **Those he knew** (11.51-83, 11.90-224, 11.465-564). Elpenor, unburied, who
+   asks for an oar on his mound. Tiresias with the golden staff. Anticleia, his
+   mother, whom he left alive: three times he reaches for her and three times
+   she goes through his arms like a shadow. Achilles, who would rather be a
+   poor man's hired hand than king of all the dead. Ajax, who will not speak.
+5. **The thousands** (11.632-640). They come all at once with their cry, and
+   pale fear takes him. He runs for the ship.
+
+The dead are drawn with the game's own people, gone to mist: the face is still
+theirs, the feet are not on the ground (see *Shades* under *Figures*).
 
 ## The city
 

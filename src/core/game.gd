@@ -16,6 +16,8 @@ const MISSIONS := {
 	"duel": "res://src/missions/mission_duel.gd",
 	"diomedes": "res://src/missions/mission_diomedes.gd",
 	"rhesus": "res://src/missions/mission_rhesus.gd",
+	"achilles": "res://src/missions/mission_achilles.gd",
+	"hades": "res://src/missions/mission_hades.gd",
 }
 
 ## Command-line user arguments (after `--`), as key -> value.

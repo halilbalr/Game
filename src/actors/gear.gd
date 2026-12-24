@@ -125,7 +125,12 @@ static func weapon_mesh(kind: String, mats: Dictionary, cache_key: String = "wor
 	return mesh
 
 
-## A shield mesh by id ("round", "round_great", "tower", "crescent").
+## Metres from the middle of a shield to its rim.
+const SHIELD_RADIUS := {"round": 0.44, "round_great": 0.58, "hephaestus": 0.6, "tower": 0.6, "crescent": 0.37}
+
+
+## A shield mesh by id ("round", "round_great", "tower", "crescent",
+## "hephaestus").
 static func shield_mesh(kind: String, hide: Color, mats: Dictionary, cache_key: String = "world") -> ArrayMesh:
 	var key := "s:%s:%s:%s" % [kind, hide.to_html(false), cache_key]
 	if _cache.has(key):
@@ -168,6 +173,8 @@ static func shield_mesh(kind: String, hide: Color, mats: Dictionary, cache_key: 
 			Sculpt.lathe_hard(gb, &"hide", Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO), PackedVector2Array([Vector2(r * 0.96, -0.004),
 				Vector2(0.001, -0.02)]), 20, hide.darkened(0.5), 1.0, Vector3(0, -1, 0))
 			gb.box(&"hide", Transform3D(Basis.IDENTITY, Vector3(0.0, 0, 0.03)), Vector3(0.05, 0.3, 0.03), GRIP, false, 0)
+		"hephaestus":
+			_figured_shield(gb, hide)
 		"tower":
 			# The sakos: a tall body shield of hide on a curved frame, its top arched.
 			var h := 1.28
@@ -198,6 +205,127 @@ static func shield_mesh(kind: String, hide: Color, mats: Dictionary, cache_key: 
 	var mesh := Sculpt.mesh_with_lods(gb, mats)
 	_cache[key] = mesh
 	return mesh
+
+
+## How far the domed face of the shield of Achilles stands forward of its rim
+## at [param q] of the way from the middle to the rim.
+static func _dome(q: float) -> float:
+	return 0.02 + 0.075 * (1.0 - q * q)
+
+
+## The shield Hephaestus made for Achilles (Iliad 18.478-608): bronze, tin,
+## silver and gold laid in bands about the middle. The sun with the moon and
+## the stars; the city at peace, dancing hand in hand; the oxen at the plough
+## and the vineyard, its fruit dark on silver poles; and Ocean's stream along
+## the outermost rim.
+static func _figured_shield(gb: GeoBuilder, hide: Color) -> void:
+	var r: float = SHIELD_RADIUS["hephaestus"]
+	var xf := Transform3D(_forward_basis(), Vector3.ZERO)
+	var behind := Vector3(0, -1, 0)
+	# The bands of the face, each of its own metal, from the rim inward.
+	for band: Array in [[&"bronze_dull", 1.0, 0.86], [&"bronze", 0.86, 0.6], [&"silver", 0.6, 0.34], [&"bronze_dull", 0.34, 0.0]]:
+		var face := PackedVector2Array()
+		for i in 5:
+			var q := lerpf(band[1], band[2], i / 4.0)
+			face.append(Vector2(r * q, _dome(q)))
+		Sculpt.lathe(gb, band[0], xf, face, 40, Color.WHITE, 1.0, 1, behind)
+	# The threefold rim, and a gold ring between band and band.
+	for ring: Array in [[1.0, 0.016, &"gold"], [0.955, 0.009, &"bronze"], [0.86, 0.01, &"gold"], [0.6, 0.01, &"gold"], [0.34, 0.01, &"gold"]]:
+		var q: float = ring[0]
+		var w: float = ring[1]
+		var y := _dome(q)
+		Sculpt.lathe(gb, ring[2], xf, PackedVector2Array([Vector2(r * q + w, y - 0.012), Vector2(r * q + w, y + 0.002),
+			Vector2(r * q, y + w * 0.8), Vector2(r * q - w, y + 0.002), Vector2(r * q - w, y - 0.012)]), 40, Color.WHITE, 1.0, 2, behind)
+	# The sun in the middle, his rays, and round him the moon and the stars.
+	Sculpt.lathe(gb, &"gold", xf, PackedVector2Array([Vector2(0.075, 0.09), Vector2(0.066, 0.112), Vector2(0.04, 0.126), Vector2(0.0, 0.13)]), 20, Color.WHITE)
+	for i in 14:
+		_inlay(gb, &"gold", _on_face(TAU * i / 14.0, 0.175, r), [Vector2(-0.008, -0.026), Vector2(0.008, -0.026), Vector2(0.0, 0.026)], 0.005)
+	for i in 9:
+		var at := _on_face(TAU * (i + 0.5) / 9.0, 0.275, r)
+		if i == 4:
+			var moon: Array = []
+			for k in 9:
+				moon.append(Vector2(cos(-1.9 + k * 0.475), sin(-1.9 + k * 0.475)) * 0.017)
+			for k in 7:
+				moon.append(Vector2(-0.004, 0.0) + Vector2(cos(1.5 - k * 0.5), sin(1.5 - k * 0.5)) * 0.013)
+			_inlay(gb, &"silver", at, moon, 0.006)
+			continue
+		var star: Array = []
+		for k in 10:
+			star.append(Vector2(sin(TAU * k / 10.0), cos(TAU * k / 10.0)) * (0.013 if k % 2 == 0 else 0.0055))
+		_inlay(gb, &"silver", at, star, 0.005)
+	# The dancers: men and women by turns, in a ring, their hands joined.
+	var ring_of := 18
+	for i in ring_of:
+		var at := _on_face(TAU * i / ring_of, 0.468, r)
+		var lift := 0.004 if i % 2 == 0 else -0.003
+		var body: Array = [Vector2(-0.006, -0.012), Vector2(-0.016, -0.05), Vector2(0.016, -0.05), Vector2(0.006, -0.012), Vector2(0.012, 0.022), Vector2(-0.012, 0.022)]
+		if i % 2 == 1:
+			# A youth, stepping.
+			body = [Vector2(0.0, -0.012), Vector2(-0.012, -0.05), Vector2(-0.019, -0.05), Vector2(-0.009, -0.008), Vector2(-0.012, 0.022), Vector2(0.012, 0.022),
+				Vector2(0.009, -0.008), Vector2(0.018, -0.044), Vector2(0.011, -0.05)]
+		_inlay(gb, &"gold", at.translated_local(Vector3(0, lift, 0)), body, 0.006)
+		Sculpt.lathe(gb, &"gold", at * Transform3D(_forward_basis().inverse(), Vector3(0, lift + 0.034, 0.002)), PackedVector2Array([Vector2(0.0085, 0.0),
+			Vector2(0.007, 0.005), Vector2(0.0, 0.008)]), 8, Color.WHITE, 1.0, 1)
+		# An arm to each side, meeting the next one's.
+		for side: float in [-1.0, 1.0]:
+			_inlay(gb, &"gold", at.translated_local(Vector3(0, lift, 0)), [Vector2(side * 0.01, 0.021), Vector2(side * 0.052, 0.004 - lift), Vector2(side * 0.052, -0.002 - lift),
+				Vector2(side * 0.01, 0.014)], 0.004)
+	# Oxen, and between them vines on their poles.
+	for i in 16:
+		var at := _on_face(TAU * i / 16.0, 0.725, r)
+		if i % 2 == 0:
+			_inlay(gb, &"gold" if i % 4 == 0 else &"silver", at, [Vector2(-0.045, 0.012), Vector2(-0.05, -0.01), Vector2(-0.042, -0.045), Vector2(-0.034, -0.045),
+				Vector2(-0.03, -0.018), Vector2(0.016, -0.02), Vector2(0.02, -0.045), Vector2(0.028, -0.045), Vector2(0.032, -0.012), Vector2(0.05, -0.012),
+				Vector2(0.062, -0.004), Vector2(0.052, 0.014), Vector2(0.066, 0.034), Vector2(0.044, 0.022), Vector2(0.03, 0.026), Vector2(-0.01, 0.018)], 0.007)
+		else:
+			_inlay(gb, &"silver", at, [Vector2(-0.003, -0.05), Vector2(0.003, -0.05), Vector2(0.003, 0.05), Vector2(-0.003, 0.05)], 0.005)
+			for k in 7:
+				var side := -1.0 if k % 2 == 0 else 1.0
+				Sculpt.lathe(gb, &"bronze_dull", at * Transform3D(_forward_basis().inverse(), Vector3(side * (0.011 + 0.006 * (k % 3)), 0.036 - k * 0.011, 0.001)),
+					PackedVector2Array([Vector2(0.0075, 0.0), Vector2(0.005, 0.006), Vector2(0.0, 0.008)]), 6, Color(0.55, 0.36, 0.5), 1.0, 1)
+	# Ocean's river: a silver wave that runs without end.
+	var waves := 26
+	for i in waves:
+		_inlay(gb, &"silver", _on_face(TAU * i / waves, 0.907, r), [Vector2(-0.062, -0.012), Vector2(-0.03, -0.013), Vector2(0.004, -0.006), Vector2(0.03, 0.006), Vector2(0.036, -0.004),
+			Vector2(0.046, 0.002), Vector2(0.036, 0.017), Vector2(0.012, 0.014), Vector2(-0.02, -0.002)], 0.006)
+	# Behind: hide, the arm band and the grip.
+	Sculpt.lathe_hard(gb, &"hide", Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO), PackedVector2Array([Vector2(r * 0.98, 0.0), Vector2(0.001, -0.016)]),
+		24, hide.darkened(0.4), 1.0, behind)
+	gb.box(&"hide", Transform3D(Basis.IDENTITY, Vector3(0.0, 0, 0.03)), Vector3(0.05, 0.3, 0.03), GRIP, false, 0)
+
+
+## Where a figure stands on the face of a shield [param r] metres in radius:
+## [param a] round it, [param q] of the way out, its head to the rim and its
+## front (+Z of the frame) out of the metal.
+static func _on_face(a: float, q: float, r: float) -> Transform3D:
+	var out := Vector3(sin(a), cos(a), 0.0)
+	var normal := (Vector3(0, 0, -1) + out * 0.15 * q / r).normalized()
+	var up := (out - normal * out.dot(normal)).normalized()
+	return Transform3D(Basis(up.cross(normal), up, normal), out * r * q + Vector3(0, 0, -_dome(q)))
+
+
+## A flat figure of beaten metal [param thick] metres proud of [param at],
+## its outline [param pts] (metres, x across and y up), its edges bevelled.
+static func _inlay(gb: GeoBuilder, mat: StringName, at: Transform3D, pts: Array, thick: float) -> void:
+	var line := PackedVector2Array(pts)
+	if Geometry2D.is_polygon_clockwise(line):
+		line.reverse()
+	var faces := Geometry2D.triangulate_polygon(line)
+	for i in range(0, faces.size(), 3):
+		var p: Array[Vector3] = []
+		for k in 3:
+			var v := line[faces[i + k]]
+			p.append(at * Vector3(v.x, v.y, thick))
+		if (p[1] - p[0]).cross(p[2] - p[0]).dot(at.basis.z) < 0.0:
+			p.reverse()
+		gb.tri(mat, p[0], p[1], p[2], Color.WHITE, false)
+	for i in line.size():
+		var a := line[i]
+		var b := line[(i + 1) % line.size()]
+		var out := Vector2(b.y - a.y, a.x - b.x).normalized() * thick * 0.35
+		gb.quad(mat, at * Vector3(a.x + out.x, a.y + out.y, -0.002), at * Vector3(b.x + out.x, b.y + out.y, -0.002),
+			at * Vector3(b.x, b.y, thick), at * Vector3(a.x, a.y, thick), Color.WHITE, false)
 
 
 ## Drops cached meshes (their materials belong to a finished session).

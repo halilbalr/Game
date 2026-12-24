@@ -70,7 +70,7 @@ func _referenced_keys(script_path: String, call_name: String) -> Array[String]:
 
 
 func test_mission_scripts_only_speak_lines_that_exist() -> void:
-	for id: String in ["horse", "gate", "duel", "diomedes", "rhesus"]:
+	for id: String in ["horse", "gate", "duel", "diomedes", "rhesus", "achilles", "hades"]:
 		var data := _json("missions/%s.json" % id)
 		var path := "res://src/missions/mission_%s.gd" % id
 		for key in _referenced_keys(path, "speak"):
@@ -82,7 +82,7 @@ func test_mission_scripts_only_speak_lines_that_exist() -> void:
 
 
 func test_every_spoken_line_has_a_speaker_slot_and_text() -> void:
-	for id: String in ["horse", "gate", "duel", "diomedes", "rhesus"]:
+	for id: String in ["horse", "gate", "duel", "diomedes", "rhesus", "achilles", "hades"]:
 		var lines: Dictionary = _json("missions/%s.json" % id)["lines"]
 		for key: String in lines:
 			var entry: Array = lines[key]
@@ -167,7 +167,7 @@ func _scripts(dir: String) -> Array[String]:
 
 
 func test_every_line_mood_names_a_spoken_line_and_a_known_mood() -> void:
-	for id: String in ["gate", "horse", "cyclops", "sirens", "duel", "diomedes", "rhesus"]:
+	for id: String in ["gate", "horse", "cyclops", "sirens", "duel", "diomedes", "rhesus", "achilles", "hades"]:
 		# Arrange
 		var data := _json("missions/%s.json" % id)
 		var lines: Dictionary = data["lines"]

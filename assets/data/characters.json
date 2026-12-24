@@ -2474,9 +2474,29 @@
         null
       ],
       "robe": true
-    }
+    },
+    "achilles": {"named": true, "body": "man_c", "skin": [[0.74, 0.55, 0.41]], "hair": [[0.62, 0.42, 0.17]], "eyes": [[0.3, 0.42, 0.5]], "tunic": [[0.62, 0.14, 0.1]], "kilt": [[0.42, 0.07, 0.07]], "armor": ["bronze_gold"], "helmet": ["bronze_gold"], "crest": [[0.78, 0.16, 0.08]], "greaves": [true], "shield": ["hephaestus"], "shield_hide": [[0.3, 0.2, 0.13]], "beard": [false], "cloak": [null]},
+    "achilles_hut": {"named": true, "body": "man_c", "skin": [[0.74, 0.55, 0.41]], "hair": [[0.62, 0.42, 0.17]], "eyes": [[0.3, 0.42, 0.5]], "tunic": [[0.34, 0.1, 0.09]], "kilt": [[0.26, 0.07, 0.07]], "armor": ["none"], "helmet": ["none"], "crest": [[0.5, 0.5, 0.5]], "greaves": [false], "shield": ["none"], "shield_hide": [[0.5, 0.4, 0.3]], "beard": [false], "cloak": [[0.3, 0.24, 0.18]]},
+    "hector_last": {"named": true, "body": "man_d", "skin": [[0.66, 0.47, 0.34]], "hair": [[0.07, 0.05, 0.04]], "tunic": [[0.86, 0.8, 0.66]], "kilt": [[0.14, 0.22, 0.44]], "armor": ["bronze_gold"], "helmet": ["bronze_gold"], "crest": [[0.95, 0.76, 0.3]], "greaves": [true], "shield": ["round_great"], "shield_hide": [[0.13, 0.11, 0.1]], "beard": [true], "cloak": [[0.14, 0.22, 0.44]]},
+    "hector_dead": {"named": true, "body": "man_d", "skin": [[0.6, 0.5, 0.42]], "hair": [[0.07, 0.05, 0.04]], "tunic": [[0.88, 0.84, 0.74]], "kilt": [[0.84, 0.79, 0.68]], "armor": ["none"], "helmet": ["none"], "crest": [[0.5, 0.5, 0.5]], "greaves": [false], "shield": ["none"], "shield_hide": [[0.5, 0.4, 0.3]], "beard": [true], "cloak": [null]},
+    "hecuba": {"old": true, "named": true, "female": true, "robe": true, "skin": [[0.72, 0.56, 0.45]], "hair": [[0.72, 0.69, 0.64]], "tunic": [[0.46, 0.12, 0.24]], "kilt": [[0.34, 0.1, 0.2]], "armor": ["none"], "helmet": ["veil"], "crest": [[0.84, 0.76, 0.58]], "greaves": [false], "shield": ["none"], "shield_hide": [[0.5, 0.4, 0.3]], "beard": [false], "cloak": [null]},
+    "lycaon": {"named": true, "body": "man_a", "skin": [[0.7, 0.51, 0.38]], "hair": [[0.12, 0.08, 0.05]], "tunic": [[0.8, 0.72, 0.52]], "kilt": [[0.2, 0.32, 0.4]], "armor": ["none"], "helmet": ["none"], "crest": [[0.5, 0.5, 0.5]], "greaves": [false], "shield": ["none"], "shield_hide": [[0.5, 0.4, 0.3]], "beard": [false], "cloak": [null]},
+    "asteropaeus": {"named": true, "body": "man_b", "skin": [[0.68, 0.49, 0.36]], "hair": [[0.2, 0.12, 0.07]], "tunic": [[0.3, 0.36, 0.3]], "kilt": [[0.24, 0.3, 0.34]], "armor": ["scale"], "helmet": ["bronze_crest_tall"], "crest": [[0.88, 0.86, 0.8]], "greaves": [true], "shield": ["none"], "shield_hide": [[0.3, 0.2, 0.14]], "beard": [true], "cloak": [[0.24, 0.34, 0.32]]},
+    "tiresias": {"old": true, "named": true, "robe": true, "skin": [[0.72, 0.6, 0.5]], "hair": [[0.86, 0.84, 0.8]], "tunic": [[0.76, 0.72, 0.62]], "kilt": [[0.6, 0.55, 0.46]], "armor": ["none"], "helmet": ["diadem"], "crest": [[1.0, 0.78, 0.32]], "greaves": [false], "shield": ["none"], "shield_hide": [[0.5, 0.4, 0.3]], "beard": [true], "cloak": [[0.5, 0.46, 0.4]]},
+    "anticleia": {"old": true, "named": true, "female": true, "robe": true, "skin": [[0.74, 0.58, 0.47]], "hair": [[0.6, 0.52, 0.44]], "tunic": [[0.62, 0.6, 0.62]], "kilt": [[0.46, 0.46, 0.52]], "armor": ["none"], "helmet": ["veil"], "crest": [[0.8, 0.78, 0.76]], "greaves": [false], "shield": ["none"], "shield_hide": [[0.5, 0.4, 0.3]], "beard": [false], "cloak": [null]},
+    "elpenor": {"named": true, "body": "man_a", "skin": [[0.7, 0.52, 0.39]], "hair": [[0.26, 0.16, 0.08]], "tunic": [[0.72, 0.66, 0.52]], "kilt": [[0.46, 0.36, 0.26]], "armor": ["none"], "helmet": ["none"], "crest": [[0.5, 0.5, 0.5]], "greaves": [false], "shield": ["none"], "shield_hide": [[0.5, 0.4, 0.3]], "beard": [false], "cloak": [null]},
+    "ajax": {"named": true, "body": "man_c", "skin": [[0.68, 0.49, 0.36]], "hair": [[0.14, 0.09, 0.06]], "tunic": [[0.4, 0.32, 0.26]], "kilt": [[0.3, 0.12, 0.1]], "armor": ["bronze"], "helmet": ["none"], "crest": [[0.1, 0.08, 0.07]], "greaves": [true], "shield": ["tower"], "shield_hide": [[0.2, 0.14, 0.11]], "beard": [true], "cloak": [null]}
   },
   "roles": {
+    "achilles": {"name": "Achilles", "epithet": "son of Peleus", "side": "achaean", "outfit": "achilles", "health": 140, "skill": 1.0, "weapons": ["spear", "sword"], "scale": 1.07, "long_spear": true},
+    "hector_last": {"name": "Hector", "epithet": "of the shining helm", "side": "trojan", "outfit": "hector_last", "health": 900, "skill": 0.9, "weapons": ["spear", "sword"], "scale": 1.05},
+    "lycaon": {"name": "Lycaon", "epithet": "son of Priam", "side": "trojan", "outfit": "lycaon", "health": 60, "skill": 0.0, "weapons": [], "scale": 0.99, "civilian": true},
+    "asteropaeus": {"name": "Asteropaeus", "epithet": "grandson of a river", "side": "trojan", "outfit": "asteropaeus", "health": 300, "skill": 0.85, "weapons": ["spear", "sword"], "scale": 1.05},
+    "hecuba": {"name": "Hecuba", "epithet": "queen of Troy", "side": "trojan", "outfit": "hecuba", "health": 40, "skill": 0.0, "weapons": [], "scale": 0.95, "civilian": true},
+    "tiresias": {"name": "Tiresias", "epithet": "the seer of Thebes", "side": "shade", "outfit": "tiresias", "health": 40, "skill": 0.0, "weapons": [], "scale": 1.0, "civilian": true},
+    "anticleia": {"name": "Anticleia", "epithet": "mother of Odysseus", "side": "shade", "outfit": "anticleia", "health": 40, "skill": 0.0, "weapons": [], "scale": 0.96, "civilian": true},
+    "elpenor": {"name": "Elpenor", "epithet": "unburied", "side": "shade", "outfit": "elpenor", "health": 40, "skill": 0.0, "weapons": [], "scale": 0.99, "civilian": true},
+    "ajax": {"name": "Ajax", "epithet": "son of Telamon", "side": "shade", "outfit": "ajax", "health": 40, "skill": 0.0, "weapons": [], "scale": 1.12, "civilian": true},
     "rhesus": {"name": "Rhesus", "epithet": "son of Eioneus", "side": "trojan", "outfit": "hector", "health": 150, "skill": 0.9, "weapons": ["sword"], "scale": 1.03},
     "aeneas": {"name": "Aeneas", "epithet": "son of Anchises", "side": "trojan", "outfit": "deiphobus", "health": 300, "skill": 0.85, "weapons": ["spear", "sword"], "scale": 1.03},
     "pandarus": {"name": "Pandarus", "epithet": "son of Lycaon", "side": "trojan", "outfit": "trojan", "health": 110, "skill": 0.5, "weapons": ["spear"], "scale": 1.0},
@@ -2505,7 +2525,8 @@
         "spear",
         "sword"
       ],
-      "scale": 1.04
+      "scale": 1.04,
+      "long_spear": true
     },
     "menelaus": {
       "name": "Menelaus",

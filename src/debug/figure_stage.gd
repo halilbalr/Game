@@ -1,7 +1,8 @@
 extends Node3D
 ## Debug stage: a line-up of every outfit in a few poses, for screenshots.
 ## Launched with `-- --scene=figures` (add `--talk` to set every mouth moving,
-## `--only=3,6` for just those figures, `--nomh` for the sculpted bodies,
+## `--only=3,6` for just those figures, `--who=achilles,hector_last` for a
+## line-up of those outfits instead, `--nomh` for the sculpted bodies,
 ## `--strike=slash` to have every armed man strike and hold the blow,
 ## `--mood=angry --talk` to set every face speaking in one mood).
 
@@ -24,13 +25,17 @@ func _ready() -> void:
 		"townsman", "priam", "paris_armed"]
 	var stances: Array[StringName] = [&"guard", &"guard", &"guard", &"guard", &"guard", &"sentry", &"guard", &"guard",
 		&"guard", &"guard", &"idle", &"guard", &"sentry", &"guard", &"sit", &"hold_child", &"idle", &"idle", &"idle", &"guard"]
+	if Game.args.has("who"):
+		ids = Array(str(Game.args["who"]).split(","))
+		stances.resize(ids.size())
+		stances.fill(&"idle" if Game.args.has("ease") else &"guard")
 	for i in ids.size():
 		if Game.args.has("only") and str(i) not in str(Game.args["only"]).split(","):
 			continue
 		var h := Humanoid.new()
 		add_child(h)
 		var weapon := "spear"
-		if ids[i] in ["andromache", "townswoman", "townsman", "priam"]:
+		if ids[i] in ["andromache", "townswoman", "townsman", "priam"] or (Game.args.has("who") and Game.args.has("ease")):
 			weapon = ""
 		elif i % 5 == 2:
 			weapon = "sword"
