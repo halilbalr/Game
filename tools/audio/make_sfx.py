@@ -614,6 +614,46 @@ def splash() -> np.ndarray:
     return finish(room(x, 1.2, 0.2, 3000.0), -2.0)
 
 
+def wade() -> np.ndarray:
+    """A leg pushed through knee-deep water: the shove, the slop round the
+    shin, and drops falling back off the greave."""
+    n = n_(0.6)
+    t = t_(n)
+    x = np.zeros(n)
+    at = rng.uniform(0.1, 0.15)
+    push = bp(noise(n), 260.0, rng.uniform(1400.0, 1900.0)) * np.exp(-((t - at) / 0.07) ** 2)
+    x += push
+    place(x, wet(0.2, rng.uniform(420.0, 620.0), 180.0, 0.05), at, 0.45)
+    # Bubbles closing behind it: short falling tones.
+    for _ in range(int(rng.integers(3, 6))):
+        m = n_(rng.uniform(0.02, 0.05))
+        tt = t_(m)
+        f = rng.uniform(420.0, 980.0)
+        place(x, np.sin(TAU * (f * tt + 4.0 * f * tt**2)) * np.sin(np.pi * tt / tt[-1]) ** 2, at + rng.uniform(0.03, 0.25),
+              rng.uniform(0.1, 0.25))
+    place(x, crackle(0.35, 70.0, 1800.0, 7000.0, env(n_(0.35), 0.03, 0.12)), at + 0.06, 0.5)
+    return finish(room(x, 0.25, 0.06), -7.0)
+
+
+def flood() -> np.ndarray:
+    """The Scamander rearing up: a wave heard far up the river bed, coming on,
+    breaking over a man, and dragging away down the stones."""
+    n = n_(6.0)
+    t = t_(n)
+    peak = 3.1
+    near = np.where(t < peak, np.exp((t - peak) / 0.85), np.exp(-(t - peak) / 0.9))
+    x = lp(noise(n), 160.0, 3) * near * 3.0
+    x += bp(noise(n), 200.0, 1400.0) * near ** 1.3 * 0.9
+    x += bp(noise(n), 1200.0, 7500.0) * near ** 2.4 * 0.8
+    place(x, thump(0.8, 70.0, 32.0, 0.05, 0.3), peak - 0.05, 1.4)
+    place(x, crackle(2.6, 150.0, 1200.0, 7000.0, env(n_(2.6), 0.1, 0.8)), peak, 1.0)
+    # Stones knocked along the bed.
+    for _ in range(26):
+        place(x, click(0.03, 500.0, 2600.0, 0.006), peak + rng.normal(0.2, 0.8), rng.uniform(0.1, 0.35))
+    x[-n_(0.4):] *= np.linspace(1.0, 0.0, n_(0.4))
+    return finish(room(x, 1.0, 0.18, 3000.0), -1.5)
+
+
 def roar(i: int) -> np.ndarray:
     """Polyphemus bellowing: a man's cry dropped an octave and more, as from
     a chest the size of a cart, ringing in the rock."""
@@ -1248,6 +1288,7 @@ EFFECTS = {
     "helmet": (helmet, 1), "splash": (splash, 3), "roar": (roar, 3),
     "chop": (chop, 4), "sizzle": (sizzle, 3), "hiss": (hiss, 1), "knead": (knead, 3), "rope": (rope, 3),
     "pour": (pour, 1), "gulp": (gulp, 2), "bow_draw": (bow_draw, 2), "bow_loose": (bow_loose, 3),
+    "wade": (wade, 6), "flood": (flood, 2),
 }
 VOICED = {"grunt", "hurt", "death", "shout", "effort", "roar", "gulp"}
 AMBIENCE = ["night", "day", "feast", "battle", "battle_far", "sack", "sea", "cave", "strait"]

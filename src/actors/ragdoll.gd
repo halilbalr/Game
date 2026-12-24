@@ -43,6 +43,7 @@ var _t: float = 0.0
 var _still: float = 0.0
 var _done: bool = false
 var _hit: bool = false
+var _wet: bool = false
 var _max_seconds: float = 7.0
 
 
@@ -282,6 +283,34 @@ func finish() -> void:
 	_done = true
 	active = maxi(active - 1, 0)
 	queue_free()
+
+
+## In the river the body floats: each part under the water is borne up and
+## taken along by the stream (Iliad 21.120, the dead sent down to the sea).
+func _physics_process(delta: float) -> void:
+	if _done or River.here == null:
+		return
+	var up := float(Data.tune("ragdoll.float", 1.35)) * 9.8
+	var drag := float(Data.tune("ragdoll.water_drag", 2.6))
+	for p in _parts:
+		if not is_instance_valid(p.body):
+			continue
+		var at := p.body.global_position
+		if River.depth_at(at) <= 0.0:
+			continue
+		if not _wet:
+			_wet = true
+			Impact.splash(get_parent(), at, 0.9)
+		var under := clampf(River.depth_at(at) / (0.16 * _scale), 0.0, 1.0)
+		p.body.apply_central_force(Vector3.UP * p.body.mass * up * under)
+		var stream := River.downstream(at.z) * River.here.drift()
+		p.body.linear_velocity = p.body.linear_velocity.lerp(stream, 1.0 - exp(-drag * under * delta))
+		p.body.angular_velocity *= exp(-drag * under * delta)
+
+
+## True when the body has come to float in the river.
+func afloat() -> bool:
+	return _wet
 
 
 ## The parts of the body (for tests and the dust).

@@ -5,6 +5,7 @@ extends RefCounted
 ## strikes the ground. Particles built in code, like [Blood].
 ##   Impact.sparks(battle, shield_point, toward_attacker)
 ##   Impact.dust(battle, feet, 1.0)
+## In the river a fall throws up water instead (see [method splash]).
 
 static var _spark_mesh: QuadMesh
 ## A soft round puff, white at its heart (for any billowing spray or dust).
@@ -12,6 +13,10 @@ static var _soft: GradientTexture2D
 static var _dust_mesh: QuadMesh
 static var _spark_ramp: GradientTexture1D
 static var _dust_ramp: GradientTexture1D
+static var _drop_mesh: QuadMesh
+static var _drop_ramp: GradientTexture1D
+static var _ring_mesh: QuadMesh
+static var _ring_tex: GradientTexture2D
 static var _grow: CurveTexture
 static var _shrink: CurveTexture
 
@@ -71,6 +76,31 @@ static func _ensure() -> void:
 	dg.add_point(0.5, Color(0.8, 0.74, 0.63, 0.32))
 	_dust_ramp = GradientTexture1D.new()
 	_dust_ramp.gradient = dg
+	# Water thrown up: grey-white drops that fall back, lit as the day is.
+	var wm := dm.duplicate() as StandardMaterial3D
+	_drop_mesh = QuadMesh.new()
+	_drop_mesh.size = Vector2(0.16, 0.16)
+	_drop_mesh.material = wm
+	var wg := Gradient.new()
+	wg.set_color(0, Color(0.93, 0.96, 0.96, 0.85))
+	wg.set_color(1, Color(0.8, 0.86, 0.86, 0.0))
+	wg.add_point(0.55, Color(0.88, 0.92, 0.92, 0.6))
+	_drop_ramp = GradientTexture1D.new()
+	_drop_ramp.gradient = wg
+	# And the ring that runs out from it over the water.
+	_ring_tex = GradientTexture2D.new()
+	var rg := Gradient.new()
+	rg.set_color(0, Color(1, 1, 1, 0.0))
+	rg.set_color(1, Color(1, 1, 1, 0.0))
+	rg.add_point(0.55, Color(1, 1, 1, 0.05))
+	rg.add_point(0.8, Color(1, 1, 1, 0.8))
+	rg.add_point(0.93, Color(1, 1, 1, 0.12))
+	_ring_tex.gradient = rg
+	_ring_tex.fill = GradientTexture2D.FILL_RADIAL
+	_ring_tex.fill_from = Vector2(0.5, 0.5)
+	_ring_tex.fill_to = Vector2(0.5, 0.0)
+	_ring_mesh = QuadMesh.new()
+	_ring_mesh.orientation = PlaneMesh.FACE_Y
 	_grow = CurveTexture.new()
 	var gc := Curve.new()
 	gc.add_point(Vector2(0.0, 0.35))
@@ -121,6 +151,8 @@ static func sparks(parent: Node, pos: Vector3, dir: Vector3, amount: float = 1.0
 static func dust(parent: Node, pos: Vector3, amount: float = 1.0) -> GPUParticles3D:
 	if parent == null or not parent.is_inside_tree():
 		return null
+	if River.depth_at(pos) > float(Data.tune("water.splash_from", 0.08)):
+		return splash(parent, pos, amount)
 	_ensure()
 	var p := GPUParticles3D.new()
 	var pm := ParticleProcessMaterial.new()
@@ -153,6 +185,64 @@ static func dust(parent: Node, pos: Vector3, amount: float = 1.0) -> GPUParticle
 	return p
 
 
+## Water thrown up where something meets the river at [param pos] (any point
+## under or on it): drops, and a ring running out over the water.
+## [param amount] is about 0.25 for a wading step and 1 for a man falling.
+static func splash(parent: Node, pos: Vector3, amount: float = 1.0) -> GPUParticles3D:
+	if parent == null or not parent.is_inside_tree():
+		return null
+	_ensure()
+	var top := pos
+	if River.here != null:
+		top.y = maxf(River.here.level_at(pos.z) + River.here.wave_at(pos.z), pos.y)
+	var m := StandardMaterial3D.new()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	m.albedo_texture = _ring_tex
+	m.albedo_color = Color(0.9, 0.94, 0.94, minf(0.35 + 0.3 * amount, 0.8))
+	m.disable_receive_shadows = true
+	var ring := MeshInstance3D.new()
+	ring.mesh = _ring_mesh
+	ring.material_override = m
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(ring)
+	ring.global_position = top + Vector3(0, 0.03, 0)
+	ring.scale = Vector3.ONE * (0.4 + 0.5 * amount)
+	var goes := 0.9 + 0.7 * amount
+	var tw := ring.create_tween().set_parallel()
+	tw.tween_property(ring, "scale", Vector3.ONE * (1.5 + 3.2 * amount), goes).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(ring, "position", ring.position + River.downstream(pos.z) * 0.5 * goes, goes)
+	tw.tween_property(m, "albedo_color:a", 0.0, goes)
+	tw.chain().tween_callback(ring.queue_free)
+	var p := GPUParticles3D.new()
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
+	pm.emission_ring_axis = Vector3.UP
+	pm.emission_ring_radius = 0.18 + 0.25 * amount
+	pm.emission_ring_inner_radius = 0.05
+	pm.emission_ring_height = 0.05
+	pm.direction = Vector3.UP
+	pm.spread = 38.0
+	pm.initial_velocity_min = 1.2 + 0.8 * amount
+	pm.initial_velocity_max = 2.4 + 2.6 * amount
+	pm.gravity = Vector3(0, -9.8, 0)
+	pm.scale_min = 0.25
+	pm.scale_max = 0.7 + 0.9 * amount
+	pm.color_ramp = _drop_ramp
+	p.process_material = pm
+	p.draw_pass_1 = _drop_mesh
+	p.amount = maxi(int(float(Data.tune("impact.drops", 34)) * amount * (0.5 if Game.lite else 1.0)), 4)
+	p.lifetime = 0.55 + 0.35 * minf(amount, 1.5)
+	p.one_shot = true
+	p.explosiveness = 0.92
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(p)
+	p.global_position = top
+	p.emitting = true
+	p.get_tree().create_timer(p.lifetime + 1.0).timeout.connect(p.queue_free)
+	return p
+
+
 ## The soft round puff the dust is drawn with, for other spray and mist.
 static func soft_texture() -> Texture2D:
 	_ensure()
@@ -166,4 +256,4 @@ static func warm_up(parent: Node, eye: Camera3D) -> void:
 		return
 	var at := eye.global_position - eye.global_basis.z * 1.5
 	# Drawn under the loading screen only: long enough to compile, never seen.
-	Blood.free_after_cover([sparks(parent, at, Vector3.UP, 0.1), dust(parent, at, 0.1)])
+	Blood.free_after_cover([sparks(parent, at, Vector3.UP, 0.1), dust(parent, at, 0.1), splash(parent, at, 0.1)])

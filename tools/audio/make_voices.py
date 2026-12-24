@@ -157,6 +157,8 @@ LEXICON = {
     "Cronos": "kɹˈəʊnɒs",
     "Hecuba": "hˈɛkjʊbə",
     "Lycaon": "laɪkˈeɪɒn",
+    "Polydamas": "pəlˈɪdəməs",
+    "Paeonia": "piːˈəʊnɪə",
     "Asteropaeus": "ˌastəɹəpˈiːəs",
     "Pelegon": "pˈɛlɪɡɒn",
     "Axius": "ˈaksɪəs",

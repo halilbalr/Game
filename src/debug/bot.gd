@@ -62,6 +62,14 @@ func _physics_process(_delta: float) -> void:
 			Input.action_release(&"move_left")
 			Input.action_press(&"move_right")
 		return
+	# A wave coming down a river: turned to it, behind the shield.
+	var brace: Variant = mission.get("brace_from")
+	if brace is Vector3 and brace != Vector3.INF:
+		for action: StringName in [&"move_forward", &"sprint", &"move_left", &"move_right"]:
+			Input.action_release(action)
+		p.look_toward(Vector3((brace as Vector3).x, p.eye_position().y, (brace as Vector3).z))
+		Input.action_press(&"block")
+		return
 	var here := p.global_position
 	var enemy := mission.battle.nearest_enemy(here, p.side, 40.0)
 	var goal := mission.hud.marker_position()
@@ -74,6 +82,7 @@ func _physics_process(_delta: float) -> void:
 		dest = goal
 	if dest == Vector3.INF or not p.move_enabled:
 		Input.action_release(&"move_forward")
+		_stuck = 0
 		# Seated or held in talk: at least look where the script points. With
 		# a bow in hand, shoot at it: a man to be shot, or a mark.
 		var bow := bool(Data.weapons.get(p.current_weapon(), {}).get("ranged", false)) and p.combat_enabled

@@ -259,7 +259,7 @@ func setup(look: Dictionary) -> void:
 ## Puts the hands to [param kind] ("" to take up weapon and shield again):
 ## &"helm" (on the tiller at [param anchor], a node with children "GripL"
 ## and "GripR"), &"bound", &"wax", &"chop", &"fire", &"bowl", &"stake", &"cling",
-## &"stifle" (both hands over the mouth at [param anchor]).
+## &"bear" (a man in both arms), &"stifle" (both hands over the mouth at [param anchor]).
 func act(kind: StringName, anchor: Node3D = null) -> void:
 	action = kind
 	_anchor = anchor
@@ -538,6 +538,17 @@ func _act_pose(delta: float) -> void:
 			hr = Vector3(0.17, 0.3 - sway, -0.5)
 			el = Vector3(-0.3, -0.05, 0.05)
 			er = Vector3(0.3, -0.05, 0.05)
+		&"bear":
+			# Both arms under a man: the weight of him in every step.
+			var sink := sin(t * 1.6) * 0.008
+			hl = Vector3(-0.34, -0.44 + sink, -0.46)
+			hr = Vector3(0.36, -0.42 + sink, -0.46)
+			el = Vector3(-0.3, -0.62, 0.02)
+			er = Vector3(0.3, -0.62, 0.02)
+			roll_l = 2.4
+			roll_r = -2.4
+			body_pitch = -0.05 + sink
+			body_roll = sin(t * 0.8) * 0.008
 	_hand_l.visible = shown
 	_hand_r.visible = shown
 	_aim(_hand_l, hl, el, roll_l)

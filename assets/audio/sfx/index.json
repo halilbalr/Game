@@ -10,6 +10,7 @@
   "effort": 8,
   "fall": 4,
   "fire": 2,
+  "flood": 2,
   "gate": 1,
   "gear_step": 6,
   "grunt": 8,
@@ -37,6 +38,7 @@
   "stab": 3,
   "step": 8,
   "thunder": 2,
+  "wade": 6,
   "whoosh_slash": 4,
   "whoosh_throw": 3,
   "whoosh_thrust": 4

@@ -74,6 +74,30 @@ func test_over_the_shoulder_the_shoulder_is_in_front_and_to_one_side() -> void:
 	check(float(shot["near"]) > 0.0 and float(shot["focus"]) > float(shot["near"]), "the focus is pulled past him")
 
 
+func test_the_camera_keeps_clear_of_one_who_stands_close() -> void:
+	# Arrange: a man at another's knees, and two at arm's length.
+	for apart: float in [1.0, 1.2, 1.6, 2.4]:
+		for low: float in [0.0, -0.8]:
+			var a := _man(Vector3(0, low, 0), Vector3(0, 0, -1))
+			var b := _man(Vector3(0, 0, -apart), Vector3(0, 0, 1))
+			for kind: StringName in [&"close", &"medium", &"react"]:
+				# Act
+				var shot := Coverage.frame(kind, a, b, 1.0)
+				# Assert
+				var other: Vector3 = (a if kind == &"react" else b)["head"]
+				for end: String in ["from", "to"]:
+					var off: Vector3 = (shot[end] as Vector3) - other
+					check(Vector2(off.x, off.z).length() > 0.9, "%s %s at %.1f m: %.2f m from him" % [kind, end, apart, Vector2(off.x, off.z).length()])
+
+
+func test_a_shield_before_the_face_hides_it() -> void:
+	var head := Vector3(0, 0.9, 0)
+	var from := Vector3(0.6, 1.8, -2.4)
+	check(Coverage.hides(Vector3(0.3, 1.3, -1.2), 0.45, from, head), "held between the camera and him")
+	check(not Coverage.hides(Vector3(-0.6, 1.0, -1.2), 0.45, from, head), "held on the other side")
+	check(not Coverage.hides(Vector3(-0.1, 0.6, 0.6), 0.45, from, head), "held behind him")
+
+
 func test_somebody_standing_in_the_way_is_seen() -> void:
 	check(Coverage.in_the_way(Vector3(0, 1.6, 3), Vector3(0, 1.6, 0), Vector3(0.1, 1.6, 1.5)), "in between")
 	check(not Coverage.in_the_way(Vector3(0, 1.6, 3), Vector3(0, 1.6, 0), Vector3(1.2, 1.6, 1.5)), "beside")

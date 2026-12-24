@@ -288,3 +288,10 @@ static func sever_part(move: Dictionary, zone: StringName, finisher: bool, crit:
 	if finisher or zone == &"head" or roll < float(cfg.get("sever_head_share", 0.3)):
 		return &"head"
 	return &"arm_l" if str(move.get("from", "right")) == "right" else &"arm_r"
+
+
+## The share of his pace a man keeps with [param depth] metres of water about
+## his legs; [param slowest] is what is left of it out of his depth.
+static func wade(depth: float, slowest: float, cfg: Dictionary) -> float:
+	var from := float(cfg.get("wade_from", 0.12))
+	return lerpf(1.0, slowest, smoothstep(from, float(cfg.get("wade_full", 1.1)), depth))

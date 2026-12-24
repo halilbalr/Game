@@ -19,6 +19,36 @@ const ACROSS := 8
 ## Metres of river per unit of UV along it (the pattern's repeat).
 const METRES_PER_V := 12.0
 
+## The most stains of blood the water carries at once (river.gdshader).
+const STAINS := 8
+
+## The river that runs through the world now, or null: what men wade in.
+static var here: River
+
+## How far the water stands above its own level (m): the Scamander in flood.
+## See [method widen].
+var rise: float = 0.0:
+	set(v):
+		rise = v
+		position.y = v
+## How wild the water is, 0 (as it always runs) to 1: foam, mud and speed.
+var fury: float = 0.0:
+	set(v):
+		fury = v
+		_say("fury", v)
+## A wave coming down the river: where its crest is (z), how high it stands
+## (m, 0 for none), and how far it reaches behind and before (m).
+var bore := Vector4(0.0, 0.0, 7.0, 2.4):
+	set(v):
+		bore = v
+		_say("bore", v)
+var _course: PackedVector3Array
+var _mat: ShaderMaterial
+## Blood in the water: x, z, radius, strength; it goes with the stream.
+var _stains: Array[Vector4] = []
+## What it carries: node -> how it lies to the water (m above its level).
+var _afloat: Dictionary = {}
+
 static var _normal_tex: Texture2D
 static var _foam_tex: Texture2D
 
@@ -27,6 +57,7 @@ static var _foam_tex: Texture2D
 ## water level in y) with [param half_widths] metres to each bank.
 func build(points: PackedVector3Array, half_widths: PackedFloat32Array) -> void:
 	name = "River"
+	_course = points
 	mesh = build_mesh(points, half_widths)
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mat := ShaderMaterial.new()
@@ -38,6 +69,137 @@ func build(points: PackedVector3Array, half_widths: PackedFloat32Array) -> void:
 	mat.set_shader_parameter("flow_strength", float(Data.tune("river.flow_strength", 1.0)))
 	mat.set_shader_parameter("foam_amount", float(Data.tune("river.foam", 1.6)))
 	material_override = mat
+	_mat = mat
+	set_process(false)
+
+
+func _enter_tree() -> void:
+	here = self
+
+
+func _exit_tree() -> void:
+	if here == self:
+		here = null
+
+
+func _say(what: StringName, value: Variant) -> void:
+	if _mat != null:
+		_mat.set_shader_parameter(what, value)
+
+
+## Lays the river wide enough to spread over its banks when it rises by up to
+## [param metres], with a finer mesh between [param z0] and [param z1] (south
+## first) for a wave to run down. What is wider than the water now lies
+## hidden under the banks.
+func widen(metres: float, z0: float, z1: float) -> void:
+	var points := PackedVector3Array()
+	var widths := PackedFloat32Array()
+	var z := _course[0].z
+	while z >= _course[-1].z:
+		var at := Vector3(TroyLayout.scamander_x(z), level_at(z) - rise, z)
+		points.append(at)
+		widths.append(wet_half_width(at.x, z, at.y + metres))
+		z -= 1.0 if z <= z0 and z > z1 else 3.0
+	mesh = build_mesh(points, widths)
+
+
+## The river as it always was: no flood, no wave, no blood.
+func calm() -> void:
+	rise = 0.0
+	fury = 0.0
+	bore = Vector4(0.0, 0.0, 7.0, 2.4)
+	_stains.clear()
+	_afloat.clear()
+	_show_stains()
+
+
+## How fast it runs (m/s): faster in its anger.
+func drift() -> float:
+	return float(Data.tune("river.drift", 0.55)) * (1.0 + 2.6 * fury)
+
+
+## Takes [param thing] (a dead man, a shield, a branch) down the stream from
+## where it floats now, riding the flood and the waves.
+func bear(thing: Node3D) -> void:
+	_afloat[thing] = thing.global_position.y - level_at(thing.global_position.z) - wave_at(thing.global_position.z)
+	set_process(true)
+
+
+## Height of the water at [param z], the flood counted and the wave not.
+func level_at(z: float) -> float:
+	var first := _course[0].z
+	var step := first - _course[1].z
+	var i := clampf((first - z) / step, 0.0, _course.size() - 1.001)
+	var k := int(i)
+	return lerpf(_course[k].y, _course[k + 1].y, i - k) + rise
+
+
+## How high the wave stands at [param z] (m; the shader's own shape).
+func wave_at(z: float) -> float:
+	var d := z - bore.x
+	var k := d / (bore.z if d > 0.0 else bore.w)
+	return bore.y * exp(-k * k)
+
+
+## How deep the water is over [param p], a point on the ground (m): 0 on dry
+## land, away from the river, or where no river is.
+static func depth_at(p: Vector3) -> float:
+	if here == null or p.z > here._course[0].z or p.z < here._course[-1].z:
+		return 0.0
+	if absf(p.x - TroyLayout.scamander_x(p.z)) > TroyLayout.SCAMANDER_HALF_WIDTH * 2.0:
+		return 0.0
+	return maxf(here.level_at(p.z) + here.wave_at(p.z) - p.y, 0.0)
+
+
+## Which way the water runs at [param z]: level, one metre long.
+static func downstream(z: float) -> Vector3:
+	return Vector3(TroyLayout.scamander_x(z - 1.0) - TroyLayout.scamander_x(z + 1.0), 0.0, -2.0).normalized()
+
+
+## Blood in the water at [param at], spreading as the stream takes it.
+func bleed(at: Vector3, amount: float = 1.0) -> void:
+	if _stains.size() >= STAINS:
+		_stains.pop_front()
+	_stains.append(Vector4(at.x, at.z, 0.5 * amount, 1.0))
+	_show_stains()
+	set_process(true)
+
+
+func _process(delta: float) -> void:
+	var speed := drift()
+	var fades: float = Data.tune("river.blood_seconds", 26.0)
+	for i in range(_stains.size() - 1, -1, -1):
+		var s := _stains[i]
+		var go := downstream(s.y) * speed * delta
+		s.x += go.x
+		s.y += go.z
+		s.z += (0.45 + 1.1 * s.w * s.w) * delta * 0.5
+		s.w -= delta / fades
+		if s.w <= 0.0:
+			_stains.remove_at(i)
+		else:
+			_stains[i] = s
+	_show_stains()
+	for thing: Variant in _afloat.keys():
+		if not is_instance_valid(thing):
+			_afloat.erase(thing)
+			continue
+		var node := thing as Node3D
+		var at := node.global_position + downstream(node.global_position.z) * speed * delta
+		if at.z < _course[-1].z + 4.0:
+			_afloat.erase(thing)
+			continue
+		at.y = level_at(at.z) + wave_at(at.z) + float(_afloat[thing]) + 0.03 * sin(Time.get_ticks_msec() * 0.0017 + at.x)
+		node.global_position = at
+	if _stains.is_empty() and _afloat.is_empty():
+		set_process(false)
+
+
+func _show_stains() -> void:
+	var all: Array[Vector4] = _stains.duplicate()
+	all.resize(STAINS)
+	_say("stains", all)
+	_say("stain_count", _stains.size())
 
 
 ## The river's mesh: [constant ACROSS] strips wide, a row of vertices at

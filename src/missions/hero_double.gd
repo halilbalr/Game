@@ -24,9 +24,16 @@ var _weapon: String = "-"
 func setup(p: Player, role_id: String) -> void:
 	player = p
 	var role: Dictionary = Data.characters["roles"].get(role_id, {})
-	var outfit := str(role.get("outfit", role_id))
+	dress(str(role.get("outfit", role_id)), float(role.get("scale", 1.0)))
+
+
+## Puts him in [param outfit] (Achilles out of his armour, at night in his hut).
+func dress(outfit: String, size: float = 1.0) -> void:
+	if figure != null:
+		figure.queue_free()
+	_weapon = "-"
 	figure = Humanoid.new()
-	figure.scale = Vector3.ONE * float(role.get("scale", 1.0))
+	figure.scale = Vector3.ONE * size
 	add_child(figure)
 	figure.setup(outfit, Data.characters["outfits"].get(outfit, {}), 0, "")
 	figure.watching = false

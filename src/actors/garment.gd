@@ -1,0 +1,208 @@
+class_name Garment
+extends RefCounted
+## Tunics and robes of real cloth: cut from straight pieces, sewn, let fall
+## over each MakeHuman body and girt, by the small cloth simulation in
+## tools/makehuman/bake_clothes.py, which writes assets/bodies/clothes.json
+## and .bin. A garment is one skinned mesh on the figure's own skeleton, whose
+## skirts have bones of their own (see [Skirts]). Meshes are shared by every
+## figure of that body; the dye comes from the material.
+
+const DIR := "res://assets/bodies/"
+const SHADER := "garment.gdshader"
+
+static var _manifest: Dictionary = {}
+static var _raw: PackedByteArray = PackedByteArray()
+static var _meshes: Dictionary = {}
+static var _skins: Dictionary = {}
+static var _mats: Dictionary = {}
+## Off: the clothes are sculpted in code as before (see [FigureMesh]).
+static var enabled: bool = true
+
+
+## What was baked, or empty if it was not shipped.
+static func manifest() -> Dictionary:
+	if _manifest.is_empty() and FileAccess.file_exists(DIR + "clothes.json"):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(DIR + "clothes.json"))
+		if parsed is Dictionary:
+			_manifest = parsed
+	return _manifest
+
+
+## The garment [param look] is dressed in on [param body], as its key in the
+## manifest ("man_a:tunic"), or "" when his clothes are not of this kind: he
+## wears a corslet, or nothing was baked for him.
+static func of(body: String, look: Dictionary) -> String:
+	if not enabled or str(look.get("armor", "none")) != "none":
+		return ""
+	var key := "%s:%s" % [body, "robe" if look.get("robe", false) else "tunic"]
+	return key if (manifest().get("garments", {}) as Dictionary).has(key) else ""
+
+
+## What the bake says of garment [param key].
+static func info(key: String) -> Dictionary:
+	return (manifest().get("garments", {}) as Dictionary).get(key, {})
+
+
+static func _slice(key: String, name: String, width: int) -> PackedByteArray:
+	if _raw.is_empty():
+		_raw = FileAccess.get_file_as_bytes(DIR + str(manifest()["file"]))
+	var at: Array = info(key)["arrays"][name]
+	return _raw.slice(int(at[0]), int(at[0]) + int(at[1]) * width)
+
+
+## Where each of the skirts' bones turns, from the hips' joint: those round
+## the hips on the line between the hip joints, those of a robe's hem at the
+## knees. Bone k stands k / 8 of the way round from the front to his left.
+static func pivots(body: String) -> Array[Vector3]:
+	var hips := MHBody.joint(body, "hips")
+	var thigh := MHBody.joint(body, "thigh_l") - hips
+	var knee := MHBody.joint(body, "shin_l") - hips
+	var out: Array[Vector3] = []
+	var around := int(manifest().get("around", 8))
+	for low in 2:
+		for k in around:
+			var at := thigh if low == 0 else knee
+			out.append(Vector3(clampf(-sin(TAU * k / around) * 0.16, thigh.x, -thigh.x), at.y, at.z))
+	return out
+
+
+## Adds the skirts' bones to a skeleton made by [method MHBody.skeleton].
+static func add_bones(sk: Skeleton3D, body: String) -> void:
+	var hips := sk.find_bone("hips")
+	var at := pivots(body)
+	var around := at.size() / 2
+	for i in at.size():
+		var low := i >= around
+		sk.add_bone(("hem%d" if low else "skirt%d") % (i % around))
+		var bone := sk.get_bone_count() - 1
+		var parent := bone - around if low else hips
+		sk.set_bone_parent(bone, parent)
+		var rest := Transform3D(Basis.IDENTITY, at[i] - at[i - around] if low else at[i])
+		sk.set_bone_rest(bone, rest)
+		sk.set_bone_pose(bone, rest)
+
+
+## The binding of the cloth to that skeleton.
+static func skin(body: String) -> Skin:
+	if not _skins.has(body):
+		var s := Skin.new()
+		var bones: Array = MHBody.manifest()["bones"]
+		for i in bones.size():
+			s.add_bind(i, Transform3D(Basis.IDENTITY, -MHBody.joint(body, bones[i])))
+		var hips := MHBody.joint(body, "hips")
+		var at := pivots(body)
+		for i in at.size():
+			s.add_bind(bones.size() + i, Transform3D(Basis.IDENTITY, -(hips + at[i])))
+		_skins[body] = s
+	return _skins[body]
+
+
+## The mesh of garment [param key]. [param without] names arms cut off
+## ("arm_l", "arm_r"): their sleeves are gone with them, and what is left holds
+## to the breast.
+static func mesh(key: String, without: Array[StringName] = []) -> ArrayMesh:
+	var id := key + "".join(without)
+	if _meshes.has(id):
+		return _meshes[id]
+	var t0 := Time.get_ticks_msec()
+	var body := str(info(key)["body"])
+	var pos := _slice(key, "pos", 2)
+	var nrm := _slice(key, "nrm", 1)
+	var uv := _slice(key, "uv", 2)
+	var edge := _slice(key, "edge", 1)
+	var fold := _slice(key, "fold", 1)
+	var bone := _slice(key, "bones", 1)
+	var weight := _slice(key, "weights", 1)
+	var n := fold.size()
+	var spine := MHBody.joint(body, "spine")
+	var names: Array = MHBody.manifest()["bones"]
+	var chest := names.find("spine")
+	var gone: Array[int] = []
+	for w in without:
+		gone.append(names.find(str(w)))
+	var sleeve := PackedFloat32Array()
+	sleeve.resize(n)
+	var p := PackedVector3Array()
+	p.resize(n)
+	var m := PackedVector3Array()
+	m.resize(n)
+	var at := PackedVector2Array()
+	at.resize(n)
+	var rim := PackedVector2Array()
+	rim.resize(n)
+	var own := PackedFloat32Array()
+	own.resize(n * 4)
+	var bones := PackedInt32Array()
+	bones.resize(n * 4)
+	var weights := PackedFloat32Array()
+	weights.resize(n * 4)
+	for i in n:
+		p[i] = Vector3(pos.decode_s16(i * 6), pos.decode_s16(i * 6 + 2), pos.decode_s16(i * 6 + 4)) * 0.0001
+		m[i] = Vector3(nrm.decode_s8(i * 3), nrm.decode_s8(i * 3 + 1), nrm.decode_s8(i * 3 + 2)).normalized()
+		at[i] = Vector2(uv.decode_s16(i * 4), uv.decode_s16(i * 4 + 2)) * 0.001
+		rim[i] = Vector2(edge[i * 3], minf(edge[i * 3 + 1], edge[i * 3 + 2])) * 0.001
+		# Where it is on the body, whatever the pose: for blood, and the grain.
+		var here := p[i] - spine
+		own[i * 4] = here.x
+		own[i * 4 + 1] = here.y
+		own[i * 4 + 2] = here.z
+		own[i * 4 + 3] = fold[i] / 127.5 - 1.0
+		for k in 4:
+			var b := int(bone[i * 4 + k])
+			var w := weight[i * 4 + k] / 255.0
+			if b in gone:
+				sleeve[i] += w
+				b = chest
+			bones[i * 4 + k] = b
+			weights[i * 4 + k] = w
+	var raw := _slice(key, "index", 2)
+	var index := PackedInt32Array()
+	for t in range(0, raw.size() / 2, 3):
+		var a := raw.decode_u16(t * 2)
+		var b := raw.decode_u16(t * 2 + 2)
+		var c := raw.decode_u16(t * 2 + 4)
+		if gone.is_empty() or sleeve[a] + sleeve[b] + sleeve[c] < 1.6:
+			index.append(a)
+			index.append(b)
+			index.append(c)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = p
+	arrays[Mesh.ARRAY_NORMAL] = m
+	arrays[Mesh.ARRAY_TEX_UV] = at
+	arrays[Mesh.ARRAY_TEX_UV2] = rim
+	arrays[Mesh.ARRAY_CUSTOM0] = own
+	arrays[Mesh.ARRAY_BONES] = bones
+	arrays[Mesh.ARRAY_WEIGHTS] = weights
+	arrays[Mesh.ARRAY_INDEX] = index
+	var importer := ImporterMesh.new()
+	importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, null, "", Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	importer.generate_lods(35.0, 60.0, [])
+	_meshes[id] = importer.get_mesh()
+	Humanoid.build_ms += Time.get_ticks_msec() - t0
+	return _meshes[id]
+
+
+## The cloth in the dye of [param look]: its tunic's colour, bordered in its
+## kilt's. One for each pair of colours, shared.
+static func material(look: Dictionary) -> ShaderMaterial:
+	var cloth: Color = look["tunic"]
+	var trim: Color = look["kilt"]
+	var border := int(look.get("border", 1))
+	var key := "%s:%s:%d" % [cloth.to_html(false), trim.to_html(false), border]
+	if not _mats.has(key):
+		var m := ShaderMaterial.new()
+		m.shader = Mats.shader(SHADER)
+		m.set_shader_parameter("cloth_tint", Vector3(cloth.r, cloth.g, cloth.b))
+		m.set_shader_parameter("trim_tint", Vector3(trim.r, trim.g, trim.b))
+		m.set_shader_parameter("border", border)
+		m.set_shader_parameter("detail_scale", 0.0 if Game.lite else 1.0)
+		_mats[key] = m
+	return _mats[key]
+
+
+## Forgets every mesh and material (for the harness).
+static func reset() -> void:
+	_meshes.clear()
+	_skins.clear()
+	_mats.clear()

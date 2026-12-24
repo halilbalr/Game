@@ -82,6 +82,9 @@ var _started_frame: int = 0
 ## "feats" table starts held and is lost by [method feat_fail]; "steady" is
 ## lost by the mission itself when the hero falls below half his health.
 var feats: Dictionary = {}
+## True while a line is spoken over pictures the mission chose itself (see
+## [method speak_over]).
+var _filmed: bool = false
 ## True on the moment a beat of [method rhythm] asks for Use (the bot reads it).
 var rhythm_cue: bool = false
 
@@ -242,6 +245,7 @@ func run() -> void:
 ## Names a point in the script. The harness can stop auto-play here with
 ## `--stop=<label>` so a screenshot shows the mission as it stands.
 func mark(label: String) -> void:
+	_trace("mark " + label)
 	var stop_at := resume_at if resume_at != "" else str(Game.args.get("stop", ""))
 	# A screenshot run (--shot) stops at its mark with or without --autoplay, so a
 	# scene can be seen as the player sees it.
@@ -639,7 +643,7 @@ func stage_hero(with: Node3D, apart: float = 1.7) -> void:
 ## "close:Andromache", whom to see while it is told; a kind alone, "close",
 ## how to see the speaker himself, in one picture.
 func _frame_speaker(who: Humanoid, seconds: float, feeling: StringName, key: String) -> void:
-	if not _scene or autoplay or _skipping or (cinema.is_rolling() and not cinema.auto):
+	if _filmed or not _scene or autoplay or _skipping or (cinema.is_rolling() and not cinema.auto):
 		return
 	var given := str((data.get("shots", {}) as Dictionary).get(key, ""))
 	if given == "eyes" or (who == null and given == "" and (player.action != &"" or hero_figure() == null)):
@@ -668,7 +672,7 @@ func _frame_speaker(who: Humanoid, seconds: float, feeling: StringName, key: Str
 		double.figure.settle()
 	for h: Humanoid in [who, hearer]:
 		# One just told to sit is filmed where he sits, not where he stood.
-		if h != null and h.stance in [&"sit", &"wash", &"kneel", &"lie"]:
+		if h != null and h.stance in Humanoid.SETTLED:
 			h.settle()
 	var speaker := _cast(who)
 	var other := _cast(hearer) if hearer != null else {}
@@ -743,6 +747,10 @@ func _picture(kind: StringName, who: Humanoid, hearer: Humanoid, speaker: Dictio
 				if spare.is_empty():
 					spare = shot
 				continue
+			if _shield_hides(shot, seen, [who, hearer]):
+				if spare.is_empty():
+					spare = shot
+				continue
 			return shot
 	if not spare.is_empty():
 		return spare
@@ -779,8 +787,23 @@ func _spear_crosses(subject: Humanoid, shot: Dictionary, speaker: Dictionary, ot
 	return false
 
 
+## True when a shield on the arm of either of [param pair] comes between the
+## camera of [param shot] and the face at [param head].
+func _shield_hides(shot: Dictionary, head: Vector3, pair: Array) -> bool:
+	for h: Humanoid in pair:
+		if h == null or not h.has_shield():
+			continue
+		var disc := h.shield_disc()
+		if disc[1] <= 0.0:
+			continue
+		for end: String in ["from", "to"]:
+			if Coverage.hides(disc[0], disc[1], shot[end], head):
+				return true
+	return false
+
+
 ## The side of the line between two people with the better room for a camera,
-## and no spear before the speaker's face.
+## and neither spear nor shield before the speaker's face.
 func _best_side(speaker: Dictionary, other: Dictionary, pair: Array) -> float:
 	var fair := 0.0
 	for side: float in [1.0, -1.0]:
@@ -788,7 +811,9 @@ func _best_side(speaker: Dictionary, other: Dictionary, pair: Array) -> float:
 		var wide := Coverage.frame(&"two" if not other.is_empty() else &"medium", speaker, other, side)
 		if not (_in_view(close["from"], speaker["head"], pair) and _in_view(wide["from"], speaker["head"], pair)):
 			continue
-		if not _spear_crosses(pair[0], Coverage.frame(&"medium", speaker, other, side), speaker, other):
+		var over := Coverage.frame(&"over" if not other.is_empty() else &"medium", speaker, other, side)
+		if not _spear_crosses(pair[0], Coverage.frame(&"medium", speaker, other, side), speaker, other) \
+				and not _shield_hides(over, speaker["head"], pair):
 			return side
 		if fair == 0.0:
 			fair = side
@@ -822,6 +847,59 @@ func speak(key: String) -> void:
 	var entry: Array = lines[key]
 	_trace("speak " + key)
 	await say(str(entry[0]), str(entry[1]), 0.0, key)
+
+
+## Speaks a line over pictures of the mission's own (see [method film]), each
+## holding the share of it that its "seconds" asks for; the last stays until
+## the next picture or the scene's end.
+func speak_over(key: String, pictures: Array) -> void:
+	var whole := 0.0
+	for p: Dictionary in pictures:
+		whole += float(p["seconds"])
+	var line := _line_seconds(key, whole)
+	for p: Dictionary in pictures:
+		p["seconds"] = maxf(float(p["seconds"]) * line / maxf(whole, 0.1), 0.6)
+	film(pictures)
+	_filmed = true
+	await speak(key)
+	_filmed = false
+
+
+## Cuts to [param pictures] (see [method Cinema.sequence]), one after another;
+## goes on at once. Inside a scene only: its end gives the view back.
+func film(pictures: Array) -> void:
+	if autoplay or _skipping or ended or not _scene or pictures.is_empty():
+		return
+	if not cinema.is_rolling():
+		cinema.blink()
+	cinematic = true
+	_framed = true
+	cinema.lamp = float((Data.tune("cinema.lamp", {}) as Dictionary).get(preset, 0.3))
+	cinema.sequence(pictures)
+	if double != null:
+		double.place()
+
+
+## One picture for [method film]: the camera going from [param from] to
+## [param to] over [param seconds], looking from [param look_from] to
+## [param look_to]. [param more] may add "follow" and "carry" (whose steps the
+## look and the camera go with), "focus" (the distance held sharp) and "fov_to".
+static func pic(from: Vector3, look_from: Vector3, to: Vector3, look_to: Vector3, seconds: float, fov: float = 42.0,
+		more: Dictionary = {}) -> Dictionary:
+	var out := {"from": from, "look_from": look_from, "to": to, "look_to": look_to, "seconds": seconds, "fov": fov}
+	out.merge(more)
+	return out
+
+
+## A picture of [param who] in the way of [Coverage] ([param kind]: close,
+## medium, two, over, low, hero), with [param other] the one he faces, from
+## [param side] (1 or -1). For figures that no line of theirs is filming.
+func portrait(kind: StringName, who: Humanoid, seconds: float, side: float = 1.0, other: Humanoid = null) -> Dictionary:
+	var out := Coverage.frame(kind, _cast(who), _cast(other) if other != null else {}, side)
+	out["seconds"] = seconds
+	out["follow"] = who
+	out["carry"] = other if kind == &"over" and other != null else who
+	return out
 
 
 ## Speaks [param key] while the scene goes on: [param state]["done"] turns

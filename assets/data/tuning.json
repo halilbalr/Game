@@ -206,6 +206,17 @@
     "slide_fov": 1.14,
     "ai_step_in": 2.6
   },
+  "swoop": {
+    "_doc": "A champion's rush (Soldier.swoop_every; Iliad 22.308): how far back he goes for it (m), how long he takes at most, how long he gathers himself (s, the warning), how fast he comes (m/s), for what share of the way he still turns with his man, and how long he is open afterwards when it lands on nothing.",
+    "back_to": 8.0,
+    "back_seconds": 1.7,
+    "back_speed": 4.6,
+    "gather": 0.8,
+    "rush_speed": 9.0,
+    "track_share": 0.5,
+    "damage": 1.5,
+    "open_seconds": 1.3
+  },
   "prowess": {
     "duration": 7.0,
     "gains": {
@@ -238,6 +249,8 @@
     "max_seconds": 7.0,
     "mass": 72.0,
     "angular_damp": 2.5,
+    "float": 1.35,
+    "water_drag": 2.6,
     "push_scale": 0.5,
     "throw": [
       0.6,
@@ -250,6 +263,7 @@
   "impact": {
     "sparks": 22,
     "dust": 14,
+    "drops": 34,
     "sprint_dust": 0.2
   },
   "blood": {
@@ -372,7 +386,18 @@
     "flow_speed": 0.25,
     "flow_strength": 1.0,
     "foam": 1.6,
-    "phase_length": 240
+    "phase_length": 240,
+    "drift": 0.55,
+    "blood_seconds": 26
+  },
+  "water": {
+    "_doc": "Wading: the depth (m) at which water begins to slow a man and at which it slows him most, what is left of a common man's pace and of the hero's there, and how deep it must be to splash or to be too deep for a slide.",
+    "wade_from": 0.12,
+    "wade_full": 1.1,
+    "slowest": 0.42,
+    "hero_slowest": 0.6,
+    "splash_from": 0.08,
+    "slide_until": 0.3
   },
   "photo": {
     "_doc": "Photographed world materials (Poly Haven, CC0, assets/polyhaven/): off draws every surface procedurally.",

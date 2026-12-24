@@ -47,6 +47,8 @@ var look_scale: float = 1.0
 var riding: bool = false
 ## When false movement is frozen but looking is still allowed.
 var move_enabled: bool = true
+## What is left of his pace under a load (a man in his arms); 1 for none.
+var burden: float = 1.0
 var combat_enabled: bool = true
 var invulnerable: bool = false
 var camera: Camera3D
@@ -162,7 +164,13 @@ var _stamina_wait: float = 0.0
 var _step_t: float = 0.0
 var _dead: bool = false
 var _shake: float = 0.0
+## Seconds left on the ground, knocked off his feet (see [method bowl_over]).
+var _bowled: float = 0.0
 var _long_spear: bool = false
+## Metres of water about his legs, 0 on dry land.
+var wading: float = 0.0
+## What carries him besides his own legs (m/s, level): the river's current.
+var carried := Vector3.ZERO
 var _focus_wait: int = 0
 var _body_pose := Vector3.ZERO
 var _body_yaw: float = 0.0
@@ -960,6 +968,32 @@ func _dust_underfoot(amount: float) -> void:
 		Impact.dust(battle, global_position + Vector3(velocity.x, 0.0, velocity.z) * 0.08 + Vector3(0, 0.06, 0), amount)
 
 
+## Takes the hero off his feet (a wave of the Scamander): he is down for
+## [param seconds], thrown along [param push] (m/s), and loses
+## [param hurt] of his life. He gets up by himself.
+func bowl_over(push: Vector3, seconds: float, hurt: float) -> void:
+	if _dead:
+		return
+	_bowled = seconds
+	_attack_t = -1.0
+	viewmodel.break_off()
+	velocity = Vector3(push.x, velocity.y, push.z)
+	_shake = maxf(_shake, 0.8)
+	if hurt > 0.0:
+		_apply_damage(hurt, false)
+
+
+## Jars the view, as a blow taken on the shield does: [param amount] 0 to 1.
+func jar(amount: float) -> void:
+	_shake = maxf(_shake, amount)
+	viewmodel.flinch()
+
+
+## True while he is off his feet (see [method bowl_over]).
+func is_bowled() -> bool:
+	return _bowled > 0.0
+
+
 ## Takes a blow. Returns {"blocked", "killed", "damage"}, with "parried"
 ## when the shield came up just in time and "broken" when a [param heavy]
 ## blow drove through it. Empty when the blow missed (a dodge).
@@ -1150,7 +1184,8 @@ func _physics_process(delta: float) -> void:
 			_turn(2.2 * delta * (0.14 - fx) / 0.14 * look_scale, 0.0)
 		elif fx > 0.86:
 			_turn(-2.2 * delta * (fx - 0.86) / 0.14 * look_scale, 0.0)
-	var can_move := active and move_enabled
+	_bowled = maxf(_bowled - delta, 0.0)
+	var can_move := active and move_enabled and _bowled <= 0.0
 
 	# Gamepad look.
 	if active:
@@ -1163,7 +1198,7 @@ func _physics_process(delta: float) -> void:
 
 	# Crouch; running, it is a slide.
 	if can_move and _sprinting and not crouching and _slide_left <= 0.0 and is_on_floor() \
-			and (Input.is_action_pressed(&"crouch") or Input.is_action_just_pressed(&"crouch")) \
+			and wading < float(Data.tune("water.slide_until", 0.3)) and (Input.is_action_pressed(&"crouch") or Input.is_action_just_pressed(&"crouch")) \
 			and stamina >= float(Data.tune("flow.slide_stamina", 14.0)) * 0.6:
 		_begin_slide()
 	var want_crouch := (can_move and Input.is_action_pressed(&"crouch")) or _slide_left > 0.0
@@ -1175,14 +1210,14 @@ func _physics_process(delta: float) -> void:
 	var eye_target := float(_cfg.get("crouch_eye_height", 1.02)) if crouching else _eye
 	if _slide_left > 0.0:
 		eye_target = float(Data.tune("flow.slide_eye", 0.72))
-	if stoop:
+	if stoop or _bowled > 0.0:
 		eye_target = 0.62
 	_head.position.y = lerpf(_head.position.y, eye_target, 1.0 - exp(-12.0 * delta))
 
 	# Shield.
 	# (Up again as soon as a blow is far enough round, not when it is over.)
 	blocking = active and combat_enabled and action == &"" and Input.is_action_pressed(&"block") and viewmodel.has_shield() \
-		and _slide_left <= 0.0 and _kick_t < 0.0 and (_attack_t < 0.0 or (_next == &"" \
+		and _slide_left <= 0.0 and _bowled <= 0.0 and _kick_t < 0.0 and (_attack_t < 0.0 or (_next == &"" \
 		and Combat.can_follow(_attack_t, _attack_hit_at, _attack_end, _held_up, Data.tuning.get("flow", {}))))
 	if debug_block:
 		blocking = true
@@ -1208,10 +1243,15 @@ func _physics_process(delta: float) -> void:
 		speed = float(_cfg.get("crouch_speed", 2.0))
 	elif sprinting:
 		speed = float(_cfg.get("sprint_speed", 6.8))
-		stamina = maxf(stamina - float(_cfg.get("sprint_cost", 10.0)) * delta, 0.0)
+		stamina = maxf(stamina - float(role.get("sprint_cost", _cfg.get("sprint_cost", 10.0))) * delta, 0.0)
 		_stamina_wait = 0.4
 	if blocking:
 		speed *= 0.6
+	speed *= burden
+	# Water about his legs.
+	wading = 0.0 if riding else River.depth_at(global_position)
+	if wading > 0.0:
+		speed *= Combat.wade(wading, float(Data.tune("water.hero_slowest", 0.6)), Data.tuning.get("water", {}))
 	# A man walks slower backward and to the side than ahead.
 	if input.y > 0.1:
 		speed *= lerpf(1.0, float(_cfg.get("back_speed_scale", 0.62)), clampf(input.y, 0.0, 1.0))
@@ -1268,16 +1308,22 @@ func _physics_process(delta: float) -> void:
 		# Carried by the ship: its node moves him, not his legs.
 		velocity = Vector3.ZERO
 	else:
+		velocity += carried
 		_footing.step(self, delta)
+		velocity -= Vector3(carried.x, 0.0, carried.z)
 
 	# Footsteps.
 	var flat := move_speed()
 	if is_on_floor() and flat > 0.8:
 		_step_t -= delta * flat
 		if _step_t <= 0.0:
-			_step_t = 2.3
-			Sfx.play(&"step", -22.0 if crouching else (-9.0 if sprinting else -14.0))
-			if sprinting and not Game.lite:
+			_step_t = 2.3 if wading <= 0.0 else 1.5
+			if wading > float(Data.tune("water.splash_from", 0.08)):
+				Sfx.play(&"wade", -12.0 if sprinting else -17.0)
+				Impact.splash(battle, global_position - global_basis.z * 0.45, 0.4 if sprinting else 0.22)
+			else:
+				Sfx.play(&"step", -22.0 if crouching else (-9.0 if sprinting else -14.0))
+			if sprinting and not Game.lite and wading <= 0.0:
 				_dust_underfoot(float(Data.tune("impact.sprint_dust", 0.2)))
 
 	# Attacks.
@@ -1286,7 +1332,7 @@ func _physics_process(delta: float) -> void:
 			and (Input.is_action_just_pressed(&"interact") or Input.is_action_just_pressed(&"attack")):
 		_begin_takedown(takedown_target)
 		return
-	_fight(delta, active and combat_enabled and action == &"", input, cfg)
+	_fight(delta, active and combat_enabled and action == &"" and _bowled <= 0.0, input, cfg)
 
 	# Interaction.
 	_update_focus()

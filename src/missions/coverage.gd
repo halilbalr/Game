@@ -16,6 +16,9 @@ const STRONG: Array[StringName] = [&"angry", &"sad", &"afraid", &"pain", &"fierc
 const NEAREST := 0.9
 const FARTHEST_TWO := 5.5
 const FARTHEST_OVER := 11.0
+## The nearest (m, for one of common size) the camera comes to the one who
+## listens, when the picture is of the other alone.
+const CLEAR := 0.98
 
 
 ## The pictures a line is cut into, as [[kind, share of the line], …]. Kinds:
@@ -66,6 +69,8 @@ static func frame(kind: StringName, who: Dictionary, to: Dictionary, side: float
 	a.y = 0.0
 	a = a.normalized() if a.length() > 0.01 else Vector3.FORWARD
 	var b := a.cross(Vector3.UP) * side
+	# How near the listener's axis a picture of the speaker alone may come.
+	var room := CLEAR * float(to.get("scale", 1.0)) if apart > 0.05 else 0.0
 	var up := Vector3.UP
 	match kind:
 		&"two":
@@ -89,12 +94,12 @@ static func frame(kind: StringName, who: Dictionary, to: Dictionary, side: float
 		&"react":
 			if to.is_empty():
 				return frame(&"close", who, to, side)
-			var hearer := {"head": to["head"], "scale": to["scale"], "ahead": -a}
 			# From the same side of the line as every other picture.
-			return frame(&"close", hearer, {}, -side)
+			return frame(&"close", to, who, -side)
 		&"medium":
 			var look := head - up * 0.3 * s - b * 0.1 * s
-			return _shot(head + (a * 2.2 + b * 1.15 - up * 0.2) * s, look, head + (a * 1.95 + b * 1.0 - up * 0.18) * s, look, 36.0, 2.4 * s)
+			return _shot(head + _beside(Vector2(2.2, 1.15) * s, apart, room, a, b) - up * 0.2 * s, look,
+				head + _beside(Vector2(1.95, 1.0) * s, apart, room, a, b) - up * 0.18 * s, look, 36.0, 2.4 * s)
 		&"low":
 			# From beside the one he speaks to, looking up into his face.
 			var eye: Vector3 = to["head"] if not to.is_empty() else head + a * 3.0 * s - up * 1.2 * s
@@ -111,7 +116,21 @@ static func frame(kind: StringName, who: Dictionary, to: Dictionary, side: float
 		_:
 			# The face fills the picture: eyes in its upper third.
 			var look := head - up * 0.045 * s - b * 0.045 * s
-			return _shot(head + (a * 1.36 + b * 0.62 - up * 0.02) * s, look, head + (a * 1.16 + b * 0.5 - up * 0.01) * s, look, 23.0, 1.4 * s)
+			return _shot(head + _beside(Vector2(1.36, 0.62) * s, apart, room, a, b) - up * 0.02 * s, look,
+				head + _beside(Vector2(1.16, 0.5) * s, apart, room, a, b) - up * 0.01 * s, look, 23.0, 1.4 * s)
+
+
+## A place for the camera [param at] metres (ahead, to the side) from a face,
+## swung round toward his profile until it is [param room] metres clear of the
+## one who stands [param apart] before him: a man at another's knees is not
+## filmed from inside him.
+static func _beside(at: Vector2, apart: float, room: float, a: Vector3, b: Vector3) -> Vector3:
+	var swung := at
+	for i in 24:
+		if room <= 0.0 or swung.distance_to(Vector2(apart, 0.0)) >= room:
+			break
+		swung = swung.rotated(0.06)
+	return a * swung.x + b * swung.y
 
 
 static func _shot(from: Vector3, look_from: Vector3, to: Vector3, look_to: Vector3, fov: float, focus: float) -> Dictionary:
@@ -130,6 +149,14 @@ static func over_hero(seconds: float) -> Array:
 static func crosses(a: Vector3, b: Vector3, from: Vector3, head: Vector3, room: float = 0.13) -> bool:
 	var near := Geometry3D.get_closest_points_between_segments(from, head, a, b)
 	return near[0].distance_to(near[1]) < room and near[0].distance_to(from) < from.distance_to(head) - 0.02
+
+
+## Whether a round shield of [param radius] with its middle at [param middle]
+## hides a face at [param head] from [param from].
+static func hides(middle: Vector3, radius: float, from: Vector3, head: Vector3) -> bool:
+	var line := head - from
+	var k := (middle - from).dot(line) / maxf(line.length_squared(), 0.0001)
+	return k > -0.1 and k < 0.94 and (from + line * clampf(k, 0.0, 1.0)).distance_to(middle) < radius + 0.06
 
 
 ## True when a point of the picture's line of sight, from [param from] to

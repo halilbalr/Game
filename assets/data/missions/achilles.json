@@ -1,12 +1,414 @@
 {
   "loading": "The ford of the Scamander...",
   "text": {
-    "title": "ACHILLES AND HECTOR"
+    "title": "ACHILLES AND HECTOR",
+    "intro": "Patroclus is dead, in the armour of his friend. Achilles has put away his anger against Agamemnon and taken up a worse one. Hephaestus has made him new arms in a night. He has come out, and the Trojans run before him to the river.",
+    "death_title": "ACHILLES HAS FALLEN",
+    "death_text": "He knew that his own death came close behind Hector's. He had not thought that it would come first.",
+    "drowned_title": "THE RIVER HAS HIM",
+    "drowned_text": "The Scamander rolls him under in the brown water and heaps the sand over him, so deep that the Achaeans will not find his bones.",
+    "lost_title": "HECTOR IS WITHIN THE WALL",
+    "lost_text": "The gate opens a hand's breadth and closes behind him. From the tower the archers find their range. The city has its wall back, and it is standing in the street, breathing.",
+    "end_title": "THE BURIAL OF HECTOR",
+    "end_text": "For nine days they brought in wood. On the tenth they carried him out, weeping, and laid him on the pyre. They heaped the mound quickly, with watchers set on every side, and feasted in the house of Priam. Such was the burial of Hector, breaker of horses.\n\nAfter Iliad 21.34-382, 22.25-404 and 24.468-676.",
+    "hint_wade": "The water slows them more than you. Keep to the shallows and take them as they flounder.",
+    "hint_two": "He throws with both hands at once. Get your shield up, or step aside.",
+    "hint_wave": "A wave is coming down the river. Turn to it and hold the right mouse button: meet it behind your shield.",
+    "hint_wave_touch": "A wave is coming down the river. Turn to it and hold SHIELD: meet it behind your shield.",
+    "hint_bank": "Between the waves, get to the bank.",
+    "wave_met": "It breaks on the shield.",
+    "wave_down": "It takes your feet from under you.",
+    "hint_chase": "Run him down. Hold Sprint. Keep between him and the gate.",
+    "chase_gate": "He makes for the gate! Cut in on the wall side.",
+    "chase_turned": "You turn him back to the plain.",
+    "chase_far": "He is getting away from you.",
+    "hint_swoop": "He falls back to swoop. Put your shield up for it, or step aside and strike as he goes by.",
+    "spare_prompt": "Strike him",
+    "opening_prompt": "Drive the spear home",
+    "raise_prompt": "Take his hand",
+    "body_prompt": "Lift Hector",
+    "wagon_prompt": "Lay him on the wagon"
   },
-  "objectives": {},
-  "shots": {},
-  "lines": {},
-  "moods": {},
-  "tuning": {},
-  "feats": {}
+  "objectives": {
+    "ford": "Drive the Trojans into the ford",
+    "ford_sub": "The Scamander runs before you",
+    "ford2": "Kill in the river",
+    "ford2_sub": "They come at you through the water",
+    "lycaon": "A man with no weapon",
+    "asteropaeus": "Fight Asteropaeus",
+    "asteropaeus_sub": "He casts with both hands",
+    "river": "Get out of the river",
+    "river_sub": "Meet each wave behind your shield",
+    "wall": "Go to the Scaean Gate",
+    "wall_sub": "One man has stayed outside",
+    "chase": "Run Hector down",
+    "chase_sub": "Keep him from the gate",
+    "duel": "Fight Hector",
+    "opening": "He is spent. End it",
+    "priam": "Raise the old man",
+    "body": "Give him back his son",
+    "body_sub": "Carry Hector to the wagon"
+  },
+  "shots": {
+    "ford_2": "none",
+    "lycaon_1": "close",
+    "lycaon_3": "close:Lycaon",
+    "achilles_3": "close",
+    "hector_10": "close",
+    "hector_11": "close",
+    "achilles_12": "eyes",
+    "priam_4": "close",
+    "priam_7": "close",
+    "achilles_14": "close"
+  },
+  "lines": {
+    "ford_1": [
+      "Achilles",
+      "Run, then. Die, all of you, until I come to the walls of Ilios: you running, and I behind you."
+    ],
+    "ford_2": [
+      "",
+      "Half of them he had driven across the plain. The other half he drove into the Scamander, and the deep stream was filled with a roar of horses and of men."
+    ],
+    "myrmidon_1": [
+      "Myrmidon",
+      "Achilles! They are penned against the river!"
+    ],
+    "lycaon_1": [
+      "Lycaon",
+      "I am at your knees, Achilles. Have pity. You broke bread with me once, the day you took me in my father's orchard. I have been home twelve days."
+    ],
+    "lycaon_2": [
+      "Lycaon",
+      "Do not kill me. I am not from the same womb as Hector, who killed your friend, the strong and the gentle."
+    ],
+    "achilles_1": [
+      "Achilles",
+      "Fool. Do not talk to me of ransom. Until Patroclus met his day I was glad to spare the Trojans. Now not one of you gets away from death."
+    ],
+    "achilles_2": [
+      "Achilles",
+      "So, friend, you die also. Why all this crying? Patroclus is dead, and he was a better man than you by far."
+    ],
+    "achilles_3": [
+      "Achilles",
+      "Do you see what I am, how tall, how fine? A goddess bore me. Yet my death is waiting for me too, some dawn, or evening, or noon."
+    ],
+    "lycaon_3": [
+      "",
+      "The young man's knees gave, and his heart. He let go of the spear and sat there with both his hands held out."
+    ],
+    "achilles_4": [
+      "Achilles",
+      "Lie there now, among the fish. Your mother will not lay you on a bed and weep for you. Scamander will roll you down to the sea."
+    ],
+    "achilles_5": [
+      "Achilles",
+      "Who are you, that dares to come out against me? They are unhappy parents whose sons meet my strength."
+    ],
+    "aster_1": [
+      "Asteropaeus",
+      "Why ask of my blood, great son of Peleus? I am from Paeonia, far away, and my father's father was a river, broad Axius. Now fight."
+    ],
+    "achilles_6": [
+      "Achilles",
+      "Lie there. You were a river's grandson. I am of the blood of Zeus, and no river stands against him."
+    ],
+    "scamander_1": [
+      "Scamander",
+      "Achilles. You are stronger than men are, and you do worse than men do. My lovely stream is choked with the dead. I cannot find a way to pour my water to the sea. Let be."
+    ],
+    "achilles_7": [
+      "Achilles",
+      "It shall be as you say, Scamander. But not before I have penned them in their city, and tried Hector, man against man."
+    ],
+    "scamander_2": [
+      "Scamander",
+      "Then neither your strength nor your beauty will help you, nor that fine armour. It will lie deep in my mud, and I will wrap you in sand."
+    ],
+    "achilles_8": [
+      "Achilles",
+      "Father Zeus! Will none of the gods pity me? Better that Hector had killed me, the best man bred here. Now I must drown like a boy who herds pigs, swept off crossing a stream in winter."
+    ],
+    "fire_1": [
+      "",
+      "Then Hera called to her son, and Hephaestus made ready his fire. It burned the elms along the bank, and the willows, and the tamarisks, and the river itself began to boil."
+    ],
+    "scamander_3": [
+      "Scamander",
+      "Hephaestus, no god can stand against you. Leave off! Let Achilles drive them from their city. What have I to do with their quarrel?"
+    ],
+    "wall_1": [
+      "",
+      "The Trojans ran for the city like fawns, and leaned on the battlements, and drank. The gate was shut behind them. Only Hector stayed outside, bound there by his fate."
+    ],
+    "priam_1": [
+      "Priam",
+      "Hector! My dear child, do not wait for that man alone, with no one by you. He is far stronger than you. Come inside the wall. He has robbed me of so many sons."
+    ],
+    "priam_2": [
+      "Priam",
+      "Pity me, while I still have my wits. When the city falls, the dogs I fed at my own table will tear me in my own doorway."
+    ],
+    "hecuba_1": [
+      "Hecuba",
+      "Hector, my child! If ever I held you and stilled your crying, remember it now. Fight him from inside the wall!"
+    ],
+    "hector_1": [
+      "Hector",
+      "If I go in, Polydamas will be the first to shame me. He told me to lead them home last night, and I would not. I have destroyed my people by my own folly. Better to meet him here."
+    ],
+    "runs": [
+      "",
+      "Hector looked, and the shaking took him. He could not stay where he was. He left the gate behind him, and ran."
+    ],
+    "chase_1": [
+      "Achilles",
+      "Hector!"
+    ],
+    "chase_2": [
+      "",
+      "A good man ran in front, but a far better one came after. It was no prize that they ran for, no ox hide. They ran for the life of Hector."
+    ],
+    "chase_3": [
+      "",
+      "They ran by the two springs, and the broad troughs of stone where the wives of the Trojans and their lovely daughters used to wash the shining clothes, before, in the peace."
+    ],
+    "chase_4": [
+      "",
+      "As in a dream a man cannot catch the one who runs from him, nor the other get away: so he could not overtake him, nor Hector escape."
+    ],
+    "scales": [
+      "",
+      "Then the Father lifted his golden scales, and set in them two deaths, one for Achilles and one for Hector. And Hector's day sank down."
+    ],
+    "athena_1": [
+      "Athena",
+      "Now we two shall carry great glory to the ships, Achilles. Stand, and get your breath. I will go and talk him into facing you."
+    ],
+    "deiphobus_1": [
+      "Deiphobus",
+      "Brother, he presses you hard, running you round the city. Come, let us stand here, and beat him off together."
+    ],
+    "hector_2": [
+      "Hector",
+      "Deiphobus. You were always the brother I loved best. And now more than ever, since you dared to come outside for me, when the others stay within."
+    ],
+    "hector_3": [
+      "Hector",
+      "I will run from you no more, son of Peleus. Let us call the gods to witness. If I outlast you, I will give your body back to your people. Swear me the same."
+    ],
+    "achilles_9": [
+      "Achilles",
+      "Hector, do not talk to me of pledges. There are no oaths between lions and men. Remember how to fight. Now you pay for all my friends at once."
+    ],
+    "hector_4": [
+      "Hector",
+      "You missed! So you did not know my fate from Zeus after all. Now dodge mine. May you take the whole of it in your body!"
+    ],
+    "hector_5": [
+      "Hector",
+      "Deiphobus! A spear! Give me a long spear!"
+    ],
+    "alone": [
+      "",
+      "There was no one there."
+    ],
+    "hector_6": [
+      "Hector",
+      "So. The gods have called me to my death. I thought that Deiphobus was beside me, and he is inside the wall. It was Athena who tricked me."
+    ],
+    "hector_7": [
+      "Hector",
+      "Now my fate is on me. Let me not die without a struggle, but do some great thing first, for men to come to hear of."
+    ],
+    "achilles_10": [
+      "Achilles",
+      "That armour is mine. You stripped it from Patroclus. I know every joint in it."
+    ],
+    "hector_8": [
+      "Hector",
+      "Then come and take it from me!"
+    ],
+    "priam_3": [
+      "Priam",
+      "Hector! Come back! Hector!"
+    ],
+    "hector_9": [
+      "Hector",
+      "Here, then. In front of all of them."
+    ],
+    "hecuba_2": [
+      "Hecuba",
+      "My child! My child!"
+    ],
+    "opening": [
+      "",
+      "The bronze covered all of him but one place, where the collarbones part the neck from the shoulders. There the life goes out most quickly."
+    ],
+    "achilles_11": [
+      "Achilles",
+      "Hector, when you stripped Patroclus you thought that you were safe, and you gave no thought to me. Fool. I was left behind him, by the ships."
+    ],
+    "hector_10": [
+      "Hector",
+      "I beg you, by your life, by your knees, by your parents. Do not let the dogs have me by your ships. Take the bronze and the gold my father will give, and let my body go home."
+    ],
+    "achilles_12": [
+      "Achilles",
+      "Do not beg me by knees or by parents. No one will keep the dogs from you. Not if they weighed out your body in gold."
+    ],
+    "hector_11": [
+      "Hector",
+      "I know you now. I was never going to move you. The heart in you is iron. But think, on the day that Paris and Apollo kill you, at the Scaean Gate."
+    ],
+    "soul": [
+      "",
+      "The end of death closed over him. His soul went down to Hades, weeping for its fate, and left behind its manhood and its youth."
+    ],
+    "achilles_13": [
+      "Achilles",
+      "Die. My own death I will take when Zeus and the other gods are pleased to bring it."
+    ],
+    "dragged": [
+      "",
+      "Then he did a shameful thing to Hector. He bound him by the feet behind his chariot, and let the head drag. On the wall his mother tore the veil from her hair, and a cry went up through all the city."
+    ],
+    "hut_1": [
+      "",
+      "Twelve days he lay by the ships. And in the night an old man came through the Achaean watch with a wagon, and no one saw him pass until he stood in the house of Achilles."
+    ],
+    "priam_4": [
+      "Priam",
+      "Remember your own father, Achilles. He is of my years, on the hard threshold of old age. Perhaps his neighbours press him, and there is no one to keep ruin from his door."
+    ],
+    "priam_5": [
+      "Priam",
+      "But he hears that you are alive, and hopes all his days to see his dear son come home from Troy. I had the best of sons in wide Troy, and I tell you not one of them is left."
+    ],
+    "priam_6": [
+      "Priam",
+      "The one who held the city and its people, you killed, as he fought for his own land. Hector. I have come to the ships for him, and I bring a ransom past counting."
+    ],
+    "priam_7": [
+      "Priam",
+      "Honour the gods, Achilles, and pity me. I have borne what no man on earth has ever borne. I have put to my lips the hand of the man who killed my sons."
+    ],
+    "weep": [
+      "",
+      "And they remembered. The old man wept for Hector, bent at the feet of Achilles. And Achilles wept for his own father, and then again for Patroclus. The sound of it filled the house."
+    ],
+    "achilles_14": [
+      "Achilles",
+      "Unhappy man. How did you dare to come to the ships alone, and into my sight? Your heart is iron. Come, sit. We will let our sorrows lie still. There is no use in cold weeping."
+    ],
+    "achilles_15": [
+      "Achilles",
+      "My father had one son only, and he will die before his time. I am not there to care for him as he grows old. I sit here in Troy, far from home, and bring grief to you and to your children."
+    ],
+    "achilles_16": [
+      "Achilles",
+      "Your son is given back to you, old man, as you asked. They have washed him, and wrapped him in a good cloak. I will bring him to you myself."
+    ],
+    "achilles_17": [
+      "Achilles",
+      "Do not be angry with me, Patroclus, if you hear of it even in the house of Hades, that I gave Hector back to his father."
+    ],
+    "achilles_18": [
+      "Achilles",
+      "Tell me how many days you want to bury him. So long I will wait, and hold the army back."
+    ],
+    "priam_8": [
+      "Priam",
+      "Nine days we would mourn him in our halls, and on the tenth bury him. On the eleventh we would raise the mound. And on the twelfth we will fight, if we must."
+    ],
+    "achilles_19": [
+      "Achilles",
+      "All this shall be as you ask, old Priam. I will hold back the war for so long."
+    ]
+  },
+  "moods": {
+    "ford_1": "fierce",
+    "myrmidon_1": "urgent",
+    "lycaon_1": "pleading",
+    "lycaon_2": "pleading",
+    "achilles_1": "angry",
+    "achilles_2": "sad",
+    "achilles_3": "stern",
+    "achilles_4": "scornful",
+    "achilles_5": "scornful",
+    "aster_1": "stern",
+    "achilles_6": "scornful",
+    "scamander_1": "stern",
+    "achilles_7": "stern",
+    "scamander_2": "angry",
+    "achilles_8": "afraid",
+    "scamander_3": "pleading",
+    "priam_1": "pleading",
+    "priam_2": "pleading",
+    "hecuba_1": "pleading",
+    "hector_1": "sad",
+    "chase_1": "fierce",
+    "athena_1": "stern",
+    "deiphobus_1": "urgent",
+    "hector_2": "warm",
+    "hector_3": "stern",
+    "achilles_9": "angry",
+    "hector_4": "fierce",
+    "hector_5": "urgent",
+    "hector_6": "sad",
+    "hector_7": "fierce",
+    "achilles_10": "angry",
+    "hector_8": "fierce",
+    "priam_3": "afraid",
+    "hector_9": "stern",
+    "hecuba_2": "afraid",
+    "achilles_11": "scornful",
+    "hector_10": "pleading",
+    "achilles_12": "angry",
+    "hector_11": "pain",
+    "achilles_13": "stern",
+    "priam_4": "pleading",
+    "priam_5": "sad",
+    "priam_6": "sad",
+    "priam_7": "pleading",
+    "achilles_14": "sad",
+    "achilles_15": "sad",
+    "achilles_16": "warm",
+    "achilles_17": "sad",
+    "achilles_18": "stern",
+    "priam_8": "sad",
+    "achilles_19": "warm"
+  },
+  "tuning": {
+    "volleys": 3,
+    "aster_cast": 34.0,
+    "aster_swoop": 11.0,
+    "cast_speed": 22.0,
+    "waves": 4,
+    "rise": 0.3,
+    "rise_each": 0.08,
+    "wave_gap": 0.6,
+    "flood": {"wave_height": 1.05, "wave_speed": 9.5, "wave_from": 46.0, "wave_facing": 0.45, "wave_stamina": 18.0,
+      "wave_push": 6.5, "wave_down": 1.5, "wave_hurt": 16.0, "current": 1.2, "undertow": 0.7, "undertow_until": 1.15},
+    "chase": {"speed": 6.6, "near": 9.0, "far": 16.0, "press": 1.18, "ease": 0.8, "dash_speed": 6.4, "in": 5.0, "head": 1.5,
+      "catch": 4.0, "seen": 26.0, "round": 5.0},
+    "wall_shot_every": 1.6,
+    "wall_reach": 46.0,
+    "wall_arrow": 9.0,
+    "hector_cast": 70.0,
+    "hector_health": 900.0,
+    "phases": [
+      {"from": 1.0, "skill": 0.72, "damage": 0.9, "swoop": 15.0, "lines": []},
+      {"from": 0.72, "skill": 0.8, "damage": 1.0, "swoop": 11.0, "lines": ["achilles_10", "hector_8"]},
+      {"from": 0.45, "skill": 0.86, "damage": 1.05, "swoop": 8.5, "lines": ["priam_3", "hector_9"]},
+      {"from": 0.2, "skill": 0.92, "damage": 1.15, "swoop": 6.5, "lines": ["hecuba_2"]}
+    ],
+    "burden": 0.42
+  },
+  "feats": {
+    "steady": "Never below half your strength",
+    "waves": "Every wave met behind the shield",
+    "gate": "Hector never closer than ten paces to the gate"
+  }
 }

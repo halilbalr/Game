@@ -7,6 +7,9 @@ extends CharacterBody3D
 
 signal died(soldier: Soldier, killer: Node3D)
 signal alerted(soldier: Soldier)
+## A champion's rush has come to [param stage]: &"back", &"gather", &"rush",
+## &"struck" or &"past" (see [member swoop_every]).
+signal swooped(stage: StringName)
 ## A blow reached him, landed or taken on his shield: [param result] is what
 ## [method receive_hit] returned (a spear cast through his shield at the duel).
 signal hit_taken(by: Node3D, result: Dictionary)
@@ -61,6 +64,20 @@ var _rejoining: bool = false
 var damage_scale: float = 1.0
 var throws_left: int = 0
 var body_scale: float = 1.0
+## His life cannot be brought lower than this (a man the story will end).
+var least_health: float = 0.0
+## His running pace on the way to a place, as a share of a common man's.
+var haste: float = 1.0
+## A champion's rush (Iliad 22.308, "he swooped like an eagle"): every so many
+## seconds of the fight he falls back some paces, gathers himself, and comes
+## in at a run with a heavy blow. 0, never. See "swoop" in tuning.json.
+var swoop_every: float = 0.0
+var _swoop: StringName = &""
+var _swoop_t: float = 0.0
+var _swoop_wait: float = 0.0
+var _swoop_far: float = 0.0
+var _swoop_dir := Vector3.FORWARD
+var _swoop_landed: bool = false
 ## When true only the player's blows can finish this man (fated deaths).
 var player_kill_only: bool = false
 ## True while he is being taken silently (see [method begin_takedown]): he
@@ -135,6 +152,8 @@ var _thrown_by: Node3D = null
 var _down_left: float = 0.0
 var _down_dir := Vector3.FORWARD
 var _step_t: float = 0.0
+## Metres of water about his legs, 0 on dry land.
+var wading: float = 0.0
 var _attack_is_throw: bool = false
 var _repath: float = 0.0
 var _nav_dest: Vector3 = Vector3.INF
@@ -238,6 +257,8 @@ func apply_options(opts: Dictionary) -> void:
 		_formation = not opts.has("follow_offset")
 		follow_offset = opts.get("follow_offset", Vector3(randf_range(-2.5, 2.5), 0, randf_range(1.5, 4.0)))
 		_lead_yaw = (leader as Node3D).global_rotation.y if leader is Node3D else 0.0
+	least_health = float(opts.get("least_health", 0.0))
+	swoop_every = float(opts.get("swoop_every", role.get("swoop_every", 0.0)))
 	if opts.has("damage_scale"):
 		damage_scale = opts["damage_scale"]
 	if opts.has("engage_range"):
@@ -633,7 +654,10 @@ func _resolve_attack() -> void:
 		base *= float(Data.tune("combat.ai_vs_ai_damage_scale", 0.5))
 	if _attack_heavy:
 		base *= float(Data.tune("combat.ai_heavy_damage", 1.5))
+	if _swoop == &"struck" or _swoop == &"past":
+		base *= float(Data.tune("swoop.damage", 1.5))
 	var result: Dictionary = target.receive_hit(self, base, height, to.normalized(), weapon_id, _attack_heavy)
+	_swoop_landed = not result.is_empty() and not result.get("blocked", false)
 	Sfx.strike(target.global_position + Vector3(0, 1.2, 0), weapon_id, result)
 	if result.get("blocked", false) and battle != null:
 		# Bronze on the shield's rim, between the two of them.
@@ -797,6 +821,7 @@ func _slam(met: Dictionary, at: Vector3, wall: bool = true) -> void:
 	health -= float(met["damage"])
 	if player_kill_only and not (by is Player):
 		health = maxf(health, 1.0)
+	health = maxf(health, least_health)
 	Sfx.play_at(&"fall" if wall else &"gear_step", at, -1.0)
 	if wall and battle != null:
 		Impact.dust(battle, at, 0.8)
@@ -857,6 +882,7 @@ func _take_hit(attacker: Node3D, base_damage: float, height: float, dir: Vector3
 			health -= base_damage * float(cfg.get("guard_break_leak", 0.4))
 			if player_kill_only and not by_player:
 				health = maxf(health, 1.0)
+			health = maxf(health, least_health)
 			if health <= 0.0:
 				_die(attacker, dir, false)
 				return {"blocked": true, "broken": true, "killed": true, "damage": base_damage, "zone": &"body"}
@@ -868,6 +894,7 @@ func _take_hit(attacker: Node3D, base_damage: float, height: float, dir: Vector3
 	health -= dmg
 	if player_kill_only and not by_player:
 		health = maxf(health, 1.0)
+	health = maxf(health, least_health)
 	Blood.spray(battle, global_position + Vector3(0, clampf(height, 0.3, 1.65), 0), -dir + Vector3(0, 0.5, 0),
 		1.4 if zone == &"head" else 1.0)
 	figure.bloody(global_position + Vector3(0, clampf(height, 0.9, 1.45) * body_scale, 0) + (attacker.global_position - global_position).normalized() * 0.14
@@ -927,7 +954,10 @@ func _die(killer: Node3D, dir: Vector3, quiet: bool, sever: StringName = &"", pu
 	var tree := get_tree()
 	if tree != null:
 		# He reaches the ground about 0.8 s into the fall (Humanoid.die).
-		tree.create_timer(0.8).timeout.connect(func() -> void: Sfx.play_at(&"fall", pos, -4.0 if quiet else 0.0))
+		tree.create_timer(0.8).timeout.connect(func() -> void:
+			Sfx.play_at(&"fall", pos, -4.0 if quiet else 0.0)
+			if wading > 0.0 and is_instance_valid(battle):
+				Impact.splash(battle, pos, 1.2))
 		tree.create_timer(0.9).timeout.connect(func() -> void:
 			if is_instance_valid(battle):
 				# Under him where he came to lie, which a body thrown by the
@@ -1091,6 +1121,10 @@ func _combat_velocity(delta: float) -> Vector3:
 		var away := _path_dir(global_position + from_them * 12.0, delta)
 		_face(away, delta, 8.0)
 		return away * run
+	if swoop_every > 0.0 and not hold:
+		var rush := _swoop_velocity(delta, dir, dist, reach)
+		if rush != Vector3.INF:
+			return rush
 	_face(dir, delta)
 	if _mood == &"falter":
 		_block_show = 0.3
@@ -1150,9 +1184,90 @@ func _combat_velocity(delta: float) -> Vector3:
 	return move
 
 
+## One step of a champion's rush (see [member swoop_every]), or INF while he
+## fights on as any man does.
+func _swoop_velocity(delta: float, dir: Vector3, dist: float, reach: float) -> Vector3:
+	var cfg: Dictionary = Data.tuning.get("swoop", {})
+	var staged := target is Player and battle.staging
+	if _swoop == &"":
+		_swoop_wait += delta
+		if _swoop_wait < swoop_every or staged or _stun > 0.0 or _attack_pending or _walled or dist > 7.0:
+			return Vector3.INF
+		_swoop_to(&"back")
+	elif _stun > 0.0 or staged:
+		# Struck hard enough to stop him, or the story steps in.
+		_swoop_to(&"")
+		return Vector3.INF
+	_swoop_t += delta
+	match _swoop:
+		&"back":
+			_face(dir, delta)
+			_block_show = 0.3
+			_guard_up = 0.3
+			if dist >= float(cfg.get("back_to", 8.0)) or _swoop_t > float(cfg.get("back_seconds", 1.7)):
+				_swoop_to(&"gather")
+			return -dir * float(cfg.get("back_speed", 4.6))
+		&"gather":
+			# Behind his shield, low, his eyes on his man: the warning.
+			_face(dir, delta, 16.0)
+			_block_show = 0.3
+			_guard_up = 0.3
+			figure.crouching = true
+			if _swoop_t > float(cfg.get("gather", 0.8)):
+				_swoop_dir = dir
+				_swoop_far = maxf(dist, 1.0)
+				_swoop_to(&"rush")
+				Sfx.play_at(&"shout", global_position + Vector3(0, 1.5, 0), 0.0)
+			return Vector3.ZERO
+		&"rush":
+			if dist > _swoop_far * (1.0 - float(cfg.get("track_share", 0.5))):
+				_swoop_dir = dir
+			_face(_swoop_dir, delta, 14.0)
+			var speed := float(cfg.get("rush_speed", 9.0))
+			if not _attack_pending and dist < reach * 0.8 + speed * 0.24:
+				_begin_attack()
+				_attack_heavy = true
+				_attack_timer = 0.24
+				figure.attack(&"thrust" if weapon_id == "spear" else &"slash", 0.2, 0.1, 0.45)
+				_swoop_to(&"struck")
+			elif _swoop_t > _swoop_far / speed + 0.5:
+				_swoop_to(&"past")
+			return _swoop_dir * speed
+		&"struck":
+			if _swoop_t > 0.34:
+				_swoop_to(&"past")
+			return _swoop_dir * float(cfg.get("rush_speed", 9.0)) * (1.0 if dist > 0.9 else 0.0)
+		&"past":
+			# His weight carries him by, and for a moment he is open.
+			if _swoop_t > 0.25:
+				_swoop_to(&"")
+				if not _swoop_landed:
+					stagger(float(cfg.get("open_seconds", 1.3)))
+			return _swoop_dir * 3.0
+	return Vector3.INF
+
+
+func _swoop_to(stage: StringName) -> void:
+	if stage != &"gather":
+		figure.crouching = false
+	if stage == &"":
+		_swoop_wait = 0.0
+	if stage == &"rush":
+		_swoop_landed = false
+	_swoop = stage
+	_swoop_t = 0.0
+	if stage != &"":
+		swooped.emit(stage)
+
+
+## Which part of a rush he is in, &"" when none (see [member swoop_every]).
+func swoop_stage() -> StringName:
+	return _swoop
+
+
 func _travel_velocity(delta: float) -> Vector3:
 	var walk := float(Data.tune("ai.walk_speed", 1.5)) * _pace
-	var run := float(Data.tune("ai.run_speed", 4.4)) * _pace
+	var run := float(Data.tune("ai.run_speed", 4.4)) * _pace * haste
 	var dest := Vector3.ZERO
 	var speed := run
 	var stop_at := goal_radius
@@ -1252,6 +1367,9 @@ func _step(delta: float) -> void:
 		desired = _travel_velocity(delta)
 	if _stun > 0.0:
 		desired = Vector3.ZERO
+	wading = River.depth_at(global_position)
+	if wading > 0.0:
+		desired *= Combat.wade(wading, float(Data.tune("water.slowest", 0.42)), Data.tuning.get("water", {}))
 	if _down_left > 0.0:
 		_down_left -= delta
 		if _down_left <= 0.0:
@@ -1305,9 +1423,14 @@ func _step(delta: float) -> void:
 	if flat > 0.8 and is_on_floor() and not civilian and battle != null and battle.player != null:
 		_step_t -= delta * flat
 		if _step_t <= 0.0:
-			_step_t = 1.9
+			var wet := wading > float(Data.tune("water.splash_from", 0.08))
+			_step_t = 1.3 if wet else 1.9
 			var near := global_position.distance_squared_to(battle.player.global_position)
-			if near < 18.0 * 18.0:
+			if wet and near < 26.0 * 26.0:
+				Impact.splash(battle, global_position, 0.22 if flat < 2.5 else 0.38)
+				if near < 18.0 * 18.0:
+					Sfx.play_at(&"wade", global_position, -12.0)
+			elif near < 18.0 * 18.0:
 				Sfx.play_at(&"gear_step", global_position, -12.0 if flat < 3.0 else -8.0)
 	figure.blocking = _block_show > 0.0
 	# Unstick: if we want to move but are not, sidestep.

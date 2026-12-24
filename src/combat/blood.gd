@@ -130,6 +130,10 @@ static func spray(parent: Node, pos: Vector3, dir: Vector3, amount: float = 1.0)
 
 ## A pool that spreads on the ground under a body.
 static func pool(parent: Node, pos: Vector3, size: float = 1.3) -> void:
+	if River.depth_at(pos) > float(Data.tune("water.splash_from", 0.08)):
+		# In the river there is no pool: the stream takes it.
+		River.here.bleed(pos, size)
+		return
 	if not Game.settings.get("blood", true):
 		return
 	_ensure()

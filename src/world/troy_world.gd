@@ -73,6 +73,8 @@ func set_preset(preset_name: String, quality: int) -> void:
 	atmosphere.set_fire(0.0)
 	atmosphere.apply(preset, quality, Game.lite, Game.lite_tier() if Game.lite else {})
 	Mats.set_soot(0.0)
+	if River.here != null:
+		River.here.calm()
 	for f in fires:
 		f.set_lit(night)
 	camp.visible = not night

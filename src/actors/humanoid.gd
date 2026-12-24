@@ -148,14 +148,17 @@ var blocking: bool = false
 ## (lashed to a mast: see [member drive]), seized (snatched up by the
 ## middle and carried off, kicking: see [Scylla]), spent (beaten down on one
 ## knee, heaving for breath), dragged (hauled along on his knees by the
-## helmet, choking on its strap: Paris under Menelaus' hand) and haul
-## (walking backward, leaning against the weight of the man he drags).
+## helmet, choking on its strap: Paris under Menelaus' hand), haul
+## (walking backward, leaning against the weight of the man he drags),
+## beseech (on his knees, both hands held out: see [member reach_l]), grieve
+## (seated, the brow in his hand, shaking), carry (a man in his arms), borne
+## (the man in them) and laid (out for burial).
 var stance: StringName = &"idle":
 	set(v):
 		if v != stance:
 			_stance_t = 0.0
-			if stance in [&"dying", &"wounded"]:
-				# The hand comes away from the wound.
+			if stance in [&"dying", &"wounded", &"grieve", &"beseech"]:
+				# The hand comes away from the wound (the brow, his knees).
 				reach_l = null
 				reach_r = null
 		stance = v
@@ -409,7 +412,10 @@ var watching: bool = true
 ## Asleep: the eyes stay shut.
 var sleeping: bool = false
 ## Stances in which a figure is free to turn its head to look at someone.
-const LOOKING := [&"idle", &"sentry", &"sit", &"wash", &"kneel", &"hold_child", &"pray", &"row", &"tie", &"cheer", &"perch"]
+const LOOKING := [&"idle", &"sentry", &"sit", &"wash", &"kneel", &"hold_child", &"pray", &"row", &"tie", &"cheer", &"perch",
+	&"beseech", &"carry"]
+## Stances he is filmed in where they leave him, not where he stood before.
+const SETTLED := [&"sit", &"wash", &"kneel", &"lie", &"beseech", &"grieve", &"dying", &"laid"]
 
 
 static func _pick(options: Variant, variant: int) -> Variant:
@@ -964,6 +970,16 @@ func has_shield() -> bool:
 	return look.get("shield", "none") != "none"
 
 
+## The shield on his arm as the camera meets it: its middle in the world, and
+## its radius (metres).
+func shield_disc() -> Array:
+	var part := _shield.get_child(0) as MeshInstance3D if _shield.get_child_count() > 0 else null
+	if part == null or part.mesh == null:
+		return [_shield.global_position, 0.0]
+	var box := part.mesh.get_aabb()
+	return [part.global_transform * box.get_center(), maxf(box.size.x, box.size.y) * 0.5 * part.global_basis.get_scale().x]
+
+
 ## Changes the weapon in the right hand ("" for empty-handed).
 func set_weapon(kind: String) -> void:
 	weapon_kind = kind
@@ -1339,6 +1355,84 @@ func _stance_pose() -> Pose:
 			p.fore_l = 0.55
 			p.shield_pos = Vector3(-0.42, -0.12, 0.12)
 			p.shield_rot = Vector3(0.2, 1.35, 0.0)
+		&"beseech":
+			# On his knees before a man who can kill him, bent toward him with
+			# both hands held out: to his knees, or to his hands (reach_l and
+			# reach_r, where the story has set them). He breathes hard, and
+			# his arms tire and come up again (Iliad 21.64-72, 24.477-479).
+			var t := _stance_t
+			var sob := sin(t * 2.9) * (0.6 + 0.4 * sin(t * 0.7))
+			p.body_y = -0.46 + 0.008 * sob
+			p.thigh_l = Vector3(0.62, 0.0, -0.12)
+			p.thigh_r = Vector3(0.55, 0.0, 0.12)
+			p.shin_l = -2.2
+			p.shin_r = -2.12
+			p.spine = Vector3(-0.3 + 0.03 * sob, 0.05 * sin(t * 0.6), 0.0)
+			p.head = Vector3(0.42 + 0.04 * sob, 0.0, 0.05 * sin(t * 0.8))
+			p.arm_l = Vector3(1.32 + 0.08 * sin(t * 0.9), 0.0, 0.02)
+			p.fore_l = 0.42 + 0.06 * sob
+			p.arm_r = Vector3(1.22 + 0.08 * sin(t * 0.9 + 0.7), 0.0, -0.02)
+			p.fore_r = 0.5 + 0.06 * sob
+			reach_weight = 1.0
+		&"grieve":
+			# Seated, bowed over his own knees, the brow in one hand and the
+			# other arm fallen across his lap; the shoulders shake with it, in
+			# fits, and between them he draws breath (Iliad 24.507-512).
+			var t := _stance_t
+			var fit := smoothstep(-0.2, 0.7, sin(t * 0.62))
+			var shake := sin(t * 11.0) * 0.022 * fit
+			var draw := sin(t * 1.3)
+			p.body_y = -0.78
+			p.thigh_l = Vector3(1.42, 0.0, -0.16)
+			p.thigh_r = Vector3(1.38, 0.0, 0.16)
+			p.shin_l = -1.3
+			p.shin_r = -1.38
+			p.spine = Vector3(-0.52 + 0.04 * draw + shake, 0.06, 0.0)
+			p.head = Vector3(-0.3 + 0.05 * draw + shake, -0.08, 0.04)
+			p.arm_l = Vector3(0.72, 0.0, 0.18)
+			p.fore_l = 0.85
+			p.arm_r = Vector3(1.15, 0.0, -0.1)
+			p.fore_r = 2.15
+			reach_r = _head.to_global(Vector3(0.055, 0.09, -0.135))
+			reach_weight = 1.0
+		&"carry":
+			# Bearing a man in his arms: the back straight against the weight,
+			# both forearms out under him, the head bowed to him.
+			var t := _stance_t
+			p.body_rot = Vector3(0.05, 0.0, 0.0)
+			p.spine = Vector3(0.1 + 0.01 * sin(t * 1.4), 0.0, 0.0)
+			p.head = Vector3(-0.34, 0.14, 0.0)
+			p.arm_l = Vector3(0.5, 0.0, 0.02)
+			p.fore_l = 1.18
+			p.arm_r = Vector3(0.42, 0.0, -0.02)
+			p.fore_r = 1.22
+		&"borne":
+			# Dead weight across another man's arms: bent at the hips and the
+			# knees where they hold him, the head fallen back, an arm hanging.
+			var t := _stance_t
+			p.body_y = 0.0
+			p.body_rot = Vector3(PI * 0.5 - 0.28, 0.0, 0.0)
+			p.spine = Vector3(-0.06, 0.0, 0.0)
+			p.head = Vector3(0.5, 0.12, 0.05)
+			p.arm_l = Vector3(0.35, 0.0, 0.25)
+			p.fore_l = 0.9
+			p.arm_r = Vector3(-1.25 + 0.04 * sin(t * 3.0), 0.0, 0.42)
+			p.fore_r = 0.12
+			p.thigh_l = Vector3(0.78, 0.0, -0.04)
+			p.thigh_r = Vector3(0.7, 0.0, 0.05)
+			p.shin_l = -1.35 + 0.05 * sin(t * 3.0)
+			p.shin_r = -1.3 + 0.05 * sin(t * 3.0 + 0.6)
+		&"laid":
+			# Laid out for burial: on his back, straight, his hands together.
+			p.body_y = -0.82
+			p.body_rot = Vector3(PI * 0.5, 0.0, 0.0)
+			p.head = Vector3(-0.12, 0.0, 0.0)
+			p.arm_l = Vector3(0.3, 0.0, 0.18)
+			p.fore_l = 0.95
+			p.arm_r = Vector3(0.3, 0.0, -0.18)
+			p.fore_r = 0.95
+			p.thigh_l = Vector3(0.0, 0.0, 0.02)
+			p.thigh_r = Vector3(0.0, 0.0, -0.02)
 		&"pray":
 			p.arm_l = Vector3(2.05, 0.0, -0.62)
 			p.arm_r = Vector3(2.05, 0.0, 0.62)
@@ -1359,7 +1453,8 @@ func _stance_pose() -> Pose:
 
 
 func _apply_locomotion(p: Pose, delta: float) -> void:
-	var static_pose := stance in [&"sit", &"wash", &"kneel", &"lie", &"dying", &"hide", &"stifled", &"perch"]
+	var static_pose := stance in [&"sit", &"wash", &"kneel", &"lie", &"dying", &"hide", &"stifled", &"perch",
+		&"beseech", &"grieve", &"borne", &"laid"]
 	if static_pose:
 		return
 	var amp := clampf(speed / 4.6, 0.0, 1.0)
@@ -1716,6 +1811,9 @@ func _animate(delta: float) -> void:
 			# Counted a frame at a time, as the physics steps are: a stall
 			# while something loads is not seconds of falling.
 			if _rag.settled(minf(delta, RAG_FRAME_MAX)):
+				if _rag.afloat() and River.here != null:
+					# Still in his last pose, he goes on down the river.
+					River.here.bear(self)
 				_rag = null
 				set_process(false)
 			else:
