@@ -11,6 +11,7 @@ uniform float weave = 0.0;       // threads per metre; 0 for none
 uniform float dapple = 0.0;      // ox-hide patches: 0 plain, 1 bold
 uniform float sheen = 0.0;       // rim light, for skin and hair
 uniform float strands = 0.0;     // streaks along the part's height, for hair
+uniform float flow = 0.0;        // 1: they fall from the crown of a head instead
 // 1 on desktops; 0 on phones, where the fine weave is dropped.
 uniform float detail_scale = 1.0;
 // The stylised look: light falls in two broad, softly stepped tones with a
@@ -248,6 +249,16 @@ void vertex() {
 	}
 }
 
+// Hair on a head: where the whorl of the crown is (x and z in the head's
+// space), how many strands and broader locks lie side by side round it (per
+// radian), how often they change along their length (per metre), and how
+// far they wave (radians) and how closely (radians a metre).
+const vec2 WHORL = vec2(0.004, 0.028);
+const vec2 STRANDS = vec2(30.0, 10.0);
+const vec2 ALONG = vec2(16.0, 9.0);
+const vec2 WAVE = vec2(0.035, 0.016);
+const vec2 WAVES = vec2(62.0, 141.0);
+
 void fragment() {
 	// What this is made of, from the vertex alpha (see Sculpt.KIND); a full
 	// alpha means "as the material's own settings say".
@@ -334,12 +345,30 @@ void fragment() {
 		col *= 0.92 + 0.16 * n3(vec3(lp.x * 30.0, lp.y * 240.0, lp.z * 30.0));
 	}
 	if (m_strands > 0.0) {
-		float lock = n3(vec3(lp.x * 260.0, lp.y * 14.0, lp.z * 260.0)) - 0.5;
-		col *= 1.0 + m_strands * lock;
+		vec3 fine = vec3(lp.x * 260.0, lp.y * 14.0, lp.z * 260.0);
+		vec3 broad = vec3(lp.x * 95.0, lp.y * 9.0 + 3.0, lp.z * 95.0);
+		vec3 across = cross(NORMAL, (VIEW_MATRIX * MODEL_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+		if (flow > 0.5) {
+			// Out from the whorl and down, waving a little.
+			vec2 out_from = lp.xz - WHORL;
+			float far = length(out_from);
+			float down = far - lp.y;
+			vec2 to = out_from / max(far, 0.001);
+			float bend = WAVE.x * sin(down * WAVES.x + to.x * 4.0) + WAVE.y * sin(down * WAVES.y + to.y * 9.0);
+			to = normalize(to + vec2(-to.y, to.x) * bend);
+			fine = vec3(to.x * STRANDS.x, down * ALONG.x, to.y * STRANDS.x);
+			broad = vec3(to.x * STRANDS.y, down * ALONG.y + 3.0, to.y * STRANDS.y);
+			across = (VIEW_MATRIX * MODEL_MATRIX * vec4(-to.y, 0.0, to.x, 0.0)).xyz * smoothstep(0.0, 0.02, far);
+		}
+		// Finer than a pixel they are left out, or they would glitter.
+		float clear_fine = clamp(1.5 - 1.2 * length(fwidth(fine)), 0.0, 1.0);
+		float clear_broad = clamp(1.5 - 1.2 * length(fwidth(broad)), 0.0, 1.0);
+		float lock = (n3(fine) - 0.5) * clear_fine;
 		// The light runs along the locks in streaks, not in one pool: each
 		// leans its own way about the head (one more lookup).
-		float curl = n3(vec3(lp.x * 95.0, lp.y * 9.0 + 3.0, lp.z * 95.0)) - 0.5;
-		vec3 across = normalize(cross(NORMAL, (VIEW_MATRIX * MODEL_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz) + vec3(1e-4));
+		float curl = (n3(broad) - 0.5) * clear_broad;
+		col *= 1.0 + m_strands * (lock + flow * 0.5 * curl);
+		across /= max(length(across), 0.25);
 		NORMAL = normalize(NORMAL + across * (lock * 0.7 + curl * 0.9) * detail_scale);
 	}
 	if (m_weave > 0.0 && detail_scale > 0.5) {

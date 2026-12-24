@@ -892,7 +892,7 @@ static func hair_mesh(body: String, look: Dictionary) -> ArrayMesh:
 		arrays[Mesh.ARRAY_COLOR] = out_c
 		arrays[Mesh.ARRAY_INDEX] = out_i
 		mesh = _with_lods(arrays, _beard_shapes(body, root, out_p.size(), out_n) if beard else [])
-		mesh.surface_set_material(0, Mats.get_mat(&"hair"))
+		mesh.surface_set_material(0, Mats.get_mat(&"scalp"))
 	_meshes[key] = mesh
 	Humanoid.build_ms += Time.get_ticks_msec() - t0
 	return mesh

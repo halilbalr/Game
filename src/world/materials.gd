@@ -42,6 +42,7 @@ const FIGURE := {
 	&"metal": ["metal.gdshader", {"base_color": Color.WHITE}],
 	&"skin": ["figure.gdshader", {"rough": 0.58, "grain": 0.07, "grain_size": 90.0, "sheen": 0.22}],
 	&"hair": ["figure.gdshader", {"rough": 0.72, "grain": 0.12, "strands": 0.85, "sheen": 0.1}],
+	&"scalp": ["figure.gdshader", {"rough": 0.72, "grain": 0.04, "strands": 0.85, "sheen": 0.1, "flow": 1.0}],
 	&"eye": ["figure.gdshader", {"rough": 0.12, "grain": 0.0}],
 	&"wool": ["figure.gdshader", {"rough": 0.92, "grain": 0.1, "grain_size": 25.0, "weave": 900.0}],
 	&"tint": ["figure.gdshader", {"rough": 0.8, "grain": 0.08}],
