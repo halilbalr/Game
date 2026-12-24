@@ -1375,7 +1375,7 @@ static func leg(look: Dictionary, upper: bool, mats: Dictionary) -> ArrayMesh:
 		return Sculpt.mesh_with_lods(gb, mats)
 	if upper:
 		# The knee, the long muscles of the thigh swelling in front and behind.
-		Sculpt.loft(gb, &"skin", Transform3D.IDENTITY, [[-0.465, 0.03, 0.03, 0.03, 0, 0, 2], [-0.44, 0.054, 0.058, 0.054, 0, 0, 2],
+		Sculpt.loft(gb, &"skin", Transform3D.IDENTITY, [[-0.482, 0.001, 0.001, 0.001, 0, 0, 2], [-0.468, 0.034, 0.036, 0.034, 0, 0, 2], [-0.44, 0.054, 0.058, 0.054, 0, 0, 2],
 			[-0.4, 0.058, 0.062, 0.058, 0, 0, 2], [-0.33, 0.064, 0.072, 0.066, 0, 0, 2], [-0.24, 0.072, 0.084, 0.074, 0, 0, 2],
 			[-0.13, 0.082, 0.094, 0.085, 0, 0, 2], [-0.04, 0.086, 0.09, 0.088, 0, 0, 2], [0.0, 0.085, 0.088, 0.088, 0, 0, 2],
 			[0.05, 0.03, 0.03, 0.03, 0, 0, 2]], 14, skin, 2)
@@ -1384,7 +1384,7 @@ static func leg(look: Dictionary, upper: bool, mats: Dictionary) -> ArrayMesh:
 	Sculpt.loft(gb, &"skin", Transform3D.IDENTITY, [[-0.44, 0.03, 0.032, 0.032, 0, 0, 2], [-0.4, 0.032, 0.035, 0.034, 0, 0, 2],
 		[-0.34, 0.034, 0.036, 0.038, 0, 0, 2], [-0.26, 0.04, 0.04, 0.05, 0, 0, 2], [-0.18, 0.048, 0.045, 0.065, 0, 0, 2],
 		[-0.11, 0.055, 0.05, 0.072, 0, 0, 2], [-0.05, 0.054, 0.052, 0.062, 0, 0, 2], [0.0, 0.054, 0.056, 0.054, 0, 0, 2],
-		[0.035, 0.022, 0.022, 0.022, 0, 0, 2]], 12, skin, 2)
+		[0.03, 0.034, 0.034, 0.034, 0, 0, 2], [0.044, 0.001, 0.001, 0.001, 0, 0, 2]], 12, skin, 2)
 	var fwd := Basis(Vector3.RIGHT, -PI * 0.5)
 	var foot := PackedVector2Array([Vector2(0.0, -0.072), Vector2(0.034, -0.06), Vector2(0.04, 0.0), Vector2(0.047, 0.1),
 		Vector2(0.038, 0.16), Vector2(0.0, 0.178)])

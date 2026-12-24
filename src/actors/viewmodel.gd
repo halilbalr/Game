@@ -287,7 +287,7 @@ func _take_up(kind: StringName) -> void:
 	_hand_r.visible = not touching
 	if kind in [&"fire", &"stake"]:
 		_prop(&"stake").visible = true
-	elif kind in [&"bowl", &"wax", &"bound", &"cling", &"pour", &"sow"]:
+	elif kind in [&"bowl", &"wax", &"bound", &"pour", &"sow"]:
 		_prop(kind).visible = true
 	elif kind == &"bow":
 		for k: StringName in [&"bow", &"arrow", &"cord"]:
@@ -442,15 +442,6 @@ func _prop(kind: StringName) -> Node3D:
 						var tube := Vector3(cos(u * TAU), 0.0, sin(u * TAU)) * cos(v * TAU) * 0.01 + Vector3(0, sin(v * TAU) * 0.01, 0)
 						return c + ring + tube
 					Sculpt.grid(gb, &"hide", 10, 5, turn, Color(0.62, 0.52, 0.34), true, c)
-		&"cling":
-			# The ram's fleece close overhead.
-			var belly := func(u: float, v: float) -> Vector3:
-				var x := lerpf(-0.9, 0.9, u)
-				var z := lerpf(0.2, -1.2, v)
-				return Vector3(x, 0.34 + 0.08 * Sculpt.noise(floorf(u * 9.0), floorf(v * 5.0)) - 0.12 * (1.0 - absf(x)), z)
-			var fleece := func(u: float, v: float) -> Color:
-				return Color(0.78, 0.74, 0.64).darkened(0.2 * Sculpt.noise(floorf(u * 14.0), floorf(v * 7.0)))
-			Sculpt.grid(gb, &"wool", 18, 8, belly, fleece, false, Vector3(0, 1, 0))
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh if mesh != null else gb.build_mesh(mats)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -663,15 +654,13 @@ func _act_pose(delta: float) -> void:
 			roll_l = -0.3
 			roll_r = 1.3
 		&"cling":
-			# Fists in the fleece of the ram's belly.
-			var sway := sin(t * 3.0) * 0.02
-			# Carried along under the ram's belly, step by step.
-			body_roll = sin(t * 3.0) * 0.035
-			body_pitch = sin(t * 6.0) * 0.015
-			hl = Vector3(-0.17, 0.3 + sway, -0.45)
-			hr = Vector3(0.17, 0.3 - sway, -0.5)
-			el = Vector3(-0.3, -0.05, 0.05)
-			er = Vector3(0.3, -0.05, 0.05)
+			# Fists in the fleece of the ram that carries him, step by step.
+			var sway := sin(t * 3.0) * 0.015
+			body_roll = sin(t * 3.0) * 0.02
+			hl = Vector3(-0.21, 0.29 + sway, -0.4)
+			hr = Vector3(0.21, 0.29 - sway, -0.44)
+			el = Vector3(-0.36, -0.08, 0.02)
+			er = Vector3(0.36, -0.08, 0.02)
 		&"bear":
 			# Both arms under a man: the weight of him in every step.
 			var sink := sin(t * 1.6) * 0.008

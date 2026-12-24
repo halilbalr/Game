@@ -1,5 +1,13 @@
 {
   "loading": "The land of the Cyclopes...",
+  "tuning": {
+    "_doc": "The way out under the ram: how much bigger he is than the rest, his pace as he passes the giant and once he is by (m/s), how far the rider can slide to either side (m) and how fast (whole lanes a second).",
+    "ram_scale": 1.3,
+    "ram_pace": 0.65,
+    "ram_pace_out": 1.15,
+    "ram_lane": 0.26,
+    "ram_lane_speed": 2.5
+  },
   "text": {
     "title": "THE CYCLOPS",
     "intro": "Troy is ash behind them. Storms have driven Odysseus and his twelve ships far from their course, to the land of the Cyclopes, a lawless people who neither plough nor sow. While the fleet lies at the goat island across the bay, Odysseus takes his own ship to see what men live on the shore, where smoke rises from a cave above the sea.",

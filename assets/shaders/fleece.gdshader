@@ -19,6 +19,10 @@ const float LOCK = 0.02417;
 const float HEIGHT = 0.0036;
 const float CRIMP = 0.0009;
 const float TURNS = 13.0;
+// The hairs of a lock, seen from as near as a man under its belly sees them:
+// how many side by side in a turn of the curl, and how deep between them (m).
+const float HAIRS = 5.0;
+const float HAIR = 0.0002;
 // How softly one lock runs into the next: lower is softer.
 const float PARTING = 7.0;
 
@@ -35,8 +39,9 @@ vec2 h22(vec2 p) {
 	return fract((q.xx + q.yz) * q.zy);
 }
 
-// The locks at p (in locks): x how high here, 0 to 1, y a tone of its own.
-vec2 locks(vec2 p) {
+// The locks at p (in locks): x how high here, 0 to 1, y a tone of its own,
+// z the hairs in it, -1 to 1.
+vec3 locks(vec2 p) {
 	// Not laid out in rows. (Whole turns round the body, so it still closes.)
 	p += 0.4 * vec2(sin(p.y * 1.7), sin(p.x * TAU * 19.0 / LOCKS));
 	vec2 cell = floor(p);
@@ -59,8 +64,10 @@ vec2 locks(vec2 p) {
 	}
 	float far = sqrt(best.x);
 	// The curl opens towards the lock's edge and is lost in the next one's.
-	float curl = sin(atan(off.y, off.x) + far * TURNS + best.y * TAU) * smoothstep(0.05, 0.3, far) * smoothstep(0.8, 0.45, far);
-	return vec2(clamp(1.0 + log(max(near, 1e-4)) / PARTING, 0.0, 1.2) + curl * (CRIMP / HEIGHT), best.y);
+	float turn = atan(off.y, off.x) + far * TURNS + best.y * TAU;
+	float open = smoothstep(0.05, 0.3, far) * smoothstep(0.8, 0.45, far);
+	float hairs = sin(turn * HAIRS + 1.7 * sin(p.x * 9.0 + best.y * 20.0) + 1.3 * sin(p.y * 11.0));
+	return vec3(clamp(1.0 + log(max(near, 1e-4)) / PARTING, 0.0, 1.2) + sin(turn) * open * (CRIMP / HEIGHT), best.y, hairs);
 }
 
 void vertex() {
@@ -76,9 +83,11 @@ void fragment() {
 	if (detail_scale > 0.5 && v_wool > 0.01) {
 		vec2 at = UV / LOCK;
 		// Locks finer than a pixel would only glitter.
-		float fade = v_wool * (1.0 - smoothstep(0.22, 0.7, max(fwidth(at.x), fwidth(at.y))));
-		vec2 lock = locks(at);
-		float rise = lock.x * HEIGHT * fade;
+		float grain = max(fwidth(at.x), fwidth(at.y));
+		float fade = v_wool * (1.0 - smoothstep(0.22, 0.7, grain));
+		float close = v_wool * (1.0 - smoothstep(0.02, 0.06, grain));
+		vec3 lock = locks(at);
+		float rise = lock.x * HEIGHT * fade + lock.z * HAIR * close;
 		vec3 px = dFdx(VERTEX);
 		vec3 py = dFdy(VERTEX);
 		vec3 a = cross(py, NORMAL);
@@ -86,7 +95,7 @@ void fragment() {
 		float det = dot(px, a);
 		vec3 slope = sign(det) * (dFdx(rise) * a + dFdy(rise) * b);
 		NORMAL = normalize(abs(det) * NORMAL - slope);
-		col *= mix(1.0, (0.55 + 0.5 * lock.x) * (0.95 + 0.1 * lock.y), fade);
+		col *= mix(1.0, (0.55 + 0.5 * lock.x) * (0.95 + 0.1 * lock.y), fade) * (1.0 + 0.08 * lock.z * close);
 	}
 	ALBEDO = OUTPUT_IS_SRGB ? pow(max(col, vec3(0.0)), vec3(1.0 / 2.2)) : col;
 	ROUGHNESS = rough;

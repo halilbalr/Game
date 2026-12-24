@@ -317,11 +317,21 @@ static func _throat_shape(body: String, verts: PackedVector3Array) -> PackedVect
 
 
 ## Rows and columns of the skin of the breast.
-const BREAST := Vector2i(8, 36)
+const BREAST := Vector2i(16, 48)
 ## How far out from the middle it is drawn (m).
 const BARE := 0.11
-## How far inside the cloth it lies (m).
+## How far inside the cloth it lies at the opening (m), and how far where no
+## opening shows it: the cloth over the collarbones goes with the arms, and
+## comes in on the breast of one who lies with his arms crossed.
 const UNDER := 0.013
+## The same out by the shoulders, where the opening ends (m), and how far out
+## from the middle the one passes into the other (m).
+const UNDER_SIDE := 0.03
+const TO_SIDE := Vector2(0.05, 0.085)
+const HIDDEN := 0.055
+## From where an open neck may be looked into: these ways out of it, each for
+## the side it is on (no one looks in over the far shoulder).
+const SEEN_FROM: Array[Vector3] = [Vector3(0, 1, 0), Vector3(0, 1, -1), Vector3(0, 1, 1), Vector3(1, 1, 0), Vector3(-1, 1, 0), Vector3(0, 0.3, -1)]
 
 
 ## Adds to the skin's [param arrays] the breast and shoulders of [param body]
@@ -364,7 +374,31 @@ static func _add_breast(body: String, worn: String, arrays: Array) -> void:
 			# It goes down under the cloth before it comes to the shoulder,
 			# which moves with the arm.
 			var past := maxf(absf(p.x) - BARE, 0.0)
-			at.append(Garment.under(worn, Vector3(signf(p.x) * minf(absf(p.x), BARE), p.y - past, p.z), UNDER))
+			var skin := Garment.under(worn, Vector3(signf(p.x) * minf(absf(p.x), BARE), p.y - past, p.z),
+				lerpf(UNDER, UNDER_SIDE, smoothstep(TO_SIDE.x, TO_SIDE.y, absf(p.x))))
+			at.append(skin)
+	# Deeper in, wherever neither it nor what is next to it can be seen past
+	# the cloth and the neck.
+	var faces := Garment.mesh(worn).get_faces()
+	for i in index:
+		faces.append(verts[i])
+	var cloth := TriangleMesh.new()
+	cloth.create_from_faces(faces)
+	var seen_at := []
+	var shown := []
+	for p in at:
+		var side := Vector3(p.x, 0.0, p.z - float(top[5]))
+		seen_at.append(SEEN_FROM.any(func(way: Vector3) -> bool:
+			return way.dot(side) > -0.02 and cloth.intersect_ray(p + spine, way.normalized()).is_empty()))
+	for r in BREAST.x:
+		for c in BREAST.y:
+			var near := false
+			for dr in range(maxi(r - 1, 0), mini(r + 2, BREAST.x)):
+				for dc in range(-1, 2):
+					near = near or seen_at[dr * BREAST.y + posmod(c + dc, BREAST.y)]
+			shown.append(near)
+			if not near:
+				at[r * BREAST.y + c] = Garment.under(worn, at[r * BREAST.y + c], HIDDEN)
 	for r in BREAST.x:
 		for c in BREAST.y:
 			var along := at[r * BREAST.y + (c + 1) % BREAST.y] - at[r * BREAST.y + posmod(c - 1, BREAST.y)]
@@ -385,6 +419,9 @@ static func _add_breast(body: String, worn: String, arrays: Array) -> void:
 			var a := base + r * BREAST.y + c
 			var b := base + r * BREAST.y + (c + 1) % BREAST.y
 			for t: Array in [[a, b, a + BREAST.y], [b, b + BREAST.y, a + BREAST.y]]:
+				# (Nor is there any skin at all where none of it can be seen.)
+				if not t.any(func(i: int) -> bool: return shown[i - base]):
+					continue
 				# (Front faces are wound clockwise.)
 				var out := (verts[t[1]] - verts[t[0]]).cross(verts[t[2]] - verts[t[0]]).dot(norms[t[0]])
 				index.append(t[0])
@@ -411,12 +448,14 @@ static func _draw_in(body: String, verts: PackedVector3Array, bones: PackedInt32
 	var names: Array = manifest()["bones"]
 	var hem := joint(body, "hips").y + float(worn.get("hem", -0.36))
 	var robe := str(worn.get("kind", "tunic")) == "robe"
+	# Each limb's two ends, where its cloth ends, and how far up from there it
+	# is drawn in all the way: a sleeve is short.
 	var lines := {}
 	for side: String in ["l", "r"]:
-		lines[names.find("thigh_" + side)] = [joint(body, "thigh_" + side), joint(body, "shin_" + side), hem]
-		lines[names.find("shin_" + side)] = [joint(body, "shin_" + side), joint(body, "ankle_" + side), hem]
+		lines[names.find("thigh_" + side)] = [joint(body, "thigh_" + side), joint(body, "shin_" + side), hem, 0.15]
+		lines[names.find("shin_" + side)] = [joint(body, "shin_" + side), joint(body, "ankle_" + side), hem, 0.15]
 		var shoulder := joint(body, "arm_" + side)
-		lines[names.find("arm_" + side)] = [shoulder, joint(body, "fore_" + side), shoulder.y - (0.19 if robe else 0.12)]
+		lines[names.find("arm_" + side)] = [shoulder, joint(body, "fore_" + side), shoulder.y - (0.19 if robe else 0.12), 0.075]
 	for i in verts.size():
 		var most := 0.0
 		var bone := -1
@@ -428,7 +467,7 @@ static func _draw_in(body: String, verts: PackedVector3Array, bones: PackedInt32
 			continue
 		var line: Array = lines[bone]
 		var p := verts[i]
-		var hidden := smoothstep(float(line[2]) + 0.03, float(line[2]) + 0.15, p.y)
+		var hidden := smoothstep(float(line[2]) + 0.03, float(line[2]) + float(line[3]), p.y)
 		if hidden <= 0.0:
 			continue
 		var on := Geometry3D.get_closest_point_to_segment_uncapped(p, line[0], line[1])

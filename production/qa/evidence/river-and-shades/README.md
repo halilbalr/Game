@@ -45,6 +45,12 @@ no graphics card, from the game's own mission cameras or debug stages.
 | A picture of two holds both heads when one of them kneels | Every conversation |
 | Headbands and diadems are drawn tight round the wearer's own hair | Everyone bareheaded |
 | Worn metal is not a perfect mirror, so gold is not black in a dark room | All metal |
+| Hair in strands that fall from the crown, and none on the ears | Everyone bareheaded |
+| The skin of the throat goes with the jaw | Everyone who shouts or speaks |
+| A shield that is dropped topples, rolls and lies flat | Every fight |
+| Spears in the ground close to the lens are left out of the picture | Every scripted shot |
+| The escape under the ram: the man hangs under a ram that walks, past the hands of a giant who kneels and feels for him, and hears him speak to it | The Cyclops |
+| Sheep that walk, graze, chew, lie down and bleat, in curled wool | The Cyclops's cave, the Cicones' fields, and the two led down to the dead |
 
 ## Defects found and fixed
 
@@ -65,6 +71,19 @@ where a test could hold it, given one that was seen to fail first.
 | The oak stood in the chariot's way, the body floated and faced the wrong way | The route was laid without the ground under it | The route goes round, he trails by the feet |
 | The bot stood outside the hut wall with the body to fetch | The next goal was beyond a wall the paths do not cross | The way leads out by the door first |
 | Sleeves turned inside out on raised arms | The upper arm went higher than the cloth | `Humanoid.SLEEVE_LIFT` |
+| A gap under the chin of one who shouted | The throat stood still when the jaw went down | A blend shape of its own for the throat; `mh_body_test` |
+| Nothing inside the open neck of a tunic | The skin there had been taken out as hidden | It is kept; `garment_test` |
+| Dropped shields stood on edge or sank in the ground | They fell like a point, not like a disc | `dropped_gear_test` |
+| White specks in fair hair | What a surface is made of is written in its alpha in tenths; a hair under 1.0 was read as the tenth below | Read with some slack |
+| For one frame a white spot burnt on the seer's breast | A power of a number just under zero, which the glow then spread | Never under zero; the same moment was filmed again and is clean |
+| For one frame Odysseus's own neck filled the picture, when the film gave him back his eyes | The figure that plays him in the film was put away a frame later than the camera | In the same moment; `film_test` |
+| The sheep were stiff blocks that rocked along | One rigid mesh, moved up and down by hand | `Sheep`; `sheep_test` |
+| The belly of the ram was a sheet of cloth before the eyes, the giant's hand a box, and he spoke to his ram afterwards, seen from behind | Made before there were sheep or hands to show | The ride is played and filmed with the real ram, giant and hero; `cyclops_escape_test` |
+| Skin came through the tunic over Hector's collarbones as he lay on the wagon | The cloth there goes with the arms, and his are crossed | Where no opening shows it the skin lies deep inside, or is not there; `garment_test` |
+| A broken spear on the plain stood across a picture as a square beam | It was a box, and drawn in a batch that the film did not look through | Round, splintered, and left out when it is near the lens; `dropped_gear_test` |
+| The giant's knees were open tubes, and rags of his mantle stood up round his neck | The sculpted leg ended without a cap; the mantle was cut for another body | Capped; the mantle is gone |
+| Two shots that overlapped left the hero unable to move when the dead came | The second gave back what the first had taken | `Mission.shot` remembers what he had before the first; `film_test` |
+| The dead never ran after him | The watch at the pit drew them back into its ring | They are let go; `hades_run_test` |
 
 ## The owner's repositories
 

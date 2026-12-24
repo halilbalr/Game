@@ -392,6 +392,10 @@
     "drift": 0.55,
     "blood_seconds": 26
   },
+  "cling": {
+    "_doc": "Hung under the belly of a ram: how high the hero's eyes are over the ground (m).",
+    "eye": 0.34
+  },
   "water": {
     "_doc": "Wading: the depth (m) at which water begins to slow a man and at which it slows him most, what is left of a common man's pace and of the hero's there, and how deep it must be to splash or to be too deep for a slide.",
     "wade_from": 0.12,

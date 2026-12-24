@@ -225,6 +225,39 @@ func _clear_shafts() -> void:
 		if is_instance_valid(n) and n not in seen:
 			n.visible = true
 	_left_out = seen
+	_thin_batches()
+
+
+## Of the spears drawn many at a time (see [method Clutter.spent_arms]), those
+## left out now: [their batch, which of them, where it stands].
+var _shrunk: Array = []
+
+
+## Which of [param batch] are left out of the picture now.
+func left_out_of(batch: MultiMeshInstance3D) -> Array:
+	return _shrunk.filter(func(gone: Array) -> bool: return gone[0] == batch).map(func(gone: Array) -> int: return gone[1])
+
+
+## Does for the spears drawn many at a time what [method _clear_shafts] does
+## for those that are nodes: one too near the lens is drawn at no size at all.
+func _thin_batches() -> void:
+	for gone: Array in _shrunk:
+		if is_instance_valid(gone[0]):
+			(gone[0] as MultiMeshInstance3D).multimesh.set_instance_transform(gone[1], gone[2])
+	_shrunk.clear()
+	if not is_rolling():
+		return
+	for batch: MultiMeshInstance3D in get_tree().get_nodes_in_group(&"shaft_batches"):
+		var eye := batch.to_local(camera.global_position)
+		if not batch.get_aabb().grow(TOO_NEAR).has_point(eye):
+			continue
+		var stands: Array[Transform3D] = batch.get_meta(&"stands")
+		for i in stands.size():
+			var at := stands[i]
+			var on := Geometry3D.get_closest_point_to_segment(eye, at.origin, at * Vector3(0.0, SHAFT_HALF, 0.0))
+			if on.distance_to(eye) < TOO_NEAR:
+				_shrunk.append([batch, i, at])
+				batch.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), at.origin))
 
 
 ## A blink of black, clearing over [param seconds]: the cut from the

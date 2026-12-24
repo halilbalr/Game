@@ -507,6 +507,56 @@
         ]
       ]
     },
+    "odysseus_bare": {
+      "named": true,
+      "skin": [
+        [
+          0.68,
+          0.48,
+          0.34
+        ]
+      ],
+      "hair": [
+        [
+          0.3,
+          0.16,
+          0.08
+        ]
+      ],
+      "tunic": [
+        [
+          0.8,
+          0.74,
+          0.62
+        ]
+      ],
+      "kilt": [
+        [
+          0.46,
+          0.14,
+          0.12
+        ]
+      ],
+      "armor": [
+        "leather"
+      ],
+      "helmet": [
+        "boar_tusk"
+      ],
+      "crest": [
+        [
+          0.1,
+          0.08,
+          0.07
+        ]
+      ],
+      "greaves": [
+        true
+      ],
+      "beard": [
+        true
+      ]
+    },
     "menelaus": {
       "named": true,
       "skin": [
@@ -1354,13 +1404,6 @@
       ],
       "beard": [
         true
-      ],
-      "cloak": [
-        [
-          0.78,
-          0.74,
-          0.64
-        ]
       ],
       "cyclops": true
     },

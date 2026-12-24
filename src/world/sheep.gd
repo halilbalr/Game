@@ -149,6 +149,12 @@ func muzzle() -> Vector3:
 	return _at(HEAD, _face_point(0.265, 0.0))
 
 
+## The wool on its flank, [param side] (-1 its left, 1 its right), [param along]
+## behind the middle of it and [param up] over the ground, by a ewe's measure.
+func flank(side: float, along: float, up: float) -> Vector3:
+	return _at(BODY, Vector3(side * 0.29, up, along))
+
+
 ## The sole of leg [param i] (hind left, hind right, fore left, fore right).
 func sole(i: int) -> Vector3:
 	var at := _joint(i)
@@ -181,8 +187,9 @@ func live(delta: float) -> void:
 	if _was != Vector3.INF:
 		var step := (global_position - _was) / delta
 		step.y = 0.0
-		# (Set down somewhere else, it did not run there.)
-		gone = step.length() if step.length() < 8.0 else 0.0
+		# (Set down somewhere else, it did not run there. A bigger one takes
+		# longer steps.)
+		gone = step.length() / global_basis.get_scale().z if step.length() < 8.0 else 0.0
 	_was = global_position
 	pace = lerpf(pace, gone, 1.0 - exp(-9.0 * delta))
 	_stride = fposmod(_stride + gone * delta / _stride_length(), 1.0)

@@ -14,15 +14,18 @@ const START := Vector3(70.0, 0.0, 520.0)
 const TWIST_TURNS := 6
 ## The stick turned past this (from -1 to 1) counts as a turn to that side.
 const TWIST_DEAD := 0.6
-## The walk out under the ram: its length in seconds, the rider's lane speed,
-## and the half-width of his lane in metres.
-const RAM_WALK := 6.0
-const RAM_LANE_SPEED := 2.5
-const RAM_LANE := 1.2
+## The way out for the flock, in the cave's own space: from where the rams
+## stand, past the giant on his knees beside the door, into the daylight.
+const WAY_OUT := [Vector3(-2.2, 0.0, 7.15), Vector3(-1.05, 0.0, 8.6), Vector3(-0.85, 0.0, 10.4), Vector3(-0.8, 0.0, 13.0), Vector3(-0.6, 0.0, 19.0)]
+## Where he kneels: near enough to that way to feel the back of all that passes.
+const GIANT_BY_DOOR := Vector3(-2.95, 0.0, 10.4)
+## How far behind the middle of the beast a man's hips are who hangs under it (m).
+const HUNG := 0.46
 ## A rider in a lane clear of a hand must be this far to its far side (-1 to 1).
 const RAM_CLEAR := 0.5
-## The giant's hands grope in from one side: [second of the walk, side (-1 left, 1 right)].
-const RAM_GROPES := [[1.0, -1], [2.2, 1], [3.4, -1], [4.6, 1]]
+## His hands grope in from one side: [metres the ram has yet to go to come
+## before his knees (less than 0: past them), side (-1 the rider's left, 1 his right)].
+const RAM_GROPES := [[1.9, -1], [1.05, 1], [-0.2, -1], [-1.0, 1]]
 ## Seconds a hand takes to sweep in, and the stop when it catches him.
 const RAM_SWEEP := 0.9
 const RAM_STALL := 1.2
@@ -33,6 +36,14 @@ var men: Array[Soldier] = []
 var sheep: Array[Sheep] = []
 var stake: MeshInstance3D
 var _rock_hit: bool = false
+## The great ram, and the way it walks.
+var _ram: Sheep
+var _way: Curve3D
+## Where on the ram the giant's right hand is, and which side of it (see _feel).
+var _feeling := Vector3(0.0, -0.3, 1.0)
+## Those who go out before: a sheep, how far ahead (m), how far aside, and the
+## man lashed under it (or null).
+var _going: Array[Dictionary] = []
 ## True while the stake is being turned in the eye (read by the harness bot).
 var twisting: bool = false
 
@@ -43,7 +54,7 @@ func _init() -> void:
 	preset = "day"
 	music = [&"sea", &"night", &"odyssey", &"lament"]
 	ambience = [&"sea", &"cave"]
-	outfits = ["odysseus", "achaean", "oarsman", "polyphemus"]
+	outfits = ["odysseus", "odysseus_bare", "achaean", "oarsman", "polyphemus"]
 
 
 func build_islands() -> void:
@@ -162,27 +173,199 @@ static func grope_hits(lane: float, side: int) -> bool:
 	return lane * float(side) > -RAM_CLEAR
 
 
-## A giant's hand sweeping in across the path under the ram from [param side],
-## closing on the place where the rider hangs at [param at].
-func _sweep_hand(side: int, at: Vector3, across: Vector3) -> void:
-	var hand := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(1.8, 0.5, 1.4)
-	var skin := StandardMaterial3D.new()
-	skin.albedo_color = Color(0.45, 0.36, 0.30)
-	skin.roughness = 0.9
-	box.material = skin
-	hand.mesh = box
-	add_child(hand)
-	var high := Vector3(0.0, 1.1, 0.0)
-	hand.global_position = at + across * float(side) * 3.0 + high
-	var tw := create_tween()
-	tw.tween_property(hand, "global_position", at + high, RAM_SWEEP)
-	tw.tween_callback(hand.queue_free)
+func _tune(key: String, fallback: float) -> float:
+	return float((data.get("tuning", {}) as Dictionary).get(key, fallback))
+
+
+## Sets [param s] down [param along] metres on the way out and [param aside] of it.
+func _set_on_way(s: Sheep, along: float, aside: float) -> void:
+	var at := _way.sample_baked(along, true)
+	var on := (_way.sample_baked(along + 0.3, true) - at).normalized()
+	if on.length() > 0.5:
+		s.global_rotation.y = atan2(-on.x, -on.z)
+	s.global_position = _cave_point(at + on.cross(Vector3.UP) * aside)
+
+
+## The whole company [param along] metres on its way: the ram, the hero under
+## it at [param lane] (-1 its left, 1 its right), and what goes before.
+func _walk_out(along: float, lane: float, delta: float) -> void:
+	var was := _ram.rotation.y
+	_set_on_way(_ram, along, 0.0)
+	for g in _going:
+		var s: Sheep = g["sheep"]
+		_set_on_way(s, along + float(g["ahead"]), float(g["aside"]))
+		var man: Humanoid = g["man"]
+		if man != null:
+			_hang(man, s)
+	if double != null and double.stance == &"cling":
+		# Filmed: on his back, his head to the ram's breast.
+		player.global_position = _ram.global_position + _ram.global_basis.z.normalized() * HUNG
+		player.rotation.y = _ram.rotation.y + PI
+		_hold_wool(double.figure, _ram)
+	else:
+		player.global_position = _ram.global_position + _ram.global_basis.x.normalized() * lane * _tune("ram_lane", 0.26) + Vector3(0.0, 0.05, 0.0)
+		player.rotation.y += wrapf(_ram.rotation.y - was, -PI, PI)
+	player.velocity = Vector3.ZERO
+	_feel(delta)
+
+
+## Hangs [param man] under [param s].
+func _hang(man: Humanoid, s: Sheep) -> void:
+	man.global_position = s.global_position + s.global_basis.z.normalized() * HUNG
+	man.global_rotation.y = s.global_rotation.y + PI
+	_hold_wool(man, s)
+
+
+## Hands in the fleece on either side.
+func _hold_wool(man: Humanoid, s: Sheep) -> void:
+	# (He lies on his back: his left is the ram's right.)
+	man.reach_l = s.flank(1.0, 0.0, 0.64)
+	man.reach_r = s.flank(-1.0, 0.0, 0.64)
+
+
+## The blind giant's hands on the ram: the left lies on its back, the right
+## goes where [member _feeling] says (side, along and up; see [method Sheep.flank]).
+func _feel(delta: float) -> void:
+	var to := _ram.global_position - giant.global_position
+	var straight := _cave_point(GIANT_BY_DOOR + Vector3(3.0, 0.0, 0.0)) - giant.global_position
+	var yaw := atan2(-straight.x, -straight.z)
+	var turn := clampf(wrapf(atan2(-to.x, -to.z) - yaw, -PI, PI), -0.5, 0.5)
+	giant.rotation.y = lerp_angle(giant.rotation.y, yaw + turn, 1.0 - exp(-3.0 * delta))
+	giant.reach_l = _ram.flank(0.15, 0.28, 1.02)
+	giant.reach_r = _ram.flank(_feeling.x, _feeling.y, _feeling.z)
 
 
 func _shake(amount: float) -> void:
 	player._shake = maxf(player._shake, amount)
+
+
+## The great ram where the rams stand, two men lashed under those that go
+## first, and the hero's figure without cloak and shield.
+func _ready_the_rams() -> void:
+	_way = Curve3D.new()
+	for i in WAY_OUT.size():
+		var before: Vector3 = WAY_OUT[maxi(i - 1, 0)]
+		var after: Vector3 = WAY_OUT[mini(i + 1, WAY_OUT.size() - 1)]
+		_way.add_point(WAY_OUT[i], (before - after) * 0.16, (after - before) * 0.16)
+	_ram = sheep[6]
+	_ram.scale = Vector3.ONE * _tune("ram_scale", 1.3)
+	_set_on_way(_ram, 0.0, 0.0)
+	double.dress("odysseus_bare")
+	for m in men:
+		m.visible = false
+	# Three abreast, a man under the middle one (9.429); two such threes.
+	for i in 6:
+		var s := sheep[7 + i]
+		var man: Humanoid = null
+		if i % 3 == 1:
+			s.scale = Vector3.ONE * 1.25
+			man = Humanoid.new()
+			add_child(man)
+			man.setup("oarsman", Data.characters["outfits"]["oarsman"], i, "")
+			man.stance = &"cling"
+			man.watching = false
+		_going.append({"sheep": s, "ahead": 2.7 + 4.4 * int(i / 3) + 0.2 * (i % 2), "aside": (i % 3 - 1) * 1.0, "man": man})
+	_walk_out(0.0, 0.0, 0.1)
+
+
+## Walks the flock on for [param seconds] of film from [param along] metres.
+## Returns how far it has come.
+func _walk_filmed(along: float, seconds: float) -> float:
+	var t := 0.0
+	while t < seconds and not autoplay and not _skipping:
+		var dt := get_process_delta_time()
+		t += dt
+		along += _tune("ram_pace", 0.65) * 0.55 * dt
+		_walk_out(along, 0.0, dt)
+		await get_tree().process_frame
+	return along
+
+
+## The ride under the ram from [param along] metres until it is out in the
+## daylight, with the giant's speech to it when it stands before his knees.
+func _past_the_hands(along: float) -> void:
+	var knees := _way.get_closest_offset(Vector3(WAY_OUT[2]))
+	var lane := 0.0
+	var stall := 0.0
+	var next := 0
+	var side := 0
+	var sweep := 0.0
+	var spoken := false
+	while along < knees + 5.2 and not autoplay:
+		var dt := get_process_delta_time()
+		lane = clampf(lane + Input.get_axis(&"move_left", &"move_right") * _tune("ram_lane_speed", 2.5) * dt, -1.0, 1.0)
+		if stall > 0.0:
+			stall -= dt
+		else:
+			var clear := smoothstep(1.4, 2.2, along - knees)
+			along += lerpf(_tune("ram_pace", 0.65), _tune("ram_pace_out", 1.15), clear) * dt
+		if not spoken and along >= knees:
+			spoken = true
+			await _why_last(along)
+			dt = get_process_delta_time()
+		if side == 0 and next < RAM_GROPES.size() and knees - along <= float(RAM_GROPES[next][0]):
+			side = int(RAM_GROPES[next][1])
+			sweep = 0.0
+			next += 1
+		if side != 0:
+			# Over the back, and down that flank with the fingers spread.
+			sweep += dt / RAM_SWEEP
+			var k := smoothstep(0.0, 1.0, sweep)
+			_feeling = Vector3(side * lerpf(0.4, 1.12, k), -0.34, lerpf(1.2, 0.5, k * k))
+			if sweep >= 1.0:
+				if grope_hits(lane, side):
+					stall = RAM_STALL
+					feat_fail("unfelt")
+					_shake(0.7)
+					hud.toast(text("grope_hit"), 2.0)
+				side = 0
+		elif stall <= 0.0:
+			_feeling = _feeling.lerp(Vector3(0.1, -0.3, 1.08), 1.0 - exp(-4.0 * dt))
+		_walk_out(along, lane, dt)
+		await get_tree().process_frame
+
+
+## A frame of the whole company standing [param along] metres on its way.
+func _stand_by_him(along: float) -> void:
+	_walk_out(along, 0.0, get_process_delta_time())
+
+
+## The ram stands before him with [param along] metres behind it, and he
+## speaks to it, his hands on its back (9.446).
+func _why_last(along: float) -> void:
+	scene_begin()
+	player.set_action(&"")
+	double.stance = &"cling"
+	_feeling = Vector3(0.35, -0.42, 1.0)
+	_walk_out(along, 0.0, 0.1)
+	var at := _way.sample_baked(along)
+	var face := giant.head_position()
+	# All three in one picture; the blind face; and the man who hears it.
+	var middle := _ram.global_position.lerp(giant.global_position, 0.25)
+	middle.y = lerpf(_ram.global_position.y, face.y, 0.54)
+	var out := _cave_point(at + Vector3(4.5, 0.9, 1.0))
+	double.stand()
+	double.figure.settle()
+	var his := double.figure.head_position()
+	var near := his + Vector3(0.78, 0.04, 0.1)
+	get_tree().process_frame.connect(_stand_by_him.bind(along))
+	# As he speaks his hand goes over its back and down that side, to where
+	# the hero's face is.
+	var feeling := create_tween()
+	feeling.tween_interval(9.5)
+	feeling.tween_property(self, "_feeling", Vector3(1.08, -0.42, 0.62), 3.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await speak_over("ram_line", [
+		pic(out, middle, _cave_point(at + Vector3(4.0, 0.75, 0.7)), middle, 5.0, 52.0, {"lit": giant}),
+		portrait(&"close", giant, 5.5, 1.0),
+		pic(near, his, near + (his - near) * 0.12, his, 4.0, 34.0, {"lit": double.figure})])
+	feeling.kill()
+	get_tree().process_frame.disconnect(_stand_by_him)
+	scene_end()
+	double.stance = &"idle"
+	player.set_action(&"cling")
+	player.stoop = true
+	player.move_enabled = false
+	player.rotation.y = _ram.rotation.y
 
 
 func run() -> void:
@@ -390,9 +573,11 @@ func run() -> void:
 	await hud.fade(1.0, 1.2 if not autoplay else 0.05)
 	sea_world.set_preset("day")
 	cave.set_door(false, 0.0)
-	giant.stance = &"sit"
-	giant.global_position = _cave_point(Vector3(0, 0, Cave.R - 1.5))
-	giant.look_at(_cave_point(Vector3(0, 0, -10)))
+	giant.stance = &"grope"
+	giant.watching = false
+	giant.global_position = _cave_point(GIANT_BY_DOOR)
+	giant.look_at(_cave_point(GIANT_BY_DOOR + Vector3(3.0, 0.0, 0.0)))
+	_ready_the_rams()
 	hud.fade(0.0, 1.0 if not autoplay else 0.05)
 	# With the dawn they are on their feet, and want out to the grass.
 	for s in sheep:
@@ -401,69 +586,56 @@ func run() -> void:
 	scene_end()
 
 	# Out under the rams.
-	var ram := sheep[6]
-	ram.global_position = _cave_point(cave.rams_spot)
-	objective("ram", ram)
-	var cling := add_interactable(ram.global_position + Vector3(0, 0.5, 0), "Cling under the ram", 1.5, 3.5, 0.0)
+	objective("ram", _ram)
+	var cling := add_interactable(_ram.global_position + Vector3(0, 0.7, 0), "Cling under the ram", 1.5, 3.5, 0.0)
 	cling.action = &"cling"
 	await used(cling)
 	cling.queue_free()
-	# Under the ram's belly, fists in the fleece, carried past the blind giant's hands.
+	mark("under_ram")
+	player.move_enabled = false
+	# As others would have seen it, had anybody there had eyes: the sheep go
+	# out three abreast with a man under each middle one, and he comes last.
+	scene_begin()
+	double.stance = &"cling"
+	double.empty_handed = true
+	_walk_out(0.0, 0.0, 0.1)
+	var on := func(metres: float, aside: float, up: float) -> Vector3:
+		return _cave_point(_way.sample_baked(metres) + Vector3(aside, up, 0.0))
+	film([pic(on.call(5.3, 0.25, 0.5), on.call(3.0, 0.0, 0.62), on.call(5.7, 0.2, 0.45), on.call(3.8, 0.0, 0.62), 3.4, 40.0, {"lit": _going[1]["man"]}),
+		pic(on.call(2.75, 1.55, 0.5), on.call(0.4, 0.1, 0.6), on.call(3.1, 1.5, 0.42), on.call(1.9, 0.1, 0.58), 4.0, 42.0, {"lit": double.figure})])
+	var along := await _walk_filmed(0.0, 7.4)
+	scene_end()
+	double.stance = &"idle"
+	# Then through his own: under the ram's belly, fists in the fleece, past
+	# the blind giant's hands. He slides his lane with the stick, and a hand
+	# that comes down on one side catches him only if he is still there.
 	player.set_action(&"cling")
 	player.stoop = true
-	mark("under_ram")
-	# The ram walks out to the door with him beneath it, past the giant's
-	# groping hands.
-	player.move_enabled = false
-	var from := ram.global_position
-	var door := _cave_point(Vector3(0.6, 0.0, Cave.R - 1.0))
-	# Across the path under the belly: he slides his lane with the stick, and
-	# a hand that sweeps in from one side catches him only if he is still there.
-	var across := (door - from).normalized().cross(Vector3.UP).normalized()
-	var lane := 0.0
-	var elapsed := 0.0
-	var stall := 0.0
-	var next_grope := 0
-	var pending_side := 0
-	var pending_at := 0.0
+	_walk_out(along, 0.0, 0.1)
+	player.rotation.y = _ram.rotation.y
+	player.look_toward(player.eye_position() - _ram.global_basis.z * 2.0 + Vector3(0.0, 0.2, 0.0))
+	# The daylight is where he is going.
+	objective("ram", _cave_point(Vector3(WAY_OUT[-1]) + Vector3(0.0, 0.5, 0.0)))
 	hud.toast(text("hint_grope"), 6.0)
-	while elapsed < RAM_WALK and not autoplay:
-		var dt := get_process_delta_time()
-		lane = clampf(lane + Input.get_axis(&"move_left", &"move_right") * RAM_LANE_SPEED * dt, -1.0, 1.0)
-		if stall > 0.0:
-			stall -= dt
-		else:
-			elapsed += dt
-		if next_grope < RAM_GROPES.size() and elapsed >= float(RAM_GROPES[next_grope][0]):
-			pending_side = int(RAM_GROPES[next_grope][1])
-			pending_at = elapsed + RAM_SWEEP
-			next_grope += 1
-			_sweep_hand(pending_side, ram.global_position, across)
-		if pending_side != 0 and elapsed >= pending_at:
-			if grope_hits(lane, pending_side):
-				stall = RAM_STALL
-				feat_fail("unfelt")
-				_shake(0.7)
-				hud.toast(text("grope_hit"), 2.0)
-			pending_side = 0
-		ram.global_position = from.lerp(door, minf(elapsed / RAM_WALK, 1.0))
-		player.global_position = ram.global_position + across * lane * RAM_LANE + Vector3(0.0, 0.1, 0.0)
-		ram.look_at(door + (door - from), Vector3.UP)
-		await get_tree().process_frame
+	await _past_the_hands(along)
 	player.move_enabled = true
 	await hud.fade(1.0, 1.0 if not autoplay else 0.05)
 	player.set_action(&"")
 	player.stoop = false
+	double.empty_handed = false
+	double.dress("odysseus")
+	for g in _going:
+		if g["man"] != null:
+			(g["man"] as Humanoid).queue_free()
+	_going.clear()
 	Sfx.play(&"step", -4.0)
 	var yard := _cave_point(Vector3(0, 0.3, Cave.R + 8.0))
 	place_player(yard, yaw_to(yard, Vector3(BEACH.x, 0, BEACH.y)))
-	ram.global_position = yard + Vector3(1.5, -0.3, 0.5)
+	_ram.global_position = yard + Vector3(1.5, -0.3, 0.5)
 	for i in men.size():
+		men[i].visible = true
 		men[i].global_position = yard + Vector3(-2.0 + (i % 3) * 1.5, 0.0, 2.0 + int(i / 3) * 1.5)
 	hud.fade(0.0, 0.8 if not autoplay else 0.05)
-	scene_begin()
-	await speak("ram_line")
-	scene_end()
 	Sfx.music(&"odyssey")
 	await speak("run")
 	objective("ship", ship.global_position)

@@ -17,6 +17,13 @@ func _release() -> void:
 		Input.action_release(action)
 
 
+## Turns [param p] to [param at], but not while a film has him: where he
+## stands in it, and which way, is the mission's.
+func _look(p: Player, at: Vector3) -> void:
+	if not p.staged:
+		p.look_toward(at)
+
+
 func _physics_process(_delta: float) -> void:
 	var p := mission.player
 	if mission.ended or not p.is_alive() or not p.control_enabled:
@@ -67,7 +74,7 @@ func _physics_process(_delta: float) -> void:
 	if brace is Vector3 and brace != Vector3.INF:
 		for action: StringName in [&"move_forward", &"sprint", &"move_left", &"move_right"]:
 			Input.action_release(action)
-		p.look_toward(Vector3((brace as Vector3).x, p.eye_position().y, (brace as Vector3).z))
+		_look(p, Vector3((brace as Vector3).x, p.eye_position().y, (brace as Vector3).z))
 		Input.action_press(&"block")
 		return
 	var here := p.global_position
@@ -91,10 +98,10 @@ func _physics_process(_delta: float) -> void:
 		# a bow in hand, shoot at it: a man to be shot, or a mark.
 		var bow := bool(Data.weapons.get(p.current_weapon(), {}).get("ranged", false)) and p.combat_enabled
 		if bow and enemy != null:
-			p.look_toward(enemy.global_position + Vector3(0, 1.1, 0))
+			_look(p, enemy.global_position + Vector3(0, 1.1, 0))
 		elif goal != Vector3.INF and not p.move_enabled:
 			# Something within reach to use is looked at; else the marker.
-			p.look_toward(goal if bow else _usable_near(p, goal + Vector3(0, 0.6, 0)))
+			_look(p, goal if bow else _usable_near(p, goal + Vector3(0, 0.6, 0)))
 		if bow and (enemy != null or goal != Vector3.INF) and _tick % 50 == 0:
 			Input.action_press(&"attack")
 		return
@@ -117,15 +124,15 @@ func _physics_process(_delta: float) -> void:
 	# A bow is aimed at the man from wherever he is in reach.
 	var ranged := bool(Data.weapons.get(p.current_weapon(), {}).get("ranged", false))
 	if fight and (dist < 3.4 or ranged):
-		p.look_toward(enemy.global_position + Vector3(0, 1.2, 0))
+		_look(p, enemy.global_position + Vector3(0, 1.2, 0))
 	elif p.focus != null and _stuck < 4:
-		p.look_toward(p.focus.focus_point())
+		_look(p, p.focus.focus_point())
 	elif not fight and dist < 3.0:
 		# Close by: look at the thing to use (at one's feet, or held up to
 		# a giant), else at the marker itself.
-		p.look_toward(_usable_near(p, dest + Vector3(0, 0.3, 0)))
+		_look(p, _usable_near(p, dest + Vector3(0, 0.3, 0)))
 	else:
-		p.look_toward(Vector3(next.x, p.eye_position().y, next.z))
+		_look(p, Vector3(next.x, p.eye_position().y, next.z))
 	var reach := float(Data.weapons.get(p.current_weapon(), {}).get("reach", 1.8))
 	var arrived := (fight and dist < reach * 0.72) or (not fight and dist < 1.6)
 	if arrived:
@@ -189,7 +196,7 @@ func _sail(p: Player) -> void:
 	if goal == Vector3.INF or ship == null:
 		return
 	if not ship.controlled:
-		p.look_toward(goal + Vector3(0, 0.2, 0))
+		_look(p, goal + Vector3(0, 0.2, 0))
 		return
 	var to := goal - ship.global_position
 	to.y = 0.0

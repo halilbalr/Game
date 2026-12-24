@@ -153,8 +153,9 @@ var blocking: bool = false
 ## beseech (on his knees, both hands held out: see [member reach_l]), grieve
 ## (seated, the brow in his hand, shaking), carry (a man in his arms), borne
 ## (the man in them) and laid (out for burial); drift and drink (the dead: see
-## [Shade]), and embrace (arms opened and closed round someone: see [member
-## drive]).
+## [Shade]), embrace (arms opened and closed round someone: see [member
+## drive]), cling (hung under the belly of a ram) and grope (blind, on his
+## knees, feeling for what goes by: see [member reach_l]).
 var stance: StringName = &"idle":
 	set(v):
 		if v != stance:
@@ -431,7 +432,8 @@ var sleeping: bool = false
 const LOOKING := [&"idle", &"sentry", &"sit", &"seated", &"wash", &"kneel", &"hold_child", &"pray", &"row", &"tie", &"cheer", &"perch",
 	&"beseech", &"carry", &"drift"]
 ## Stances he is filmed in where they leave him, not where he stood before.
-const SETTLED := [&"sit", &"seated", &"wash", &"kneel", &"lie", &"beseech", &"grieve", &"dying", &"laid", &"trailed"]
+const SETTLED := [&"sit", &"seated", &"wash", &"kneel", &"lie", &"beseech", &"grieve", &"dying", &"laid", &"trailed",
+	&"cling", &"grope"]
 
 
 static func _pick(options: Variant, variant: int) -> Variant:
@@ -1104,7 +1106,7 @@ func is_standing() -> bool:
 ## True for one who can be spoken to: on his feet, seated or on his knees.
 func can_listen() -> bool:
 	return is_standing() or (not _dying and _down_t < 0.0 and _taken_t < 0.0 \
-		and stance in [&"seated", &"sit", &"wash", &"kneel", &"beseech", &"grieve", &"drift", &"drink"])
+		and stance in [&"seated", &"sit", &"wash", &"kneel", &"beseech", &"grieve", &"drift", &"drink", &"grope"])
 
 
 ## True when this figure carries a shield.
@@ -1283,6 +1285,42 @@ func _stance_pose() -> Pose:
 			p.weapon_pitch = 0.2
 			p.shield_pos = Vector3(-0.5, -0.1, -0.1)
 			p.shield_rot = Vector3(-1.3, 0.3, 0.0)
+		&"cling":
+			# Under the belly of a ram, on his back with his head to its
+			# breast, the hands in its wool (reach_l and reach_r) and the
+			# legs drawn up round it (Odyssey 9.433). He holds on: a man's
+			# weight, and he must not breathe aloud.
+			var hold := sin(_stance_t * 1.3)
+			p.body_y = -0.55 + 0.006 * hold
+			p.body_rot = Vector3(PI * 0.5 + 0.06, 0.0, 0.0)
+			p.spine = Vector3(-0.1, 0.0, 0.0)
+			# His face is turned away from the hands that feel for him.
+			p.head = Vector3(-0.12 + 0.02 * hold, -0.85, 0.0)
+			p.arm_l = Vector3(1.5, 0.0, -0.75)
+			p.arm_r = Vector3(1.5, 0.0, 0.75)
+			p.fore_l = 0.8
+			p.fore_r = 0.8
+			p.thigh_l = Vector3(1.05, 0.0, -0.62)
+			p.thigh_r = Vector3(1.05, 0.0, 0.62)
+			p.shin_l = -1.25
+			p.shin_r = -1.25
+			reach_weight = 1.0
+		&"grope":
+			# On his knees and blind, bent over what goes by before him, the
+			# hands feeling for it (reach_l and reach_r), the ear turned to it.
+			var feel := sin(_stance_t * 1.1)
+			p.body_y = -0.49
+			p.thigh_l = Vector3(0.85, 0.0, -0.22)
+			p.thigh_r = Vector3(0.8, 0.0, 0.22)
+			p.shin_l = -2.4
+			p.shin_r = -2.35
+			p.spine = Vector3(-0.72 + 0.04 * feel, 0.06 * sin(_stance_t * 0.7), 0.04 * feel)
+			p.head = Vector3(0.18, 0.4 + 0.1 * sin(_stance_t * 0.6), -0.22)
+			p.arm_l = Vector3(0.9, 0.0, -0.3)
+			p.arm_r = Vector3(0.9, 0.0, 0.3)
+			p.fore_l = 0.5
+			p.fore_r = 0.5
+			reach_weight = 1.0
 		&"dying":
 			# Beaten down for good, raised on one elbow, the other hand to the
 			# wound, the head held up to speak and sinking between the words.
@@ -1690,7 +1728,7 @@ func _on_seat(p: Pose, forth_l: float, forth_r: float) -> void:
 
 func _apply_locomotion(p: Pose, delta: float) -> void:
 	var static_pose := stance in [&"sit", &"seated", &"wash", &"kneel", &"lie", &"dying", &"hide", &"stifled", &"perch",
-		&"beseech", &"grieve", &"borne", &"laid", &"trailed", &"drift", &"drink"]
+		&"beseech", &"grieve", &"borne", &"laid", &"trailed", &"drift", &"drink", &"cling", &"grope"]
 	if static_pose:
 		return
 	var amp := clampf(speed / 4.6, 0.0, 1.0)

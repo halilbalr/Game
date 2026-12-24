@@ -1220,7 +1220,7 @@ func _physics_process(delta: float) -> void:
 	if _slide_left > 0.0:
 		eye_target = float(Data.tune("flow.slide_eye", 0.72))
 	if stoop or _bowled > 0.0:
-		eye_target = 0.62
+		eye_target = float(Data.tune("cling.eye", 0.34)) if action == &"cling" else 0.62
 	elif hold_progress > 0.0 and focus != null and focus.action == &"dig":
 		# Down on one knee to it.
 		eye_target = minf(eye_target, 1.0)

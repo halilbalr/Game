@@ -71,3 +71,28 @@ func test_a_spear_stuck_beside_the_lens_is_left_out_of_the_picture() -> void:
 	check(spears[0].visible, "and when the film is over it stands there again")
 	root.queue_free()
 	await frames(1)
+
+
+func test_so_is_one_of_many_drawn_at_once() -> void:
+	# Arrange: the broken spears of the plain are drawn as one batch.
+	var root := Node3D.new()
+	tree.root.add_child(root)
+	var cinema := Cinema.new()
+	root.add_child(cinema)
+	var eye := Camera3D.new()
+	root.add_child(eye)
+	eye.make_current()
+	var stand: Array[Transform3D] = [Transform3D(Basis.IDENTITY, Vector3(0.2, 0.0, -0.7)), Transform3D(Basis.IDENTITY, Vector3(0.2, 0.0, -4.0))]
+	var batch := Clutter._scatter(root, Clutter.spent_arms_mesh(), stand, "Spent", 70.0, false, 0.0)[0]
+	batch.add_to_group(&"shaft_batches")
+	eq(cinema.left_out_of(batch), [], "both stand there")
+	# Act
+	cinema.shot(Vector3(0, 1.2, 0), Vector3(0, 1.2, -4), Vector3(0, 1.2, -0.2), Vector3(0, 1.2, -4), 2.0)
+	await frames(2)
+	# Assert
+	eq(cinema.left_out_of(batch), [0], "the one before the lens is left out, and only that")
+	cinema.cut()
+	await frames(2)
+	eq(cinema.left_out_of(batch), [], "and afterwards it stands there again")
+	root.queue_free()
+	await frames(1)

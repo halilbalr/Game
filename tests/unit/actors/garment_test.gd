@@ -208,3 +208,24 @@ func _solid(mesh: ArrayMesh) -> TriangleMesh:
 	var out := TriangleMesh.new()
 	out.create_from_faces(faces)
 	return out
+
+
+func test_the_skin_no_one_sees_lies_well_inside() -> void:
+	# The cloth over the collarbones goes with the arms: on Hector, laid on
+	# the wagon with his crossed, it went in through the skin of his breast.
+	for key: String in ["man_a:tunic", "old_man:robe"]:
+		var body := str(Garment.info(key)["body"])
+		var spine := MHBody.joint(body, "spine")
+		var ring: Array = MHBody.info(body)["fit"]["trunk"][-1]
+		var skin := _solid(MHBody.skin_mesh(body, key))
+		var cloth := _solid(Garment.mesh(key))
+		for x: float in [-0.085, 0.085]:
+			var from := Vector3(x, spine.y + float(ring[0]) - 0.07, spine.z - 0.5)
+			var on := cloth.intersect_ray(from, Vector3.BACK)
+			var under := skin.intersect_ray(from, Vector3.BACK)
+			check(not on.is_empty(), "%s: the breast is covered there" % key)
+			if on.is_empty() or under.is_empty():
+				continue
+			# (None at all there is as good.)
+			var depth := (under["position"] as Vector3).z - (on["position"] as Vector3).z
+			check(depth > 0.025, "%s: the skin lies %.0f mm inside the cloth" % [key, depth * 1000.0])

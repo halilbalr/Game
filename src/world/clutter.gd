@@ -94,15 +94,22 @@ static func spent_arms_mesh() -> ArrayMesh:
 	var gb := _gb()
 	var shaft := Color(0.45, 0.33, 0.2)
 	var lean := Basis(Vector3(1, 0, 0.3).normalized(), 0.45)
-	gb.box(&"tint", Transform3D(lean, lean * Vector3(0.0, 0.7, 0.0)), Vector3(0.035, 1.4, 0.035), shaft, false, 0)
-	# The broken end, splintered.
-	var end := lean * Vector3(0.0, 1.4, 0.0)
-	gb.tri_smooth(&"tint", end + Vector3(-0.02, 0, 0), end + Vector3(0.02, 0, 0), end + lean * Vector3(0.005, 0.07, 0.0),
-		Vector3.UP, Vector3.UP, Vector3.UP, shaft.lightened(0.2), shaft.lightened(0.2), shaft.lightened(0.35))
+	# Ash turned round, thickest where the hand held it, weathered grey.
+	gb.cylinder(&"tint", Vector3.ZERO, 0.013, 0.015, 0.7, 7, shaft, false, false, lean)
+	gb.cylinder(&"tint", lean * Vector3(0.0, 0.7, 0.0), 0.015, 0.0135, 0.68, 7, shaft.lerp(Color(0.5, 0.46, 0.4), 0.4), false, true, lean)
+	# The broken end, splintered: long pale slivers, one torn far down the side.
+	for i in 5:
+		var turn := TAU * i / 5.0 + 0.4 * _rand(i, 66.0)
+		var out := lean * Vector3(cos(turn), 0.0, sin(turn))
+		var side := lean * Vector3(-sin(turn), 0.0, cos(turn))
+		var from := lean * Vector3(0.0, 1.37, 0.0) + out * 0.009
+		var tip := lean * Vector3(0.0, 1.41 + 0.09 * _rand(i, 67.0), 0.0) + out * (0.006 + 0.014 * _rand(i, 68.0))
+		gb.tri_smooth(&"tint_2s", from - side * 0.007, from + side * 0.007, tip, out, out, out,
+			shaft.lightened(0.15), shaft.lightened(0.15), shaft.lightened(0.45))
 	for i in 4:
 		var at := Vector3(0.5 + 0.35 * _rand(i, 61.0), 0.0, -0.3 + 0.6 * _rand(i, 62.0))
 		var tilt := Basis(Vector3(_rand(i, 63.0) - 0.5, 0.0, _rand(i, 64.0) - 0.5).normalized(), 0.2 + 0.35 * _rand(i, 65.0))
-		gb.box(&"tint", Transform3D(tilt, at + tilt * Vector3(0.0, 0.3, 0.0)), Vector3(0.012, 0.6, 0.012), shaft.lightened(0.15), false, 0)
+		gb.cylinder(&"tint", at, 0.0045, 0.0045, 0.62, 5, shaft.lightened(0.15), false, true, tilt)
 		# Fletching at the top.
 		var top := at + tilt * Vector3(0.0, 0.58, 0.0)
 		var fl := Color(0.82, 0.8, 0.74) if i % 2 == 0 else Color(0.25, 0.22, 0.2)
@@ -346,7 +353,9 @@ static func place(world: Node3D, info: Dictionary, density: float) -> void:
 	green.append_array(meadows[2])
 	_scatter(world, meadow_mesh(false), meadows[0], "MeadowPoppies", LITE_NEAR if lite else MEADOW_RANGE, false, 64.0, Mats.get_mat(&"grass"))
 	_scatter(world, meadow_mesh(true), meadows[1], "MeadowAsphodel", LITE_NEAR if lite else MEADOW_RANGE, false, 64.0, Mats.get_mat(&"grass"))
-	_scatter(world, spent_arms_mesh(), spent_arms(density), "SpentArms", LITE_NEAR if lite else 70.0, false)
+	for batch in _scatter(world, spent_arms_mesh(), spent_arms(density), "SpentArms", LITE_NEAR if lite else 70.0, false):
+		# The film leaves out the one that would stand before the lens.
+		batch.add_to_group(&"shaft_batches")
 	_scatter(world, grass_mesh(STRAW, 0.45), grass, "GrassDry", 110.0, false, 64.0, Mats.get_mat(&"grass"))
 	_scatter(world, grass_mesh(OLIVE.lerp(STRAW, 0.3), 0.32), green, "GrassGreen", 110.0, false, 64.0, Mats.get_mat(&"grass"))
 	_scatter(world, scrub_mesh(), scrub, "Scrub", 260.0, true, 64.0, Mats.get_mat(&"scrub"))
@@ -513,7 +522,8 @@ static var _parted := PackedVector4Array()
 
 
 static func _scatter(world: Node3D, mesh: Mesh, xforms: Array[Transform3D], node_name: String, range_end: float,
-		shadow: bool, tile: float = 64.0, material: Material = null) -> void:
+		shadow: bool, tile: float = 64.0, material: Material = null) -> Array[MultiMeshInstance3D]:
+	var out: Array[MultiMeshInstance3D] = []
 	var tiles: Dictionary = {}
 	for xf in xforms:
 		var key := Vector2i(floori(xf.origin.x / tile), floori(xf.origin.z / tile)) if tile > 0.0 else Vector2i.ZERO
@@ -526,6 +536,11 @@ static func _scatter(world: Node3D, mesh: Mesh, xforms: Array[Transform3D], node
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mmi.material_override = material
+		# Where each stands, for whoever asks: the renderer's own copy is slow
+		# to read back, and there is none without a screen.
+		mmi.set_meta(&"stands", tiles[key])
+		out.append(mmi)
+	return out
 
 
 static var _roads: Array = []

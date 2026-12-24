@@ -947,6 +947,20 @@ kinds: ewe, ram and lamb. Each is one mesh, sculpted in code, on 15 bones.
 - **Its wool** hangs in curled locks where the renderer can afford them, and in
   the tufts of the mesh on a phone. A ram carries horns and a mane.
 
+**Out under the ram** (`mission_cyclops.gd`; Odyssey 9.425-461; its paces are
+"tuning" in `cyclops.json`):
+- The sheep go out three abreast with a man lashed under each middle one, and
+  the great ram comes last with Odysseus under it. All of them walk one path
+  laid in the cave, past Polyphemus on his knees beside the door.
+- The player hangs in the ram's wool and slides from side to side. The giant's
+  own hand goes over the ram's back and down one flank; it closes on whoever
+  is still on that side, and the ram stands until it opens.
+- At his knees the ram halts, and he asks it why it comes last (9.446). That is
+  filmed: ram, man and giant in one picture, the blind face, and the face of
+  the man who hears it with the fingers beside him.
+- The stances are `cling` and `grope`; `Sheep.flank` says where the wool is, for
+  the hands of both.
+
 **A field that moves** (`tuning.json` "meadow", "wind", "air", "blood").
 - **Grass underfoot** (`Meadow`): a carpet of tufts that follows the eye over
   the plain, 3,600 to 18,000 of them by quality on a computer and 700 to
@@ -1333,8 +1347,8 @@ than 9 m from the eye keeps its shared materials and costs nothing extra.
 
 | Check | How | State |
 |---|---|---|
-| Rules and formulas, fighting moves, touch controls and layout, figures, faces and clothes, film and light, sounds, sea and islands, walking along walls, walkable ground, horses | 454 tests, `tests/run_tests.gd` | Pass |
-| Whole missions with real walking, fighting and use: all nine, on a computer, a phone and in web mode | `--mission=<id> --bot --god` (`--noalarm` for the horse), also with `--mobile --phone` and with `--web` | Pass: 27 of 27 reach their ending, no script errors |
+| Rules and formulas, fighting moves, touch controls and layout, figures, faces and clothes, film and light, sounds, sea and islands, walking along walls, walkable ground, horses | 570 tests, `tests/run_tests.gd` | Pass |
+| Whole missions with real walking, fighting and use: all eleven, on a computer, a phone and in web mode | `--mission=<id> --bot --god` (`--noalarm` for the horse), also with `--mobile --phone` and with `--web` | Pass: 33 of 33 reach their ending, no script errors |
 | Android package is complete | Debug APK built and signed; a mission finished from its contents on the Linux engine | Pass |
 | The app builds on a real phone or tablet | — | Not verified |
 | Web build boots and takes input | Exported build and the packed Artifact page in headless Chromium | Pass |
@@ -1345,7 +1359,7 @@ than 9 m from the eye keeps its shared materials and costs nothing extra.
 | Mission scripts reach their end | `--mission=<id> --autoplay` | Pass |
 | Player combat through real input | `--scene=arena --autoplay --bot` | Pass |
 | Screen transitions | `--tour --autoplay` | Pass |
-| Layout, legibility, presence | Screenshots in `production/qa/evidence/` (latest: `two-poems-and-cinema/`) | Looked at |
+| Layout, legibility, presence | Screenshots in `production/qa/evidence/` (latest: `river-and-shades/`) | Looked at |
 | Frame rate on real hardware | — | Not verified |
 | Volumetric clouds on a graphics card | — | Not verified; switched off |
 | Feel of combat, difficulty | Human play | Not verified |
