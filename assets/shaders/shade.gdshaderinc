@@ -53,7 +53,7 @@ vec3 shade_drift(vec3 p, vec3 n, vec3 w, mat4 m, float time) {
 	if (gone > 0.001) {
 		vec3 q = w * 2.6 + shade_seed;
 		vec3 away = vec3(n3(q + vec3(t, 0.0, 0.0)), n3(q + vec3(0.0, 31.7, t)), n3(q + vec3(57.1, t, 0.0))) - 0.5;
-		push += (away * vec3(1.6, 0.8, 1.6) + vec3(0.0, 0.4, 0.0)) * gone * gone * shade_tall;
+		push += (away * vec3(0.9, 0.5, 0.9) + vec3(0.0, 0.4, 0.0)) * gone * gone * shade_tall;
 	}
 	mat3 b = mat3(m);
 	return p + (push * b) / max(dot(b[0], b[0]), 1e-6);
@@ -77,7 +77,7 @@ float shade_alpha(vec3 at, float smoke, float facing) {
 	}
 	float whole = smoothstep(0.38, 1.32, up);
 	float here = whole * 1.75 - smoke * 1.3 * (1.0 - whole * 0.62);
-	here -= gone * (1.1 + 1.4 * smoke);
+	here -= gone * (1.5 + 1.6 * smoke);
 	float a = smoothstep(0.0, 0.8, here);
 	// The mist shows through his clothes; the face stays whole.
 	float face = smoothstep(1.38, 1.52, up);

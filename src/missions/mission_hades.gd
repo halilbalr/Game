@@ -162,7 +162,8 @@ func run() -> void:
 	hud.fade(0.0, 1.2)
 	scene_end()
 	objective("sail", SEA_ROAD)
-	hud.toast(text("hint_sail"), 8.0)
+	if not autoplay:
+		hud.toast(text("hint_sail"), 8.0)
 	_voyage = true
 	mark("sailing")
 	if not autoplay:
@@ -1288,7 +1289,7 @@ func _away() -> void:
 			player.look_toward(ship.to_global(Vector3(9.0, 2.0, 16.0)))
 			var head := ship.to_local(helmsman.head_position())
 			_next(func() -> void:
-				roll(head + Vector3(1.3, 0.12, 0.85), head, head + Vector3(1.02, 0.06, 0.66), head, 3.6, 34.0, ship)
+				roll(head + Vector3(1.5, 0.1, 0.12), head, head + Vector3(1.16, 0.05, 0.08), head, 3.6, 34.0, ship)
 				cinema.light(helmsman))
 			await wait(3.4)
 		if not _skipping:

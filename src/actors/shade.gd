@@ -133,6 +133,10 @@ static func cloth(src: Material) -> Material:
 static func shade_code(code: String) -> String:
 	var out := code.replace("shader_type spatial;", "shader_type spatial;\nrender_mode depth_draw_always;")
 	out = out.replace("void vertex() {", "#include \"res://assets/shaders/shade.gdshaderinc\"\n\nvoid vertex() {")
+	if code.contains("void hang("):
+		# Down on hands and knees his cloak lies along his back.
+		out = _at_end(out, "void vertex() {", "\tif (!mh && part == 1) {\n"
+			+ "\t\tVERTEX.z -= shade_sink * 0.26 * clamp((0.42 - lp.y) / 0.88, 0.0, 1.0);\n\t}\n")
 	out = _at_end(out, "void vertex() {", "\tshade_at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;\n"
 		+ "\tVERTEX = shade_drift(VERTEX, NORMAL, shade_at, MODEL_MATRIX, TIME);\n")
 	return _at_end(out, "void fragment() {", "\tfloat shade_facing = abs(dot(normalize(NORMAL), VIEW));\n"
