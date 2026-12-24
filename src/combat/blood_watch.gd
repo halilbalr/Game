@@ -27,6 +27,8 @@ signal turned(shade: Shade, by_blade: bool)
 signal reached(shade: Shade)
 ## All the blood is drunk.
 signal drained
+## Another wave of them sets in: number [param at] (from 0) of [param of].
+signal rose(at: int, of: int)
 
 enum Doing { STANDING, COMING, HELD, DRINKING, GONE }
 
@@ -72,6 +74,7 @@ var turned_back: int = 0
 var _rng := RandomNumberGenerator.new()
 var _next_in: float = 0.0
 var _still: bool = false
+var _wave_n: int = -1
 
 
 ## Sets the watch over [param at] with the dead [param shades], standing in a
@@ -117,6 +120,7 @@ func begin(name: String) -> void:
 	waves = (cfg.get("waves", {}) as Dictionary).get(name, [])
 	t = 0.0
 	_next_in = 0.6
+	_wave_n = -1
 	on = true
 	_still = false
 
@@ -250,6 +254,9 @@ func _physics_process(delta: float) -> void:
 		return
 	t += delta
 	var wave := wave_at(waves, t)
+	if not wave.is_empty() and waves.find(wave) != _wave_n:
+		_wave_n = waves.find(wave)
+		rose.emit(_wave_n, waves.size())
 	var armed := _armed()
 	var aim := -player.camera.global_basis.z
 	var man := player.global_position
