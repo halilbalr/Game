@@ -137,7 +137,8 @@ static func shade_code(code: String) -> String:
 		+ "\tVERTEX = shade_drift(VERTEX, NORMAL, shade_at, MODEL_MATRIX, TIME);\n")
 	return _at_end(out, "void fragment() {", "\tfloat shade_facing = abs(dot(normalize(NORMAL), VIEW));\n"
 		+ "\tfloat shade_s = shade_smoke(shade_at, TIME);\n"
-		+ "\tfloat shade_a = shade_alpha(shade_at, shade_s, shade_facing);\n"
+		# Close enough to touch, there is nothing there: nobody sees his inside.
+		+ "\tfloat shade_a = shade_alpha(shade_at, shade_s, shade_facing) * smoothstep(0.2, 0.65, -VERTEX.z);\n"
 		+ "\tif (shade_a < 0.02) {\n\t\tdiscard;\n\t}\n"
 		+ "\tcol = shade_colour(col, shade_s);\n"
 		+ "\tALBEDO = OUTPUT_IS_SRGB ? pow(max(col, vec3(0.0)), vec3(1.0 / 2.2)) : col;\n"

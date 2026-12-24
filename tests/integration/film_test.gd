@@ -325,3 +325,23 @@ func test_two_who_sit_down_as_the_scene_opens_are_filmed_where_they_sit() -> voi
 		check(absf(atan2(to.y, -to.z)) < deg_to_rad(cam.fov * 0.5), "%s's head is in the picture (%.1f deg of %.1f)" % [
 			h.look.get("id", "?"), rad_to_deg(atan2(to.y, -to.z)), cam.fov * 0.5])
 	await _clear(st)
+
+
+func test_a_shot_started_over_another_gives_the_controls_back() -> void:
+	# Arrange
+	var st := _stage()
+	await frames(3)
+	check(st.m.player.control_enabled, "the controls are his to begin with")
+	# Act: one shot takes the screen from another that has not run out.
+	var at := Vector3(3.0, 1.6, 0.0)
+	st.m.roll(at, Vector3.ZERO, at, Vector3.ZERO, 30.0)
+	await frames(2)
+	st.m.roll(-at, Vector3.ZERO, -at, Vector3.ZERO, 30.0)
+	await frames(2)
+	check(not st.m.player.control_enabled, "while they run they are not")
+	st.m.cut()
+	await frames(2)
+	# Assert
+	check(st.m.player.control_enabled, "when the last one is cut he can move again")
+	check(not st.m.cinematic, "and strike")
+	await _clear(st)

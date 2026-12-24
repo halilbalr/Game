@@ -336,10 +336,10 @@
     },
     "chase": {
       "front_speed": 3.7,
-      "front_lead": 12.0,
+      "front_lead": 17.0,
       "front_give": 17.0,
       "near": 4.5,
-      "cold_rise": 0.3,
+      "cold_rise": 0.2,
       "cold_fall": 0.16,
       "touch": 0.24,
       "touch_range": 1.05,

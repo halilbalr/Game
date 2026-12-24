@@ -35,6 +35,10 @@ var ended: bool = false
 var autoplay: bool = false
 ## On-screen controls; null on a desktop.
 var touch: TouchControls
+## How many of the story's shots are waiting to be done, and whether the
+## screen was the story's and the controls the player's before the first.
+var _shots: int = 0
+var _before_shots: Array = [false, true]
 ## True while a title card fills the screen: the HUD and the touch controls
 ## stand down.
 var cinematic: bool = false:
@@ -488,13 +492,18 @@ func shot(from: Vector3, look_from: Vector3, to: Vector3, look_to: Vector3, seco
 		frame: Node3D = null, fov_to: float = -1.0) -> void:
 	if autoplay or _skipping or ended:
 		return
-	var was := cinematic
-	var could := player.control_enabled
+	# One shot may be started over another; what he had before the first of
+	# them is his again after the last.
+	if _shots == 0:
+		_before_shots = [cinematic, player.control_enabled]
+	_shots += 1
 	cinematic = true
 	player.control_enabled = false
 	await cinema.shot(from, look_from, to, look_to, seconds, fov, frame, fov_to)
-	player.control_enabled = could
-	cinematic = was
+	_shots -= 1
+	if _shots == 0:
+		player.control_enabled = _before_shots[1]
+		cinematic = _before_shots[0]
 
 
 ## Shows a line of speech and waits while it is read. [param voice] names
