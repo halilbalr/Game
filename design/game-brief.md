@@ -332,6 +332,9 @@ the river's level, draws the hero downstream and sends waves: each is a
 ridge that comes on at 9.5 m/s from 46 m off, with its sound before it. Met
 with the shield up and turned to within about 60 degrees of it, it costs
 stamina; unmet, it takes him off his feet.
+The sea along an island's shore is waded in the same way (`Water.depth_at`
+asks both): slower steps, spray, and blows that raise water, on the beach of
+the Cicones and the Cyclops's island.
 
 **The chase** (`src/missions/chase.gd`, pure rules, unit-tested; numbers under
 `tuning.chase`). Hector's pace depends on the gap: under 9 m he finds
@@ -691,11 +694,14 @@ under the clothes and not drawn.
   straight pieces, sewn at the shoulders and sides), lets it fall over each
   body in a small cloth simulation, lowers the arms in it and girds it, so
   that it blouses over the belt and falls in its own folds. What it writes
-  (`assets/bodies/clothes.bin`, 2.5 MB for nine garments) is one skinned mesh
+  (`assets/bodies/clothes.bin`, 2.7 MB for nine garments and three veils) is one skinned mesh
   a garment, shared by everyone of that body; the dye, the woven border at
   hem, cuffs and neck, the shade in the folds and the threads are painted by
   `garment.gdshader`. A mantle is laid on the cloth and pinned at both
-  shoulders.
+  shoulders. A woman's veil is one oblong of finer cloth, pinned in her hair
+  over the brow and let fall over her head and her robe by the same
+  simulation: above the neck it turns with her head, below it lies on her
+  shoulders and goes with them.
 - **Skirts that go with the legs** (`src/actors/skirts.gd`): eight bones
   round the hips, and eight at the knees of a robe, swing as damped springs.
   In front the cloth is lifted by the thigh that comes forward, behind by the

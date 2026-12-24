@@ -72,7 +72,9 @@ static func next_on(way: PackedVector3Array, at: int, pos: Vector3, reach: float
 		if gone.length() > reach and on.length() > 0.01:
 			var ahead := gone.dot(on.normalized())
 			var beside := absf(gone.cross(on.normalized()))
-			if ahead <= 0.0 or beside > maxf(reach, 1.2) * 1.5:
+			# (At a corner he is past only what he has come up to as well.)
+			var come := at == 0 or gone.dot(Vector2(way[at].x - way[at - 1].x, way[at].z - way[at - 1].z)) >= 0.0
+			if ahead <= 0.0 or not come or beside > maxf(reach, 1.2) * 1.5:
 				break
 		at += 1
 	return at

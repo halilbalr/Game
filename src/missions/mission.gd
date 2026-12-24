@@ -747,7 +747,7 @@ func _picture(kind: StringName, who: Humanoid, hearer: Humanoid, speaker: Dictio
 				if spare.is_empty():
 					spare = shot
 				continue
-			if _shield_hides(shot, seen, [who, hearer]):
+			if _shield_hides(shot, seen, [who, hearer], speaker):
 				if spare.is_empty():
 					spare = shot
 				continue
@@ -788,12 +788,14 @@ func _spear_crosses(subject: Humanoid, shot: Dictionary, speaker: Dictionary, ot
 
 
 ## True when a shield on the arm of either of [param pair] comes between the
-## camera of [param shot] and the face at [param head].
-func _shield_hides(shot: Dictionary, head: Vector3, pair: Array) -> bool:
+## camera of [param shot] and the face at [param head]. The first of them is
+## [param speaker], as [method _cast] has him.
+func _shield_hides(shot: Dictionary, head: Vector3, pair: Array, speaker: Dictionary) -> bool:
 	for h: Humanoid in pair:
 		if h == null or not h.has_shield():
 			continue
-		var disc := h.shield_disc()
+		# The speaker lowers his as he begins.
+		var disc := h.eased_shield(speaker["head"], speaker["ahead"]) if h == pair[0] else h.shield_disc()
 		if disc[1] <= 0.0:
 			continue
 		for end: String in ["from", "to"]:
@@ -813,7 +815,7 @@ func _best_side(speaker: Dictionary, other: Dictionary, pair: Array) -> float:
 			continue
 		var over := Coverage.frame(&"over" if not other.is_empty() else &"medium", speaker, other, side)
 		if not _spear_crosses(pair[0], Coverage.frame(&"medium", speaker, other, side), speaker, other) \
-				and not _shield_hides(over, speaker["head"], pair):
+				and not _shield_hides(over, speaker["head"], pair, speaker):
 			return side
 		if fair == 0.0:
 			fair = side

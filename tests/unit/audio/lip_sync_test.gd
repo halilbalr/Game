@@ -37,11 +37,14 @@ func test_every_recorded_line_has_a_lip_track() -> void:
 				continue
 			var key := file.get_basename()
 			# Act / Assert: open and wide channels, as long as each other,
-			# at least a second, all digits (the letters after them are
+			# at least a second (or half of a shout shorter than two: the
+			# silence at its end has no track), all digits (the letters after them are
 			# viseme_test.gd's; the poet's texts have no mouth and no letters).
 			var parts := str(tracks.get(key, "")).split("|")
 			var channels := 2 if key.begins_with("text_") else 3
-			if parts.size() != channels or parts[0].length() < 30 or parts[0].length() != parts[1].length() \
+			var sound := load(root + group + "/" + file) as AudioStream
+			if parts.size() != channels or parts[0].length() < 30.0 * minf(sound.get_length() * 0.5, 1.0) \
+					or parts[0].length() != parts[1].length() \
 					or not parts[0].is_valid_int() or not parts[1].is_valid_int():
 				missing.append(group + "/" + key)
 	check(missing.is_empty(), "lines without a proper lip track: %s" % ", ".join(missing))

@@ -90,3 +90,72 @@ func test_the_skin_under_it_is_left_out() -> void:
 		for i in index:
 			feet += 1 if verts[i].y < hem else 0
 		check(feet > 300, "%s: his feet are still there" % key)
+
+
+func test_every_veiled_woman_has_a_veil_of_cloth() -> void:
+	var outfits: Dictionary = Data.characters["outfits"]
+	var found := 0
+	for id: String in outfits:
+		for variant in 12:
+			var look := Humanoid.resolve_look(id, outfits[id], variant)
+			if look["helmet"] != "veil":
+				continue
+			found += 1
+			var body := MHBody.pick(look)
+			check(Garment.veil_of(body, look) == body + ":veil", "%s has no veil for %s" % [id, body])
+	check(found > 0, "somebody is veiled")
+	eq(Garment.veil_of("woman_a", {"armor": "none", "robe": true, "helmet": "none"}), "", "a bareheaded one is not")
+
+
+## Her veil turns with her head where it covers it, lies still on her shoulders
+## when only the head moves, and nowhere goes through the robe beneath.
+func test_a_veil_goes_with_the_head_and_lies_on_the_robe() -> void:
+	for key: String in _keys():
+		if not key.ends_with(":veil"):
+			continue
+		# Arrange
+		var body := str(Garment.info(key)["body"])
+		var arrays := Garment.mesh(key).surface_get_arrays(0)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		var head := (MHBody.manifest()["bones"] as Array).find("head")
+		var neck := MHBody.joint(body, "head").y
+		var robe := Garment.mesh(body + ":robe").surface_get_arrays(0)
+		var under: PackedVector3Array = robe[Mesh.ARRAY_VERTEX]
+		var out: PackedVector3Array = robe[Mesh.ARRAY_NORMAL]
+		# Act
+		var loose := 1.0
+		var held := 0.0
+		var through := 0
+		for i in verts.size():
+			var w := 0.0
+			for k in 4:
+				if bones[i * 4 + k] == head:
+					w += weights[i * 4 + k]
+			if verts[i].y > neck + 0.1:
+				loose = minf(loose, w)
+			elif verts[i].y < neck - 0.16:
+				held = maxf(held, w)
+			if i % 7 == 0 and verts[i].y < neck - 0.1:
+				var near := 0
+				for k in under.size():
+					if under[k].distance_squared_to(verts[i]) < under[near].distance_squared_to(verts[i]):
+						near = k
+				through += 1 if (verts[i] - under[near]).dot(out[near]) < -0.002 else 0
+		# Assert
+		check(loose > 0.95, "%s: over the brow it follows her head (%.2f)" % [key, loose])
+		check(held < 0.05, "%s: on her back it does not (%.2f)" % [key, held])
+		check(through < verts.size() / 7 / 50, "%s: %d of %d points are under the robe" % [key, through, verts.size() / 7])
+
+
+func test_a_veil_laid_aside_is_gone() -> void:
+	# Arrange
+	var her := Humanoid.new()
+	her.setup("hecuba", (Data.characters["outfits"]["hecuba"] as Dictionary).duplicate(), 0, "")
+	check(her._veil != null and her._veil.mesh != null, "she wears it")
+	# Act
+	her.remove_helmet()
+	# Assert
+	check(her._veil == null, "and then does not")
+	her.free()

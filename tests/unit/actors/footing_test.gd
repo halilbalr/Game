@@ -43,3 +43,14 @@ func test_a_point_run_past_is_not_gone_back_to() -> void:
 	var way := PackedVector3Array([Vector3(0, 0, 0), Vector3(0, 0, 3), Vector3(0, 0, 9)])
 	check(Footing.next_on(way, 0, Vector3(0.9, 0, 4.0), 0.8) == 2, "he has gone by both")
 	check(Footing.next_on(way, 0, Vector3(0.9, 0, -4.0), 0.8) == 0, "but not one he has still to come to")
+
+
+## Round the end of a wall: before he has come to the corner he is level with
+## what lies behind it, but has not passed it.
+func test_a_corner_is_not_passed_before_he_comes_to_it() -> void:
+	# Arrange
+	var way := PackedVector3Array([Vector3(0.0, 0.0, -1.4), Vector3(2.5, 0.0, -1.4), Vector3(2.5, 0.0, -0.1), Vector3(0.4, 0.0, 0.4)])
+	# Act / Assert
+	eq(Footing.next_on(way, 1, Vector3(0.9, 0.0, -1.25), 0.8), 1, "a wall's length off it, he still makes for it")
+	eq(Footing.next_on(way, 1, Vector3(1.9, 0.0, -1.4), 0.8), 2, "near it he turns")
+	eq(Footing.next_on(way, 1, Vector3(3.6, 0.0, -0.6), 0.8), 2, "and carried wide of it, he does not go back")

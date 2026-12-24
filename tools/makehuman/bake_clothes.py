@@ -2,7 +2,9 @@
 """Drapes the game's tunics and robes on the MakeHuman bodies: cut as they
 were, front and back alike from straight cloth, sewn at the shoulders and the
 sides, let fall over the body by a small cloth simulation, and girt with a
-belt they blouse over. Written into assets/bodies/clothes.json and .bin.
+belt they blouse over. A woman's veil is one oblong of finer cloth, pinned in
+her hair over the brow and let fall over her head and her robe. Written into
+assets/bodies/clothes.json and .bin.
 
 Run with the makehuman-data package unpacked somewhere, as bake_bodies.py:
 
@@ -35,6 +37,12 @@ CUTS = {
 }
 GARMENTS = [("man_a", "tunic"), ("man_b", "tunic"), ("man_c", "tunic"), ("man_d", "tunic"), ("old_man", "tunic"),
             ("old_man", "robe"), ("woman_a", "robe"), ("woman_b", "robe"), ("old_woman", "robe")]
+# The veil, laid on every robe these wear: half its width and its length, how
+# far off the skull it lies for the hair under it, how far down each side of
+# the head it is pinned (radians from the crown), and how far forward of the
+# crown's top that line leans (metres and radians).
+VEILED = ("woman_a", "woman_b", "old_woman")
+VEIL = {"half": 0.42, "long": 0.86, "hair": 0.017, "pinned": 1.25, "lean": 0.42, "step": 0.0175}
 # The mesh of the cloth (m); how far it lies off the skin; the arms' lift from
 # hanging (radians) at the start of the fall and at its end.
 STEP = 0.0145
@@ -434,6 +442,142 @@ def hollows(x, n, pairs):
     return np.clip(deep / 0.007, -1.0, 1.0)
 
 
+class Oblong:
+    """A veil: one piece of cloth, across (from its middle) and back (from the
+    edge over the brow), pinned along the points [pins] at [held]."""
+
+    def __init__(self, cut, centre, radius_at):
+        step = cut["step"]
+        half, rows = int(round(cut["half"] / step)), int(round(cut["long"] / step)) + 1
+        wide = 2 * half + 1
+        r, c = np.divmod(np.arange(rows * wide), wide)
+        self.pat = np.stack([(c - half) * step, r * step], axis=1)
+        self.panel = np.zeros(len(self.pat), dtype=int)
+        self.half, self.long, self.step = half * step, (rows - 1) * step, step
+        at = np.arange(rows * wide).reshape(rows, wide)
+        self.quads = np.stack([at[:-1, :-1], at[:-1, 1:], at[1:, 1:], at[1:, :-1]], axis=-1).reshape(-1, 4)
+        pairs = [(at[:, :-1], at[:, 1:], 0), (at[:-1], at[1:], 0), (at[:-1, :-1], at[1:, 1:], 1), (at[:-1, 1:], at[1:, :-1], 1),
+                 (at[:, :-2], at[:, 2:], 2), (at[:-2], at[2:], 2)]
+        keys = np.concatenate([np.stack([a.ravel(), b.ravel()], axis=1) for a, b, _ in pairs])
+        kind = np.concatenate([np.full(a.size, k) for a, _, k in pairs])
+        rest = np.linalg.norm(self.pat[keys[:, 0]] - self.pat[keys[:, 1]], axis=1)
+        order = colour(keys, len(self.pat))
+        self.links, self.kind, self.rest = keys[order[0]], kind[order[0]], rest[order[0]]
+        # Held up like an awning over her: along its front edge it follows the
+        # head from pin to pin, and beyond them stands out to the sides.
+        up = np.array([0.0, np.cos(cut["lean"]), -np.sin(cut["lean"])])
+        side = np.array([1.0, 0.0, 0.0])
+        turn = np.linspace(0.0, cut["pinned"], 40)
+        arc = np.array([centre + (up * np.cos(t) + side * np.sin(t)) * (radius_at(up * np.cos(t) + side * np.sin(t)) + cut["hair"]) for t in turn])
+        run = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(arc, axis=0), axis=1))])
+        s = np.abs(self.pat[:, 0])
+        on = np.stack([np.interp(s, run, arc[:, k]) for k in range(3)], axis=1)
+        over = np.maximum(s - run[-1], 0.0)
+        on[:, 0] += over * 0.94
+        on[:, 1] -= over * 0.34
+        on[:, 0] *= np.sign(self.pat[:, 0])
+        self.x = on + np.stack([np.zeros(len(s)), 0.12 * np.minimum(self.pat[:, 1], 0.2), self.pat[:, 1]], axis=1)
+        self.pins = np.nonzero((self.pat[:, 1] < step * 0.5) & (s <= run[-1]))[0]
+        self.held = self.x[self.pins].copy()
+
+
+def fall(cloth, sp, sn, frames=230, sub=8):
+    """Lets a veil fall on what is under it: points [sp], facing [sn]."""
+    x = cloth.x.copy()
+    v = np.zeros_like(x)
+    dt = 1.0 / 60.0 / sub
+    give = np.choose(cloth.kind, [1.0, 0.12, 0.012])
+    keep = np.choose(cloth.kind, [0.8, 0.04, 0.012])
+    head = np.empty(20011, dtype=np.int64)
+    nxt = np.empty(len(x), dtype=np.int64)
+    cells = np.empty((len(x), 3), dtype=np.int64)
+    far = np.stack([cloth.pat[:, 0], cloth.pat[:, 1], np.zeros(len(x))], axis=1)
+    tree = cKDTree(sp)
+    for f in range(frames):
+        _, at = tree.query(x, workers=1)
+        p0, n0 = sp[at], sn[at]
+        for s in range(sub):
+            v[:, 1] -= 9.8 * dt
+            v *= 0.997
+            was = x.copy()
+            x += v * dt
+            relax(x, cloth.links, cloth.rest, give, keep)
+            relax(x, cloth.links, cloth.rest, give, keep)
+            if s % 2 == 0:
+                apart(x, head, nxt, cells, 0.0115, far)
+            d = ((x - p0) * n0).sum(axis=1)
+            deep = np.linalg.norm(x - p0, axis=1)
+            hit = (d < OFF) & (deep < 0.09)
+            x[hit] += n0[hit] * (OFF - d[hit])[:, None]
+            x[cloth.pins] = cloth.held
+            v = (x - was) / dt
+            slide = v[hit]
+            v[hit] = (slide - (slide * n0[hit]).sum(axis=1)[:, None] * n0[hit]) * 0.93
+            speed = np.linalg.norm(v, axis=1)
+            fast = speed > 2.5
+            v[fast] *= (2.5 / speed[fast])[:, None]
+        if f > frames - 60:
+            v *= 0.9
+    return x
+
+
+def veil(robe, g, body_tris, j, name):
+    """The veil over the head of the body [g] and over [robe], already draped."""
+    head = j["head"]
+    chin = head[1] - 0.02
+    # The head and neck, grown by the hair where there is any, and the robe.
+    n = bb.normals_of(g, body_tris)
+    up = np.unique(body_tris[(g[body_tris][:, :, 1] > head[1] - 0.09).all(axis=1)])
+    up = up[np.abs(g[up, 0]) < 0.12]
+    skull = g[up][g[up, 1] > head[1] + 0.03]
+    centre = np.array([0.0, skull[:, 1].max() - 0.105, (skull[:, 2].max() + skull[:, 2].min()) * 0.5 + 0.008])
+    ray = g[up] - centre
+    far = np.linalg.norm(ray, axis=1)
+    ray /= far[:, None]
+
+    def radius_at(way):
+        near = np.argsort(-(ray @ way))[:12]
+        return far[near].mean()
+
+    hair = VEIL["hair"] * np.clip((g[up, 1] - chin) / 0.05, 0.0, 1.0)
+    sp = np.concatenate([g[up] + n[up] * hair[:, None], robe["x"]])
+    sn = np.concatenate([n[up], robe["n"]])
+    cloth = Oblong(VEIL, centre, radius_at)
+    x = fall(cloth, sp, sn)
+    pairs = around(len(x), cloth.quads)
+    x = spread(x, pairs, 1, 0.5)
+    # What the evening has drawn into the folds beneath comes out of them.
+    under = cKDTree(sp)
+    for _ in range(8):
+        far, at = under.query(x, k=4)
+        d = np.median(((x[:, None] - sp[at]) * sn[at]).sum(axis=2), axis=1)
+        way = sn[at].mean(axis=1)
+        way /= np.maximum(np.linalg.norm(way, axis=1), 1e-9)[:, None]
+        short = np.where(far[:, 0] < 0.04, np.maximum(OFF * 0.8 - d, 0.0), 0.0)
+        x += way * short[:, None]
+    # Above the neck it goes with the head, below as the robe under it.
+    _, at = cKDTree(robe["x"]).query(x)
+    full = np.zeros((len(x), len(bb.BONES) + 2 * AROUND))
+    np.add.at(full, (np.arange(len(x))[:, None], robe["bones"][at]), robe["w"][at])
+    t = np.clip((x[:, 1] - head[1] + 0.075) / 0.11, 0.0, 1.0)
+    t = t * t * (3 - 2 * t)
+    full *= (1.0 - t)[:, None]
+    full[:, bb.B["head"]] += t
+    full = spread(full, pairs, 10)
+    bones = np.argsort(-full, axis=1)[:, :4]
+    w = np.take_along_axis(full, bones, axis=1)
+    w /= w.sum(axis=1)[:, None]
+    q = cloth.quads
+    tris = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
+    m = bb.normals_of(x, tris)
+    if ((x - np.array([0.0, x[:, 1].mean(), j["spine"][2]])) * m)[:, [0, 2]].sum() < 0:
+        tris = tris[:, [0, 2, 1]]
+        m = -m
+    info = {"body": name, "kind": "veil", "verts": len(x), "tris": len(tris), "hem": float(x[:, 1].min() - j["hips"][1])}
+    return {"x": x, "n": m, "bones": bones, "w": w, "tris": tris, "uv": cloth.pat, "hem": cloth.long - cloth.pat[:, 1],
+            "cuff": cloth.half - np.abs(cloth.pat[:, 0]), "neck": cloth.pat[:, 1], "fold": hollows(x, m, pairs), "info": info}
+
+
 def one(job):
     """One garment, in a process of its own."""
     root, name, kind = job
@@ -508,7 +652,10 @@ def bake(base, targets, body_cfg, kind, name):
     wd, df, db, e = bb.superellipse_fit(rel, None, 0.004)
     info = {"body": name, "kind": kind, "belt": [mid[1] - j["spine"][1], wd, df, db, mid[2] - j["spine"][2], e],
             "verts": len(x), "tris": len(tris), "hem": float(x[:, 1].min() - hip)}
-    return {"x": x, "n": n, "bones": bones, "w": w, "tris": tris, "uv": at, "hem": hem, "cuff": cuff, "neck": neck, "fold": fold, "info": info}
+    made = [{"x": x, "n": n, "bones": bones, "w": w, "tris": tris, "uv": at, "hem": hem, "cuff": cuff, "neck": neck, "fold": fold, "info": info}]
+    if kind == "robe" and name in VEILED:
+        made.append(veil(made[0], g, bb.tris_of(body_q), j, name))
+    return made
 
 
 def main():
@@ -524,7 +671,7 @@ def main():
     jobs = [(root, name, kind) for name, kind in GARMENTS if not only or "%s:%s" % (name, kind) in only]
     with multiprocessing.get_context("spawn").Pool(min(3, len(jobs))) as pool:
         made = pool.map(one, jobs, 1)
-    for b in made:
+    for b in sum(made, []):
         key = "%s:%s" % (b["info"]["body"], b["info"]["kind"])
         w.index = {}
         # Positions in tenths of a millimetre; normals and weights in bytes.

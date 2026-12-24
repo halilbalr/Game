@@ -2,7 +2,7 @@ class_name Garment
 extends RefCounted
 ## Tunics and robes of real cloth: cut from straight pieces, sewn, let fall
 ## over each MakeHuman body and girt, by the small cloth simulation in
-## tools/makehuman/bake_clothes.py, which writes assets/bodies/clothes.json
+## tools/makehuman/bake_clothes.py (and, over a robe, a woman's veil), which writes assets/bodies/clothes.json
 ## and .bin. A garment is one skinned mesh on the figure's own skeleton, whose
 ## skirts have bones of their own (see [Skirts]). Meshes are shared by every
 ## figure of that body; the dye comes from the material.
@@ -36,6 +36,21 @@ static func of(body: String, look: Dictionary) -> String:
 		return ""
 	var key := "%s:%s" % [body, "robe" if look.get("robe", false) else "tunic"]
 	return key if (manifest().get("garments", {}) as Dictionary).has(key) else ""
+
+
+## The veil for [param look] on [param body], or "" when she wears none or none
+## was baked for her.
+static func veil_of(body: String, look: Dictionary) -> String:
+	if str(look.get("helmet", "none")) != "veil" or of(body, look) == "" or not look.get("robe", false):
+		return ""
+	var key := body + ":veil"
+	return key if (manifest().get("garments", {}) as Dictionary).has(key) else ""
+
+
+## The veil's cloth in the dye of [param look]: its crest's colour, edged in
+## its kilt's.
+static func veil_material(look: Dictionary) -> ShaderMaterial:
+	return material({"tunic": look["crest"], "kilt": look["kilt"], "border": 0})
 
 
 ## What the bake says of garment [param key].

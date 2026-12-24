@@ -629,6 +629,9 @@ static func head(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 				Vector2(0.02, 0.014), Vector2(0.0, 0.022)]), 8, Color.WHITE)
 			for sx: float in [-1.0, 1.0]:
 				_cheek_piece(gb, &"hide", LEATHER, sx, 0.13)
+		"veil" when str(look.get("veil", "")) != "":
+			# Of real cloth, over head and shoulders: see Garment.
+			pass
 		"veil":
 			# A veil over the hair, falling to the shoulders behind.
 			var veil_pos := func(u: float, v: float) -> Vector3:

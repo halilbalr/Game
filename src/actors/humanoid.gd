@@ -473,7 +473,7 @@ static func resolve_look(outfit_id: String, outfit: Dictionary, variant: int) ->
 ## What each part's shape and paint depend on: two figures whose looks agree
 ## on these share that part's mesh, so a rank of men costs a few builds.
 const PART_INPUTS := {
-	"head": ["id", "face", "skin", "hair", "crest", "helmet", "beard", "female", "long_hair", "blind", "body"],
+	"head": ["id", "face", "skin", "hair", "crest", "helmet", "beard", "female", "long_hair", "blind", "body", "veil"],
 	"lids": ["id", "face", "skin", "hair", "female"],
 	"mouth": [],
 	"torso": ["tunic", "skin", "kilt", "armor", "cloak", "female", "body", "draped"],
@@ -624,6 +624,7 @@ func _setup_mh(body: String, weapon: String, variant: int) -> void:
 	look["mh"] = true
 	var draped := Garment.of(body, look)
 	look["draped"] = draped
+	look["veil"] = Garment.veil_of(body, look)
 	var mats := Mats.all()
 	var j := func(n: String) -> Vector3:
 		return MHBody.joint(body, n)
@@ -729,6 +730,7 @@ func _setup_mh(body: String, weapon: String, variant: int) -> void:
 ## His tunic or robe, when it is draped cloth (see Garment), its skirts, and
 ## the first of their bones.
 var _cloth: MeshInstance3D
+var _veil: MeshInstance3D
 var _skirts: Skirts
 var _skirt_bone: int = 0
 ## How far off the skirts still swing (m).
@@ -746,6 +748,16 @@ func _dress(key: String) -> void:
 	_cloth.material_override = Garment.material(look)
 	_skel.add_child(_cloth)
 	_cloth.skeleton = _cloth.get_path_to(_skel)
+	if look["veil"] != "":
+		_veil = MeshInstance3D.new()
+		_veil.name = "Veil"
+		_veil.mesh = Garment.mesh(look["veil"])
+		_veil.skin = _cloth.skin
+		_veil.material_override = Garment.veil_material(look)
+		if Game.mobile or Game.web:
+			_veil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_skel.add_child(_veil)
+		_veil.skeleton = _veil.get_path_to(_skel)
 	_skirts = Skirts.new(bool(look.get("robe", false)))
 	_swing(1.0)
 
@@ -878,6 +890,21 @@ func eased_shaft(head: Vector3, ahead: Vector3) -> Array[Vector3]:
 	return [head + way * EASED_SHAFT[0], head + way * EASED_SHAFT[1]]
 
 
+## Where the middle of his shield hangs once he stands at ease to speak, from
+## his head, in his own space (metres, front is -Z).
+const EASED_SHIELD := Vector3(-0.45, -0.91, 0.05)
+
+
+## The disc of his shield (see [method shield_disc]) as it will be when he has
+## lowered it to speak, with his head at [param head] and facing [param ahead].
+func eased_shield(head: Vector3, ahead: Vector3) -> Array:
+	var now := shield_disc()
+	if stance in [&"idle", &"guard"]:
+		var way := Basis(ahead.cross(Vector3.UP), Vector3.UP, -ahead).scaled(global_basis.get_scale())
+		now[0] = head + way * EASED_SHIELD
+	return now
+
+
 ## Leaves what is in his hand out of the picture ([param on] false) or puts it
 ## back: a close-up frames the face, and a spear held upright crosses it. He
 ## goes on holding it: only the cameras do not see it.
@@ -985,6 +1012,10 @@ func blind() -> void:
 ## Bares the head (a helmet struck off or laid aside).
 func remove_helmet() -> void:
 	look["helmet"] = "none"
+	if _veil != null:
+		_veil.queue_free()
+		_veil = null
+		look["veil"] = ""
 	if _mh != "":
 		_gear.mesh = _cached(look, "head", FigureMesh.head.bind(look, Mats.all()))
 		_hair.mesh = MHBody.hair_mesh(_mh, look)

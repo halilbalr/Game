@@ -1286,6 +1286,8 @@ func _the_old_man() -> void:
 	player.stoop = true
 	# Nothing in his hands: they are what the old man has come for.
 	player.weapons.clear()
+	player.viewmodel.set_weapon("")
+	player.weapon_changed.emit("")
 	player.heal(100.0)
 	var seat := hut.at("seat")
 	var door := hut.at("door")
@@ -1432,6 +1434,10 @@ func _his_son() -> void:
 	body.sleeping = true
 	body.settle()
 	var rest := body.get_parent() as Node3D
+	# Up from his chair, with the door before him.
+	var chair := hut.at("seat")
+	var out := (hut.at("door") - chair).normalized()
+	place_player(chair + out * 0.6 + out.cross(up) * 0.5, yaw_to(chair, hut.at("door")))
 	player.move_enabled = true
 	if double != null:
 		double.stance = &"idle"
