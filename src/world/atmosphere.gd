@@ -44,6 +44,18 @@ const PRESETS := {
 		"exposure": 1.25, "disk": 2.2, "sky_exposure": 1.0,
 		"contrast": 1.12, "saturation": 1.0, "shadows": Color(0.95, 1.0, 1.06), "lights": Color(1.04, 1.0, 0.96),
 	},
+	# The land at the edge of the world that the sun never looks on, shrouded
+	# in mist and cloud (Odyssey 11.13-19): a grey light from nowhere, the
+	# far trees gone at a stone's throw.
+	"erebus": {
+		"sun_dir": Vector3(-0.35, 0.80, 0.45), "sun_color": Color(0.66, 0.80, 0.92), "sun_energy": 0.55,
+		"ambient_color": Color(0.15, 0.185, 0.21),
+		"zenith": Color(0.035, 0.047, 0.056), "horizon": Color(0.17, 0.205, 0.22), "ground": Color(0.05, 0.06, 0.065),
+		"ambient": 1.0, "stars": 0.0, "clouds": 0.0, "sun_glow": 0.0, "moon": true,
+		"fog_color": Color(0.165, 0.20, 0.215), "fog_density": 0.017, "vol_density": 0.018,
+		"exposure": 1.3, "disk": 0.0, "sky_exposure": 1.0,
+		"contrast": 1.14, "saturation": 0.92, "shadows": Color(0.94, 1.0, 1.04), "lights": Color(1.02, 1.0, 0.97),
+	},
 }
 
 ## How bright the lamplit windows of the town are at night (see dark.gdshader).

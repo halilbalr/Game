@@ -149,7 +149,9 @@ var blocking: bool = false
 ## middle and carried off, kicking: see [Scylla]), spent (beaten down on one
 ## knee, heaving for breath), dragged (hauled along on his knees by the
 ## helmet, choking on its strap: Paris under Menelaus' hand) and haul
-## (walking backward, leaning against the weight of the man he drags).
+## (walking backward, leaning against the weight of the man he drags); drift
+## and drink (the dead: see [Shade]), and embrace (arms opened and closed
+## round someone: see [member drive]).
 var stance: StringName = &"idle":
 	set(v):
 		if v != stance:
@@ -320,6 +322,8 @@ var _said := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 ## materials that carry the jaw and the expression (figure.gdshader); they
 ## are taken off again when the face is still or far from the eye.
 var _jaw_mats: Array[ShaderMaterial] = []
+## What a redressed face goes back to when it is still (see [method redress]).
+var _head_dress: Material
 ## What he feels now, from what he says (see [method speak_as]) or what is
 ## done to him: a mood of [FaceExpression].
 var mood: StringName = &"neutral"
@@ -409,7 +413,7 @@ var watching: bool = true
 ## Asleep: the eyes stay shut.
 var sleeping: bool = false
 ## Stances in which a figure is free to turn its head to look at someone.
-const LOOKING := [&"idle", &"sentry", &"sit", &"wash", &"kneel", &"hold_child", &"pray", &"row", &"tie", &"cheer", &"perch"]
+const LOOKING := [&"idle", &"sentry", &"sit", &"wash", &"kneel", &"hold_child", &"pray", &"row", &"tie", &"cheer", &"perch", &"drift"]
 
 
 static func _pick(options: Variant, variant: int) -> Variant:
@@ -841,6 +845,29 @@ func _curl_hand(left: bool, amount: float) -> void:
 				var a: float = [1.25, 1.45, 1.05][k - 1] * amount
 				q = Quaternion(Vector3(0.0, 0.0, 1.0), sgn * a)
 			_skel.set_bone_pose_rotation(bone, q)
+
+
+## Draws him in other stuff than his own: every material on him is handed to
+## [param change] (Material -> Material), and what it returns is worn
+## instead. He casts no shadow after it. For the dead (see [Shade]).
+## Call it once he holds what he will hold.
+func redress(change: Callable) -> void:
+	for node in find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if mi.material_override != null:
+			mi.material_override = change.call(mi.material_override)
+		elif mi.mesh != null:
+			for i in mi.mesh.get_surface_count():
+				mi.set_surface_override_material(i, change.call(mi.get_active_material(i)))
+	_casters.clear()
+	if _mh != "":
+		_head_dress = _head_mesh.material_override
+
+
+## The material his face is drawn with now: his own copy while it moves.
+func face_material() -> ShaderMaterial:
+	return _head_mesh.material_override as ShaderMaterial if _head_mesh != null else null
 
 
 func _find_casters(n: Node) -> void:
@@ -1339,6 +1366,50 @@ func _stance_pose() -> Pose:
 			p.fore_l = 0.55
 			p.shield_pos = Vector3(-0.42, -0.12, 0.12)
 			p.shield_rot = Vector3(0.2, 1.35, 0.0)
+		&"drift":
+			# One of the dead (see [Shade]): the feet hang together and trail
+			# behind, the head is bowed, the arms are loose. The more he wants
+			# what is before him ([member drive], 0 to 1) the further both
+			# hands go out to it.
+			var t := Game.clock * 0.7 + _seed * 5.0
+			var want := clampf(drive, 0.0, 1.0)
+			p.thigh_l = Vector3(-0.16 + 0.05 * sin(t), 0.0, 0.03)
+			p.thigh_r = Vector3(-0.24 + 0.05 * sin(t + 0.9), 0.0, -0.03)
+			p.shin_l = -0.42
+			p.shin_r = -0.52
+			p.spine = Vector3(-0.06 - 0.2 * want + 0.02 * sin(t * 1.3), 0.05 * sin(t * 0.6), 0.03 * sin(t * 0.8))
+			p.head = Vector3(-0.16 + 0.3 * want, 0.08 * sin(t * 0.5), 0.05 * sin(t * 0.7))
+			p.arm_l = Vector3(0.12 + 1.15 * want + 0.06 * sin(t * 1.1), 0.0, -0.14 - 0.06 * want)
+			p.fore_l = 0.32 + 0.12 * sin(t * 0.9) + 0.1 * want
+			p.arm_r = Vector3(0.1 + 1.3 * want + 0.06 * sin(t * 1.2 + 1.0), 0.0, 0.14 + 0.05 * want)
+			p.fore_r = 0.36 + 0.12 * sin(t * 0.8 + 2.0) + 0.05 * want
+		&"drink":
+			# Down over the blood in the pit, the weight on both hands, the
+			# face to it.
+			var t := _stance_t
+			p.body_y = -0.52
+			p.thigh_l = Vector3(0.9, 0.0, -0.12)
+			p.thigh_r = Vector3(0.8, 0.0, 0.12)
+			p.shin_l = -2.3
+			p.shin_r = -2.3
+			p.body_rot = Vector3(-0.45, 0.0, 0.0)
+			p.spine = Vector3(-0.6 + 0.04 * sin(t * 2.2), 0.0, 0.0)
+			p.head = Vector3(-0.15 + 0.07 * sin(t * 2.2 + 0.6), 0.0, 0.0)
+			p.arm_l = Vector3(1.0, 0.0, -0.2)
+			p.fore_l = 0.35
+			p.arm_r = Vector3(0.95, 0.0, 0.2)
+			p.fore_r = 0.4
+		&"embrace":
+			# Both arms opened to someone and brought round her as
+			# [member drive] goes from 0 to 1; the head bends to her shoulder.
+			var k := clampf(drive, 0.0, 1.0)
+			var wide := sin(minf(k * 1.6, 1.0) * PI) * 0.45
+			p.arm_l = Vector3(lerpf(0.35, 1.32, k), 0.0, lerpf(-0.3, 0.34, k) - wide)
+			p.arm_r = Vector3(lerpf(0.35, 1.5, k), 0.0, lerpf(0.3, -0.34, k) + wide)
+			p.fore_l = lerpf(0.3, 1.05, k)
+			p.fore_r = lerpf(0.3, 0.95, k)
+			p.spine = Vector3(-0.05 - 0.14 * k, 0.0, 0.0)
+			p.head = Vector3(-0.04 - 0.2 * k, 0.12 * k, 0.1 * k)
 		&"pray":
 			p.arm_l = Vector3(2.05, 0.0, -0.62)
 			p.arm_r = Vector3(2.05, 0.0, 0.62)
@@ -1359,7 +1430,7 @@ func _stance_pose() -> Pose:
 
 
 func _apply_locomotion(p: Pose, delta: float) -> void:
-	var static_pose := stance in [&"sit", &"wash", &"kneel", &"lie", &"dying", &"hide", &"stifled", &"perch"]
+	var static_pose := stance in [&"sit", &"wash", &"kneel", &"lie", &"dying", &"hide", &"stifled", &"perch", &"drift", &"drink"]
 	if static_pose:
 		return
 	var amp := clampf(speed / 4.6, 0.0, 1.0)
@@ -2260,7 +2331,8 @@ func _shut_mouth() -> void:
 			w[MHBody.S_BLINK] = _mh_blink
 			_send_shapes(w)
 			if not _jaw_mats.is_empty():
-				_head_mesh.material_override = MHBody.material(_mh, look["skin"], look["hair"], look["eyes"])
+				_head_mesh.material_override = _head_dress if _head_dress != null \
+					else MHBody.material(_mh, look["skin"], look["hair"], look["eyes"])
 				_jaw_mats.clear()
 			_sent[7] = -9.0
 			_sent[8] = 0.0
