@@ -183,6 +183,69 @@ static func mesh(key: String, without: Array[StringName] = []) -> ArrayMesh:
 	return _meshes[id]
 
 
+## Points of each garment's cloth by the 4 cm cell they lie in, for [method over].
+static var _cells: Dictionary = {}
+
+
+## [param p] (from the spine's joint), moved off garment [param key] so that it
+## lies at least [param off] metres outside the cloth: for what is worn over it.
+static func over(key: String, p: Vector3, off: float = 0.012) -> Vector3:
+	const CELL := 0.04
+	if not _cells.has(key):
+		var made := {}
+		var spine := MHBody.joint(str(info(key)["body"]), "spine")
+		var arrays := mesh(key).surface_get_arrays(0)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var norms: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		# (Not the sleeves: what lies on the shoulders does not go down the arms.)
+		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		var names: Array = MHBody.manifest()["bones"]
+		var arms := [names.find("arm_l"), names.find("arm_r")]
+		for i in verts.size():
+			var arm := 0.0
+			for k in 4:
+				if bones[i * 4 + k] in arms:
+					arm += weights[i * 4 + k]
+			if arm > 0.45:
+				continue
+			var at := verts[i] - spine
+			var cell := Vector3i((at / CELL).floor())
+			if not made.has(cell):
+				made[cell] = [Vector3.ZERO, Vector3.ZERO, 0]
+			var sum: Array = made[cell]
+			sum[0] += at
+			sum[1] += norms[i]
+			sum[2] += 1
+		for cell: Vector3i in made:
+			var sum: Array = made[cell]
+			made[cell] = [sum[0] / float(sum[2]), (sum[1] as Vector3).normalized()]
+		_cells[key] = made
+	var cells: Dictionary = _cells[key]
+	for pass_ in 3:
+		var at_cell := Vector3i((p / CELL).floor())
+		var deepest := 0.0
+		var out := Vector3.ZERO
+		for x in range(-2, 3):
+			for y in range(-2, 3):
+				for z in range(-2, 3):
+					var here: Variant = cells.get(at_cell + Vector3i(x, y, z))
+					if here == null:
+						continue
+					var n: Vector3 = here[1]
+					var to := p - (here[0] as Vector3)
+					# How far short of clear it is of this patch of cloth, if
+					# it lies over or under it and not off to its side.
+					var short := off - to.dot(n)
+					if (to - n * to.dot(n)).length() < CELL and short > deepest and short < 0.12:
+						deepest = short
+						out = n * short
+		if deepest <= 0.0005:
+			break
+		p += out
+	return p
+
+
 ## The cloth in the dye of [param look]: its tunic's colour, bordered in its
 ## kilt's. One for each pair of colours, shared.
 static func material(look: Dictionary) -> ShaderMaterial:
@@ -204,5 +267,6 @@ static func material(look: Dictionary) -> ShaderMaterial:
 ## Forgets every mesh and material (for the harness).
 static func reset() -> void:
 	_meshes.clear()
+	_cells.clear()
 	_skins.clear()
 	_mats.clear()

@@ -13,8 +13,8 @@ const AROUND := 8
 ## How stiffly the cloth comes back to where it hangs, and how soon it is still.
 const PULL := 95.0
 const DRAG := 11.0
-## How far cloth stands off a thigh that is not lifting it (radians).
-const SLACK := 0.06
+## How far cloth is kept off a thigh that lifts it (radians).
+const CLEAR := 0.05
 
 ## Whether there is a hem below the knee to swing.
 var long: bool = false
@@ -69,7 +69,10 @@ func step(delta: float, thigh_l: Vector3, thigh_r: Vector3, knee_l: float, knee_
 		# On a seat the cloth behind is held under him; lying, all round.
 		var held := maxf(1.0 - hangs, seated if not low else 0.0)
 		want = lerpf(want, leg, held)
-		var aside := lerpf(hung.y * 0.4 + out * 0.6, out, 1.0 - hangs)
+		# To the side it lies on a leg held out, and hangs past one held in.
+		var off_side := sin(way)
+		var lies := minf(hung.y, out) if off_side > 0.3 else maxf(hung.y, out) if off_side < -0.3 else hung.y * 0.4 + out * 0.6
+		var aside := lerpf(lies, out, 1.0 - hangs)
 		var now := angles[i]
 		if at_once or delta > 0.2:
 			now = Vector2(want, aside)
@@ -83,11 +86,12 @@ func step(delta: float, thigh_l: Vector3, thigh_r: Vector3, knee_l: float, knee_
 				now += v * dt
 			_speeds[i] = v
 		# Never through the leg.
-		if ahead > 0.3 and now.x < leg - SLACK:
-			now.x = leg - SLACK
+		var off := CLEAR * smoothstep(0.05, 0.35, absf(leg))
+		if ahead > 0.3 and now.x < leg + off:
+			now.x = leg + off
 			_speeds[i].x = maxf(_speeds[i].x, 0.0)
-		elif ahead < -0.3 and now.x > leg + SLACK and seated < 0.5 and leg < 0.0:
-			now.x = leg + SLACK
+		elif ahead < -0.3 and now.x > leg - off and seated < 0.5 and leg < 0.0:
+			now.x = leg - off
 			_speeds[i].x = minf(_speeds[i].x, 0.0)
 		if low and hangs > 0.5 and knee_high < hem:
 			# A hem that would go into the ground lies back along it instead.

@@ -58,3 +58,21 @@ static func along(pace: Vector3, walls: Array[Vector3]) -> Vector3:
 		if out.x * n.x + out.z * n.z < -0.02 * maxf(pace.length(), 1.0):
 			return Vector3(0.0, pace.y, 0.0)
 	return out
+
+
+## Which point of [param way] a man at [param pos] makes for, from the one he
+## made for last ([param at]): the first he is not already within
+## [param reach] metres of, or past on the way to the next. Heights are left
+## out: the walking mesh can lie a metre over the ground on a slope, and a
+## man who had to touch each point would tread round the first for ever.
+static func next_on(way: PackedVector3Array, at: int, pos: Vector3, reach: float) -> int:
+	while at < way.size() - 1:
+		var gone := Vector2(pos.x - way[at].x, pos.z - way[at].z)
+		var on := Vector2(way[at + 1].x - way[at].x, way[at + 1].z - way[at].z)
+		if gone.length() > reach and on.length() > 0.01:
+			var ahead := gone.dot(on.normalized())
+			var beside := absf(gone.cross(on.normalized()))
+			if ahead <= 0.0 or beside > maxf(reach, 1.2) * 1.5:
+				break
+		at += 1
+	return at

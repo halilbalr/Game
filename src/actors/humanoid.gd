@@ -476,7 +476,7 @@ const PART_INPUTS := {
 	"head": ["id", "face", "skin", "hair", "crest", "helmet", "beard", "female", "long_hair", "blind", "body"],
 	"lids": ["id", "face", "skin", "hair", "female"],
 	"mouth": [],
-	"torso": ["tunic", "skin", "kilt", "armor", "cloak", "female", "body"],
+	"torso": ["tunic", "skin", "kilt", "armor", "cloak", "female", "body", "draped"],
 	"pelvis": ["kilt", "robe", "armor", "body"],
 	"arm_u": ["skin", "robe", "kilt", "tunic", "armor", "body"],
 	"arm_f": ["skin", "armor", "body"],
@@ -622,6 +622,8 @@ func _setup_mh(body: String, weapon: String, variant: int) -> void:
 	_mh = body
 	look["body"] = body
 	look["mh"] = true
+	var draped := Garment.of(body, look)
+	look["draped"] = draped
 	var mats := Mats.all()
 	var j := func(n: String) -> Vector3:
 		return MHBody.joint(body, n)
@@ -636,7 +638,9 @@ func _setup_mh(body: String, weapon: String, variant: int) -> void:
 	fit["ankle_y"] = (j.call("ankle_l") as Vector3).y - hips.y
 	look["fit"] = fit
 	_body = _joint(self, hips)
-	var kilt := _part(_body, _cached(look, "pelvis", FigureMesh.pelvis.bind(look, mats)), Vector3.ZERO)
+	var kilt: MeshInstance3D = null
+	if draped == "":
+		kilt = _part(_body, _cached(look, "pelvis", FigureMesh.pelvis.bind(look, mats)), Vector3.ZERO)
 	_spine = _joint(_body, j.call("spine") - hips)
 	_torso = _part(_spine, _cached(look, "torso", FigureMesh.torso.bind(look, mats)), Vector3.ZERO)
 	_head = _joint(_spine, j.call("head") - j.call("spine"))
@@ -651,22 +655,27 @@ func _setup_mh(body: String, weapon: String, variant: int) -> void:
 		# on it cast a shadow: the clothes and hair lie within the body's own,
 		# and every part that casts is drawn once more for each shadow split.
 		for within: MeshInstance3D in [kilt, _torso, _hair]:
-			within.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if within != null:
+				within.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var m: Array = (info.get("head", {}) as Dictionary).get("mouth", [0.0, 0.05, -0.14])
 	_mouth_rest = Vector3(m[0], m[1], m[2])
 	_mh_sent.resize(MHBody.shapes().size())
 	_mh_sent.fill(0.0)
 	_seed = variant * 2.17 + 0.5
 	_blink_in = 1.0 + fposmod(_seed, 4.0)
-	var sleeve := _cached(look, "arm_u", FigureMesh.arm.bind(look, true, mats))
+	var sleeve: ArrayMesh = null
+	if draped == "":
+		sleeve = _cached(look, "arm_u", FigureMesh.arm.bind(look, true, mats))
 	var bracer := _cached(look, "arm_f", FigureMesh.arm.bind(look, false, mats))
 	_arm_l = _joint(_spine, j.call("arm_l") - j.call("spine"))
-	_part(_arm_l, sleeve, Vector3.ZERO, false)
+	if sleeve != null:
+		_part(_arm_l, sleeve, Vector3.ZERO, false)
 	_fore_l = _joint(_arm_l, j.call("fore_l") - j.call("arm_l"))
 	_part(_fore_l, bracer, Vector3.ZERO, false)
 	_wrist_l = _joint(_fore_l, j.call("hand_l") - j.call("fore_l"))
 	_arm_r = _joint(_spine, j.call("arm_r") - j.call("spine"))
-	_part(_arm_r, sleeve, Vector3.ZERO, false)
+	if sleeve != null:
+		_part(_arm_r, sleeve, Vector3.ZERO, false)
 	_fore_r = _joint(_arm_r, j.call("fore_r") - j.call("arm_r"))
 	_part(_fore_r, bracer, Vector3.ZERO, false)
 	_wrist_r = _joint(_fore_r, j.call("hand_r") - j.call("fore_r"))
@@ -697,13 +706,15 @@ func _setup_mh(body: String, weapon: String, variant: int) -> void:
 	add_child(_skel)
 	var skin_mi := MeshInstance3D.new()
 	skin_mi.name = "Skin"
-	skin_mi.mesh = MHBody.skin_mesh(body)
+	skin_mi.mesh = MHBody.skin_mesh(body, draped)
 	skin_mi.skin = MHBody.skin(body)
 	skin_mi.material_override = mat
 	_skel.add_child(skin_mi)
 	skin_mi.skeleton = skin_mi.get_path_to(_skel)
 	_bone_nodes = [_body, _spine, _head, _arm_l, _fore_l, _wrist_l, _arm_r, _fore_r, _wrist_r, _thigh_l, _shin_l,
 		_thigh_r, _shin_r]
+	if draped != "":
+		_dress(draped)
 	set_weapon(weapon)
 	_phase = variant * 1.37
 	_vel.zero()
@@ -713,6 +724,52 @@ func _setup_mh(body: String, weapon: String, variant: int) -> void:
 	_casters.clear()
 	_find_casters(self)
 	_shadows_on = true
+
+
+## His tunic or robe, when it is draped cloth (see Garment), its skirts, and
+## the first of their bones.
+var _cloth: MeshInstance3D
+var _skirts: Skirts
+var _skirt_bone: int = 0
+## How far off the skirts still swing (m).
+const SKIRTS_SEEN := 30.0
+
+
+## Puts garment [param key] on him.
+func _dress(key: String) -> void:
+	_skirt_bone = _skel.get_bone_count()
+	Garment.add_bones(_skel, _mh)
+	_cloth = MeshInstance3D.new()
+	_cloth.name = "Cloth"
+	_cloth.mesh = Garment.mesh(key)
+	_cloth.skin = Garment.skin(_mh)
+	_cloth.material_override = Garment.material(look)
+	_skel.add_child(_cloth)
+	_cloth.skeleton = _cloth.get_path_to(_skel)
+	_skirts = Skirts.new(bool(look.get("robe", false)))
+	_swing(1.0)
+
+
+## Moves his skirts with his legs, his going and the wind (see [Skirts]).
+func _swing(delta: float) -> void:
+	var at_once := true
+	var down := Vector3.DOWN
+	var air := Vector3.ZERO
+	var knees := INF
+	if is_inside_tree():
+		var cam := get_viewport().get_camera_3d()
+		var d2 := cam.global_position.distance_squared_to(global_position) if cam != null else 0.0
+		if d2 > SKIRTS_SEEN * SKIRTS_SEEN and (_frame + _lod_slot) % 4 != 0:
+			return
+		at_once = d2 > SKIRTS_SEEN * SKIRTS_SEEN
+		var here := _body.global_basis.orthonormalized()
+		down = Vector3.DOWN * here
+		var blows: Array = Data.tune("wind.on_cloaks", [1.2, 0.5])
+		air = (Vector3(float(blows[0]), 0.0, float(blows[1])) * (0.4 + 0.5 * sin(Game.clock * 0.9 + _seed)) - _gv) * here
+		knees = minf(_shin_l.global_position.y, _shin_r.global_position.y) - global_position.y
+	_skirts.step(delta, _thigh_l.basis.get_euler(), _thigh_r.basis.get_euler(), _shin_l.basis.get_euler().x, _shin_r.basis.get_euler().x,
+		down, air, knees, at_once)
+	_skirts.pose(_skel, _skirt_bone)
 
 
 ## The joints in the order of the skeleton's first bones (see MHBody.BONES).
@@ -752,6 +809,8 @@ func bloody(at: Vector3, reach: float) -> void:
 	var mid := here if _wound.w <= 0.0 else was.lerp(here, 0.5)
 	_wound = Vector4(mid.x, mid.y, mid.z, minf(maxf(_wound.w, reach) + (0.05 if _wound.w > 0.0 else 0.0), 0.4))
 	Blood.stain(_torso, mid, _wound.w)
+	if _cloth != null:
+		Blood.stain(_cloth, mid, _wound.w)
 
 
 ## Blood on the blade that struck, [param reach] metres back from its point.
@@ -1756,11 +1815,15 @@ func _process(delta: float) -> void:
 		_animate(delta)
 		if _mh != "" and _skipped == 0.0:
 			_sync_bones()
+			if _skirts != null:
+				_swing(delta)
 		return
 	var t0 := Time.get_ticks_usec()
 	_animate(delta)
 	if _mh != "" and _skipped == 0.0:
 		_sync_bones()
+		if _skirts != null:
+			_swing(delta)
 	prof["figures"] += Time.get_ticks_usec() - t0
 
 
@@ -2680,6 +2743,15 @@ func sever(part: StringName, push: Vector3) -> void:
 		# An arm's bones go with it, and its skin with them. (The neck's
 		# bone stays on the trunk; the head, drawn on its joint, goes.)
 		MHBody.drive(_skel, str(part), node)
+		if _cloth != null:
+			# The sleeve goes with it; the cloth that is left hangs from him.
+			var gone: Array[StringName] = [part]
+			if _cut_arm_l or _cut_arm_r:
+				gone = [&"arm_l", &"arm_r"]
+			_cloth.mesh = Garment.mesh(str(look["draped"]), gone)
+			var plain := look.duplicate()
+			plain["draped"] = ""
+			_part(node, _cached(plain, "arm_u", FigureMesh.arm.bind(plain, true, Mats.all())), Vector3.ZERO, false)
 	var up := 2.6 if part == &"head" else 1.6
 	rb.linear_velocity = push * 0.55 + Vector3(0.0, up, 0.0)
 	rb.angular_velocity = Vector3(randf_range(-8.0, 8.0), randf_range(-5.0, 5.0), randf_range(-8.0, 8.0))

@@ -45,22 +45,33 @@ func test_he_waits_for_a_man_who_has_fallen_behind() -> void:
 	check(Chase.pace(3.0, cfg) > float(Data.tuning["player"]["sprint_speed"]), "and a running one does not from near")
 
 
-## The dash as the mission lays it: out from the wall and round to the gate.
-func _dash() -> Chase:
+## The dash as the mission lays it: out from the wall, and round to the gate.
+func _swing() -> Chase:
 	var chase := Chase.new(GATE, _cfg())
-	chase.add_leg(Vector3(0, 0, 0), "", true)
+	chase.add_leg(Vector3(45, 0, 45), "", true)
+	chase.add_leg(GATE, "", true)
+	chase.add_leg(Vector3(0, 0, 90))
 	return chase
 
 
 func test_cutting_in_on_the_wall_side_turns_him() -> void:
-	var out := _run(_dash(), Vector3(30, 0, 85), Vector3(24, 0, 95), func(him: Vector3) -> Vector3:
-		return GATE if him.z > 0.0 else him)
-	check(out[0] != &"in" or true, "")
+	# He swings out from the wall and back to the gate; the hunter who runs
+	# straight for it is there first, the one who only follows him is not.
+	var cut := _run(_swing(), Vector3(30, 0, 85), Vector3(24, 0, 95), func(_him: Vector3) -> Vector3: return GATE)
+	check(cut[0] == &"turned", "a man who makes for the gate himself turns him (%s)" % cut[0])
+	var tail := _run(_swing(), Vector3(30, 0, 85), Vector3(24, 0, 112), func(him: Vector3) -> Vector3: return him)
+	check(tail[0] == &"in", "a man who only runs after him does not (%s)" % tail[0])
 	# Behind him and no nearer the gate, on the same line, he is not turned.
 	check(Chase.verdict(Vector3(0, 0, 40), Vector3(0, 0, 50), GATE, _cfg()) == &"", "a man behind him turns nobody")
 	check(Chase.verdict(Vector3(20, 0, 40), Vector3(0, 0, 38), GATE, _cfg()) == &"turned", "a man nearer the gate does")
 	check(Chase.verdict(Vector3(0, 0, 4), Vector3(0, 0, 14), GATE, _cfg()) == &"in", "and he can be too late")
 	check(Chase.verdict(Vector3(0, 0, 90), Vector3(0, 0, 2), GATE, _cfg()) == &"", "nobody is turned by a man he cannot see")
+
+
+func test_turned_once_he_leaves_the_gate_altogether() -> void:
+	var chase := _swing()
+	check(chase.step(Vector3(40, 0, 60), Vector3(20, 0, 50)) == &"turned", "he is turned on the way out")
+	check(not chase.dashing() and chase.heading() == Vector3(0, 0, 90), "and runs on along the wall, not to the gate")
 
 
 func test_the_legs_follow_one_another() -> void:

@@ -157,6 +157,9 @@ var wading: float = 0.0
 var _attack_is_throw: bool = false
 var _repath: float = 0.0
 var _nav_dest: Vector3 = Vector3.INF
+## The way he is on, and which of its points he makes for (see [method Footing.next_on]).
+var _way: PackedVector3Array = PackedVector3Array()
+var _way_at: int = 0
 var _strafe: float = 1.0
 var _patrol_i: int = 0
 var _patrol_wait: float = 0.0
@@ -313,7 +316,16 @@ func _path_dir(dest: Vector3, delta: float) -> Vector3:
 			_nav.target_position = dest
 			_nav_dest = dest
 			_repath = float(Data.tune("ai.repath_seconds", 0.45)) + randf() * 0.2
+			_way.clear()
 		var next := _nav.get_next_path_position()
+		if _way.is_empty():
+			_way = _nav.get_current_navigation_path()
+			_way_at = 0
+		if not _way.is_empty():
+			# (The agent itself counts a point as reached only within reach of
+			# it in height too: see [method Footing.next_on].)
+			_way_at = Footing.next_on(_way, _way_at, global_position, maxf(0.8, Vector2(velocity.x, velocity.z).length() * 0.14))
+			next = _way[_way_at]
 		var d := next - global_position
 		d.y = 0.0
 		if d.length() > 0.08:

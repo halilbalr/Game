@@ -397,6 +397,31 @@ def weights(cloth, x, pairs, base, skin, skin_v, j):
     return np.array(ids)[top], val
 
 
+def even_cuffs(x, tris, cuff, rounds=16, within=0.055):
+    """Takes the crumple out of the sleeves' ends: each edge is evened along
+    itself, and the cloth behind it with its neighbours, less the farther in."""
+    e = np.sort(np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]]), axis=1)
+    e, times = np.unique(e, axis=0, return_counts=True)
+    rim = np.zeros(len(x), bool)
+    rim[e[times == 1].ravel()] = True
+    share = np.clip(1.0 - cuff / within, 0.0, 1.0)
+    share[rim & (cuff > STEP * 0.5)] = 0.0
+    # An edge point is drawn only along the edge.
+    along = e[(times == 1) & (share[e[:, 0]] > 0) & (share[e[:, 1]] > 0)]
+    inner = e[times != 1]
+    for _ in range(rounds):
+        total = np.zeros_like(x)
+        count = np.zeros(len(x))
+        for pairs, only in ((along, rim), (inner, ~rim)):
+            for a, b in ((0, 1), (1, 0)):
+                keep = only[pairs[:, a]]
+                np.add.at(total, pairs[keep, a], x[pairs[keep, b]])
+                np.add.at(count, pairs[keep, a], 1.0)
+        mean = np.where(count[:, None] > 0, total / np.maximum(count, 1.0)[:, None], x)
+        x = x + (mean - x) * (0.6 * share)[:, None]
+    return x
+
+
 def hollows(x, n, pairs):
     """How deep in a fold each point lies: 0 on a ridge or flat, to 1."""
     count = np.bincount(pairs[:, 0], minlength=len(x)).astype(float)
@@ -461,6 +486,9 @@ def bake(base, targets, body_cfg, kind, name):
     arms = np.stack([np.where(bones == B["arm_" + s], w, 0.0).sum(axis=1) for s in ("l", "r")], axis=1)
     x = lifted(x, arms, j, -ARMS_TO)
     tris = np.concatenate([quads[:, [0, 1, 2]], quads[:, [0, 2, 3]]])
+    lim = max(abs(p[2]) for p in cloth.pts) * STEP
+    cuff = np.where(cloth.pat[:, 1] <= cut["deep"] + 1e-6, lim - np.abs(cloth.pat[:, 0]), 9.0)
+    x = even_cuffs(x, tris, cuff)
     n = bb.normals_of(x, tris)
     centre = np.array([0.0, x[:, 1].mean(), j["spine"][2]])
     if ((x - centre) * n)[:, [0, 2]].sum() < 0:
@@ -471,8 +499,6 @@ def bake(base, targets, body_cfg, kind, name):
     # the woven borders.
     at = cloth.pat
     hem = (cloth.rows - 1) * STEP - at[:, 1]
-    lim = max(abs(p[2]) for p in cloth.pts) * STEP
-    cuff = np.where(at[:, 1] <= cut["deep"] + 1e-6, lim - np.abs(at[:, 0]), 9.0)
     c = np.abs(at[:, 0]) / cut["neck"]
     neck = np.hypot(np.maximum(np.abs(at[:, 0]) - cut["neck"], 0.0), np.maximum(at[:, 1], 0.0))
     neck = np.where(c < 1.0, np.maximum(at[:, 1] - np.where(cloth.panel == 0, cut["drop"][0], cut["drop"][1]) * np.sqrt(np.clip(1 - c * c, 0, 1)), 0.0), neck)

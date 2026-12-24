@@ -735,6 +735,11 @@ func _the_run() -> void:
 		place_player(from, yaw_to(from, _w(12.0, -20.0)))
 	hector.hold = false
 	hector.invulnerable = true
+	# "Swift-footed": he can run like this three times round a city.
+	player.role = player.role.duplicate()
+	var tires: Variant = player.role.get("sprint_cost")
+	player.role["sprint_cost"] = float(_table("chase").get("sprint_cost", 1.6))
+	player.stamina = player.max_stamina
 	Sfx.music(&"battle")
 	hud.toast(text("hint_chase"), 8.0)
 	objective("chase", hector)
@@ -787,6 +792,10 @@ func _the_run() -> void:
 			shot_t = 0.0
 			_shoot_from_wall()
 	hector.clear_goal()
+	if tires == null:
+		player.role.erase("sprint_cost")
+	else:
+		player.role["sprint_cost"] = tires
 	hud.set_objective("")
 	await until(func() -> bool: return not _barking, 0.1)
 

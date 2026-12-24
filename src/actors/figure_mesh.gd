@@ -787,7 +787,10 @@ static func torso(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 		if y > neckline - (0.012 if fitted else 0.0):
 			return trim
 		return tunic.darkened(0.07 * absf(sin(u * TAU * 9.0)) * smoothstep(0.3, 0.0, y))
-	Sculpt.loft(gb, &"wool", Transform3D.IDENTITY, rings if fitted else rings.slice(0, 8), 22, cloth)
+	# Under draped cloth (see Garment) only what is worn over it is sculpted.
+	var draped := Garment.info(str(look.get("draped", "")))
+	if draped.is_empty():
+		Sculpt.loft(gb, &"wool", Transform3D.IDENTITY, rings if fitted else rings.slice(0, 8), 22, cloth)
 	if not fitted:
 		# The neck: as thick as a man's under a head drawn a touch large, a
 		# little slimmer on a woman.
@@ -869,15 +872,19 @@ static func torso(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 			_band(gb, &"hide", 0.004, waist.x, waist.y, waist.z, LEATHER_DARK, square)
 		_:
 			# A belt over the plain tunic.
-			_band(gb, &"hide", 0.004, plain.x, plain.y, plain.z, LEATHER, square)
-			_stud(gb, &"bronze_dull", Vector3(0.0, 0.004, -plain.y), Vector3(0, 0, -1), 0.016)
+			if draped.is_empty():
+				_band(gb, &"hide", 0.004, plain.x, plain.y, plain.z, LEATHER, square)
+				_stud(gb, &"bronze_dull", Vector3(0.0, 0.004, -plain.y), Vector3(0, 0, -1), 0.016)
+			else:
+				_girdle(gb, draped["belt"])
 	var cloak: Variant = look["cloak"]
 	if cloak is Array:
 		var cc := Humanoid._color(cloak)
 		# Hung from the shoulders, pinned at the breast, falling in folds.
 		var lift := neckline - 0.49
 		var wide := (shoulder.x + 0.02) / 0.225 if fitted else 1.0
-		var over := _shell(look, 0.02, 1.0) if fitted else _rings(look, 0.02)
+		# (Draped cloth stands off him further than a sculpted tunic did.)
+		var over := _shell(look, 0.02 if draped.is_empty() else 0.036, 1.0) if fitted else _rings(look, 0.02)
 		var from_collar: bool = fitted and plated
 		var fall := func(u: float, v: float) -> Vector3:
 			var a := (u - 0.5) * lerpf(1.0 if from_collar else 2.5, 2.9, v)
@@ -895,16 +902,80 @@ static func torso(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 			return Vector3(sin(a) * r, lerpf(0.5 + lift, -0.46, v) - 0.03 * cos(a) * (1.0 - v), 0.03 + out)
 		var fold := func(u: float, v: float) -> Color:
 			return cc.darkened(0.1 + 0.16 * v + 0.1 * absf(sin((u - 0.5) * 16.0)))
-		Sculpt.grid(gb, &"cloak", Sculpt._nb(14), Sculpt._nb(14 if from_collar else 10), fall, fold, false, Vector3(0, 0.1, 0))
-		var y0 := 0.66 if not fitted else 0.76
-		var y1 := 0.73 if not fitted else 0.88
-		for sx: float in ([] if from_collar else [-1.0, 1.0]):
-			var yoke := func(u: float, v: float) -> Vector3:
-				return Sculpt.loft_point(over, 0.25 + sx * (0.25 - v * 0.47), lerpf(y0, y1, u))
-			Sculpt.grid(gb, &"wool_2s", 3, 4, yoke, cc, false, Vector3(0, 0.3, 0))
-		var pin := _ring_at(over, neckline - 0.02).y + 0.005 if fitted else 0.105
-		_stud(gb, &"gold", Vector3(0.0, neckline - 0.02, -pin), Vector3(0, 0.3, -1).normalized(), 0.02)
+		if not draped.is_empty():
+			_mantle(gb, cc, str(look["draped"]), shoulder, neckline)
+		else:
+			Sculpt.grid(gb, &"cloak", Sculpt._nb(14), Sculpt._nb(14 if from_collar else 10), fall, fold, false, Vector3(0, 0.1, 0))
+			var y0 := 0.66 if not fitted else 0.76
+			var y1 := 0.73 if not fitted else 0.88
+			for sx: float in ([] if from_collar else [-1.0, 1.0]):
+				var yoke := func(u: float, v: float) -> Vector3:
+					return Sculpt.loft_point(over, 0.25 + sx * (0.25 - v * 0.47), lerpf(y0, y1, u))
+				Sculpt.grid(gb, &"wool_2s", 3, 4, yoke, cc, false, Vector3(0, 0.3, 0))
+			var pin := _ring_at(over, neckline - 0.02).y + 0.005 if fitted else 0.105
+			_stud(gb, &"gold", Vector3(0.0, neckline - 0.02, -pin), Vector3(0, 0.3, -1).normalized(), 0.02)
 	return Sculpt.mesh_with_lods(gb, mats)
+
+
+## A cloak worn over a draped garment [param key]: laid over both shoulders,
+## pinned to the cloth before each, and falling behind in folds that start at
+## the pins.
+static func _mantle(gb: GeoBuilder, dye: Color, key: String, shoulder: Vector3, neckline: float) -> void:
+	var nu := Sculpt._nb(30)
+	var nv := Sculpt._nb(20)
+	var cols := nu + 1
+	var points := PackedVector3Array()
+	points.resize(cols * (nv + 1))
+	for j in nv + 1:
+		for i in cols:
+			var s := (float(i) / nu - 0.5) * 2.0
+			var v := float(j) / nv
+			# Along the top it goes from pin to pin round the back of the neck.
+			var top := Vector3(s * (shoulder.x - 0.035), neckline + 0.012 - 0.04 * s * s, 0.08 - 0.115 * absf(s * s * s))
+			var back := Vector3(s * (shoulder.x - 0.012), neckline - 0.13 - 0.03 * (1.0 - s * s), 0.1 - 0.035 * s * s)
+			var a := s * lerpf(1.15, 1.35, v)
+			var r := lerpf(0.2, 0.33, v)
+			var gather := 0.024 * v * sin(s * 13.0 + 0.7 * sin(s * 5.0)) + 0.008 * v * sin(s * 31.0)
+			var hang := Vector3(sin(a) * (r + gather), lerpf(neckline, -0.5, v) + 0.012 * sin(s * 6.0) * v,
+				0.045 + cos(a) * (r * lerpf(0.5, 0.72, v) + gather))
+			points[j * cols + i] = top.lerp(back, smoothstep(0.0, 0.15, v)).lerp(hang, smoothstep(0.12, 0.4, v))
+	# Laid on the cloth beneath, and evened, till it does both.
+	for round_ in 3:
+		for i in points.size():
+			points[i] = Garment.over(key, points[i], 0.013)
+		var was := points.duplicate()
+		for j in range(1, nv):
+			for i in range(1, nu):
+				var k := j * cols + i
+				points[k] = was[k] * 0.4 + (was[k - 1] + was[k + 1] + was[k - cols] + was[k + cols]) * 0.15
+	var fall := func(u: float, v: float) -> Vector3:
+		return points[clampi(roundi(v * nv), 0, nv) * cols + clampi(roundi(u * nu), 0, nu)]
+	var fold := func(u: float, v: float) -> Color:
+		var s := (u - 0.5) * 2.0
+		if v > 0.965 or absf(s) > 0.975:
+			return dye.lightened(0.18)
+		return dye.darkened(0.06 + 0.2 * maxf(-sin(s * 13.0 + 0.7 * sin(s * 5.0)), 0.0) * smoothstep(0.05, 0.4, v))
+	Sculpt.grid(gb, &"cloak", nu, nv, fall, fold, false, Vector3(0, 0.1, 0))
+	for u: float in [0.02, 0.98]:
+		var at: Vector3 = fall.call(u, 0.0)
+		_stud(gb, &"gold", at + Vector3(0, 0.003, -0.006), Vector3(0, 0.6, -1).normalized(), 0.016)
+
+
+## The belt that gathers a draped garment: [param ring] is [y, w, df, db, z, e]
+## as the cloth was girt (see tools/makehuman/bake_clothes.py). Its end hangs
+## from the knot.
+static func _girdle(gb: GeoBuilder, ring: Array) -> void:
+	var y := float(ring[0])
+	var grow := 0.0035
+	var at := func(h: float, out: float) -> Array:
+		return [y + h, float(ring[1]) + out, float(ring[2]) + out, float(ring[3]) + out, 0.0, float(ring[4]), float(ring[5])]
+	Sculpt.loft(gb, &"hide", Transform3D.IDENTITY, [at.call(-0.019, -0.008), at.call(-0.017, grow), at.call(-0.013, grow + 0.0022),
+		at.call(0.013, grow + 0.0022), at.call(0.017, grow), at.call(0.019, -0.008)], 26, LEATHER, 1)
+	var front := float(ring[4]) - float(ring[2]) - grow
+	_stud(gb, &"bronze_dull", Vector3(0.012, y, front - 0.001), Vector3(0, 0, -1), 0.017)
+	var tail := func(u: float, v: float) -> Vector3:
+		return Vector3(-0.012 - 0.012 * v + (u - 0.5) * 0.024 * (1.0 - 0.2 * v), y + 0.004 - 0.17 * v, front - 0.007 - 0.012 * sin(v * 2.2))
+	Sculpt.grid(gb, &"hide", 2, 6, tail, LEATHER.darkened(0.08), false, Vector3(0, 0, 1.0))
 
 
 ## Hips: the kilt or robe, and the skirt of the armour over it.

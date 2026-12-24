@@ -24,3 +24,22 @@ func test_at_a_seam_he_goes_along_the_wall_that_turns_in() -> void:
 func test_a_corner_stops_him() -> void:
 	var walls: Array[Vector3] = [Vector3(0, 0, -1), Vector3(1, 0, 0.6).normalized()]
 	eq(Footing.along(Vector3(-3, -2, 3), walls), Vector3(0, -2, 0))
+
+
+## A way laid well over the ground he walks on, as the walking mesh lies on a
+## slope: he passes its points by all the same, one after another.
+func test_a_way_that_lies_above_the_ground_is_followed() -> void:
+	var way := PackedVector3Array([Vector3(0, 0.95, 0), Vector3(0, 0.95, 0.4), Vector3(0, 0.95, 6), Vector3(5, 0.95, 6)])
+	var at := 0
+	var pos := Vector3.ZERO
+	for i in 400:
+		at = Footing.next_on(way, at, pos, 0.8)
+		pos += (Vector3(way[at].x, 0, way[at].z) - pos).normalized() * 0.05
+	check(at == 3, "he comes to the last of it (point %d)" % at)
+	check(pos.distance_to(Vector3(5, 0, 6)) < 0.1, "and stands there (%s)" % pos)
+
+
+func test_a_point_run_past_is_not_gone_back_to() -> void:
+	var way := PackedVector3Array([Vector3(0, 0, 0), Vector3(0, 0, 3), Vector3(0, 0, 9)])
+	check(Footing.next_on(way, 0, Vector3(0.9, 0, 4.0), 0.8) == 2, "he has gone by both")
+	check(Footing.next_on(way, 0, Vector3(0.9, 0, -4.0), 0.8) == 0, "but not one he has still to come to")

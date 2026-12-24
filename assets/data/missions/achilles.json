@@ -391,7 +391,7 @@
     "wave_gap": 0.6,
     "flood": {"wave_height": 1.05, "wave_speed": 9.5, "wave_from": 46.0, "wave_facing": 0.45, "wave_stamina": 18.0,
       "wave_push": 6.5, "wave_down": 1.5, "wave_hurt": 16.0, "current": 1.2, "undertow": 0.7, "undertow_until": 1.15},
-    "chase": {"speed": 6.6, "near": 9.0, "far": 16.0, "press": 1.18, "ease": 0.8, "dash_speed": 6.4, "in": 5.0, "head": 1.5,
+    "chase": {"speed": 6.6, "near": 9.0, "far": 16.0, "press": 1.18, "ease": 0.8, "dash_speed": 6.4, "sprint_cost": 1.6, "in": 5.0, "head": 1.5,
       "catch": 4.0, "seen": 26.0, "round": 5.0},
     "wall_shot_every": 1.6,
     "wall_reach": 46.0,

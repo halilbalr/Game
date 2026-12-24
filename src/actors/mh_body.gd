@@ -218,9 +218,11 @@ static func _with_lods(arrays: Array, blend_shapes: Array = []) -> ArrayMesh:
 
 
 ## The skinned skin of [param body]: the neck, both arms with the hands and
-## both legs with the feet. Shared by every figure with this body.
-static func skin_mesh(body: String) -> ArrayMesh:
-	var key := "skin:" + body
+## both legs with the feet. Shared by every figure with this body. Under
+## garment [param under] (see [Garment]) the limbs are drawn in a little, so
+## that no thigh comes through the cloth that lies on it.
+static func skin_mesh(body: String, under: String = "") -> ArrayMesh:
+	var key := "skin:" + body + (":" + under if under != "" else "")
 	if not _meshes.has(key):
 		var t0 := Time.get_ticks_msec()
 		var arrays := []
@@ -229,6 +231,8 @@ static func skin_mesh(body: String) -> ArrayMesh:
 		var bones := _topo("body_bones", 4).to_int32_array()
 		var weights := _topo("body_weights", 4).to_float32_array()
 		_tuck_neck(body, verts, bones, weights)
+		if under != "":
+			_draw_in(body, verts, bones, weights, Garment.info(under))
 		arrays[Mesh.ARRAY_VERTEX] = verts
 		arrays[Mesh.ARRAY_NORMAL] = _own(body, "body_nrm", 4).to_vector3_array()
 		arrays[Mesh.ARRAY_COLOR] = _paint(_own(body, "body_paint", 1))
@@ -242,10 +246,74 @@ static func skin_mesh(body: String) -> ArrayMesh:
 			arrays[Mesh.ARRAY_TEX_UV2] = uv2
 		arrays[Mesh.ARRAY_BONES] = bones
 		arrays[Mesh.ARRAY_WEIGHTS] = weights
-		arrays[Mesh.ARRAY_INDEX] = _topo("body_index", 4).to_int32_array()
+		var index := _topo("body_index", 4).to_int32_array()
+		if under != "":
+			index = _uncovered(body, verts, bones, weights, index, Garment.info(under))
+		arrays[Mesh.ARRAY_INDEX] = index
 		_meshes[key] = _with_lods(arrays)
 		Humanoid.build_ms += Time.get_ticks_msec() - t0
 	return _meshes[key]
+
+
+## How much of its girth a limb keeps where cloth hides it.
+const HIDDEN_GIRTH := 0.76
+
+
+## Draws the thighs (under a robe the shins too) and the upper arms in toward
+## their bones where garment [param worn] covers them, and lets them out again
+## to their full girth before its hem and cuffs.
+static func _draw_in(body: String, verts: PackedVector3Array, bones: PackedInt32Array, weights: PackedFloat32Array, worn: Dictionary) -> void:
+	var names: Array = manifest()["bones"]
+	var hem := joint(body, "hips").y + float(worn.get("hem", -0.36))
+	var robe := str(worn.get("kind", "tunic")) == "robe"
+	var lines := {}
+	for side: String in ["l", "r"]:
+		lines[names.find("thigh_" + side)] = [joint(body, "thigh_" + side), joint(body, "shin_" + side), hem]
+		lines[names.find("shin_" + side)] = [joint(body, "shin_" + side), joint(body, "ankle_" + side), hem]
+		var shoulder := joint(body, "arm_" + side)
+		lines[names.find("arm_" + side)] = [shoulder, joint(body, "fore_" + side), shoulder.y - (0.19 if robe else 0.12)]
+	for i in verts.size():
+		var most := 0.0
+		var bone := -1
+		for k in 4:
+			if weights[i * 4 + k] > most:
+				most = weights[i * 4 + k]
+				bone = bones[i * 4 + k]
+		if not lines.has(bone):
+			continue
+		var line: Array = lines[bone]
+		var p := verts[i]
+		var hidden := smoothstep(float(line[2]) + 0.03, float(line[2]) + 0.15, p.y)
+		if hidden <= 0.0:
+			continue
+		var on := Geometry3D.get_closest_point_to_segment_uncapped(p, line[0], line[1])
+		verts[i] = on + (p - on) * lerpf(1.0, HIDDEN_GIRTH, hidden)
+
+
+## The triangles of [param index] less those of the hips and thighs that
+## garment [param worn] always hides, however he stands, sits or kneels.
+static func _uncovered(body: String, verts: PackedVector3Array, bones: PackedInt32Array, weights: PackedFloat32Array,
+		index: PackedInt32Array, worn: Dictionary) -> PackedInt32Array:
+	var names: Array = manifest()["bones"]
+	var legs: Array[int] = [names.find("hips"), names.find("thigh_l"), names.find("thigh_r")]
+	var from := joint(body, "hips").y + float(worn.get("hem", -0.36)) + 0.17
+	if str(worn.get("kind", "tunic")) == "robe":
+		from = joint(body, "shin_l").y + 0.06
+	var hidden := PackedByteArray()
+	hidden.resize(verts.size())
+	for i in verts.size():
+		var leg := 0.0
+		for k in 4:
+			if bones[i * 4 + k] in legs:
+				leg += weights[i * 4 + k]
+		hidden[i] = 1 if leg > 0.5 and verts[i].y > from else 0
+	var out := PackedInt32Array()
+	for t in range(0, index.size(), 3):
+		if hidden[index[t]] + hidden[index[t + 1]] + hidden[index[t + 2]] < 3:
+			out.append(index[t])
+			out.append(index[t + 1])
+			out.append(index[t + 2])
+	return out
 
 
 ## How far over the collar the skin of the neck is drawn in toward it (m).

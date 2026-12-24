@@ -16,7 +16,7 @@ static var _dust_ramp: GradientTexture1D
 static var _drop_mesh: QuadMesh
 static var _drop_ramp: GradientTexture1D
 static var _ring_mesh: QuadMesh
-static var _ring_tex: GradientTexture2D
+static var _ring_tex: ImageTexture
 static var _grow: CurveTexture
 static var _shrink: CurveTexture
 
@@ -88,17 +88,23 @@ static func _ensure() -> void:
 	_drop_ramp = GradientTexture1D.new()
 	_drop_ramp.gradient = wg
 	# And the ring that runs out from it over the water.
-	_ring_tex = GradientTexture2D.new()
-	var rg := Gradient.new()
-	rg.set_color(0, Color(1, 1, 1, 0.0))
-	rg.set_color(1, Color(1, 1, 1, 0.0))
-	rg.add_point(0.55, Color(1, 1, 1, 0.05))
-	rg.add_point(0.8, Color(1, 1, 1, 0.8))
-	rg.add_point(0.93, Color(1, 1, 1, 0.12))
-	_ring_tex.gradient = rg
-	_ring_tex.fill = GradientTexture2D.FILL_RADIAL
-	_ring_tex.fill_from = Vector2(0.5, 0.5)
-	_ring_tex.fill_to = Vector2(0.5, 0.0)
+	# Three broken ripples, one within the other, soft on both sides: never
+	# a hoop. (Drawn point by point, once.)
+	var size := 96
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	for y in size:
+		for x in size:
+			var at := Vector2(x + 0.5, y + 0.5) / size * 2.0 - Vector2.ONE
+			var r := at.length()
+			var way := at.angle()
+			var out := 0.0
+			for k in 3:
+				var here := 0.9 - 0.21 * k + 0.018 * sin(way * (3.0 + k) + 1.7 * k) + 0.012 * sin(way * 7.0 - k)
+				var gaps := 0.5 + 0.5 * sin(way * (2.0 + k) + 2.4 * k) * sin(way * (5.0 - k) + k)
+				out += exp(-pow((r - here) / 0.035, 2.0)) * gaps * (1.0 - 0.28 * k)
+			out *= smoothstep(1.0, 0.94, r)
+			img.set_pixel(x, y, Color(1.0, 1.0, 1.0, clampf(out, 0.0, 1.0)))
+	_ring_tex = ImageTexture.create_from_image(img)
 	_ring_mesh = QuadMesh.new()
 	_ring_mesh.orientation = PlaneMesh.FACE_Y
 	_grow = CurveTexture.new()
@@ -199,7 +205,7 @@ static func splash(parent: Node, pos: Vector3, amount: float = 1.0) -> GPUPartic
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
 	m.albedo_texture = _ring_tex
-	m.albedo_color = Color(0.9, 0.94, 0.94, minf(0.35 + 0.3 * amount, 0.8))
+	m.albedo_color = Color(0.86, 0.91, 0.92, minf(0.2 + 0.25 * amount, 0.55))
 	m.disable_receive_shadows = true
 	var ring := MeshInstance3D.new()
 	ring.mesh = _ring_mesh

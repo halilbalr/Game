@@ -74,11 +74,16 @@ func step(him: Vector3, hunter: Vector3) -> StringName:
 	if dashing():
 		var v := verdict(him, hunter, gate, cfg)
 		if v == &"turned":
-			leg += 1
+			# He gives up the gate altogether, not one leg of the way to it.
+			while dashing():
+				leg += 1
 			return &"over" if is_over() else &"turned"
 		if v == &"in":
 			return &"in"
 	var to: Vector3 = legs[leg]["to"]
+	if dashing() and to.distance_to(gate) < 0.1:
+		# (He is not at the gate till he is in it: see [method verdict].)
+		return &""
 	if Vector2(him.x - to.x, him.z - to.z).length() < float(cfg.get("round", 5.0)):
 		leg += 1
 		return &"over" if is_over() else &"leg"

@@ -387,4 +387,4 @@ void fragment() {
 }
 
 
-#include "figure_light.gdshaderinc"
+#include "res://assets/shaders/figure_light.gdshaderinc"
