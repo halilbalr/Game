@@ -242,6 +242,7 @@ func run() -> void:
 ## Names a point in the script. The harness can stop auto-play here with
 ## `--stop=<label>` so a screenshot shows the mission as it stands.
 func mark(label: String) -> void:
+	_trace("mark " + label)
 	var stop_at := resume_at if resume_at != "" else str(Game.args.get("stop", ""))
 	# A screenshot run (--shot) stops at its mark with or without --autoplay, so a
 	# scene can be seen as the player sees it.
