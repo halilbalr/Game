@@ -6,6 +6,8 @@ extends Node3D
 
 ## Bump when the walkable geometry changes so cached navigation is rebuilt.
 const NAV_VERSION := 4
+## The hours at which torches burn.
+const NIGHTS := ["night", "starlight"]
 
 var atmosphere: Atmosphere
 ## Locations and lists produced by [TroyBuilder] (gates, markers, torches...).
@@ -31,7 +33,7 @@ func _init() -> void:
 ## Builds the whole world for the given lighting preset.
 func build(preset_name: String, quality: int) -> void:
 	preset = preset_name
-	night = preset == "night"
+	night = preset in NIGHTS
 	atmosphere = Atmosphere.new()
 	add_child(atmosphere)
 	atmosphere.apply(preset, quality, Game.lite, Game.lite_tier() if Game.lite else {})
@@ -60,7 +62,7 @@ func build(preset_name: String, quality: int) -> void:
 		f.set_lit(night)
 	camp = Props.build_camp(self)
 	# On the night of the horse the fleet has sailed.
-	camp.visible = not night
+	camp.visible = preset != "night"
 	var t2 := Time.get_ticks_msec()
 	print("TroyWorld: terrain %d ms, city %d ms, %d triangles, %d houses" % [t1 - t0, t2 - t1, tris,
 		(info["houses"] as Array).size()])
@@ -69,7 +71,7 @@ func build(preset_name: String, quality: int) -> void:
 ## Re-lights the city for another hour and clears any trace of fire.
 func set_preset(preset_name: String, quality: int) -> void:
 	preset = preset_name
-	night = preset == "night"
+	night = preset in NIGHTS
 	atmosphere.set_fire(0.0)
 	atmosphere.apply(preset, quality, Game.lite, Game.lite_tier() if Game.lite else {})
 	Mats.set_soot(0.0)
@@ -77,7 +79,7 @@ func set_preset(preset_name: String, quality: int) -> void:
 		River.here.calm()
 	for f in fires:
 		f.set_lit(night)
-	camp.visible = not night
+	camp.visible = preset != "night"
 
 
 func _process(delta: float) -> void:

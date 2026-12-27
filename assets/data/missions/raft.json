@@ -92,7 +92,8 @@
   "surf_hurt": 14,
   "storm_swell": 2.3,
   "bear_wind": 0.085,
-  "last_wave": 7.0
+  "last_wave": 7.0,
+  "river_foam": 0.5
  },
  "feats": {
   "bear": "Never lost the Bear",

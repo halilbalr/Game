@@ -897,8 +897,8 @@ static func _picture(file: String) -> Texture2D:
 ## [param hair]. [param iris] is the colour of his eyes, [param beard] how
 ## much of a beard shows in the skin itself (0 none, a little on a shaven
 ## man, 1 under a full one). One per body and colouring, shared.
-static func material(body: String, skin_col: Color, hair: Color, iris := Color(0.34, 0.2, 0.1), beard: float = 0.0, one_eye: bool = false) -> ShaderMaterial:
-	var key := "%s:%s:%s:%s:%.2f:%s" % [body, skin_col.to_html(false), hair.to_html(false), iris.to_html(false), beard, one_eye]
+static func material(body: String, skin_col: Color, hair: Color, iris := Color(0.34, 0.2, 0.1), beard: float = 0.0, one_eye: bool = false, bald: bool = false) -> ShaderMaterial:
+	var key := "%s:%s:%s:%s:%.2f:%s:%s" % [body, skin_col.to_html(false), hair.to_html(false), iris.to_html(false), beard, one_eye, bald]
 	if not _mats.has(key):
 		var m := (Mats.get_mat(&"mh_skin") as ShaderMaterial).duplicate() as ShaderMaterial
 		var picture := skin_of(body)
@@ -923,6 +923,7 @@ static func material(body: String, skin_col: Color, hair: Color, iris := Color(0
 		m.set_shader_parameter("hair_tint", Vector3(hair.r, hair.g, hair.b))
 		m.set_shader_parameter("iris_tint", Vector3(iris.r, iris.g, iris.b))
 		m.set_shader_parameter("beard_hair", beard)
+		m.set_shader_parameter("bald", 1.0 if bald else 0.0)
 		var eye := eye_middle(body)
 		m.set_shader_parameter("eye_at", eye)
 		if one_eye:
@@ -1058,7 +1059,8 @@ static func hair_mesh(body: String, look: Dictionary) -> ArrayMesh:
 	var long_hair: bool = look.get("long_hair", true)
 	var beard: bool = look.get("beard", false)
 	var skin_col: Color = look.get("skin", Color(0.7, 0.5, 0.36))
-	var key := "hair:%s:%s:%s:%s:%s:%s" % [body, hair.to_html(false), long_hair, covered, veiled, skin_col.to_html(false)]
+	var bald := HairGroom.style_of(look) == "bald"
+	var key := "hair:%s:%s:%s:%s:%s:%s:%s" % [body, hair.to_html(false), long_hair, covered, veiled, skin_col.to_html(false), bald]
 	if _meshes.has(key):
 		return _meshes[key]
 	var t0 := Time.get_ticks_msec()
@@ -1090,6 +1092,8 @@ static func hair_mesh(body: String, look: Dictionary) -> ArrayMesh:
 		# No hair grows on the ears: it lies behind them.
 		var ear := smoothstep(1.0, 1.3, ((Vector2(on_skull.z, on_skull.y) - EAR_AT) / EAR_SIZE).length())
 		hair_m[i] = FigureMesh._scalp(d, long_hair) * ear
+		if bald:
+			hair_m[i] *= 1.0 - HairGroom.bare_crown(pos[i])
 		if beard:
 			var db := Vector3(d.x, d.y + lift, d.z).normalized()
 			# The lips stay bare, the lower fuller than the upper; under the

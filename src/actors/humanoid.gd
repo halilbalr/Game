@@ -184,7 +184,7 @@ var _open_l: MeshInstance3D
 var _fist_r: MeshInstance3D
 var _open_r: MeshInstance3D
 ## Stances whose hands hold something whatever he carries.
-const GRIPPING := [&"row", &"tie", &"hold_child", &"stifled", &"guard", &"helm", &"bound"]
+const GRIPPING := [&"row", &"tie", &"hold_child", &"stifled", &"guard", &"helm", &"rein", &"bound"]
 ## Resolved outfit choices for this figure.
 var look: Dictionary = {}
 var weapon_kind: String = ""
@@ -474,7 +474,7 @@ var sleeping: bool = false
 const LOOKING := [&"idle", &"sentry", &"sit", &"seated", &"wash", &"kneel", &"hold_child", &"pray", &"row", &"tie", &"cheer", &"perch",
 	&"beseech", &"carry", &"drift", &"straddle"]
 ## Stances he is filmed in where they leave him, not where he stood before.
-const SETTLED := [&"sit", &"seated", &"wash", &"kneel", &"lie", &"beseech", &"grieve", &"dying", &"laid", &"trailed",
+const SETTLED := [&"sit", &"seated", &"wash", &"kneel", &"lie", &"curled", &"beseech", &"grieve", &"dying", &"laid", &"trailed",
 	&"cling", &"grope", &"swim", &"straddle", &"hang"]
 
 
@@ -512,6 +512,8 @@ static func resolve_look(outfit_id: String, outfit: Dictionary, variant: int) ->
 		"shield_hide": _color(_pick(outfit.get("shield_hide", []), variant), Color(0.42, 0.28, 0.18)),
 		"beard": bool(_pick(outfit.get("beard", [false]), variant)),
 		"cloak": _pick(outfit.get("cloak", [null]), variant),
+		# What the pins of his cloak are of (a material): a poor man's are not gold.
+		"pins": str(outfit.get("pins", "gold")),
 		"robe": bool(outfit.get("robe", false)),
 		"female": bool(outfit.get("female", false)),
 		"long_hair": bool(outfit.get("long_hair", true)),
@@ -557,7 +559,7 @@ const PART_INPUTS := {
 	"head": ["id", "face", "skin", "hair", "crest", "helmet", "beard", "female", "long_hair", "blind", "body", "veil", "hair_style", "band"],
 	"lids": ["id", "face", "skin", "hair", "female"],
 	"mouth": [],
-	"torso": ["tunic", "skin", "kilt", "armor", "cloak", "female", "body", "draped"],
+	"torso": ["tunic", "skin", "kilt", "armor", "cloak", "pins", "female", "body", "draped"],
 	"pelvis": ["kilt", "robe", "armor", "body"],
 	"arm_u": ["skin", "robe", "kilt", "tunic", "armor", "body"],
 	"arm_f": ["skin", "armor", "body"],
@@ -854,7 +856,7 @@ func _send_beard() -> void:
 ## The skin he is drawn with, in his own colours.
 func _skin_material() -> ShaderMaterial:
 	var shadow := 0.0 if look.get("female", false) else float(Data.tune("bodies.shaven", 0.12))
-	return MHBody.material(_mh, look["skin"], look["hair"], look["eyes"], 0.9 if look.get("beard", false) else shadow, look.get("cyclops", false))
+	return MHBody.material(_mh, look["skin"], look["hair"], look["eyes"], 0.9 if look.get("beard", false) else shadow, look.get("cyclops", false), HairGroom.style_of(look) == "bald")
 
 
 ## His tunic or robe, when it is draped cloth (see Garment), its skirts, and
@@ -1530,14 +1532,36 @@ func _stance_pose() -> Pose:
 		&"lie":
 			p.body_y = -0.8
 			p.body_rot = Vector3(PI * 0.5 - 0.06, 0.0, 0.0)
-			p.arm_l = Vector3(0.2, 0.0, -0.7)
-			p.arm_r = Vector3(0.4, 0.0, 0.5)
-			p.fore_r = 0.9
+			# One arm along his side, the other hand on his breast, which rises.
+			var breath := sin(_stance_t * 1.05)
+			p.spine.x = 0.012 * breath
+			p.arm_l = Vector3(-0.02, 0.0, -0.42)
+			p.fore_l = 0.32
+			p.arm_r = Vector3(0.012 * breath, 1.0, 0.2)
+			p.fore_r = 1.62
+			p.head = Vector3(0.04, 0.34, 0.0)
 			p.thigh_l = Vector3(0.15, 0.0, -0.1)
 			p.shin_l = -0.3
 			p.weapon_pitch = 0.2
-			p.shield_pos = Vector3(-0.5, -0.1, -0.1)
-			p.shield_rot = Vector3(-1.3, 0.3, 0.0)
+			# Flat on the ground beside him, its face up.
+			p.shield_pos = Vector3(-0.78, 0.05, 0.06)
+			p.shield_rot = Vector3(0.05, 0.08, 0.0)
+		&"curled":
+			# Asleep on his side with his knees drawn up, his head on one arm
+			# and the other folded to his chest; his back rises as he breathes.
+			var breath := sin(_stance_t * 1.15)
+			p.body_y = -0.79
+			p.body_rot = Vector3(-0.2, PI * 0.5, PI * 0.5)
+			p.spine = Vector3(-0.42 + 0.02 * breath, 0.0, 0.06)
+			p.head = Vector3(-0.22, 0.0, 0.16)
+			p.arm_l = Vector3(1.5, 0.0, 0.35)
+			p.fore_l = 2.1
+			p.arm_r = Vector3(0.75 + 0.015 * breath, 0.0, -0.2)
+			p.fore_r = 1.75
+			p.thigh_l = Vector3(1.15, 0.0, 0.04)
+			p.shin_l = -1.7
+			p.thigh_r = Vector3(1.35, 0.0, -0.24)
+			p.shin_r = -1.9
 		&"cling":
 			# Under the belly of a ram, on his back with his head to its
 			# breast, the hands in its wool (reach_l and reach_r) and the
@@ -1706,6 +1730,20 @@ func _stance_pose() -> Pose:
 			p.shin_r = -0.1
 			p.spine = Vector3(-0.2 - 0.06 * absf(drive), -0.22 - 0.12 * drive, 0.03 * sin(t * 0.9))
 			p.head = Vector3(0.12, 0.18 + 0.08 * drive, 0.0)
+			reach_weight = 1.0
+		&"rein":
+			# Driving: feet apart on the plaited straps, which give under him,
+			# the knees taking what the wheels send up, his weight back against
+			# the pull of the reins (reach_l, reach_r: see [Chariot]).
+			var t := _stance_t
+			var jolt := 0.6 * sin(t * 9.0) + 0.4 * sin(t * 14.3 + 1.0)
+			p.body_y = -0.07 + 0.016 * jolt * drive
+			p.thigh_l = Vector3(0.40 - 0.03 * jolt * drive, 0.0, -0.12)
+			p.thigh_r = Vector3(0.12 - 0.03 * jolt * drive, 0.0, 0.14)
+			p.shin_l = -0.46 + 0.05 * jolt * drive
+			p.shin_r = -0.40 + 0.05 * jolt * drive
+			p.spine = Vector3(-0.10 + 0.03 * jolt * drive, 0.03 * sin(t * 1.7), 0.02 * sin(t * 2.3))
+			p.head = Vector3(0.06 - 0.02 * jolt * drive, 0.0, 0.0)
 			reach_weight = 1.0
 		&"bound":
 			# Lashed upright to the mast with his back to it, arms pinned to
@@ -2078,7 +2116,7 @@ func _on_seat(p: Pose, forth_l: float, forth_r: float) -> void:
 
 
 func _apply_locomotion(p: Pose, delta: float) -> void:
-	var static_pose := stance in [&"sit", &"seated", &"wash", &"kneel", &"lie", &"dying", &"hide", &"stifled", &"perch",
+	var static_pose := stance in [&"sit", &"seated", &"wash", &"kneel", &"lie", &"curled", &"dying", &"hide", &"stifled", &"perch",
 		&"beseech", &"grieve", &"borne", &"laid", &"trailed", &"drift", &"drink", &"cling", &"grope",
 		&"swim", &"straddle", &"hang"]
 	if static_pose:
@@ -3780,6 +3818,8 @@ func _place_hands() -> void:
 	if is_instance_valid(_deed_thing) and _deed_thing.is_inside_tree() and now["shown"]:
 		var there := eye * (now["thing"] as Transform3D)
 		_deed_thing.global_transform = Transform3D(there.basis.orthonormalized().scaled_local(_deed_size), there.origin)
+		if _deed_thing.has_method(&"worked") and now.has("r"):
+			_deed_thing.call(&"worked", deed_t, (now["thing"] as Transform3D).affine_inverse() * (now["r"]["at"] as Vector3))
 	_palms = [Vector3.ZERO, Vector3.ZERO]
 	for i in 2:
 		var side: String = ["l", "r"][i]

@@ -351,6 +351,8 @@ func _deed_pose() -> void:
 		_reach_arm(arm, SHOULDER_L if left else SHOULDER_R, hand["at"], -1.0 if left else 1.0,
 			func(f: HeroArm, h: Vector3, e: Vector3) -> void: _aim_shaft(f, h, e, back, along, grip))
 		arm.close(hand["close"])
+	if kind != &"" and _prop(kind).has_method(&"worked") and now.has("r"):
+		_prop(kind).call(&"worked", t, (now["thing"] as Transform3D).affine_inverse() * (now["r"]["at"] as Vector3))
 	var felt: Vector3 = now["body"]
 	body_pitch = felt.x
 	body_roll = felt.y
@@ -433,6 +435,9 @@ func _prop(kind: StringName) -> Node3D:
 			var flame := Fire.new(0.09, false)
 			flame.position.y = 0.44
 			node.add_child(flame)
+		&"great_bow":
+			node.free()
+			node = GreatBow.new(mats)
 		&"axe", &"mallet", &"veil", &"bough", &"leaves":
 			node.add_child(_drawn_near(Tools.mesh(kind)))
 		&"jar":

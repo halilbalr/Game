@@ -28,6 +28,7 @@ var _sleepers: Array[Soldier] = []
 var _team: Array[TeamHorse] = []
 var _leads: Array[Cord] = []
 var _knot: Node3D
+var _bivouac: Bivouac
 var _team_free := false
 var _camp := Vector3.ZERO
 var _dir := Vector3.FORWARD
@@ -40,10 +41,10 @@ var dio_kills: int = 0
 func _init() -> void:
 	id = "rhesus"
 	hero = "odysseus"
-	preset = "night"
+	preset = "starlight"
 	music = [&"lament", &"battle"]
 	ambience = [&"battle_far", &"battle"]
-	outfits = ["odysseus", "diomedes", "trojan", "hector"]
+	outfits = ["odysseus", "diomedes", "thracian", "rhesus"]
 
 
 func _g(p: Vector3, lift: float = 0.15) -> Vector3:
@@ -70,10 +71,19 @@ func prepare() -> void:
 		var a := TAU * float(i) / SLEEPERS + 0.3
 		var r := 6.0 + float(i % 2) * 2.5
 		var at := _g(_camp + Vector3(cos(a), 0.0, sin(a)) * r)
-		_sleepers.append(spawn("trojan_spearman", at, yaw_to(at, _camp),
-			{"aware": false, "asleep": true, "stance": &"lie"}))
+		# On his back, or on his side with his knees drawn up.
+		_sleepers.append(spawn("thracian", at, yaw_to(at, _camp),
+			{"aware": false, "asleep": true, "stance": &"curled" if i % 3 == 1 else &"lie", "variant": i}))
 	rhesus = spawn("rhesus", _g(_camp), yaw_to(_camp, start), {"aware": false, "asleep": true, "stance": &"lie"})
 	_sleepers.append(rhesus)
+	_bivouac = Bivouac.new(func(x: float, z: float) -> float: return TroyLayout.height(x, z))
+	add_child(_bivouac)
+	for i in _sleepers.size():
+		_bivouac.bed(_sleepers[i].global_position, _sleepers[i].rotation.y, i)
+		var wool: Array = Bivouac.CLOAKS[i % Bivouac.CLOAKS.size()] if _sleepers[i] != rhesus else [Color(0.36, 0.07, 0.22), Color(0.86, 0.66, 0.26)]
+		_bivouac.cover(_sleepers[i], wool[0], wool[1])
+	_bivouac.fire(_camp - _side * 2.7 + _dir * 0.3)
+	_bivouac.chariot(_camp + _side * 2.6 - _dir * 1.3, yaw_to(_dir, Vector3.ZERO), Color(0.34, 0.07, 0.20), "round_great")
 	# The white horses, tethered at the picket line on the far side of the fire.
 	for i in 2:
 		var at := _g(_camp - _dir * 5.0 + _side * (4.0 + 2.2 * i), 0.0)

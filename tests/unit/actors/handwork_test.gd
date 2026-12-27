@@ -15,14 +15,19 @@ func _uses() -> Array[Dictionary]:
 			var lines := FileAccess.get_file_as_string(dir + "/" + file).split("\n")
 			for i in lines.size():
 				if "add_interactable(" in lines[i] or "Interactable.new()" in lines[i]:
-					out.append({"where": "%s:%d" % [file, i + 1], "text": "\n".join(lines.slice(i, i + 9))})
+					# As far as the next use, or for a scene's worth of lines.
+					var to := i + 1
+					while to < mini(i + 18, lines.size()) and not ("add_interactable(" in lines[to]):
+						to += 1
+					out.append({"where": "%s:%d" % [file, i + 1], "text": "\n".join(lines.slice(i, to))})
 	return out
 
 
 func test_every_use_in_the_game_is_done_by_hands() -> void:
 	var uses := _uses()
 	check(uses.size() >= 24, "found only %d uses" % uses.size())
-	var deed := RegEx.create_from_string("&\"([a-z_]+)\"|, deed\\)|\\.action = ")
+	# (By name as it is set up, by a figure in a film, or with the whole body.)
+	var deed := RegEx.create_from_string("add_interactable\\([^\\n]*&\"|add_interactable\\([^\\n]*, deed\\)|(perform|act_out|set_action|_put_up|hold_to|_haul_aboard|rhythm|worked|viewmodel\\.attack)\\(|stance = &\"|\\.action = ")
 	for u: Dictionary in uses:
 		check(deed.search(u["text"]) != null, "%s: nothing is done when it is used" % u["where"])
 

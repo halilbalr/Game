@@ -364,10 +364,20 @@ def curls(head, rng):
     return g.done()
 
 
-def swept(head, rng, under=None, length=0.24, thin=0.0, wave=0.052, size=0.0055, front=1.0):
+def bare_crown(p):
+    """Where a bald man's head is bare (1): brow, temples and crown, down to
+    the wreath of hair that is left above his ears. (HairGroom and
+    skin.gdshader have the same bounds: keep them so.)"""
+    crown = step01(0.075, 0.045, p[:, 2]) * step01(0.150, 0.170, p[:, 1])
+    temple = step01(-0.040, -0.062, p[:, 2]) * step01(0.112, 0.130, p[:, 1])
+    return np.maximum(crown, temple)
+
+
+def swept(head, rng, under=None, length=0.24, thin=0.0, wave=0.052, size=0.0055, front=1.0, bald=False):
     """The long-haired Achaeans: combed back from the brow, over the ears and
     down to the shoulders, in waves. [under] a height: only what comes out
-    below a helmet's rim there; [thin] 1 an old man's, gone from the brow."""
+    below a helmet's rim there; [thin] an old man's, gone back a
+    little at the temples; [bald] only the wreath of it left."""
     g = Groom(head)
     # Where a band goes round it (see FigureMesh._hair_band): a cord at the
     # hairline, or a king's diadem on a bare brow.
@@ -383,16 +393,18 @@ def swept(head, rng, under=None, length=0.24, thin=0.0, wave=0.052, size=0.0055,
         way = way + np.stack([lean * (1 - side[:, 0]) * (1 - back[:, 0]), np.zeros(len(p)), np.zeros(len(p))], 1)
         return unit(way)
 
+    amount = head.scalp
+    if thin:
+        x, z = np.abs(head.pos[:, 0]), head.pos[:, 2]
+        amount = amount * (1.0 - thin * step01(-0.05, -0.075, z) * step01(0.022, 0.04, x))
+    if bald:
+        amount = amount * (1.0 - bare_crown(head.pos))
     layers = ((0.0125, 0.8, 0.003, 0.0165, 10, [0, 1]), (0.0125, 0.95, 0.007, 0.0155, 11, [0, 1, 2]), (0.0145, 1.0, 0.0115, 0.0145, 12, [1, 2, 3]),
         (0.026, 1.0, 0.016, 0.014, 12, [4, 5]))
     for layer, (gap, long, high, wide, many, strips) in enumerate(layers):
-        amount = head.scalp
-        if thin:
-            # Bare above the brow and thin on the crown.
-            bare = step01(0.03, -0.045, head.pos[:, 2]) * step01(0.13, 0.17, head.pos[:, 1])
-            amount = amount * (1.0 - bare * thin)
         only = None if under is None else (lambda p: p[:, 1] < under + 0.012)
-        p, n, a = head.roots(amount, gap * (1.0 + 0.5 * thin * (rng.random() > 2)), rng, 0.4 if layer else 0.3, only)
+        rng.random()  # (Used no more, but drawn, or every head of long hair would be another.)
+        p, n, a = head.roots(amount, gap * (1.0 + 0.12 * thin), rng, 0.4 if layer else 0.3, only)
         # From its root it goes the way round the head to where it falls: the
         # longer that way is, the longer the lock.
         q = unit(p - head.c)
@@ -421,7 +433,7 @@ def swept(head, rng, under=None, length=0.24, thin=0.0, wave=0.052, size=0.0055,
             free=falls, across=1 if layer in (0, 3) else 2)
     if under is None:
         # Down along the hairline, and a lock or two that has come loose.
-        p, n, a = head.roots(head.scalp, 0.0062, rng, 0.05, lambda q: (q[:, 2] < 0.0))
+        p, n, a = head.roots(amount, 0.0062, rng, 0.05, lambda q: (q[:, 2] < 0.0) | bald)
         few = a < 0.45
         p, n, a = p[few], n[few], a[few]
         lng = rng.uniform(0.016, 0.050, len(p))
@@ -577,6 +589,7 @@ def styles():
         "long": (MEN, lambda h, r: swept(h, r)),
         "nape": (MEN, lambda h, r: swept(h, r, under=h.sculpt_y(0.10), length=0.17)),
         "old": (["old_man"], lambda h, r: swept(h, r, length=0.15, thin=1.0, wave=0.04, size=0.005)),
+        "bald": (["old_man"], lambda h, r: swept(h, r, length=0.13, thin=0.5, wave=0.04, size=0.005, bald=True)),
         "knot": (WOMEN, lambda h, r: parted(h, r)),
         "loose": (WOMEN, lambda h, r: parted(h, r, knot=False)),
         "veiled": (WOMEN, lambda h, r: parted(h, r, veiled=True)),

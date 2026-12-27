@@ -1126,6 +1126,22 @@ func _in_the_water_again() -> void:
 	swimmer.enter(player, hero, ship.global_position + Vector3(3.0, 0.0, 17.0), 0.0)
 
 
+## He heaves himself out of the sea by his arms: from [param from] on what he
+## holds to [param to], up first and then over, the water running off him.
+func _heave(from: Vector3, to: Vector3, seconds: float) -> void:
+	if autoplay:
+		swimmer.held_at = to
+		return
+	var man := swimmer.figure
+	var lift := create_tween()
+	lift.tween_method(func(k: float) -> void:
+		var over := smoothstep(0.35, 1.0, k)
+		swimmer.held_at = Vector3(lerpf(from.x, to.x, over), lerpf(from.y, to.y, smoothstep(0.0, 0.8, k)), lerpf(from.z, to.z, over))
+		man.drive = 1.0 - k, 0.0, 1.0, seconds).set_trans(Tween.TRANS_SINE)
+	Sfx.play(&"splash", -4.0)
+	await wait(seconds)
+
+
 ## Hand over hand up the side of her, and he falls down in the middle and lies
 ## there, "escaping the end of death" (5.326).
 func _haul_aboard(rim: Node3D) -> void:
@@ -1146,13 +1162,7 @@ func _haul_aboard(rim: Node3D) -> void:
 	film([pic(at + rim.global_basis * Vector3(3.2, 1.0, 2.4), at, at + rim.global_basis * Vector3(2.6, 0.9, 1.9), at + Vector3(0, 0.2, 0), 4.0, 44.0, {"follow": rim, "carry": rim})])
 	Sfx.play(&"effort")
 	await wait(0.9)
-	if not autoplay:
-		var lift := create_tween()
-		lift.tween_method(func(k: float) -> void:
-			swimmer.held_at = Vector3(lerpf(0.42, -0.3, smoothstep(0.35, 1.0, k)), lerpf(-0.95, 0.15, smoothstep(0.0, 0.8, k)), 0.0)
-			man.drive = 1.0 - k, 0.0, 1.0, 1.5).set_trans(Tween.TRANS_SINE)
-		Sfx.play(&"splash", -4.0)
-		await wait(1.5)
+	await _heave(Vector3(0.42, -0.95, 0.0), Vector3(-0.3, 0.15, 0.0), 1.5)
 	man.reach_l = null
 	man.reach_r = null
 	for n in hold:
@@ -1295,9 +1305,11 @@ func _shattered() -> void:
 	on.queue_free()
 	# Astride of it, "as one rides a horse".
 	swimmer.controlled = false
-	swimmer.hold_to(log, Vector3(0.0, 0.19, 0.6), 0.0, &"straddle")
-	Sfx.play(&"splash", -3.0)
 	hud.set_objective("")
+	var side := 1.0 if log.to_local(swimmer.global_position).x > 0.0 else -1.0
+	swimmer.hold_to(log, Vector3(0.5 * side, -0.62, 0.75), 0.0, &"straddle")
+	Sfx.play(&"effort")
+	await _heave(swimmer.held_at, Vector3(0.0, 0.19, 0.6), 1.1)
 	var man := swimmer.figure
 	var tie := add_interactable(swimmer.global_position, text("gird"), 0.0, 5.0, 0.0)
 	tie.reparent(swimmer.seat)
@@ -1576,11 +1588,9 @@ func _ashore() -> void:
 		await until(func() -> bool: return player.deed == &"" or autoplay)
 	hud.set_objective("")
 	await hud.fade(1.0, 1.0 if not autoplay else 0.05)
-	set_hour("dusk")
+	set_hour("starlight")
 	scene_begin()
-	double.stance = &"lie"
-	place_player(bed + Vector3(0.35, 0.02, 0.35), -PI * 0.75)
-	_lay_leaves(bed, 1.15)
+	_abed(bed)
 	double.stand()
 	hud.fade(0.0, 1.4 if not autoplay else 0.05)
 	Sfx.music(&"lyre")
@@ -1589,6 +1599,15 @@ func _ashore() -> void:
 		pic(bed + Vector3(-2.2, 1.6, -0.8), bed + Vector3(0.0, 0.3, 0.0), bed + Vector3(-7.0, 4.0, -4.0), bed + Vector3(0.0, 1.2, 0.0), 8.0, 42.0)])
 	await hud.fade(1.0, 1.8 if not autoplay else 0.05)
 	scene_end()
+
+
+## Asleep in the middle of the leaves at [param bed], on his side, heaped over
+## up to the shoulders.
+func _abed(bed: Vector3) -> void:
+	double.stance = &"curled"
+	place_player(bed + Vector3(-0.06, 0.02, 0.16), -0.46)
+	_lay_leaves(bed + Vector3(0.13, 0.04, -0.16), 1.02)
+	_heap.scale.y = 1.35
 
 
 func _lay_leaves(at: Vector3, size: float) -> void:
@@ -1681,10 +1700,8 @@ func _throw_ball(from: Humanoid, to: Vector3, high: float, seconds: float, catch
 
 func _the_girl() -> void:
 	double.dress("odysseus_spent")
-	double.stance = &"lie"
 	var bed := _g(OLIVES.x, OLIVES.y, 0.02)
-	_lay_leaves(bed, 1.15)
-	place_player(bed + Vector3(0.35, 0.02, 0.35), -PI * 0.75)
+	_abed(bed)
 	set_hour("day")
 	Sfx.ambience(&"day")
 	Sfx.music(&"lyre")
@@ -1714,7 +1731,9 @@ func _the_girl() -> void:
 	Sfx.play_at(&"shade_cry", mid, -12.0)
 	if not autoplay:
 		await until(func() -> bool: return Sfx.voice_left() <= 0.0 or _skipping)
+	# He sits up out of them, and turns to where the voices are.
 	double.stance = &"sit"
+	place_player(bed + Vector3(-0.06, 0.02, 0.06), 1.35)
 	await speak("wakes")
 	double.stance = &"idle"
 	var up := _g(OLIVES.x - 2.4, OLIVES.y - 1.0)

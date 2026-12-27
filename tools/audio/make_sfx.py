@@ -845,6 +845,25 @@ def bow_loose() -> np.ndarray:
     return finish(room(x, 0.25, 0.1), -3.0)
 
 
+def bow_sing() -> np.ndarray:
+    """The string of the great bow tried with a finger: it sings under his hand
+    like the voice of a swallow (Odyssey 21.411), and dies away on the stave."""
+    n = n_(1.9)
+    t = t_(n)
+    x = np.zeros(n)
+    # Plucked sharp and settling: a taut cord starts a little above its note.
+    f0 = 392.0 * (1.0 + 0.012 * np.exp(-t / 0.07))
+    ph = TAU * np.cumsum(f0) / SR
+    for k in range(1, 12):
+        # (Plucked near the middle, so the even partials are faint.)
+        amp = (1.0 if k % 2 else 0.3) / k ** 1.15
+        x += amp * np.sin(ph * k * np.sqrt(1.0 + 0.00035 * k * k) + 0.3 * k) * np.exp(-t * (1.9 + 0.75 * k))
+    x *= 1.0 + 0.10 * np.sin(TAU * 5.6 * t) * np.exp(-t / 0.8)
+    body = np.sin(TAU * 98.0 * t) * np.exp(-t / 0.16) * 0.35
+    place(x, click(0.02, 1400.0, 7000.0, 0.004), 0.0, 0.35)
+    return finish(room(x + body, 0.9, 0.22), -6.0)
+
+
 def pour() -> np.ndarray:
     """Dark wine poured into the wooden bowl: a gurgle filling up."""
     n = n_(2.0)
@@ -1528,7 +1547,7 @@ EFFECTS = {
     "sheathe": (sheathe, 2), "fire": (fire_burst, 2), "thunder": (thunder, 2),
     "helmet": (helmet, 1), "splash": (splash, 3), "roar": (roar, 3),
     "chop": (chop, 4), "sizzle": (sizzle, 3), "hiss": (hiss, 1), "knead": (knead, 3), "rope": (rope, 3),
-    "pour": (pour, 1), "gulp": (gulp, 2), "bow_draw": (bow_draw, 2), "bow_loose": (bow_loose, 3),
+    "pour": (pour, 1), "gulp": (gulp, 2), "bow_draw": (bow_draw, 2), "bow_loose": (bow_loose, 3), "bow_sing": (bow_sing, 1),
     "wade": (wade, 6), "flood": (flood, 2),
     "peg": (peg, 4), "leaves": (leaves, 3), "crack": (crack, 2), "timber": (timber, 1), "great_wave": (great_wave, 2),
     "shade_breath": (shade_breath, 4), "shade_cry": (shade_cry, 5), "thousands": (thousands, 1), "dig": (dig, 4), "sow": (sow, 2),

@@ -32,6 +32,8 @@ uniform vec4 brow_pick = vec4(1.0, 0.0, 0.0, 0.0);
 // beard's (its shadow on a shaven man is a little of it).
 uniform float scalp_hair = 1.0;
 uniform float beard_hair = 0.0;
+// 1 where only the wreath of his hair is left (see bare_crown, bake_hair.py).
+uniform float bald = 0.0;
 uniform float relief_depth = 1.0; // of the skin's own relief
 uniform float pore_depth = 1.0;
 uniform float fold_depth = 1.0;
@@ -254,7 +256,12 @@ void fragment() {
 		}
 		// Hair in the skin: the roots on the scalp, a beard's, and the brows.
 		vec3 hair = lin(hair_tint);
-		float roots = clamp(COLOR.g * scalp_hair + COLOR.a * beard_hair, 0.0, 1.0);
+		float scalp = COLOR.g * scalp_hair;
+		if (bald > 0.0) {
+			scalp *= 1.0 - bald * max(smoothstep(0.075, 0.045, lp.z) * smoothstep(0.150, 0.170, lp.y),
+				smoothstep(-0.040, -0.062, lp.z) * smoothstep(0.112, 0.130, lp.y));
+		}
+		float roots = clamp(scalp + COLOR.a * beard_hair, 0.0, 1.0);
 		vec3 rooted = mix(skin * light, hair, 0.88) * clamp(light * 1.1, 0.45, 1.15);
 		col = mix(col, rooted, roots * 0.95);
 		vec2 on_brow = (on_face - BROW_BOX.xy) / BROW_BOX.zw;

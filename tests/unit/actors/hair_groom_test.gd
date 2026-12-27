@@ -116,3 +116,23 @@ func test_the_hair_of_the_dead_is_smoke_too() -> void:
 	check(made.shader.code.contains("v_own"), "and is hair still")
 	for stop: String in ["alpha_to_coverage", "ALPHA_SCISSOR", "ALPHA_ANTIALIASING"]:
 		check(not made.shader.code.contains(stop), "%s would make him solid" % stop)
+
+
+func test_a_bald_man_keeps_only_the_wreath_and_an_old_one_all_of_it() -> void:
+	# Arrange: how many points of the locks lie over the crown of each.
+	var over := {}
+	for style: String in ["old", "bald"]:
+		var arrays := HairGroom.mesh(style, "old_man").surface_get_arrays(0)
+		var locks: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var off := MHBody.joint("old_man", "head") if style in HairGroom.FALLING else Vector3.ZERO
+		var many := 0
+		for p in locks:
+			var q := p - off
+			if q.y > 0.185 and q.z < 0.02:
+				many += 1
+		over[style] = many
+	# Assert
+	check(over["old"] > 1000, "combed back over the crown: %d points" % over["old"])
+	eq(over["bald"], 0, "nothing but skin there")
+	near(HairGroom.bare_crown(Vector3(0.0, 0.21, 0.0)), 1.0, 0.001, "and it is painted so")
+	near(HairGroom.bare_crown(Vector3(0.07, 0.10, 0.03)), 0.0, 0.001, "above the ear it still grows")

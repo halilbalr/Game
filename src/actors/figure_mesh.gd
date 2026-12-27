@@ -842,8 +842,8 @@ static func _stud(gb: GeoBuilder, mat: StringName, at: Vector3, out: Vector3, r:
 
 
 ## A round brooch of radius [param r] at [param at], facing [param out]: a
-## domed middle in a beaded rim. (It is seen as near as a face is.)
-static func _brooch(gb: GeoBuilder, at: Vector3, out: Vector3, r: float) -> void:
+## domed middle in a beaded rim, of the material [param of]. (It is seen as near as a face is.)
+static func _brooch(gb: GeoBuilder, at: Vector3, out: Vector3, r: float, of: StringName = &"gold") -> void:
 	var up := Vector3.UP if absf(out.y) < 0.9 else Vector3.RIGHT
 	var x := up.cross(out).normalized()
 	var basis := Basis(x, out, x.cross(out))
@@ -854,7 +854,7 @@ static func _brooch(gb: GeoBuilder, at: Vector3, out: Vector3, r: float) -> void
 		var k := rise[clampi(roundi(v * (rise.size() - 1)), 0, rise.size() - 1)]
 		var bead := 0.05 * cos(u * TAU * 9.0) if absf(k.x - 0.86) < 0.08 else 0.0
 		return at + basis * Vector3(cos(u * TAU) * r * k.x, r * (k.y + bead), sin(u * TAU) * r * k.x)
-	Sculpt.grid(gb, &"gold", 18, rise.size() - 1, face, Color.WHITE, true, at - out * r)
+	Sculpt.grid(gb, of, 18, rise.size() - 1, face, Color.WHITE, true, at - out * r)
 
 
 ## Trunk, neck and body armour.
@@ -994,7 +994,7 @@ static func torso(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 		var fold := func(u: float, v: float) -> Color:
 			return cc.darkened(0.1 + 0.16 * v + 0.1 * absf(sin((u - 0.5) * 16.0)))
 		if not draped.is_empty():
-			_mantle(gb, cc, str(look["draped"]), shoulder, neckline, 0.014 if armor in Corslet.KINDS else 0.0)
+			_mantle(gb, cc, str(look["draped"]), shoulder, neckline, 0.014 if armor in Corslet.KINDS else 0.0, StringName(str(look.get("pins", "gold"))))
 		else:
 			Sculpt.grid(gb, &"cloak", Sculpt._nb(14), Sculpt._nb(14 if from_collar else 10), fall, fold, false, Vector3(0, 0.1, 0))
 			var y0 := 0.66 if not fitted else 0.76
@@ -1012,7 +1012,7 @@ static func torso(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 ## pinned to the cloth before each, and falling behind in folds that start at
 ## the pins.
 ## ([param over] is how much further out than the cloth it lies, over straps.)
-static func _mantle(gb: GeoBuilder, dye: Color, key: String, shoulder: Vector3, neckline: float, over: float = 0.0) -> void:
+static func _mantle(gb: GeoBuilder, dye: Color, key: String, shoulder: Vector3, neckline: float, over: float = 0.0, pins_of: StringName = &"gold") -> void:
 	var nu := Sculpt._nb(30)
 	var nv := Sculpt._nb(20)
 	var cols := nu + 1
@@ -1077,7 +1077,7 @@ static func _mantle(gb: GeoBuilder, dye: Color, key: String, shoulder: Vector3, 
 		return dye.darkened(0.06 + 0.2 * maxf(-sin(s * 13.0 + 0.7 * sin(s * 5.0)), 0.0) * smoothstep(0.05, 0.4, v))
 	Sculpt.grid(gb, &"cloak", nu, nv, fall, fold, false, Vector3(0, 0.1, 0))
 	for pin in pins:
-		_brooch(gb, pin + Vector3(0, 0.002, -0.004), Vector3(signf(pin.x) * 0.25, 0.75, -0.8).normalized(), 0.0165)
+		_brooch(gb, pin + Vector3(0, 0.002, -0.004), Vector3(signf(pin.x) * 0.25, 0.75, -0.8).normalized(), 0.0165, pins_of)
 
 
 ## The belt that gathers a draped garment: [param ring] is [y, w, df, db, z, e]

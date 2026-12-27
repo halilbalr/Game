@@ -1177,11 +1177,8 @@ func _behind_the_chariot(at: Vector3) -> void:
 	add_child(car)
 	car.build()
 	var driver := _extra("achilles", Vector3.ZERO, Vector3.FORWARD, "", "", 1.07)
-	var stand := driver.get_parent() as Node3D
-	stand.reparent(car, false)
-	stand.transform = Transform3D(Basis.IDENTITY, Vector3(0, 0.6, -0.2))
-	driver.stance = &"helm"
-	driver.reach_l = null
+	car.carry(driver)
+	driver.drive = 1.0
 	var body := _extra("hector_dead", at, at + _out, "", "", 1.05)
 	body.stance = &"trailed"
 	body.sleeping = true

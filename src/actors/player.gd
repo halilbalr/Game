@@ -74,6 +74,9 @@ var deed: StringName = &""
 var deed_t: float = 0.0
 var _deed_at: Node3D
 var _deed_use: Interactable
+## How far into the deed he may go for now (s): he holds there, straining, until
+## it is raised (the bending of the bow, a breath at a time).
+var deed_till: float = INF
 var _deed_told: bool = false
 ## Where the deed itself carries him (see [method hoist]).
 var _hoisted: Callable = Callable()
@@ -1535,6 +1538,7 @@ func perform(kind: StringName, at: Node3D = null, it: Interactable = null) -> vo
 	deed = kind
 	# (What he holds goes down out of the way first.)
 	deed_t = -0.2
+	deed_till = INF
 	_hoisted = Callable()
 	_deed_at = at
 	_deed_use = it
@@ -1551,7 +1555,7 @@ func perform(kind: StringName, at: Node3D = null, it: Interactable = null) -> vo
 func _run_deed(delta: float) -> void:
 	if deed == &"":
 		return
-	deed_t += delta
+	deed_t = maxf(minf(deed_t + delta, deed_till), deed_t)
 	if not _deed_told and deed_t >= Handwork.contact(deed):
 		_deed_told = true
 		if is_instance_valid(_deed_use):

@@ -21,6 +21,8 @@ const NOCK := 0.36
 const CANT := 0.22
 ## How far (radians) his body is turned side on to the mark, at full raise.
 const TURN := 0.85
+## The stances in which he sits, and has it across his knees.
+const SITTING: Array[StringName] = [&"sit", &"seated"]
 
 var figure: Humanoid
 ## How far the string is drawn (0 to 1), while the bow is up.
@@ -139,6 +141,9 @@ func _process(delta: float) -> void:
 	var s := figure.global_basis.get_scale().x
 	# At his side the bow lies along his forearm, its back to the ground.
 	var side := Basis.looking_at(own * Vector3(-0.25, -0.9, -0.35).normalized(), own * Vector3(0.1, 0.25, -1.0).normalized())
+	if figure.stance in SITTING:
+		# Across his knees, its back from him.
+		side = Basis.looking_at(own * Vector3(-0.1, 0.45, -1.0).normalized(), own * Vector3(-1.0, 0.12, 0.1).normalized())
 	var d := _way(hands[0])
 	var up := Vector3.UP.rotated(d, -CANT)
 	var level := Basis.looking_at(d, up if absf(d.y) < 0.95 else own * Vector3.UP)

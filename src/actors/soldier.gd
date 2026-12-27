@@ -1033,6 +1033,11 @@ func can_be_taken() -> bool:
 		and (not aware or asleep)
 
 
+## True from when a silent takedown of him begins.
+func is_taken() -> bool:
+	return _taken
+
+
 ## Begins a silent takedown by [param by]: he stops where he is and his
 ## figure plays its part. Returns the kind of act (see [Takedown]).
 func begin_takedown(by: Node3D) -> StringName:

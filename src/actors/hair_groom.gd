@@ -15,7 +15,7 @@ extends Object
 const DIR := "res://assets/bodies/hair/"
 ## Styles whose hair falls on the shoulders: it goes with them, not with the
 ## head alone, so these are skinned to the figure's skeleton.
-const FALLING := ["long", "nape", "old", "loose"]
+const FALLING := ["long", "nape", "old", "bald", "loose"]
 const HELMETS := ["boar_tusk", "bronze_crest", "bronze_crest_tall", "bronze_gold", "anatolian", "leather"]
 
 static var _manifest: Dictionary = {}
@@ -51,6 +51,15 @@ static func style_of(look: Dictionary) -> String:
 	if old:
 		return "old"
 	return "long" if look.get("long_hair", true) else "curls"
+
+
+## Where a bald man's head is bare (1) round [param p] of the head joint's
+## space: brow, temples and crown (bake_hair.py and skin.gdshader have the
+## same bounds).
+static func bare_crown(p: Vector3) -> float:
+	var crown := smoothstep(0.075, 0.045, p.z) * smoothstep(0.150, 0.170, p.y)
+	var temple := smoothstep(-0.040, -0.062, p.z) * smoothstep(0.112, 0.130, p.y)
+	return maxf(crown, temple)
 
 
 ## The style of the beard of someone who looks like [param look], or "".

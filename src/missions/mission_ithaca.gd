@@ -49,7 +49,7 @@ func _init() -> void:
 	preset = "night"
 	music = [&"night", &"battle", &"lament", &"odyssey"]
 	ambience = [&"feast", &"battle"]
-	outfits = ["odysseus_beggar", "penelope", "telemachus", "eumaeus", "philoetius", "suitor", "suitor_armed", "antinous",
+	outfits = ["odysseus_beggar", "penelope", "telemachus_home", "eumaeus_home", "philoetius_home", "telemachus", "eumaeus", "philoetius", "suitor", "suitor_armed", "antinous",
 		"eurymachus", "leodes", "eurycleia"]
 
 
@@ -101,9 +101,9 @@ func prepare() -> void:
 		f.light.omni_range = 9.0
 	var stool_at := stool + Vector3(0, 1.5, 0)
 	penelope = _person("penelope", hall.markers["penelope"], PI)
-	telemachus = _person("telemachus", Vector3(1.4, 0.0, 3.4), yaw_to(Vector3(1.4, 0, 3.4), stool_at))
-	eumaeus = _person("eumaeus", Vector3(1.6, 0.0, 9.0), yaw_to(Vector3(1.6, 0, 9.0), stool_at))
-	philoetius = _person("philoetius", Vector3(2.6, 0.0, 9.6), yaw_to(Vector3(2.6, 0, 9.6), stool_at))
+	telemachus = _person("telemachus_home", Vector3(1.4, 0.0, 3.4), yaw_to(Vector3(1.4, 0, 3.4), stool_at))
+	eumaeus = _person("eumaeus_home", Vector3(1.6, 0.0, 9.0), yaw_to(Vector3(1.6, 0, 9.0), stool_at))
+	philoetius = _person("philoetius_home", Vector3(2.6, 0.0, 9.6), yaw_to(Vector3(2.6, 0, 9.6), stool_at))
 	leodes = _person("leodes", (hall.markers["krater"] as Vector3) + Vector3(0.9, 0.0, 0.5), PI * 0.8)
 	# The suitors at their tables, Antinous in the middle of the right-hand
 	# side and Eurymachus across from him.
@@ -205,23 +205,26 @@ func run() -> void:
 	# Stringing it.
 	mark("string")
 	player.viewmodel.nocked = false
-	var string_it := add_interactable(player.eye_position() + Vector3(0.0, -0.45, -0.7), "String the bow", 1.0, 3.0, 0.0)
-	string_it.action = &"bow"
+	var string_it := add_interactable(player.eye_position() + Vector3(0.0, -0.45, -0.7), "String the bow", 0.0, 3.0, 0.0, &"string_bow")
+	string_it.begun.connect(func(_p: Node3D) -> void:
+		player.deed_till = Handwork.number(&"string_bow", "braced"))
 	objective("string", string_it)
 	hud.toast(text("hint_string"), 6.0)
-	await used(string_it)
 	var bend_at := string_it.global_position
+	if autoplay:
+		await used(string_it)
+	else:
+		await string_it.begun
 	string_it.queue_free()
-	# Bent against the knee, a breath at a time, until the loop slips over the horn.
-	await rhythm(text("bend"), 3, bend_at)
+	# Bent against the knee, a breath at a time, until the loop slips over the
+	# horn; then he holds it out and tries the string.
+	var bends: Array = [1.6, 2.3, INF]
+	await rhythm(text("bend"), bends.size(), bend_at, 0.9, 0.7, func(n: int) -> void:
+		player.deed_till = bends[n - 1]
+		Sfx.play(&"bow_draw", -4.0))
 	hud.set_objective("")
-	player.give_bow(QUIVER)
-	Sfx.play(&"bow_draw", -2.0)
-	scene_begin()
-	await speak("string")
-	Sfx.play(&"thunder")
-	await speak("thunder")
-	scene_end()
+	await until(func() -> bool: return player.deed == &"" or autoplay, 0.05)
+	await _strung()
 
 	# Through the axes.
 	mark("axes")
@@ -269,11 +272,11 @@ func run() -> void:
 	var threshold: Vector3 = hall.markers["threshold"]
 	place_player(threshold, 0.0)
 	player.rooted = false
-	telemachus.global_position = threshold + Vector3(1.4, -0.2, -0.6)
-	eumaeus.global_position = threshold + Vector3(-1.6, -0.2, -0.8)
-	philoetius.global_position = threshold + Vector3(2.2, -0.2, -1.6)
-	for s in [telemachus, eumaeus, philoetius]:
-		s.look_at(Vector3(0.0, s.global_position.y, 0.0))
+	# (Telemachus has girt on his sword and taken his spear, 21.431-434, and
+	# armed the herdsmen with him.)
+	telemachus = _armed(telemachus, "telemachus", threshold + Vector3(1.4, -0.2, -0.6))
+	eumaeus = _armed(eumaeus, "eumaeus", threshold + Vector3(-1.6, -0.2, -0.8))
+	philoetius = _armed(philoetius, "philoetius", threshold + Vector3(2.2, -0.2, -1.6))
 	player.arrows = maxi(player.arrows, THRESHOLD_MIN)
 	player.weapon_changed.emit(player.current_weapon())
 	player.look_toward(antinous.figure.head_position())
@@ -507,6 +510,44 @@ func _arrows_objective() -> void:
 
 
 ## Takes someone out of the scene (untyped: he may be gone already).
+## The hall sees it done: as a man who knows the lyre slips a new string over
+## its peg he strung the great bow, and tried the cord, and it sang (21.404-411).
+func _strung() -> void:
+	var held := GreatBow.new()
+	scene_begin()
+	if double != null:
+		add_child(held)
+		double.empty_handed = true
+		double.stand()
+		var him := double.figure
+		him.perform(&"string_bow", null, held)
+		him.deed_t = 0.8 if not autoplay else Handwork.seconds(&"string_bow") - 0.1
+		var at := player.global_position
+		film([pic(at + Vector3(-1.5, 1.2, -1.9), at + Vector3(0.0, 0.85, -0.2), at + Vector3(-1.2, 1.15, -1.6), at + Vector3(0.0, 0.95, -0.2), 5.4, 40.0),
+			portrait(&"close", him, 4.0, -1.0),
+			pic(at + Vector3(1.6, 1.0, 1.2), antinous.figure.head_position(), at + Vector3(1.3, 1.05, 0.9), antinous.figure.head_position(), 4.0, 34.0)])
+		if not autoplay:
+			get_tree().create_timer(Handwork.number(&"string_bow", "let_go") - 0.8).timeout.connect(func() -> void:
+				if is_instance_valid(held):
+					Sfx.play(&"bow_sing", -3.0))
+	await speak("string")
+	Sfx.play(&"thunder")
+	await speak("thunder")
+	scene_end()
+	if double != null:
+		double.figure.end_deed()
+		double.empty_handed = false
+	held.queue_free()
+	player.give_bow(QUIVER)
+
+
+## [param was] no more in the dress of the house but in arms, as [param role],
+## at [param at], and looking down the hall.
+func _armed(was: Soldier, role: String, at: Vector3) -> Soldier:
+	_remove(was)
+	return _person(role, at, yaw_to(at, Vector3(0.0, at.y, 0.0)))
+
+
 func _remove(who: Variant) -> void:
 	if is_instance_valid(who):
 		battle.soldiers.erase(who as Soldier)

@@ -59,7 +59,7 @@ func stand() -> void:
 	figure.stance = stance
 	figure.speed = maxf(player.move_speed(), pace)
 	var held := player.current_weapon()
-	if held == "bow" or empty_handed:
+	if empty_handed:
 		held = ""
 	if held != _weapon:
 		_weapon = held
