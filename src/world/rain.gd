@@ -15,6 +15,7 @@ var amount: float = 0.0:
 	set(v):
 		amount = clampf(v, 0.0, 1.0)
 		_drops.emitting = amount > 0.02
+		_drops.visible = amount > 0.02
 		_drops.speed_scale = 0.7 + 0.5 * amount
 		_streak.albedo_color.a = 0.34 * amount
 ## Which way the wind drives it (level, m/s).
@@ -55,6 +56,10 @@ func _init() -> void:
 	_streak.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_streak.albedo_color = Color(0.68, 0.75, 0.80, 0.0)
 	_streak.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# A drop at the very eye would be a white bar across the picture.
+	_streak.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	_streak.distance_fade_min_distance = 1.2
+	_streak.distance_fade_max_distance = 3.6
 	var line := QuadMesh.new()
 	line.size = Vector2(0.006, 0.42)
 	line.material = _streak

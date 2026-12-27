@@ -15,6 +15,7 @@
   "hint_brands": "Strike down the men with brands first: they stop beside the sterns to throw.",
   "take_pike": "Take up the sea pike",
   "douse": "Throw water on the fire",
+  "aboard": "Climb aboard by the rope",
   "brands": "%d of %d with fire struck down",
   "ship_left": "The ship on the left is burning",
   "ship_middle": "The middle ship is burning",
@@ -145,7 +146,7 @@
  "tuning": {
   "_doc": "brand: how much of what a ship can bear one brand sets burning; grow: how much more burns each second; douse: how much one jar of water puts out; windup: how long a man stands with his arm drawn back before he throws his brand (s); brand_run: how fast a man with fire runs beside another man's pace; hector_until: the share of his strength Hector has left when he shears the pike; refill: how long until there is water again (s).",
   "brand": 0.24,
-  "grow": 0.0115,
+  "grow": 0.01,
   "douse": 0.5,
   "windup": 2.4,
   "hector_until": 0.45,

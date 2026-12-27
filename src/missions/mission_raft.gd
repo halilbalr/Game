@@ -27,6 +27,8 @@ const SCHERIA := Vector2(2200.0, -900.0)
 ## The river's mouth in Scheria's western cliffs, and the bank beside it.
 const MOUTH := Vector2(2046.0, -872.0)
 const BANK := Vector2(2064.0, -858.0)
+## Off the shoulder of rock between the cliff he is thrown on and the mouth.
+const ROUND := Vector3(2012.0, 0.0, -935.0)
 ## Where he comes to the cliffs, a hundred metres short of it.
 const OFF_CLIFFS := Vector3(1962.0, 0.0, -985.0)
 const ROCK_Z := -962.0
@@ -37,6 +39,9 @@ const PLAY := Vector2(2081.0, -856.0)
 ## Wagon, right and up from its middle (degrees).
 const STARS: Array[Vector2] = [Vector2(-13.0, 5.5), Vector2(-7.5, 3.6), Vector2(-3.2, 1.6), Vector2(1.4, 0.0), Vector2(2.4, -5.0), Vector2(9.0, -5.6), Vector2(10.4, 1.2)]
 const BEAR_HIGH := 24.0
+## How far east of north she is hung (degrees): on the left hand of one who
+## sails east, and yet before him, where he sees her as he steers.
+const BEAR_ROUND := 48.0
 
 var calypso: Humanoid
 var ino: Humanoid
@@ -134,11 +139,12 @@ static func scheria() -> Island:
 	isle.flats.append([MOUTH + Vector2(-26.0, -4.0), 17.0, -4.0])
 	for p in course():
 		isle.flats.append([Vector2(p.x, p.z), 5.4, p.y - 1.25])
-	isle.stacks.append([Vector2(2008.0, -948.0), 6.0, 9.0])
+	isle.stacks.append([Vector2(1990.0, -934.0), 6.0, 9.0])
 	isle.stacks.append([Vector2(1994.0, -1010.0), 7.0, 14.0])
 	isle.stacks.append([Vector2(2006.0, -786.0), 6.5, 12.0])
 	isle.track.assign([Vector2(2062.0, -855.0), Vector2(2074.0, -853.0), Vector2(2086.0, -850.0), Vector2(2100.0, -846.0), Vector2(2118.0, -838.0)])
 	isle.bare.append([OLIVES, 2.6])
+	isle.fine.append(Rect2(2030.0, -892.0, 82.0, 46.0))
 	isle.tint = {"grass": Color(0.17, 0.235, 0.075)}
 	return isle
 
@@ -172,6 +178,7 @@ func build_islands() -> void:
 	wide.append(8.6)
 	river = River.new()
 	river.build(line, wide)
+	river.still(_num("river_foam", 0.5), Vector2(-0.02, 0.2))
 	sea_world.add_child(river)
 	_river_bank(far)
 
@@ -345,16 +352,17 @@ func _river_bank(isle: Island) -> void:
 		var p := BANK + Vector2(rng.randf_range(-4.0, 60.0), rng.randf_range(-6.0, 34.0))
 		if p.distance_to(OLIVES) > 4.0 and p.distance_to(PLAY) > 8.0 and _on_the_way(isle, p) > 2.2 and isle.height(p.x, p.y) > 1.2:
 			bushes.append(set_down.call(p, 0.7, 1.7))
-	# The two that grow together.
-	for one: Array in [[Vector2(-0.9, -0.3), 1.05], [Vector2(0.9, 0.35), 1.15]]:
+	# The two that grow together, old and wide: a man can stand under them,
+	# and no rain comes through.
+	for one: Array in [[Vector2(-0.5, -1.7), 1.55], [Vector2(1.5, 1.0), 1.7]]:
 		var p: Vector2 = OLIVES + one[0]
-		olives.append(Transform3D(Basis(Vector3.UP, one[1] * 5.0).scaled(Vector3(1.0, 0.72, 1.0) * float(one[1])), Vector3(p.x, isle.drawn_height(p.x, p.y) - 0.35, p.y)))
+		olives.append(Transform3D(Basis(Vector3.UP, one[1] * 5.0).scaled(Vector3.ONE * float(one[1])), Vector3(p.x, isle.drawn_height(p.x, p.y) - 0.2, p.y)))
 	for i in 7:
 		var a := TAU * i / 7.0 + 0.3
 		# (Open on the side the river lies, where he goes in.)
 		if absf(wrapf(a - PI * 1.0, -PI, PI)) < 0.6:
 			continue
-		var p := OLIVES + Vector2(cos(a), sin(a)) * 2.7
+		var p := OLIVES + Vector2(cos(a), sin(a)) * 3.4
 		bushes.append(set_down.call(p, 1.4, 1.9))
 	for i in 46:
 		var on := course()[rng.randi_range(2, 9)]
@@ -820,7 +828,7 @@ func _hang_stars() -> void:
 	add_child(_bear)
 	const FAR := 2600.0
 	var at := func(p: Vector2) -> Vector3:
-		var way := Vector3(0, 0, -1).rotated(Vector3.RIGHT, deg_to_rad(BEAR_HIGH + p.y)).rotated(Vector3.UP, -deg_to_rad(p.x))
+		var way := Vector3(0, 0, -1).rotated(Vector3.RIGHT, deg_to_rad(BEAR_HIGH + p.y)).rotated(Vector3.UP, -deg_to_rad(BEAR_ROUND + p.x))
 		return way * FAR
 	var glow := GradientTexture2D.new()
 	glow.fill = GradientTexture2D.FILL_RADIAL
@@ -896,7 +904,7 @@ func _seventeen_days() -> void:
 	player.rotation.y = 0.0
 	ship.way = 0.55
 	ship.autopilot_to = Vector3(260.0, 0.0, 700.0)
-	sea_world.set_preset("evening")
+	set_hour("evening")
 	scene_begin()
 	var at := ship.global_position
 	hud.fade(0.0, 1.5 if not autoplay else 0.05)
@@ -910,14 +918,14 @@ func _seventeen_days() -> void:
 	ship.place(OPEN, EASTWARD + 0.85)
 	ship.speed = 1.5
 	player.rotation.y = 0.0
-	sea_world.set_preset("night")
+	set_hour("starlight")
 	Sfx.ambience(&"night")
 	_bear.visible = true
 	scene_begin()
 	at = ship.global_position
 	hud.fade(0.0, 1.5 if not autoplay else 0.05)
 	await speak_over("bear", [
-		pic(at + Vector3(5.0, 1.4, 11.0), at + Vector3(0.0, 5.2, -4.0), at + Vector3(3.6, 1.6, 9.0), at + Vector3(0.0, 5.0, -4.0), 7.0, 62.0, {"follow": ship, "carry": ship}),
+		pic(at + Vector3(-9.5, 1.5, 7.0), at + Vector3(1.6, 4.6, -2.0), at + Vector3(-7.6, 1.8, 5.4), at + Vector3(1.6, 4.4, -2.0), 7.0, 58.0, {"follow": ship, "carry": ship}),
 		portrait(&"close", helm_view.figure, 6.0, -1.0)])
 	scene_end()
 	ship.controlled = true
@@ -932,7 +940,7 @@ func _seventeen_days() -> void:
 		return _kept >= goal)
 	_state = &""
 	ship.veer = 0.0
-	hud.set_meter("", 0.0)
+	hud.set_meter("", -1.0)
 	hud.set_objective("")
 	ship.controlled = false
 	await hud.fade(1.0, 1.0 if not autoplay else 0.05)
@@ -940,7 +948,7 @@ func _seventeen_days() -> void:
 	_bear.visible = false
 	ship.place(LANDFALL, EASTWARD + 0.1)
 	ship.speed = 1.8
-	sea_world.set_preset("dawn")
+	set_hour("dawn")
 	Sfx.ambience(&"sea")
 	scene_begin()
 	at = ship.global_position
@@ -963,7 +971,7 @@ func _seventeen_days() -> void:
 # --- Poseidon ------------------------------------------------------------------------
 
 func _set_storm() -> void:
-	sea_world.set_preset("storm")
+	set_hour("storm")
 	sea_world.sea.swell = _num("storm_swell", 2.3)
 	Sfx.ambience(&"storm")
 	Sfx.music(&"")
@@ -978,18 +986,20 @@ func _storm() -> void:
 	scene_begin()
 	var at := ship.global_position
 	var sky := sea_world
-	var gather := create_tween()
+	# (All of it hangs on the one tween, so that whoever skips the scene is not
+	# followed by its rain into the sunlight.)
+	var gather := create_tween().set_parallel()
 	gather.tween_method(func(k: float) -> void:
 		sky.cross("dawn", "storm", k)
 		sky.sea.swell = lerpf(0.8, _num("storm_swell", 2.3), k), 0.0, 1.0, 10.0 if not autoplay else 0.05)
-	get_tree().create_timer(3.0, false).timeout.connect(rain.strike.bind(1.2))
-	get_tree().create_timer(6.0, false).timeout.connect(func() -> void:
+	gather.tween_callback(rain.strike.bind(1.2)).set_delay(3.0)
+	gather.tween_callback(func() -> void:
 		rain.amount = 0.6
-		rain.strike(0.5))
+		rain.strike(0.5)).set_delay(6.0)
 	Sfx.music(&"")
 	await speak_over("poseidon", [
 		pic(at + Vector3(-34.0, 26.0, 22.0), at + Vector3(12.0, 0.0, -2.0), at + Vector3(-26.0, 21.0, 18.0), at + Vector3(10.0, 0.0, -2.0), 7.0, 40.0, {"follow": ship, "carry": ship}),
-		pic(at + Vector3(4.0, 1.2, 8.5), at + Vector3(6.0, 8.0, -20.0), at + Vector3(3.2, 1.3, 7.0), at + Vector3(4.0, 9.0, -20.0), 5.0, 60.0, {"follow": ship, "carry": ship}),
+		pic(at + Vector3(5.6, 1.5, 9.5), at + Vector3(-2.0, 5.4, -10.0), at + Vector3(4.8, 1.6, 8.0), at + Vector3(-2.0, 6.2, -10.0), 5.0, 60.0, {"follow": ship, "carry": ship}),
 		portrait(&"close", helm_view.figure, 5.0, 1.0)])
 	if gather.is_running():
 		gather.kill()
@@ -1182,7 +1192,7 @@ func _the_veil() -> void:
 	Sfx.music(&"lyre")
 	var glow := OmniLight3D.new()
 	glow.light_color = Color(0.72, 0.92, 1.0)
-	glow.light_energy = 0.9
+	glow.light_energy = 0.45
 	glow.omni_range = 4.5
 	glow.shadow_enabled = false
 	ino.add_child(glow)
@@ -1332,7 +1342,7 @@ func _swim_ashore() -> void:
 	sea_world.sea.swell = 0.9
 	rain.stormy = false
 	rain.amount = 0.0
-	sea_world.set_preset("dawn")
+	set_hour("dawn")
 	Sfx.ambience(&"sea")
 	Sfx.music(&"sea")
 	swimmer.release()
@@ -1354,7 +1364,7 @@ func _swim_ashore() -> void:
 		portrait(&"medium", swimmer.figure, 6.0, 1.0)])
 	await speak("land")
 	scene_end()
-	sea_world.set_preset("day")
+	set_hour("day")
 	swimmer.controlled = true
 	_state = &"cliffs"
 	objective("shore", face + Vector3(-9.0, 1.0, 0.0))
@@ -1364,6 +1374,9 @@ func _swim_ashore() -> void:
 	await _swim_to(_mark_at(face + Vector3(-9.0, 0.0, 0.0)), 9.0)
 	await _cling(face)
 	# Out again, and along the shore, looking for a place where it slopes.
+	# First round the shoulder of rock that hides it.
+	objective("along", ROUND + Vector3(0.0, 1.5, 0.0))
+	await _swim_to(_mark_at(ROUND), 9.0)
 	var gap := Vector3(MOUTH.x - 17.0, 0.0, MOUTH.y)
 	objective("along", gap + Vector3(0.0, 1.5, 0.0))
 	await _swim_to(_mark_at(gap), 13.0)
@@ -1511,7 +1524,7 @@ func _ashore() -> void:
 	raft().moored = true
 	sea_world.sea.hull = null
 	sea_world.sea.swell = 0.8
-	sea_world.set_preset("evening")
+	set_hour("evening")
 	rain.amount = 0.0
 	rain.stormy = false
 	Sfx.ambience(&"day")
@@ -1548,6 +1561,7 @@ func _ashore() -> void:
 		pic(eddy + Vector3(5.0, 3.2, 8.0), eddy + Vector3(-3.0, -0.4, 0.0), eddy + Vector3(1.0, 3.0, 8.0), eddy + Vector3(-13.0, -0.6, 0.0), 8.0, 42.0)])
 	scene_end()
 	# Under the olives.
+	mark("bed")
 	var bed := _g(OLIVES.x, OLIVES.y, 0.02)
 	_lay_leaves(bed, 0.35)
 	objective("olives", bed + Vector3(0.0, 0.6, 0.0))
@@ -1562,7 +1576,7 @@ func _ashore() -> void:
 		await until(func() -> bool: return player.deed == &"" or autoplay)
 	hud.set_objective("")
 	await hud.fade(1.0, 1.0 if not autoplay else 0.05)
-	sea_world.set_preset("dusk")
+	set_hour("dusk")
 	scene_begin()
 	double.stance = &"lie"
 	place_player(bed + Vector3(0.35, 0.02, 0.35), -PI * 0.75)
@@ -1671,7 +1685,7 @@ func _the_girl() -> void:
 	var bed := _g(OLIVES.x, OLIVES.y, 0.02)
 	_lay_leaves(bed, 1.15)
 	place_player(bed + Vector3(0.35, 0.02, 0.35), -PI * 0.75)
-	sea_world.set_preset("day")
+	set_hour("day")
 	Sfx.ambience(&"day")
 	Sfx.music(&"lyre")
 	_people_of_the_shore()

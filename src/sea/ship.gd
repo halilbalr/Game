@@ -104,6 +104,7 @@ func _ready() -> void:
 	if sea != null:
 		sea.hull = self
 	_hull = Node3D.new()
+	_hull.add_to_group(&"deck")
 	add_child(_hull)
 	var mi := MeshInstance3D.new()
 	mi.mesh = hull_mesh()
@@ -415,6 +416,40 @@ static func hull_mesh() -> ArrayMesh:
 	return Shipwright.hull(true, true)
 
 
+static var _thrown: ImageTexture
+
+
+## A handful of thrown water: drops of all sizes with a breath of mist among
+## them, thinning out from the middle.
+static func _thrown_water() -> ImageTexture:
+	if _thrown != null:
+		return _thrown
+	const SIDE := 96
+	var a := PackedFloat32Array()
+	a.resize(SIDE * SIDE)
+	for y in SIDE:
+		for x in SIDE:
+			var off := Vector2(x + 0.5, y + 0.5) / SIDE * 2.0 - Vector2.ONE
+			a[y * SIDE + x] = 0.13 * pow(maxf(1.0 - off.length(), 0.0), 1.6) * (0.5 + Sculpt.noise(x * 0.09, y * 0.09))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	for i in 46:
+		var from := Vector2.from_angle(rng.randf() * TAU) * SIDE * 0.44 * pow(rng.randf(), 0.7)
+		var at := Vector2(SIDE, SIDE) * 0.5 + from
+		var r := lerpf(1.1, 4.4, pow(rng.randf(), 3.0))
+		for y in range(maxi(int(at.y - r) - 1, 0), mini(int(at.y + r) + 2, SIDE)):
+			for x in range(maxi(int(at.x - r) - 1, 0), mini(int(at.x + r) + 2, SIDE)):
+				var d := Vector2(x + 0.5, y + 0.5).distance_to(at)
+				a[y * SIDE + x] = maxf(a[y * SIDE + x], clampf(r - d + 0.5, 0.0, 1.0) * lerpf(0.9, 0.55, r / 4.4))
+	var img := Image.create(SIDE, SIDE, false, Image.FORMAT_RGBA8)
+	for y in SIDE:
+		for x in SIDE:
+			img.set_pixel(x, y, Color(1, 1, 1, a[y * SIDE + x]))
+	img.generate_mipmaps()
+	_thrown = ImageTexture.create_from_image(img)
+	return _thrown
+
+
 ## Spray thrown off the stem: fine drops flung up and aft that spread as
 ## they fall back, in whatever light there is.
 static func _bow_spray() -> CPUParticles3D:
@@ -437,6 +472,8 @@ static func _bow_spray() -> CPUParticles3D:
 	spread.add_point(Vector2(0.0, 0.45))
 	spread.add_point(Vector2(1.0, 1.7))
 	p.scale_amount_curve = spread
+	p.angle_min = -180.0
+	p.angle_max = 180.0
 	var fade := Gradient.new()
 	fade.set_color(0, Color(1, 1, 1, 0.6))
 	fade.set_color(1, Color(1, 1, 1, 0.0))
@@ -454,15 +491,7 @@ static func _bow_spray() -> CPUParticles3D:
 	m.disable_receive_shadows = true
 	m.vertex_color_use_as_albedo = true
 	m.albedo_color = Color(0.92, 0.96, 0.97)
-	var dot := GradientTexture2D.new()
-	dot.fill = GradientTexture2D.FILL_RADIAL
-	dot.fill_from = Vector2(0.5, 0.5)
-	dot.fill_to = Vector2(1.0, 0.5)
-	var g := Gradient.new()
-	g.set_color(0, Color(1, 1, 1, 1))
-	g.set_color(1, Color(1, 1, 1, 0))
-	dot.gradient = g
-	m.albedo_texture = dot
+	m.albedo_texture = _thrown_water()
 	quad.material = m
 	p.mesh = quad
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

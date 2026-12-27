@@ -104,6 +104,12 @@ static func solids() -> Array[Shape3D]:
 	return out
 
 
+## Where the rope to climb aboard by goes over her side, at the deck's edge
+## (in the world): [param side] is 1 or -1, along her own X.
+func rope(side: float) -> Vector3:
+	return to_global(Vector3(side * (Shipwright.deck_half(Shipwright.ROPE_AT) + 0.1), DECK_Y, Shipwright.ROPE_AT))
+
+
 ## Fire takes hold, or more of it: [param more] of what she can bear.
 func kindle(more: float) -> void:
 	heat = clampf(heat + more, 0.0, 1.0)

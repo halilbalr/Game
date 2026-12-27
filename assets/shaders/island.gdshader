@@ -89,6 +89,16 @@ vec2 bedded(vec2 f, float size) {
 	return vec2(f.x * mix(0.72, 1.18, fract(h * 7.3)) + h * 53.0, f.y + fract(h * 31.7) * size);
 }
 
+// The same rock read [constant WIDE] times as large, for a wall seen from the
+// sea: there the picture itself would come round every few metres, row upon
+// row like masonry, and a stone of it is no more than a pixel or two.
+const float WIDE = 7.0;
+vec3 far_rock(vec2 f, float size) {
+	// Leant over, so that its bedding does not lie on the near one's.
+	vec2 p = vec2(f.x + 0.11 * f.y, f.y - 0.11 * f.x + 6.0 * fbm(f * 0.021 + 9.0)) / (size * WIDE);
+	return web_lin(texture(cliff_albedo, vec2(p.x, -p.y)).rgb);
+}
+
 void fragment() {
 	float up = normalize(w_nrm).y;
 	float y = w_pos.y;
@@ -146,6 +156,11 @@ void fragment() {
 		vec3 cn = normalize(photo_normal_axes(pa.nrm, photo_bump, vec3(0.0, 0.0, 1.0), vec3(0.0, 1.0, 0.0)) * wt.x
 			+ photo_normal_axes(pb.nrm, photo_bump, vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0)) * wt.y);
 		Photo pc = photo_mix(pa, pb, wt.y);
+		float far_off = smoothstep(14.0, 85.0, length(VERTEX));
+		vec3 wide = far_rock(vec2(w_pos.z, y), cliff_size) * wt.x + far_rock(vec2(w_pos.x, y), cliff_size) * wt.y;
+		// (Darker than in the near picture where it is dark: a wide crack.)
+		pc.albedo = mix(pc.albedo, mix(cliff_mean, pc.albedo, 0.3) * mix(vec3(1.0), wide / cliff_mean, 1.15), far_off);
+		cn = normalize(mix(cn, normalize(w_nrm), 0.72 * far_off));
 		vec3 gn = photo_normal_axes(pg.nrm, photo_bump, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, -1.0));
 		vec3 dn = photo_normal_axes(pd.nrm, photo_bump, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, -1.0));
 		vec3 cg = photo_tone(pg.albedo, grass_mean, green, photo_tone_amount);

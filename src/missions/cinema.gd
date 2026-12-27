@@ -158,8 +158,41 @@ func shot(from: Vector3, look_from: Vector3, to: Vector3, look_to: Vector3, seco
 func sequence(pictures: Array) -> void:
 	if pictures.is_empty():
 		return
+	# They are all planned from where people stand now: whoever is under way
+	# (on a ship, or walking) takes the pictures yet to come along with him.
+	for picture: Dictionary in pictures:
+		_stand_from(picture)
 	_queue = pictures.slice(1)
 	_start(pictures[0], true)
+
+
+## Notes in [param picture] where those it goes with stand now.
+static func _stand_from(picture: Dictionary) -> void:
+	for who: String in ["carry", "follow"]:
+		var node: Variant = picture.get(who)
+		picture[who + "_at"] = (node as Node3D).global_position if is_instance_valid(node) else Vector3.ZERO
+		if is_instance_valid(node) and not picture.has("deck"):
+			var deck := _deck_under(node)
+			if deck != null:
+				picture["deck"] = deck
+				picture["deck_from"] = deck.global_transform
+
+
+## The deck (group "deck") [param node] is aboard of, or null.
+static func _deck_under(node: Node) -> Node3D:
+	var up := node.get_parent()
+	while up != null and not up.is_in_group(&"deck"):
+		up = up.get_parent()
+	return up as Node3D
+
+
+## How the deck this picture was planned on has moved since: the camera stands
+## on it with those it films, and goes up and down on the swell as they do.
+func _heave() -> Transform3D:
+	var deck: Variant = _shot.get("deck")
+	if deck == null or not is_instance_valid(deck):
+		return Transform3D.IDENTITY
+	return (deck as Node3D).global_transform * (_shot["deck_from"] as Transform3D).affine_inverse()
 
 
 func _start(picture: Dictionary, is_auto: bool) -> void:
@@ -174,12 +207,11 @@ func _start(picture: Dictionary, is_auto: bool) -> void:
 		_shot["fov_to"] = _shot["fov"]
 	if not _shot.has("frame"):
 		_shot["frame"] = null
-	for who: String in ["carry", "follow"]:
-		var node: Node3D = _shot.get(who)
-		_shot[who + "_at"] = node.global_position if node != null and is_instance_valid(node) else Vector3.ZERO
+	if not _shot.has("carry_at"):
+		_stand_from(_shot)
 	_unhand(_shot.get("bare"))
-	_drift_cam = Vector3.ZERO
-	_drift_look = Vector3.ZERO
+	_drift_cam = _come("carry")
+	_drift_look = _come("follow")
 	_focus_to = float(_shot.get("focus", 0.0))
 	_focus = float(_shot.get("near", 0.0))
 	if _focus <= 0.0:
@@ -190,6 +222,11 @@ func _start(picture: Dictionary, is_auto: bool) -> void:
 	_turn_lens(0.0)
 	camera.make_current()
 
+
+## How much of a deck's roll and pitch is seen in a picture taken on it.
+const ROLL_SHARE := 0.4
+## How far (m) the camera keeps over the sea.
+const OVER_WATER := 0.34
 
 ## Whose spear is left out of the picture now (see [method
 ## Humanoid.show_in_hand]).
@@ -363,7 +400,7 @@ func _come(who: String) -> Vector3:
 	var node: Variant = _shot.get(who)
 	if node == null or not is_instance_valid(node):
 		return Vector3.ZERO
-	return (node as Node3D).global_position - (_shot[who + "_at"] as Vector3)
+	return (node as Node3D).global_position - _heave() * (_shot[who + "_at"] as Vector3)
 
 
 ## Ends the shot in progress and gives the screen back to the player's eye.
@@ -390,7 +427,8 @@ func _place(k: float) -> void:
 		# speaker says, the camera keeps one unbroken, slowing movement.
 		e = 1.0 - exp(-float(_shot["t"]) / CLOSE_UP_DRIFT)
 	var frame: Node3D = _shot["frame"]
-	var xf := frame.global_transform if frame != null and is_instance_valid(frame) else Transform3D.IDENTITY
+	var heave := _heave()
+	var xf := frame.global_transform if frame != null and is_instance_valid(frame) else heave
 	var pos := xf * (_shot["from"] as Vector3).lerp(_shot["to"], e) + _drift_cam
 	if _shot.has("pivot"):
 		# Swung round him rather than past him.
@@ -400,10 +438,17 @@ func _place(k: float) -> void:
 	# A hand on the camera: never quite still.
 	var hand := 0.35 if auto else 1.0
 	pos += Vector3(sin(_t * 0.9) * 0.05, sin(_t * 1.3 + 1.0) * 0.04, cos(_t * 0.7) * 0.05) * hand
+	if is_instance_valid(SeaWorld.here) and SeaWorld.here.sea != null:
+		# Never from under the sea, where there is no more to see than a void:
+		# a swell that comes up under the lens lifts it.
+		pos.y = maxf(pos.y, SeaWorld.here.sea.height(pos.x, pos.z) + OVER_WATER)
 	camera.global_position = pos
 	_looking_at = look
 	if not pos.is_equal_approx(look):
-		var up := Vector3.UP if absf((look - pos).normalized().dot(Vector3.UP)) < 0.98 else Vector3.FORWARD
+		# (On a deck that rolls the picture leans a little with it.)
+		var up := Vector3.UP.lerp(heave.basis.y, ROLL_SHARE).normalized()
+		if absf((look - pos).normalized().dot(up)) > 0.98:
+			up = Vector3.FORWARD
 		camera.look_at(look, up)
 	camera.fov = lerpf(_shot["fov"], _shot["fov_to"], e)
 	if auto or _shot.has("lit"):

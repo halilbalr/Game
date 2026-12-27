@@ -41,6 +41,7 @@ var _music_now: AudioStreamPlayer
 var _ambience_now: AudioStreamPlayer
 var _speech: AudioStreamPlayer
 var _voice_until: float = 0.0
+var _played: float = 0.0
 ## The lip track of the line playing: how open the mouth is and how wide,
 ## one digit a frame each (see tools/audio/make_voices.py).
 var _lips: String = ""
@@ -105,6 +106,7 @@ func _load_effects() -> void:
 
 
 func _process(delta: float) -> void:
+	_played += delta
 	if not _to_register.is_empty():
 		# In a browser a sound is decoded for the page's audio engine the first
 		# time it plays. Do that for the effects now, one a frame, rather than
@@ -222,7 +224,7 @@ func speak(group: String, key: String) -> float:
 	_forget(_speech.stream)
 	_speech.stream = stream
 	_speech.play()
-	_voice_until = Time.get_ticks_msec() * 0.001 + stream.get_length()
+	_voice_until = _clock() + stream.get_length()
 	var track := str(_lip_tracks(group).get(key, "")).split("|")
 	_lips = track[0]
 	_lips_wide = track[1] if track.size() > 1 else ""
@@ -230,18 +232,40 @@ func speak(group: String, key: String) -> float:
 	return stream.get_length()
 
 
+## Seconds by which voices are timed: the wall clock's, as the sound card plays
+## them; the game's own in a harness run whose frames are not real time
+## (`--gametime`, beside the engine's --fixed-fps).
+func _clock() -> float:
+	return _played if _fast() else Time.get_ticks_msec() * 0.001
+
+
+static func _fast() -> bool:
+	return Game.args.has("gametime")
+
+
+func _heard() -> bool:
+	return _clock() < _voice_until if _fast() else _speech.playing
+
+
+## How far into the line being spoken the voice has come (s).
+func _voice_at() -> float:
+	if _fast():
+		return maxf(_speech.stream.get_length() - voice_left(), 0.0) if _speech.stream != null else 0.0
+	return _speech.get_playback_position() + AudioServer.get_time_since_last_mix()
+
+
 ## Seconds left of the line being spoken; 0 when no one speaks.
 func voice_left() -> float:
-	return maxf(_voice_until - Time.get_ticks_msec() * 0.001, 0.0) if _speech.playing else 0.0
+	return maxf(_voice_until - _clock(), 0.0) if _heard() else 0.0
 
 
 ## How open the speaker's mouth should be now, 0 to 1, read from the lip
 ## track of the line playing (see tools/audio/make_voices.py); 0 when no one
 ## speaks.
 func voice_level() -> float:
-	if _lips == "" or not _speech.playing:
+	if _lips == "" or not _heard():
 		return 0.0
-	return lip_level(_lips, _lip_rate, _speech.get_playback_position() + AudioServer.get_time_since_last_mix())
+	return lip_level(_lips, _lip_rate, _voice_at())
 
 
 ## The lip track of the line playing (see [method lip_level]), and how many
@@ -257,7 +281,7 @@ func voice_rate() -> int:
 ## The shape of the speaker's mouth now (see [Viseme]), as Rhubarb heard the
 ## line playing; empty when no one speaks or the line has no such track.
 func voice_mouth() -> PackedFloat32Array:
-	if _lips_said == "" or not _speech.playing:
+	if _lips_said == "" or not _heard():
 		return PackedFloat32Array()
 	return Viseme.at(_lips_said, _lip_rate, _speech.get_playback_position() + AudioServer.get_time_since_last_mix(), voice_level())
 
@@ -265,9 +289,9 @@ func voice_mouth() -> PackedFloat32Array:
 ## How wide the speaker's mouth is drawn, 0 rounded ("oo") to 1 drawn back
 ## ("ee"); 0.5 at rest or when no one speaks.
 func voice_shape() -> float:
-	if _lips_wide == "" or not _speech.playing:
+	if _lips_wide == "" or not _heard():
 		return 0.5
-	return lip_shape(_lips_wide, _lip_rate, _speech.get_playback_position() + AudioServer.get_time_since_last_mix())
+	return lip_shape(_lips_wide, _lip_rate, _voice_at())
 
 
 ## The width channel of a lip track (see [method voice_shape]) at [param seconds].
@@ -327,7 +351,7 @@ func _forget(stream: AudioStream) -> void:
 
 ## True while a spoken line is playing.
 func is_speaking() -> bool:
-	return _speech.playing and Time.get_ticks_msec() * 0.001 < _voice_until + 0.3
+	return (_heard() or _fast()) and _clock() < _voice_until + 0.3
 
 
 ## One variant of an effect, never the one played last (null if unknown).

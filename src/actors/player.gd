@@ -75,6 +75,8 @@ var deed_t: float = 0.0
 var _deed_at: Node3D
 var _deed_use: Interactable
 var _deed_told: bool = false
+## Where the deed itself carries him (see [method hoist]).
+var _hoisted: Callable = Callable()
 var kills: int = 0
 ## His prowess, and his day of glory when the meter fills (see Prowess and
 ## tuning.json "prowess"). The HUD shows it; the rules live in Prowess.
@@ -1336,6 +1338,9 @@ func _physics_process(delta: float) -> void:
 	if riding:
 		# Carried by the ship: its node moves him, not his legs.
 		velocity = Vector3.ZERO
+	elif _hoisted.is_valid():
+		velocity = Vector3.ZERO
+		global_position = _hoisted.call(maxf(deed_t, 0.0))
 	else:
 		velocity += carried
 		_footing.step(self, delta)
@@ -1530,6 +1535,7 @@ func perform(kind: StringName, at: Node3D = null, it: Interactable = null) -> vo
 	deed = kind
 	# (What he holds goes down out of the way first.)
 	deed_t = -0.2
+	_hoisted = Callable()
 	_deed_at = at
 	_deed_use = it
 	_deed_told = false
@@ -1555,6 +1561,14 @@ func _run_deed(delta: float) -> void:
 	if deed_t >= Handwork.seconds(deed):
 		deed = &""
 		_deed_at = null
+		_hoisted = Callable()
+
+
+## Has the deed now begun carry him: he goes up a rope, or over a side.
+## [param way] says where his feet are so many seconds into it, as
+## `func(t: float) -> Vector3`; its end sets him on his own feet again.
+func hoist(way: Callable) -> void:
+	_hoisted = way
 
 
 ## The deed his hands are at, done in one or held (see [member hold_progress]),
@@ -1612,8 +1626,11 @@ func _process(delta: float) -> void:
 	# At work on something, the eyes settle on it.
 	var work: Variant = null
 	if deed != &"" and is_instance_valid(_deed_at) and not Handwork.says(deed, "free"):
-		if deed_t < Handwork.contact(deed) + 0.2:
+		if deed_t < Handwork.number(deed, "look", Handwork.contact(deed) + 0.2):
 			work = _deed_at.global_position
+		elif _hoisted.is_valid():
+			# Over the edge: what lies ahead of him, not the way he came.
+			work = eye_position() - global_basis.z * 3.0 + Vector3(0.0, -0.5, 0.0)
 	elif focus != null and focus.action != &"" and hold_progress > 0.0:
 		work = focus.focus_point()
 	if work != null and control_enabled:

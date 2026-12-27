@@ -52,7 +52,8 @@ func _physics_process(_delta: float) -> void:
 			Input.action_press(&"interact")
 		else:
 			Input.action_release(&"interact")
-	elif p.focus != null and _stuck < 4:
+	elif p.focus != null and _stuck < 4 and (p.focus.hold_seconds > 0.0 or _tick % 30 > 2):
+		# (What is done at a press is pressed again: a tree takes several strokes.)
 		Input.action_press(&"interact")
 	else:
 		Input.action_release(&"interact")

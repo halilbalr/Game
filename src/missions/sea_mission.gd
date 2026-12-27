@@ -22,6 +22,13 @@ func build_islands() -> void:
 	pass
 
 
+## Turns the day to [param hour] (see [Atmosphere]): the light of the world,
+## and with it the lamp by the faces that are filmed.
+func set_hour(hour: String) -> void:
+	preset = hour
+	sea_world.set_preset(hour)
+
+
 ## Override: what he sails on, where it is not the ship from Troy.
 func build_ship() -> Ship:
 	return Ship.new()

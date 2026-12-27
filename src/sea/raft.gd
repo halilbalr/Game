@@ -62,6 +62,7 @@ func _ready() -> void:
 		sea.hull = self
 		sea.hull_dry = false
 	_hull = Node3D.new()
+	_hull.add_to_group(&"deck")
 	add_child(_hull)
 	_base = _piece(_hull, part("base"))
 	_mast = Node3D.new()

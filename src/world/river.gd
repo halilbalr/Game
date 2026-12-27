@@ -80,6 +80,17 @@ func build(points: PackedVector3Array, half_widths: PackedFloat32Array) -> void:
 	set_process(false)
 
 
+## Makes a quiet, clear stream of it: less foam than the Scamander's, greener
+## water, and [param outfall] the heights between which it is lost in the sea
+## it runs into (gone, whole).
+func still(foam: float, outfall: Vector2) -> void:
+	_say(&"foam_amount", foam)
+	_say(&"near_color", Color(0.33, 0.43, 0.30))
+	_say(&"far_color", Color(0.10, 0.23, 0.20))
+	_say(&"clarity", 2.4)
+	_say(&"outfall", outfall)
+
+
 func _enter_tree() -> void:
 	here = self
 

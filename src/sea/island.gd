@@ -44,6 +44,13 @@ const TRACK_POINTS := 12
 const TRACK_WIDTH := 1.5
 ## Places where [method turf] sets nothing: [centre Vector2, radius].
 var bare: Array = []
+## Areas (x, z) whose ground is laid [constant FINER] times as close, for a
+## river bank or a strand the player stands on: seen from a man's height, the
+## corners of the wide grid show where water meets it.
+var fine: Array[Rect2] = []
+const FINER := 4
+## The heights laid there: [first cell, one past the last, the grid of them].
+var _laid_fine: Array = []
 ## Colours of the ground other than an Aegean island's: parameters of
 ## island.gdshader (sand, wet_sand, rock, scrub, grass) by name.
 var tint: Dictionary = {}
@@ -215,6 +222,11 @@ func drawn_height(x: float, z: float) -> float:
 		var k := int(j) * row + int(i)
 		if _laid_dug[k] * _laid_dug[k + row + 1] < 0:
 			return height(x, z)
+		for patch: Array in _laid_fine:
+			var from: Vector2i = patch[0]
+			var to: Vector2i = patch[1]
+			if i >= from.x and j >= from.y and i < to.x and j < to.y:
+				return _on_grid(patch[2], (to.x - from.x) * FINER + 1, (fx - from.x) * FINER, (fz - from.y) * FINER)
 		if u >= w:
 			return _laid[k] + (_laid[k + 1] - _laid[k]) * u + (_laid[k + row + 1] - _laid[k + 1]) * w
 		return _laid[k] + (_laid[k + row + 1] - _laid[k + row]) * u + (_laid[k + row] - _laid[k]) * w
@@ -230,6 +242,77 @@ func drawn_height(x: float, z: float) -> float:
 		return a + (b - a) * u + (c - b) * w
 	var d := height(x0, z0 + step)
 	return a + (c - d) * u + (d - a) * w
+
+
+## The height at ([param fx], [param fz]), in cells, of the ground whose
+## corners' heights are [param hs], [param row] to a row.
+static func _on_grid(hs: PackedFloat32Array, row: int, fx: float, fz: float) -> float:
+	var i := mini(int(fx), row - 2)
+	var j := mini(int(fz), hs.size() / row - 2)
+	var u := fx - i
+	var w := fz - j
+	var k := j * row + i
+	if u >= w:
+		return hs[k] + (hs[k + 1] - hs[k]) * u + (hs[k + row + 1] - hs[k + 1]) * w
+	return hs[k] + (hs[k + row + 1] - hs[k + row]) * u + (hs[k + row] - hs[k]) * w
+
+
+## Lays the ground of [param area] close: [first cell, one past the last, the
+## heights]. Along its border it follows the straight edges of the wide grid,
+## so that no gap shows between the two.
+func _lay_fine(area: Rect2, hs: PackedFloat32Array, n: Vector2i, step: float) -> Array:
+	var o := center - _grid_half()
+	var from := Vector2i(((area.position - o) / step).floor()).clamp(Vector2i.ZERO, n)
+	var to := Vector2i(((area.end - o) / step).ceil()).clamp(Vector2i.ZERO, n)
+	var wide := (to.x - from.x) * FINER + 1
+	var deep := (to.y - from.y) * FINER + 1
+	var out := PackedFloat32Array()
+	out.resize(wide * deep)
+	for j in deep:
+		for i in wide:
+			if i == 0 or j == 0 or i == wide - 1 or j == deep - 1:
+				out[j * wide + i] = _on_grid(hs, n.x + 1, from.x + float(i) / FINER, from.y + float(j) / FINER)
+			else:
+				out[j * wide + i] = height(o.x + (from.x + float(i) / FINER) * step, o.y + (from.y + float(j) / FINER) * step)
+	return [from, to, out]
+
+
+## Draws the ground laid close in [param patch] (see [method _lay_fine]).
+func _draw_fine(gb: GeoBuilder, patch: Array, hs: PackedFloat32Array, dug: PackedInt32Array, step: float) -> void:
+	var from: Vector2i = patch[0]
+	var to: Vector2i = patch[1]
+	var laid: PackedFloat32Array = patch[2]
+	var wide := (to.x - from.x) * FINER + 1
+	var deep := (to.y - from.y) * FINER + 1
+	var small := step / FINER
+	var o := center - _grid_half() + Vector2(from) * step
+	var normals := PackedVector3Array()
+	normals.resize(laid.size())
+	for j in deep:
+		for i in wide:
+			var k := j * wide + i
+			if i == 0 or j == 0 or i == wide - 1 or j == deep - 1:
+				# Lit along the border as the wide grid is lit there.
+				var ci := from.x + i / FINER
+				var cj := from.y + j / FINER
+				var on := _normal(hs, dug, _laid_n.x, _laid_n.y, ci, cj, step)
+				var next := _normal(hs, dug, _laid_n.x, _laid_n.y, mini(ci + 1, _laid_n.x) if i % FINER > 0 else ci, mini(cj + 1, _laid_n.y) if j % FINER > 0 else cj, step)
+				normals[k] = on.lerp(next, float(i % FINER + j % FINER) / FINER if (i % FINER == 0 or j % FINER == 0) else 0.0).normalized()
+			else:
+				normals[k] = Vector3(laid[k - 1] - laid[k + 1], 2.0 * small, laid[k - wide] - laid[k + wide]).normalized()
+	for j in deep - 1:
+		for i in wide - 1:
+			var k := j * wide + i
+			var x := o.x + i * small
+			var z := o.y + j * small
+			var a := Vector3(x, laid[k], z)
+			var b := Vector3(x + small, laid[k + 1], z)
+			var c := Vector3(x + small, laid[k + wide + 1], z + small)
+			var d := Vector3(x, laid[k + wide], z + small)
+			if maxf(maxf(a.y, b.y), maxf(c.y, d.y)) < -3.0:
+				continue
+			gb.tri_smooth(&"island", a, c, b, normals[k], normals[k + wide + 1], normals[k + 1], Color.WHITE, Color.WHITE, Color.WHITE, true)
+			gb.tri_smooth(&"island", a, d, c, normals[k], normals[k + wide], normals[k + wide + 1], Color.WHITE, Color.WHITE, Color.WHITE, true)
 
 
 ## Builds the mesh and its collision under [param parent].
@@ -250,6 +333,9 @@ func build(parent: Node3D) -> void:
 	_laid = hs
 	_laid_dug = dug
 	_laid_n = Vector2i(nx, nz)
+	_laid_fine.clear()
+	for area in fine:
+		_laid_fine.append(_lay_fine(area, hs, _laid_n, step))
 	var gb := GeoBuilder.new()
 	gb.chunk_size = WALKED_TILE if walked else 0.0
 	var mat := ShaderMaterial.new()
@@ -267,8 +353,15 @@ func build(parent: Node3D) -> void:
 		mat.set_shader_parameter("track_points", mini(track.size(), TRACK_POINTS))
 		mat.set_shader_parameter("track_width", TRACK_WIDTH)
 	material = mat
+	for patch: Array in _laid_fine:
+		_draw_fine(gb, patch, hs, dug, step)
 	for j in nz:
 		for i in nx:
+			var close := false
+			for patch: Array in _laid_fine:
+				close = close or (i >= (patch[0] as Vector2i).x and j >= (patch[0] as Vector2i).y and i < (patch[1] as Vector2i).x and j < (patch[1] as Vector2i).y)
+			if close:
+				continue
 			var x0 := center.x - half.x + i * step
 			var z0 := center.y - half.y + j * step
 			var a := Vector3(x0, hs[j * (nx + 1) + i], z0)

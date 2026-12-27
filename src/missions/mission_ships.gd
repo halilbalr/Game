@@ -44,6 +44,9 @@ var _thrown: int = 0
 var _count: int = 0
 ## The ships' fire is being fought: it grows, and can take one of them.
 var _burning: bool = false
+var _ropes: Array[Interactable] = []
+## Where he is to go to be clear of the ship that burns.
+var _clear: Vector3 = Vector3.INF
 var _pike: Node3D
 var _water: Array[Interactable] = []
 var _jars: Array[Node3D] = []
@@ -463,6 +466,7 @@ func _up_on_the_decks() -> void:
 			i += 1
 	_post(teucer, posts[4])
 	_lay_pike()
+	_man_ropes()
 	var foot := _foot(1.0)
 	objective("climb", foot)
 	await until(func() -> bool:
@@ -507,6 +511,42 @@ func _up_on_the_decks() -> void:
 	for one in fleet:
 		one.douse(1.0)
 	hud.set_objective("")
+
+
+## By the ropes over their sides he who has fallen between two ships climbs up.
+func _man_ropes() -> void:
+	for ship in fleet:
+		for side: float in [-1.0, 1.0]:
+			# (The planks go up on the outer sides.)
+			if absf(ship.rope(side).x) > APART:
+				continue
+			var brink := Node3D.new()
+			sea_world.add_child(brink)
+			brink.global_position = ship.rope(side)
+			var it := add_interactable(_g(brink.global_position.x, brink.global_position.z, 1.35), text("aboard"), 0.0, 2.1, 0.0, &"climb_rope", brink)
+			it.aim_cone = 0.5
+			it.wanted_by = func(_p: Node3D) -> bool: return not aboard()
+			it.begun.connect(func(_p: Node3D) -> void: _over_the_side(ship, brink.global_position))
+			_ropes.append(it)
+
+
+## Up the rope at [param brink] and over onto the deck of [param ship].
+func _over_the_side(ship: FightingShip, brink: Vector3) -> void:
+	var from := player.global_position
+	var out := signf(brink.x - ship.global_position.x)
+	var sand := ground_y(brink.x + out * 0.46, brink.z) + 0.02
+	player.hoist(func(t: float) -> Vector3: return climbing(brink, from, sand, out, t))
+
+
+## Where his feet are [param t] seconds into the deed "climb_rope", as its hands
+## go: from [param from] to the foot of the rope that hangs over [param brink],
+## the sand [param sand] high there, up it, and over the edge. The ship's side
+## looks toward [param out] along X.
+static func climbing(brink: Vector3, from: Vector3, sand: float, out: float, t: float) -> Vector3:
+	var at := from.lerp(Vector3(brink.x + out * 0.46, sand, brink.z), smoothstep(0.0, 0.35, t))
+	at.y += (brink.y + 0.03 - sand) * (0.27 * smoothstep(0.42, 0.95, t) + 0.28 * smoothstep(1.0, 1.45, t) + 0.45 * smoothstep(1.4, 2.0, t))
+	at.x -= out * 1.25 * smoothstep(1.45, 2.1, t)
+	return at
 
 
 ## The foot of the plank up to the decks on one side or the other.
@@ -641,10 +681,19 @@ func _physics_process(delta: float) -> void:
 ## Harness: where a man who fights by the book stands on the decks now: at the
 ## fire that burns worst, else over the man with a brand who is nearest.
 func bot_post() -> Vector3:
+	if _clear != Vector3.INF:
+		return _clear
 	if not _burning or _count == 0:
 		return Vector3.INF
 	if not aboard():
-		# Fallen between the hulls: out to the foot of the nearer plank, and up it.
+		if absf(player.global_position.x) < APART:
+			# Fallen between two hulls: up the nearest rope.
+			var by := Vector3.INF
+			for it in _ropes:
+				if it.global_position.distance_to(player.global_position) < by.distance_to(player.global_position):
+					by = it.global_position
+			return _g(by.x, by.z)
+		# Fallen outside them: to the foot of the nearer plank, and up it.
 		var side := 1.0 if player.global_position.x > 0.0 else -1.0
 		var foot := _foot(side)
 		var off := player.global_position - foot
@@ -664,6 +713,16 @@ func bot_post() -> Vector3:
 			near = far
 			var i: int = b["ship"]
 			best = deck(i, clampf(SPOTS[b["spot"]] - fleet[i].global_position.x, -1.1, 1.1), 7.6)
+	return best
+
+
+## The nearest way back to the decks: a rope over a side, or a plank's foot.
+func _way_up() -> Vector3:
+	var here := player.global_position
+	var best := _foot(1.0 if here.x > 0.0 else -1.0)
+	for it in _ropes:
+		if it.global_position.distance_to(here) < best.distance_to(here):
+			best = it.global_position
 	return best
 
 
@@ -688,7 +747,7 @@ func _show_brands() -> void:
 		sub = text(["ship_left", "ship_middle", "ship_right"][2 - worst]) + "  ·  " + sub
 		if not aboard():
 			# Fallen from the decks: the nearer plank is the way to the fire.
-			marker = _foot(1.0 if player.global_position.x > 0.0 else -1.0)
+			marker = _way_up()
 			sub = str((data["objectives"] as Dictionary)["climb"]) + "  ·  " + sub
 	hud.set_objective(str((data["objectives"] as Dictionary)["brands"]), marker, sub)
 
@@ -941,7 +1000,9 @@ func _the_ship_lost() -> void:
 	teucer.hold = false
 	teucer.set_goal(clear, 3.0)
 	objective("off", clear)
+	_clear = clear
 	await reach(clear, 5.0)
+	_clear = Vector3.INF
 	hud.set_objective("")
 
 

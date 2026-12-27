@@ -538,3 +538,45 @@ func test_a_hero_put_elsewhere_is_filmed_where_he_is() -> void:
 	# Assert
 	near(st.m.hero_figure().head_position().distance_to(there + Vector3(0, 1.6, 0)), 0.0, 0.4, "his face is where he now stands")
 	await _clear(st)
+
+
+func test_a_picture_yet_to_come_goes_with_the_ship_it_was_planned_on() -> void:
+	# Arrange: two pictures of a man aboard a ship that is under way.
+	var st := _stage()
+	await frames(3)
+	var ship := Node3D.new()
+	st.m.player.get_parent().add_child(ship)
+	var from := Vector3(3.0, 1.6, 0.0)
+	st.m.film([Mission.pic(from, Vector3.ZERO, from, Vector3.ZERO, 0.4, 40.0, {"follow": ship, "carry": ship}),
+		Mission.pic(from, Vector3.ZERO, from, Vector3.ZERO, 30.0, 40.0, {"follow": ship, "carry": ship})])
+	# Act: she has made twenty metres before the second is cut to.
+	for i in 40:
+		ship.position.z -= 0.5
+		await frames(1)
+	await frames(30)
+	# Assert
+	var camera := st.m.cinema.camera
+	check(camera.global_position.distance_to(ship.global_position + from) < 1.5, "the camera is beside her: %s" % str(camera.global_position - ship.global_position))
+	await _clear(st)
+
+
+func test_the_camera_never_goes_under_the_sea() -> void:
+	# Arrange: a picture of a swimmer taken from beneath the swell.
+	var st := _stage()
+	await frames(3)
+	var water := SeaWorld.new()
+	water.sea = Sea.new()
+	water.add_child(water.sea)
+	st.m.player.get_parent().add_child(water)
+	SeaWorld.here = water
+	# Act
+	st.m.film([Mission.pic(Vector3(2.0, -1.5, 0.0), Vector3.ZERO, Vector3(1.0, -1.2, 0.0), Vector3.ZERO, 30.0, 40.0)])
+	# Assert: over the water at every step as it heaves.
+	var lowest := 9.0
+	for i in 40:
+		await frames(1)
+		var eye := st.m.cinema.camera.global_position
+		lowest = minf(lowest, eye.y - water.sea.height(eye.x, eye.z))
+	check(lowest > 0.2, "%.2f m over the water at the least" % lowest)
+	SeaWorld.here = null
+	await _clear(st)

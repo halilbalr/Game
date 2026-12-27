@@ -169,6 +169,23 @@ void fragment() {
 			}
 		}
 	}
+	// How far into a stream of the water that runs over a raft's deck this is
+	// (from its edge, 0), and below zero everywhere else.
+	float over_deck = -1.0;
+	if (hull_size.x > 0.0 && !hull_dry) {
+		// Over a raft the water does not stand in a sheet with the edge of the
+		// deck for its shore: it runs off aft in streams and tatters of foam.
+		vec2 o = p - hull_xf.xy;
+		vec2 on = vec2(o.x * hull_xf.w - o.y * hull_xf.z, o.x * hull_xf.z + o.y * hull_xf.w);
+		if (all(lessThan(abs(on), hull_size))) {
+			float run = vnoise(vec2(on.x * 3.1, on.y * 0.55 - sea_time * 1.9)) * 0.55
+				+ vnoise(vec2(on.x * 8.3 + 3.0, on.y * 1.7 - sea_time * 2.9)) * 0.3 + vnoise(on * 17.0 - vec2(0.0, sea_time * 4.0)) * 0.15;
+			if (run < 0.57) {
+				discard;
+			}
+			over_deck = run - 0.57;
+		}
+	}
 	vec3 s = swell_at(p) + funnel(p);
 	vec4 great = surge_wave(p);
 	vec2 grad = s.yz + great.yz;
@@ -330,6 +347,23 @@ void fragment() {
 			float churn = 0.6 + 0.4 * vnoise(p * 1.4 - sea_time * 0.4);
 			foam = max(foam, clamp(max(band, wash) * churn, 0.0, 1.0));
 		}
+	}
+	if (over_deck >= 0.0) {
+		// A hand's breadth of it, clear over the wet timbers and white only at
+		// its edges and in threads.
+		float threads = 1.0 - smoothstep(0.04, 0.4, abs(vnoise(p * vec2(5.3, 5.3) + grad) - 0.5) * 2.0);
+		foam = clamp(smoothstep(0.045, 0.0, over_deck) * 0.7 + threads * 0.55, 0.0, 1.0) * 0.75;
+		col = mix(col, vec3(0.045, 0.04, 0.032), 0.6);
+	}
+	// Close by, all of it is froth: bubbles and threads with the water between
+	// them, never a smooth white patch.
+	float hand_near = clamp(1.0 - dist / 38.0, 0.0, 1.0);
+	if (hand_near > 0.0 && foam > 0.03 && over_deck < 0.0) {
+		vec2 drift = p + grad * 0.7 + vec2(sea_time * 0.06, 0.0);
+		float cells = abs(vnoise(drift * 1.7) - 0.5) * 2.0;
+		float fine = abs(vnoise(drift * 5.9 + 11.0) - 0.5) * 2.0;
+		float web = 1.0 - smoothstep(0.04, 0.55, min(cells * 0.9, fine * 1.25));
+		foam *= mix(1.0, clamp(web * 1.05 + (foam - 0.8) * 1.1, 0.06, 1.0), min(hand_near * 1.7, 1.0));
 	}
 	ALBEDO = web_out(mix(col, web_lin(foam_color), foam * 0.8));
 	ROUGHNESS = mix(0.06 + 0.12 * (1.0 - fade), 0.7, foam);

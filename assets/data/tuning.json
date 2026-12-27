@@ -189,7 +189,7 @@
   "cinema": {
     "blur": 0.07,
     "_lamp": "The film crew's lamp on a speaker's face, by the hour of the day (a mission's preset).",
-    "lamp": {"day": 0.28, "dawn": 0.32, "evening": 0.3, "night": 1.5}
+    "lamp": {"day": 0.28, "dawn": 0.32, "evening": 0.3, "dusk": 0.45, "storm": 0.42, "starlight": 1.0, "night": 1.5}
   },
   "faces": {
     "strength": 1.15

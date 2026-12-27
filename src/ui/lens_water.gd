@@ -43,7 +43,8 @@ func splash(strength: float) -> void:
 			_drops.pop_front()
 		_drops.append({
 			"pos": Vector2(_rng.randf_range(0.04, 0.96), _rng.randf_range(0.05, 0.9)),
-			"r": _rng.randf_range(0.012, 0.03) * (1.0 + strength * 0.8),
+			# Most of them fine, a few heavy.
+			"r": lerpf(0.005, 0.024, pow(_rng.randf(), 2.4)) * (1.0 + strength * 0.5),
 			"life": _rng.randf_range(0.8, 1.0),
 			"dry": _rng.randf_range(0.25, 0.5),
 			"slide": _rng.randf_range(0.0, 0.05) * (1.0 if _rng.randf() < 0.5 else 0.2),

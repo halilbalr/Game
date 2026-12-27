@@ -31,6 +31,8 @@ const LIFT := 1.05
 const DECK := 1.30
 const DECK_FORE := -1.6
 const DECK_AFT := 9.0
+## Where a knotted rope hangs over either side of the fighting deck.
+const ROPE_AT := 2.85
 ## Where the rail about the stern begins.
 const RAIL_FROM := 6.1
 
@@ -274,6 +276,17 @@ func _fighting_deck() -> void:
 			var foot := Vector3(side * (deck_half(z) - 0.02), DECK - 0.12, z)
 			rod(PackedVector3Array([foot, foot + Vector3(0, 1.17, 0)]), PackedFloat32Array([0.036, 0.03]), 8, Color(OAK.r, OAK.g, OAK.b, 0.0))
 			lashing(foot + Vector3(0, 1.1, 0), Vector3.BACK, 0.045, 2)
+		# A knotted rope to climb aboard by, made fast to a cleat and hung over.
+		var brink := deck_half(ROPE_AT)
+		var made := Vector3(side * (brink - 0.52), DECK + 0.03, ROPE_AT)
+		board(Transform3D(Basis.IDENTITY, made + Vector3(0, 0.02, 0)), Vector3(0.05, 0.05, 0.3), DARK * 1.5)
+		lashing(made + Vector3(0, 0.025, 0), Vector3.BACK, 0.04, 4)
+		var hang := PackedVector3Array([made, Vector3(side * (brink - 0.2), DECK + 0.02, ROPE_AT + 0.01), Vector3(side * (brink + 0.06), DECK + 0.005, ROPE_AT), Vector3(side * (brink + 0.1), DECK - 0.09, ROPE_AT)])
+		for i in 9:
+			hang.append(Vector3(side * (brink + 0.1 + 0.006 * sin(i * 1.9)), DECK - 0.28 - 0.23 * i, ROPE_AT + 0.008 * sin(i * 2.7)))
+		stay(smooth(hang, 3), 0.017)
+		for i in 5:
+			lashing(Vector3(side * (brink + 0.1), DECK - 0.36 - 0.42 * i, ROPE_AT), Vector3.UP, 0.021, 3)
 	# The breastwork forward.
 	var half := deck_half(DECK_FORE)
 	for i in 5:

@@ -562,7 +562,7 @@ func _process(delta: float) -> void:
 			_prompt.text = ("USE:  %s" if Game.mobile else "[E]  %s") % "Silent takedown"
 		elif player.finish_target != null and player.control_enabled and not player.is_taking_down():
 			_prompt.text = ("STRIKE:  %s" if Game.mobile else "[Strike]  %s") % "Finish him"
-		elif focus != null and player.control_enabled:
+		elif focus != null and player.control_enabled and player.deed == &"":
 			if Game.mobile:
 				_prompt.text = ("Hold USE:  %s" if focus.hold_seconds > 0.0 else "USE:  %s") % focus.prompt
 			else:
@@ -668,7 +668,7 @@ func _draw_bars() -> void:
 			_bars.draw_rect(Rect2(c.x - bw * 0.5, c.y + 52, bw, 6), Color(0, 0, 0, 0.6))
 			_bars.draw_rect(Rect2(c.x - bw * 0.5, c.y + 52, bw * clampf(_alarm / _alarm_total, 0.0, 1.0), 6), Ui.BLOOD.lightened(0.2))
 	# A named meter (the pull of the Sirens' song).
-	if _meter >= 0.0 and player.is_alive():
+	if _meter >= 0.0 and not _meter_label.is_empty() and player.is_alive():
 		var bw := 420.0
 		var bx := vp.x * 0.5 - bw * 0.5
 		var by := 54.0

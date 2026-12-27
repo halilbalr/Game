@@ -287,10 +287,14 @@ static func _wood_surface(mesh: ArrayMesh, wood: Wood, k: Dictionary, salt: floa
 	arrays[Mesh.ARRAY_TEX_UV] = st["uv"]
 	arrays[Mesh.ARRAY_COLOR] = st["c"]
 	arrays[Mesh.ARRAY_INDEX] = levels[0]
+	# (A slim tree may have nothing to leave out at the next distance.)
 	var lods := {}
+	var finer := levels[0].size()
 	for l in COARSER.size():
-		if not levels[l + 1].is_empty():
+		var coarse := levels[l + 1].size()
+		if coarse > 0 and coarse < finer:
 			lods[float(COARSER[l][0])] = levels[l + 1]
+			finer = coarse
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods)
 	mesh.surface_set_material(mesh.get_surface_count() - 1, bark_material())
 

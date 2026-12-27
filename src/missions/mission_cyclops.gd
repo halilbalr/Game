@@ -459,7 +459,7 @@ func run() -> void:
 
 	# He comes home.
 	await hud.fade(1.0, 1.2 if not autoplay else 0.05)
-	sea_world.set_preset("night")
+	set_hour("night")
 	Sfx.music(&"night")
 	_flock_inside()
 	cave.set_door(true, 0.0)
@@ -605,7 +605,7 @@ func run() -> void:
 	await speak("others_2")
 	await speak("laugh")
 	await hud.fade(1.0, 1.2 if not autoplay else 0.05)
-	sea_world.set_preset("day")
+	set_hour("day")
 	cave.set_door(false, 0.0)
 	giant.stance = &"grope"
 	giant.watching = false

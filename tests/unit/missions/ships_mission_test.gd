@@ -78,3 +78,28 @@ func test_the_way_up_to_the_decks_goes_by_the_foot_of_the_plank() -> void:
 	m.free()
 	await frames(2)
 
+
+
+func test_he_who_falls_between_two_hulls_climbs_up_by_a_rope() -> void:
+	# Arrange: two of the ships, as they lie, and a man on the sand between them.
+	var left := FightingShip.new()
+	var middle := FightingShip.new(true)
+	for one: FightingShip in [left, middle]:
+		tree.root.add_child(one)
+		one.rotation.y = PI
+	left.position = Vector3(-MissionShips.APART, 0, 0)
+	var brink := left.rope(-1.0)
+	check(brink.x > -MissionShips.APART and brink.x < -MissionShips.APART * 0.5, "the rope hangs into the gap: %.2f" % brink.x)
+	# Act and assert: the way the deed carries him, and the hands with him.
+	near(MissionShips.climbing(brink, Vector3(brink.x + 0.9, 0, brink.z + 0.4), 0.0, 1.0, 0.0).y, 0.0, 0.01, "from the sand")
+	var last := 0.0
+	for i in 22:
+		var at := MissionShips.climbing(brink, Vector3(brink.x + 0.9, 0, brink.z + 0.4), 0.0, 1.0, i * 0.1)
+		check(at.y >= last - 0.001, "always upward (%.1f s)" % (i * 0.1))
+		last = at.y
+	var end := MissionShips.climbing(brink, Vector3(brink.x + 0.9, 0, brink.z + 0.4), 0.0, 1.0, Handwork.contact(&"climb_rope"))
+	check(end.y >= brink.y, "onto the deck: %.2f over %.2f" % [end.y, brink.y])
+	check(end.x < brink.x - 0.5, "well in from her side")
+	left.queue_free()
+	middle.queue_free()
+	await frames(1)

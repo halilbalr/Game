@@ -215,7 +215,7 @@ func _hours() -> void:
 func _landing() -> void:
 	_voyage = false
 	await hud.fade(1.0, 0.9 if not autoplay else 0.05)
-	sea_world.set_preset("erebus")
+	set_hour("erebus")
 	Sfx.ambience(&"erebus")
 	Sfx.music(&"erebus")
 	ship.place(BERTH, PI)

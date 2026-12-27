@@ -38,6 +38,7 @@ var markers := {
 	"bed": Vector3(3.95, 0.98, 11.0),
 }
 var fires: Array[Fire] = []
+var fireplace: Hearth
 
 
 ## Where the hut stands: the levellest ground on the ships' side of the river.
@@ -175,14 +176,11 @@ func _roof(gb: GeoBuilder) -> void:
 ## bed at the back under its fleeces, chests, a lamp stand, skins.
 func _inside(gb: GeoBuilder) -> void:
 	var fire: Vector3 = markers["hearth"]
-	for i in 13:
-		var a := TAU * i / 13.0
-		gb.frustum(&"limestone", Transform3D(Basis(Vector3.UP, -a), fire + Vector3(cos(a), 0, sin(a)) * 0.82), Vector2(0.3, 0.38), Vector2(0.22, 0.3),
-			0.2 + 0.05 * sin(i * 5.0), Color(0.62, 0.6, 0.57))
-	gb.cylinder(&"tint", fire, 0.74, 0.7, 0.07, 14, Color(0.1, 0.09, 0.085), false)
-	for i in 5:
-		var a := i * 1.26 + 0.3
-		_log(gb, fire + Vector3(cos(a) * 0.55, 0.08, sin(a) * 0.55), fire + Vector3(cos(a) * -0.1, 0.24 + 0.03 * i, sin(a) * -0.1), 0.055, Color(0.13, 0.1, 0.08))
+	fireplace = Hearth.new(0.74, 6, true, 2.0)
+	fireplace.position = fire
+	add_child(fireplace)
+	var wool := GeoBuilder.new()
+	wool.chunk_size = 0.0
 	# The chair: a high back shod with bronze, no arms to it (he speaks with his
 	# hands), a fleece thrown on it.
 	var c: Vector3 = markers["chair"]
@@ -195,7 +193,7 @@ func _inside(gb: GeoBuilder) -> void:
 	for i in 4:
 		gb.box(&"wood", Transform3D(Basis.IDENTITY, c + Vector3(-0.21 + i * 0.14, 0.86, -0.25)), Vector3(0.09, 0.74, 0.03), oak.darkened(0.08 * (i % 2)), false, 0)
 	gb.box(&"wood", Transform3D(Basis.IDENTITY, c + Vector3(0, 1.25, -0.24)), Vector3(0.8, 0.12, 0.09), oak, false, 0)
-	_fleece(gb, c + Vector3(0, 0.46, 0.02), Vector2(0.62, 0.6), Color(0.5, 0.45, 0.37))
+	_fleece(wool, &"pale", c + Vector3(0, 0.45, 0.02), Vector2(0.64, 0.62))
 	# The table drawn up beside it, with bread, meat and the mixing cup.
 	var t := Vector3(-1.55, FLOOR, -1.7)
 	gb.cylinder(&"wood", t + Vector3(0, 0.6, 0), 0.52, 0.54, 0.05, 20, oak)
@@ -211,14 +209,15 @@ func _inside(gb: GeoBuilder) -> void:
 		for sz: float in [-1.0, 1.0]:
 			gb.box(&"wood", Transform3D(Basis.IDENTITY, s + Vector3(sx * 0.2, 0.2, sz * 0.17)), Vector3(0.055, 0.4, 0.055), oak, false, 0)
 	gb.box(&"wood", Transform3D(Basis.IDENTITY, s + Vector3(0, 0.42, 0)), Vector3(0.52, 0.05, 0.44), oak, false, 0)
-	_fleece(gb, s + Vector3(0, 0.45, 0), Vector2(0.5, 0.42), Color(0.42, 0.33, 0.25))
+	_fleece(wool, &"brown", s + Vector3(0, 0.44, 0), Vector2(0.54, 0.46))
 	# The bed at the back: leather straps on a frame, fleeces, a dyed blanket.
 	var bed := Vector3(2.35, FLOOR, -3.7)
 	gb.box(&"wood", Transform3D(Basis.IDENTITY, bed + Vector3(0, 0.34, 0)), Vector3(1.5, 0.14, 2.3), oak, true, 0)
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
 			gb.box(&"wood", Transform3D(Basis.IDENTITY, bed + Vector3(sx * 0.68, 0.24, sz * 1.08)), Vector3(0.1, 0.48, 0.1), oak, false, 0)
-	_fleece(gb, bed + Vector3(0, 0.44, 0), Vector2(1.42, 2.2), Color(0.52, 0.47, 0.4))
+	_fleece(wool, &"pale", bed + Vector3(0, 0.43, 0), Vector2(1.46, 2.26))
+	wool.commit(self, {&"pale": Fur.material(Color(0.66, 0.6, 0.48), 0.05, 0.03, true), &"brown": Fur.material(Color(0.34, 0.24, 0.16), 0.045, 0.028, true)}, false)
 	gb.box(&"cloth", Transform3D(Basis(Vector3.UP, 0.08), bed + Vector3(0.05, 0.5, 0.45)), Vector3(1.5, 0.05, 1.2), Color(0.42, 0.1, 0.12), false, 0)
 	# Chests against the walls: what Thetis packed for him (16.221-224).
 	for spec: Array in [[Vector3(-3.1, FLOOR, -4.3), 0.0, Vector3(1.2, 0.6, 0.62)], [Vector3(-3.25, FLOOR, 1.9), 1.57, Vector3(0.95, 0.5, 0.55)]]:
@@ -241,13 +240,13 @@ func _inside(gb: GeoBuilder) -> void:
 		gb.box(&"ivory", ly.translated_local(Vector3(-0.09 + i * 0.03, 0.4, 0.02)), Vector3(0.004, 0.42, 0.004), Color(0.9, 0.86, 0.74), false, 0)
 
 
-## A sheepskin: a low uneven pile of wool, [param size] across.
-static func _fleece(gb: GeoBuilder, at_: Vector3, size: Vector2, col: Color) -> void:
+## A sheepskin of the wool [param kind], [param size] across: the hide the
+## wool of [Fur] grows on.
+static func _fleece(gb: GeoBuilder, kind: StringName, at_: Vector3, size: Vector2) -> void:
 	var skin := func(u: float, v: float) -> Vector3:
 		var e := pow(absf(u * 2.0 - 1.0), 4.0) + pow(absf(v * 2.0 - 1.0), 4.0)
 		return at_ + Vector3((u - 0.5) * size.x, 0.05 * (1.0 - clampf(e, 0.0, 1.0)) + 0.022 * Sculpt.noise(u * 13.0, v * 13.0 + at_.x), (v - 0.5) * size.y)
-	Sculpt.grid(gb, &"wool", 16, 16, skin, col, true, func(u: float, v: float) -> Color:
-		return col.darkened(0.22 * Sculpt.noise(u * 9.0 + 3.0, v * 9.0)))
+	Sculpt.grid(gb, kind, 16, 16, skin, Color.WHITE, true, at_ - Vector3(0.0, 4.0, 0.0))
 
 
 ## A bull's hide spread on the floor: the four legs drawn out at its corners.
@@ -329,10 +328,7 @@ func _arms() -> void:
 
 
 func _fires() -> void:
-	var hearth := Fire.new(0.4, true, not Game.lite)
-	hearth.position = (markers["hearth"] as Vector3) + Vector3(0, 0.22, 0)
-	add_child(hearth)
-	fires.append(hearth)
+	fires.append(fireplace.burn(0.4, true, not Game.lite))
 	for p: Vector3 in [Vector3(-2.3, 1.88, 15.6), Vector3(2.3, 1.88, 15.6), Vector3(-1.8, 1.88, FRONT + 0.7)]:
 		var torch := Fire.new(0.13)
 		torch.position = p

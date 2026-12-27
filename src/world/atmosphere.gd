@@ -44,6 +44,17 @@ const PRESETS := {
 		"exposure": 1.25, "disk": 2.2, "sky_exposure": 1.0,
 		"contrast": 1.12, "saturation": 1.0, "shadows": Color(0.95, 1.0, 1.06), "lights": Color(1.04, 1.0, 0.96),
 	},
+	# A clear night on the open sea, far from any land: the moon half down the
+	# sky and every star there is (Odyssey 5.270-277).
+	"starlight": {
+		"sun_dir": Vector3(0.30, 0.50, 0.62), "sun_color": Color(0.60, 0.72, 1.0), "sun_energy": 0.95,
+		"ambient_color": Color(0.17, 0.225, 0.34),
+		"zenith": Color(0.010, 0.018, 0.052), "horizon": Color(0.060, 0.092, 0.165), "ground": Color(0.02, 0.024, 0.034),
+		"ambient": 1.15, "stars": 2.3, "clouds": 0.05, "sun_glow": 0.3, "moon": true,
+		"fog_color": Color(0.07, 0.10, 0.17), "fog_density": 0.0010, "vol_density": 0.006,
+		"exposure": 1.4, "disk": 2.2, "sky_exposure": 1.0,
+		"contrast": 1.08, "saturation": 1.0, "shadows": Color(0.95, 1.0, 1.06), "lights": Color(1.04, 1.0, 0.96),
+	},
 	# The sun on the sea's edge, going down red: "all the ways were darkened"
 	# (Odyssey 11.12).
 	"dusk": {

@@ -32,8 +32,8 @@ victory offers the next of the same poem.
 
 | Poem | Episodes, in order |
 |---|---|
-| **The Iliad** | The Duel (3), Diomedes' Day (5), The Night Raid (10), The Scaean Gate (6 and 16), Achilles and Hector (21, 22 and 24) |
-| **The Odyssey** | The Wooden Horse (4 and 8), The Cicones (9), The Cyclops (9), The House of the Dead (11), The Sirens (12), The Bow (21 and 22) |
+| **The Iliad** | The Duel (3), Diomedes' Day (5), The Night Raid (10), At the Ships (13 to 15), The Scaean Gate (6 and 16), Achilles and Hector (21, 22 and 24) |
+| **The Odyssey** | The Wooden Horse (4 and 8), The Cicones (9), The Cyclops (9), The House of the Dead (11), The Sirens (12), The Raft (5 and 6), The Bow (21 and 22) |
 
 The Wooden Horse is Troy's end, but it is in the *Odyssey* that it is told
 (by Helen and Menelaus, and by Demodocus), so it opens the second poem. Walk
@@ -48,16 +48,17 @@ the City stands outside both.
 | **The Duel** (Troy, the truce) | Menelaus | *Iliad* 3.1-382 | Under the truce, go out before the Scaean Gate to fight Paris while both hosts watch. Take his spear on the shield and cast your own, fight him with the sword until it breaks on his helmet, seize him by the crest and drag him toward the Achaeans until the strap breaks, and see Aphrodite carry him off in the mist. |
 | **Diomedes' Day** (Troy, the plain) | Diomedes | *Iliad* 5.1-432 | With Athena's gift the day is his: his prowess meter starts half full. Hold the plain, kill Pandarus, who shoots at him from the Trojan line, take on Aeneas until Aphrodite lifts her son away, and go back to the lines when Athena bids him not fight the gods. |
 | **The Night Raid on Rhesus** (Troy, the Thracian camp) | Odysseus, with Diomedes | *Iliad* 10.274-500 | After the heron has flown on the right, take the Thracians in their sleep and Rhesus last. Untie his white horses and lead them back to the Achaean lines. |
+| **At the Ships** (Troy, the shore) | Ajax son of Telamon | *Iliad* 12.442-471, 13.170-205, 15.415-746, 16.101-129 | Hold the sand between the broken rampart and the fleet, kill Caletor as he brings fire, fight beside Teucer until his bowstring breaks, then go up on the decks with the long sea pike and strike down twelve men with brands, meet Hector at the stern, and give ground only when he shears the pike. |
 | **Achilles and Hector** (Troy, the river, the wall, the hut) | Achilles | *Iliad* 21.34-382, 22.25-404, 24.468-676 | Kill in the ford of the Scamander until the river itself rises against him, run Hector down along the wall and keep him from the gate, fight him before his father's eyes, and by night give the old man back his son. |
 | **Walk the City** | — | Excavation record | Free exploration of Troy by day with a chronicle of what is known about each place. |
 | **The Cicones** (the voyage home) | Odysseus | *Odyssey* 9.39-66 | At dawn on the strand of Ismarus, rouse the six men lying drunk by the fires, form the line before the ships, hold it through the morning against the Cicones of the inland, and as the sun goes down fall back to the ship and row out under their spears. |
 | **The Cyclops** (the voyage home) | Odysseus | *Odyssey* 9.105-566 | Row to the land of the Cyclopes, climb to the cave with twelve men, be shut in by Polyphemus, cut and harden a stake from his club, make him drunk and give your name as Nobody, blind him in his sleep, get out under the rams, and row away under the boulders he throws. |
 | **The House of the Dead** (the voyage home) | Odysseus | *Odyssey* 11 | Sail out of the light to the grove of Persephone, dig the pit and pour the offerings, hold the thronging dead from the blood with the sword until Tiresias has drunk, speak with his mother and three times fail to hold her, and get away before the dead come in their thousands. |
 | **The Sirens** (the voyage home) | Odysseus | *Odyssey* 12.37-259 | Stop the crew's ears with wax, be bound to the mast and resist the song as the ship passes the Sirens' meadow, then take the steering oar through the strait between Charybdis and Scylla, who takes six men from the benches. |
+| **The Raft** (Ogygia, the open sea, Scheria) | Odysseus | *Odyssey* 5.55-493, 6.85-250 | Let go by Calypso, fell trees and peg a raft together, steer seventeen nights with the Bear on the left hand, ride out Poseidon's storm, take Ino's veil, swim two days to the cliffs of Scheria and find the river's mouth, and speak to Nausicaa on the shore. |
 | **The Bow** (Ithaca) | Odysseus, as a beggar | *Odyssey* 21-22 | In the hall on Ithaca, watch the suitors fail to string the bow, string it, send an arrow through the rings of twelve axes, shoot Antinous from the threshold, and fight the suitors with Telemachus, Eumaeus and Philoetius until Athena's aegis breaks them. |
 
-Later missions (roadmap, not built): the fight at the ships. The duel,
-Diomedes' day and the night raid on Rhesus are built (see *The duel, Diomedes'
+The duel, Diomedes' day and the night raid on Rhesus are built (see *The duel, Diomedes'
 day and the night raid* below), and so are *Achilles and Hector* and *The House
 of the Dead* (sections of their own below).
 
@@ -132,6 +133,35 @@ system (`src/sea/`); the Bow is played in the hall on Ithaca.
   the turns of an episode, and Skip cuts them short. Doing things has weight:
   hands lower and rise between tasks, blows jar the view, the body leans and
   strains, each task has its sound.
+
+## The raft
+
+*Mission `raft`, `src/missions/mission_raft.gd`, numbers in the "tuning" table
+of `assets/data/missions/raft.json`.*
+
+- **Ogygia** (5.55-268): Calypso finds him weeping on the rocks and gives him
+  the axe. He fells three trees, `chops` strokes to each, every stroke a deed
+  with the axe in the trunk; each falls away from him. He pegs the timbers
+  (`pegs`), steps the mast and shoves her down on rollers.
+- **The voyage** (5.269-281): she is steered as the ship of the other voyages
+  is, by night, with the Bear held on the left hand for `bear_seconds`; a
+  course more than `bear_off` radians wrong does not count.
+- **The storm** (5.282-332): three great waves (`waves`: height in metres,
+  seconds until the next). She rides one that meets her bow within
+  `wave_bow` radians, and is hurt by `wave_hurt` otherwise. The last takes the
+  mast and throws him into the sea.
+- **Ino's veil and the swim** (5.333-443): swimming (`Swimmer`) is with the
+  stick or the movement keys, Sprint swims hard for as long as the breath
+  lasts, and the surf on the cliffs hurts by `surf_hurt`. On the rock he holds
+  on through `cling_beats` beats of the sea. The river's mouth is round the
+  shoulder of rock, and slopes.
+- **Scheria** (5.462-493, 6.85-250): he kisses the earth, gives the veil back
+  with his eyes turned away, breaks a leafy bough and lies down in the leaves.
+  Nausicaa's maids run; she stays. He is covered by the bough and the scene is
+  filmed from the shoulders up.
+- **Acceptance:** the bot finishes it in all three modes; the river runs down
+  between banks, there is no footing before the cliff, and everywhere anyone
+  stands is dry (`tests/unit/missions/raft_mission_test.gd`).
 
 ## Ismarus and Ithaca
 
@@ -276,6 +306,36 @@ their heads and switch their tails. Stage: `--scene=horses --pace=<m/s>`.
 silently, so the bot runs reach the alarm branch of the raid, not the quiet
 one. Autoplay covers the quiet branch's script, not its play. Nobody has played
 these missions yet; the numbers in their data files are a first pass.
+
+## At the ships
+
+*Mission `ships`, `src/missions/mission_ships.gd`, numbers in the "tuning"
+table of `assets/data/missions/ships.json`.*
+
+Six stretches, each a checkpoint: the sand, Caletor, Teucer, the climb, the
+decks, Hector (with the shearing of the pike and the way off the ship), and
+Achilles, who sees the smoke and sends Patroclus.
+
+- **The decks.** Three ships lie drawn up side by side (`FightingShip`, drawn
+  by `Shipwright.fighting`), decked over aft and joined by planks. Railed
+  gangplanks lead up on the outer sides; a knotted rope hangs over every inner
+  side, and he who has fallen between two hulls climbs it hand over hand (the
+  deed "climb_rope", `Player.hoist`).
+- **The sea pike** is twenty-two cubits in the poem (15.677-678). It is the
+  longest weapon in the game, held in both hands, and thrusts at men below who
+  cannot reach him.
+- **Fire.** Twelve men come with brands in three waves. Each stops at one of
+  the marked places before the sterns, draws back his arm for
+  `windup` seconds, and throws. A brand sets `brand` of what a ship can bear
+  burning, and it grows by `grow` a second; a jar of water by each stern takes
+  `douse` of it away, and is full again after `refill` seconds. A ship that
+  has burnt all she can bear ends the mission.
+- **Hector** meets him on the middle deck and yields nothing: at
+  `hector_until` of his strength the scene comes in which he shears the pike.
+- **Acceptance:** the bot finishes it in all three modes; the men with fire
+  stop within reach of the pike from the nearest rail; the ground under the
+  ships is dry and level; the way up is found from anywhere on the sand
+  (`tests/unit/missions/ships_mission_test.gd`).
 
 ## Achilles and Hector
 

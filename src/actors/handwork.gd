@@ -12,7 +12,7 @@ extends RefCounted
 ## own shaft (its Z: see [method Viewmodel._aim_shaft]), "r" how the thing is turned. The deed is
 ## done to its object at "contact"; the rest is his hands coming away. "near"
 ## is how close he steps to the anchor, "eye" how low he stoops for it (metres
-## over his feet). See also [method says].
+## over his feet), "look" how long his eyes are on it. See also [method says].
 ## [codeblock]
 ## var now := Handwork.at(&"take", 0.6, camera_from_anchor)
 ## arm.position = now["l"]["at"]

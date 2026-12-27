@@ -66,9 +66,12 @@ float stars(vec3 dir, float t) {
 	float present = step(0.972, h);
 	vec3 off = vec3(hash31(cell + 3.1), hash31(cell + 7.7), hash31(cell + 13.3)) - 0.5;
 	float d = length(f - off * 0.6);
-	float size = mix(0.035, 0.11, hash31(cell + 21.0));
+	// Few are bright and many faint; the bright ones are a pixel or two wide,
+	// so that they do not come and go between pixels as the view turns.
+	float bright = pow(hash31(cell + 21.0), 5.0);
+	float size = mix(0.13, 0.30, bright);
 	float twinkle = 0.75 + 0.25 * sin(t * (1.5 + h * 4.0) + h * 40.0);
-	return present * smoothstep(size, 0.0, d) * (0.4 + 1.6 * hash31(cell + 5.0)) * twinkle;
+	return present * smoothstep(size, 0.0, d) * mix(0.22, 2.4, bright) * twinkle;
 }
 
 void sky() {
@@ -94,7 +97,10 @@ void sky() {
 		// The river of the sky: a faint band of unresolved stars.
 		vec3 axis = normalize(vec3(0.35, 0.5, 0.8));
 		float band = exp(-pow(abs(dot(dir, axis)) * 5.0, 2.0));
-		col += vec3(0.5, 0.56, 0.7) * band * fbm(dir.xz * 6.0 + dir.y * 3.0) * 0.05 * star_intensity * fade;
+		float cloud = fbm(dir.xz * 6.0 + dir.y * 3.0);
+		// Dark lanes run down the middle of it, as over any land without lamps.
+		float lane = smoothstep(0.35, 0.65, fbm(dir.zx * 9.0 - dir.y * 7.0)) * exp(-pow(abs(dot(dir, axis)) * 13.0, 2.0));
+		col += vec3(0.5, 0.56, 0.7) * band * cloud * (1.0 - 0.7 * lane) * 0.075 * star_intensity * fade;
 	}
 
 	float disk = 0.0;

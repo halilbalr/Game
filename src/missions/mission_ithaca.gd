@@ -86,15 +86,18 @@ func prepare() -> void:
 	player.rooted = true
 	player.combat_enabled = false
 	# The great hearth fire, and the fires on their stands.
-	var hearth := Fire.new(0.5, true, not Game.lite)
-	add_child(hearth)
-	hearth.global_position = hall.markers["hearth"]
+	var logs := Hearth.new(1.0, 8, false, 6.0)
+	add_child(logs)
+	logs.global_position = hall.markers["hearth"]
+	var hearth := logs.burn(0.5, true, not Game.lite)
 	hearth.light.omni_range = 16.0
 	hearth.light.light_energy *= 1.6
 	for p: Vector3 in hall.markers["braziers"]:
-		var f := Fire.new(0.32, false, false)
-		add_child(f)
-		f.global_position = p
+		# (Dry billets and pine splinters, heaped on the stand: 18.308-310.)
+		var heap := Hearth.new(0.3, 7, false, p.x + p.z)
+		add_child(heap)
+		heap.global_position = p
+		var f := heap.burn(0.26)
 		f.light.omni_range = 9.0
 	var stool_at := stool + Vector3(0, 1.5, 0)
 	penelope = _person("penelope", hall.markers["penelope"], PI)

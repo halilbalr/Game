@@ -62,6 +62,8 @@ func _ready() -> void:
 		await _frames(100000)
 	elif Game.args.has("mission"):
 		# --resume=<mark> starts it from that checkpoint, as after a death.
+		# (A strip of film is drawn only where a picture is taken.)
+		_seen(not (Game.args.has("strip") and Game.args.has("shot")))
 		await Game.start_mission(Game.args["mission"], str(Game.args.get("resume", "")))
 	else:
 		await Game.start_menu()
@@ -78,6 +80,13 @@ func _frames(count: int) -> void:
 		await get_tree().process_frame
 
 
+## Whether frames are drawn: a run that only waits for its next picture is let
+## through undrawn, or, where the engine draws all the same, without its world.
+func _seen(on: bool) -> void:
+	RenderingServer.render_loop_enabled = on
+	get_viewport().disable_3d = not on
+
+
 func _capture() -> void:
 	# --frames: frames to wait before the first shot; a comma list gives the
 	# wait before each shot in turn (6 for any shot past the list's end).
@@ -85,9 +94,13 @@ func _capture() -> void:
 	# With --stop, wait for the mission script to reach that point first.
 	var guard := 0
 	while Game.args.has("stop") and not Game.args.has("stopped") and guard < 2000:
-		RenderingServer.render_loop_enabled = not Game.args.has("strip")
+		_seen(not Game.args.has("strip"))
 		await get_tree().process_frame
 		guard += 1
+	# --stand=x,y,z,yaw: and the player put there first.
+	if Game.args.has("stand"):
+		var s := str(Game.args["stand"]).split_floats(",")
+		(get_tree().root.find_children("*", "Mission", true, false)[0] as Mission).place_player(Vector3(s[0], s[1], s[2]), s[3])
 	var cams: PackedStringArray = PackedStringArray()
 	if Game.args.has("cams"):
 		cams = (Game.args["cams"] as String).split(";")
@@ -124,7 +137,7 @@ func _capture() -> void:
 		# the last two before each are drawn, for what builds up over them.
 		var frames := int(waits[ci]) if ci < waits.size() else 6
 		for i in frames:
-			RenderingServer.render_loop_enabled = not Game.args.has("strip") or i >= frames - 2
+			_seen(not Game.args.has("strip") or i >= frames - 2)
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		var img := get_viewport().get_texture().get_image()

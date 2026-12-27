@@ -273,7 +273,7 @@ func _wave(roles: Array, count: int, from: Vector2, captain: bool = false) -> Ar
 ## Time passes behind a fade: the light of a new hour.
 func _hour(next_preset: String) -> void:
 	await hud.fade(1.0, 1.2 if not autoplay else 0.05)
-	sea_world.set_preset(next_preset)
+	set_hour(next_preset)
 	await wait(0.4)
 	hud.fade(0.0, 1.2 if not autoplay else 0.05)
 

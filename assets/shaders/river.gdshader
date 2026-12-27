@@ -75,6 +75,10 @@ uniform vec4 stains[8];
 uniform int stain_count = 0;
 group_uniforms;
 
+// Where it runs out into the sea: it is gone at the first of these heights
+// (m, its own space) and whole at the second.
+uniform vec2 outfall = vec2(-1000.0, -999.0);
+
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 
@@ -224,6 +228,7 @@ void fragment() {
 	EMISSION = textureLod(screen_tex, bent, roughness * 4.0).rgb * see;
 	ALPHA = clamp(depth / mix(edge_fade, murk, wild), 0.0, 1.0);
 #endif
+	ALPHA *= smoothstep(outfall.x, outfall.y, at.y + (fbm - 0.3) * 0.12);
 }
 
 #define WEB_LIGHT

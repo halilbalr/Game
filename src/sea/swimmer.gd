@@ -62,11 +62,8 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	figure = Humanoid.new()
-	figure.watching = false
 	# (Nobody yet: he gets his body when he first goes in.)
-	figure.process_mode = Node.PROCESS_MODE_DISABLED
-	add_child(figure)
+	figure = _nobody()
 	seat = Node3D.new()
 	add_child(seat)
 	seat.position = Vector3(0, -1.35, 0.1)
@@ -105,11 +102,23 @@ func _ready() -> void:
 	set_physics_process(false)
 
 
+func _nobody() -> Humanoid:
+	var f := Humanoid.new()
+	f.watching = false
+	f.process_mode = Node.PROCESS_MODE_DISABLED
+	add_child(f)
+	return f
+
+
 ## Puts [param player] in the water at [param at], his head toward [param
 ## yaw], in the clothes of [param outfit].
 func enter(player: Player, outfit: String, at: Vector3, yaw: float) -> void:
 	_player = player
 	if str(figure.look.get("id", "")) != outfit:
+		if not figure.look.is_empty():
+			# (A figure is dressed once; in other clothes he is another.)
+			figure.queue_free()
+			figure = _nobody()
 		figure.setup(outfit, Data.characters.get("outfits", {}).get(outfit, {}), 0, "")
 	figure.process_mode = Node.PROCESS_MODE_INHERIT
 	figure.stance = &"swim"
