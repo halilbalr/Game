@@ -14,6 +14,7 @@ var _smoke: GPUParticles3D
 var _base_energy: float = 1.0
 var _phase: float = 0.0
 var _lit: bool = true
+var _strength: float = 1.0
 
 
 ## A puff of smoke or dust: soft at the edge and billowed within (white, the shape in
@@ -183,6 +184,16 @@ func give(times: float) -> void:
 	light.light_energy = _base_energy
 
 
+## How high it burns, from out (0) to all it has (1).
+func burn(k: float) -> void:
+	if (k > 0.01) != _lit:
+		set_lit(k > 0.01)
+	_flames.amount_ratio = clampf(k, 0.05, 1.0)
+	if _smoke != null:
+		_smoke.amount_ratio = clampf(k, 0.05, 1.0)
+	_strength = k
+
+
 ## Lets it burn over all of a thing rather than in one place: [param radius]
 ## metres to each side and [param high] up and down, with [param more] times
 ## the flames. They stay on what burns, tongue beside tongue.
@@ -283,7 +294,7 @@ func _process(_delta: float) -> void:
 		return
 	var t := Time.get_ticks_msec() * 0.001 + _phase
 	var f := 0.82 + 0.12 * sin(t * 11.0) + 0.08 * sin(t * 23.7 + 1.3) + 0.06 * sin(t * 5.3 + 2.1)
-	light.light_energy = _base_energy * f
+	light.light_energy = _base_energy * f * _strength
 
 
 ## Lights or douses the flame.

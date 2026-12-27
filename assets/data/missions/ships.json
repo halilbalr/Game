@@ -1,0 +1,154 @@
+{
+ "loading": "The ships of the Achaeans...",
+ "text": {
+  "title": "THE FIRE AT THE SHIPS",
+  "intro": "Achilles sat by his ships in anger, and would not fight. Zeus had granted Hector the glory of one day. Apollo kicked the Achaeans' wall down as easily as a child on the beach kicks down a house of sand, and over it came the Trojans with their chariots, and drove the Achaeans back upon their ships. There, before the sterns, stood Ajax son of Telamon.",
+  "death_title": "AJAX HAS FALLEN",
+  "death_text": "There was no one behind him. The fire went from ship to ship until the whole strand burned, and of all who had come to Troy not one saw his home.",
+  "burnt_title": "THE SHIPS ARE BURNING",
+  "burnt_text": "The fire took hold and leapt from one hull to the next along the strand. Without the ships there was no way home, and Hector had said that they would die where they stood.",
+  "end_title": "THE WALL OF THE ACHAEANS",
+  "end_text": "Twelve men he had struck down with his own hand before the ships, and when his pike was sheared through he knew the work of a god, and gave ground. The fire had taken one ship. But it was seen; and Patroclus put on the armour of Achilles and led the Myrmidons out, and the Trojans thought that it was Achilles himself.\n\nAfter Iliad 15.405-746 and 16.101-129.",
+  "hint_reach": "The pike reaches a man on the sand. Stand at the rail and thrust down.",
+  "hint_reach_touch": "The pike reaches a man on the sand. Stand at the rail and thrust down.",
+  "hint_water": "Fire in a stern grows by itself. Throw water on it from the jars beside it.",
+  "hint_brands": "Strike down the men with brands first: they stop beside the sterns to throw.",
+  "take_pike": "Take up the sea pike",
+  "douse": "Throw water on the fire",
+  "brands": "%d of %d with fire struck down",
+  "ship_left": "The ship on the left is burning",
+  "ship_middle": "The middle ship is burning",
+  "ship_right": "The ship on the right is burning"
+ },
+ "objectives": {
+  "sand": "Hold them before the ships",
+  "caletor": "Stop Caletor before his fire reaches the ship",
+  "sand2": "Drive them back from the sterns",
+  "climb": "Get up on the decks",
+  "climb_sub": "By the gangplank at the side of the ships",
+  "pike": "Take up the sea pike",
+  "pike_sub": "It lies on the deck of the middle ship",
+  "brands": "Keep the fire from the ships",
+  "hector": "Hold Hector off the ship",
+  "off": "Get clear of the burning ship",
+  "off_sub": "Over the planks, and down to the sand"
+ },
+ "lines": {
+  "be_men": [
+   "Ajax",
+   "My friends, be men, and be ashamed before one another in the fight. Of men who feel that shame more come through than fall; but those who run find neither glory nor help."
+  ],
+  "bring": [
+   "Hector",
+   "Trojans! Lycians! Dardanians, who fight close! To the ships! Do not give back a step!"
+  ],
+  "caletor_cry": [
+   "Achaean",
+   "Caletor! Clytius' son, with fire in his hand! He is making for the ship!"
+  ],
+  "clytius": [
+   "Hector",
+   "Do not give ground in this narrow place! Save the son of Clytius, or they will strip his armour where he fell among the ships!"
+  ],
+  "string": [
+   "Teucer",
+   "Look there! Some god cuts short all we mean to do. He has struck the bow out of my hand, and broken the string I twisted fresh this morning to bear a flight of arrows."
+  ],
+  "let_lie": [
+   "Ajax",
+   "Then let the bow lie, brother, and the arrows with it, since a god grudges them to us. Take a long spear in your hand and a shield on your shoulder. If they are to have the ships, let them not have them cheaply."
+  ],
+  "zeus_plain": [
+   "Hector",
+   "I have seen it with my own eyes, their best archer's bow made useless by Zeus! It is easy to know the strength Zeus gives. Fight on, all together, to the ships!"
+  ],
+  "shame": [
+   "Ajax",
+   "Shame on you, Argives! Now we die here, or are saved and beat this evil back from the ships. Do you think that if Hector takes them you will each walk home? Do you hear him? It is no dance he is calling them to. It is battle."
+  ],
+  "decks": [
+   "",
+   "And Ajax would no longer stand where the other sons of the Achaeans had drawn back. He went with long strides from deck to deck, and in his hands he wielded a great pike made for fighting at sea, jointed with rings, two and twenty cubits long."
+  ],
+  "more_fire": [
+   "Teucer",
+   "More of them, Ajax! On both sides of us, and every one of them with a brand!"
+  ],
+  "stern": [
+   "",
+   "Hector had laid hold of the stern of a ship, a fair ship and a swift one, and he would not let it go; he kept his hands about the sternpost, and called to the Trojans."
+  ],
+  "bring_fire": [
+   "Hector",
+   "Bring fire! And raise the war cry, all of you together! Now Zeus has given us a day that pays for all the rest: to take the ships that came here against the will of the gods."
+  ],
+  "might": [
+   "Ajax",
+   "Friends! Danaans! Do we think there are helpers behind us, or a stronger wall? There is no city near with towers to shelter us. We are on the plain of Troy with our backs to the sea. The light is in our hands, and not in fighting gently!"
+  ],
+  "you": [
+   "Hector",
+   "Ajax! You have talked enough, you great ox. Today you will learn whether that spear can keep me from your ships."
+  ],
+  "me": [
+   "Ajax",
+   "Come nearer, then. Why frighten the Argives with words? We are not unskilled in battle. It was the scourge of Zeus that beat us, not you."
+  ],
+  "sheared": [
+   "",
+   "Hector came close, and struck the ashen pike of Ajax with his great sword at the socket behind the point, and sheared it clean away. Ajax swung a headless pole in his hand, and far from him the bronze point fell ringing to the ground."
+  ],
+  "knew": [
+   "Ajax",
+   "This is the work of a god. He has cut across all our counsel, and wills the Trojans to win."
+  ],
+  "took": [
+   "",
+   "Then Ajax gave back out of the reach of their spears; and they threw unwearying fire into the swift ship, and at once the flame that nothing quenches streamed over her."
+  ],
+  "off_cry": [
+   "Teucer",
+   "She is lost! Ajax, come away! Come off her!"
+  ],
+  "thigh": [
+   "",
+   "So the fire wrapped the stern. But Achilles struck his two thighs, and spoke to Patroclus."
+  ],
+  "up": [
+   "Achilles",
+   "Up, Patroclus, born of Zeus, master of horses! I see the rush of fire by the ships. Let them not take the ships, and leave us no way home. Put on my armour, quickly, and I will gather the men."
+  ]
+ },
+ "moods": {
+  "be_men": "stern",
+  "bring": "angry",
+  "caletor_cry": "afraid",
+  "clytius": "angry",
+  "string": "afraid",
+  "let_lie": "stern",
+  "zeus_plain": "glad",
+  "shame": "angry",
+  "more_fire": "afraid",
+  "bring_fire": "glad",
+  "might": "fierce",
+  "you": "scornful",
+  "me": "stern",
+  "knew": "afraid",
+  "off_cry": "afraid",
+  "up": "urgent"
+ },
+ "feats": {
+  "no_brand": "Not one brand reached a ship",
+  "half": "No stern ever half ablaze",
+  "steady": "Never below half your strength"
+ },
+ "tuning": {
+  "_doc": "brand: how much of what a ship can bear one brand sets burning; grow: how much more burns each second; douse: how much one jar of water puts out; windup: how long a man stands with his arm drawn back before he throws his brand (s); brand_run: how fast a man with fire runs beside another man's pace; hector_until: the share of his strength Hector has left when he shears the pike; refill: how long until there is water again (s).",
+  "brand": 0.24,
+  "grow": 0.0115,
+  "douse": 0.5,
+  "windup": 2.4,
+  "hector_until": 0.45,
+  "refill": 3.0
+ }
+}

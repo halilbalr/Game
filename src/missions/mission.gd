@@ -129,6 +129,7 @@ func _ready() -> void:
 	# Faces near enough turn to watch the hero.
 	Humanoid.watched = player.camera
 	cinema = Cinema.new()
+	cinema.battle = battle
 	add_child(cinema)
 	if has_double:
 		double = HeroDouble.new()
@@ -325,6 +326,11 @@ func place_player(pos: Vector3, yaw: float) -> void:
 	player.global_position = pos
 	player.rotation.y = yaw
 	player.velocity = Vector3.ZERO
+	# His double with him, in the same moment: a line spoken now is filmed
+	# where he is, not where he was.
+	if double != null and double.visible:
+		double.stand()
+		double.figure.settle()
 
 
 ## Waits [param seconds] of game time. Inside a scene the wait ends at once
@@ -763,6 +769,7 @@ func _picture(kind: StringName, who: Humanoid, hearer: Humanoid, speaker: Dictio
 				continue
 			var subject := hearer if k == &"react" else who
 			shot["kind"] = k
+			shot["with"] = [who, hearer]
 			shot["follow"] = subject
 			shot["carry"] = hearer if k in [&"over", &"low"] and hearer != null else subject
 			if k in [&"close", &"react"]:

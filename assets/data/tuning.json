@@ -32,6 +32,7 @@
     "back_multiplier": 1.35,
     "damage_spread": 0.12,
     "max_attackers_on_player": 2,
+    "reach_up": 1.4,
     "hit_stun": 0.38,
     "block_stun": 0.22,
     "player_damage_taken_scale": 0.38,
@@ -116,6 +117,20 @@
     "attack_cooldown_max": 2.6,
     "separation": 0.95,
     "repath_seconds": 0.45
+  },
+  "archer": {
+    "_doc": "Men who shoot (weapon bow): nearest and farthest shot (m), seconds to draw and to hold, rest between shots, the arrow's speed (m/s) and damage, how far (m at 20 m) an unskilled man misses by, and how near an enemy is when he takes to his sword, and how far when he takes up the bow again.",
+    "nearest": 6.0,
+    "farthest": 34.0,
+    "draw": 0.95,
+    "hold": 0.35,
+    "rest_min": 2.2,
+    "rest_max": 4.2,
+    "speed": 42.0,
+    "damage": 30.0,
+    "miss": 1.1,
+    "sword_within": 3.4,
+    "bow_beyond": 9.0
   },
   "objective": {
     "_doc": "When the men to be killed are all farther than far_from (m) from the hero for point_out_after (s), the marker shows him the nearest.",

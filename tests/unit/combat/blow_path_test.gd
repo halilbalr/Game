@@ -48,7 +48,7 @@ func test_the_blade_crosses_the_middle_of_the_view_as_it_lands() -> void:
 	# The point of the weapon, a forearm's length and more ahead of the hand,
 	# is where he looks: he sees his own blow land.
 	for blow: StringName in BlowPath.PATHS:
-		if blow == &"plunge" or blow == &"throw" or blow == &"low_thrust":
+		if String(blow).ends_with("plunge") or blow == &"throw" or blow == &"low_thrust":
 			continue
 		var land := BlowPath.place(blow, BlowPath.LAND)
 		var tip: Vector3 = land["pos"] + (land["rot"] as Quaternion) * Vector3(0.0, 0.0, -0.55)

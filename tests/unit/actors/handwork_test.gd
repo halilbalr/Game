@@ -196,3 +196,39 @@ func test_a_small_child_goes_from_arm_to_arm() -> void:
 	near(child.global_basis.get_scale().y, 1.0, 0.001, "he changes size")
 	for h: Humanoid in [a, b, child]:
 		h.free()
+
+
+func test_a_seated_man_keeps_his_seat_whatever_his_hands_do() -> void:
+	for rooted: bool in [false, true]:
+		# Arrange: a bow held out to him, farther off than the deed has it.
+		var root := Node3D.new()
+		tree.root.add_child(root)
+		var floor_body := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		cs.shape = WorldBoundaryShape3D.new()
+		floor_body.add_child(cs)
+		root.add_child(floor_body)
+		var battle := Battlefield.new()
+		root.add_child(battle)
+		var player := Player.new()
+		player.battle = battle
+		player.configure("odysseus", Data.characters["roles"]["odysseus"])
+		root.add_child(player)
+		player.move_enabled = false
+		player.rooted = rooted
+		var bow := Node3D.new()
+		root.add_child(bow)
+		bow.global_position = Vector3(0.5, 1.0, -1.6)
+		await frames(10)
+		var from := player.global_position
+		# Act
+		player.perform(&"take_bow", bow)
+		await frames(60)
+		# Assert
+		var gone := from.distance_to(player.global_position)
+		if rooted:
+			near(gone, 0.0, 0.01, "he sits where he sat")
+		else:
+			check(gone > 0.3, "one who stands goes nearer (%.2f m)" % gone)
+		root.queue_free()
+		await frames(1)

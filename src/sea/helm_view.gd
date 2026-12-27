@@ -20,10 +20,6 @@ extends Node3D
 ## well to one side so the mast does not hide him.
 const SHOULDER_HELM := Vector3(0.6, 1.15, 2.5)
 const SHOULDER_MAST := Vector3(1.05, 0.55, 2.7)
-## The camera keeps forward of this (m from amidships, in the hull's frame):
-## aft of it the stern climbs above head height and would stand between the
-## camera and him.
-const STERN_CLEAR := 9.3
 ## How quickly the camera catches up with where it should be (1/s).
 const FOLLOW := 9.0
 ## How far along his look the camera aims (m) unless told otherwise (see
@@ -63,8 +59,9 @@ func _init() -> void:
 	process_priority = 20
 
 
-## Builds Odysseus's body and the camera for [param player] aboard [param ship].
-func setup(player: Player, ship: Ship) -> void:
+## Builds Odysseus's body, in [param outfit], and the camera for [param
+## player] aboard [param ship].
+func setup(player: Player, ship: Ship, outfit: String = "odysseus") -> void:
 	_player = player
 	_ship = ship
 	camera = Camera3D.new()
@@ -76,7 +73,7 @@ func setup(player: Player, ship: Ship) -> void:
 	figure.name = "Odysseus"
 	figure.watching = false
 	add_child(figure)
-	figure.setup("odysseus", Data.characters.get("outfits", {}).get("odysseus", {}), 0, "")
+	figure.setup(outfit, Data.characters.get("outfits", {}).get(outfit, {}), 0, "")
 	figure.visible = false
 	_rest_grips = _grips_mid(true)
 	# In place at once: a shot that ends on this view (the opening crane)
@@ -156,8 +153,9 @@ func _follow(delta: float) -> void:
 	var hull := spot.get_parent_node_3d()
 	var at := hull.to_local(want)
 	var from := hull.to_local(head)
-	if at.z > STERN_CLEAR and at.z > from.z + 0.01:
-		want = hull.to_global(from + (at - from) * ((STERN_CLEAR - from.z) / (at.z - from.z)))
+	var clear := _ship.stern_clear
+	if at.z > clear and at.z > from.z + 0.01:
+		want = hull.to_global(from + (at - from) * ((clear - from.z) / (at.z - from.z)))
 	want.y = maxf(want.y, _ship.global_position.y + 1.6)
 	if _cam_at == Vector3.INF or _cam_at.distance_to(want) > 6.0:
 		_cam_at = want

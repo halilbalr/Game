@@ -85,6 +85,7 @@ func _capture() -> void:
 	# With --stop, wait for the mission script to reach that point first.
 	var guard := 0
 	while Game.args.has("stop") and not Game.args.has("stopped") and guard < 2000:
+		RenderingServer.render_loop_enabled = not Game.args.has("strip")
 		await get_tree().process_frame
 		guard += 1
 	var cams: PackedStringArray = PackedStringArray()

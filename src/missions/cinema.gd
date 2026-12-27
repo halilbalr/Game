@@ -42,6 +42,7 @@ var _queue: Array = []
 ## have come since, smoothed (a man's sway does not shake the camera).
 var _drift_cam := Vector3.ZERO
 var _drift_look := Vector3.ZERO
+var _looking_at := Vector3.ZERO
 ## The lens (null where depth of field is not drawn), the distance it holds
 ## sharp now, and the one it is being turned to.
 var _lens: CameraAttributesPractical = null
@@ -185,6 +186,7 @@ func _start(picture: Dictionary, is_auto: bool) -> void:
 		_focus = _focus_to
 	_place(0.0)
 	_clear_shafts()
+	_clear_passers()
 	_turn_lens(0.0)
 	camera.make_current()
 
@@ -302,6 +304,56 @@ func _smooth_edges(filming: bool) -> void:
 		_edges = []
 
 
+## Nearer the lens than this (m) a man who has no part in the picture is left
+## out of it, and so is one within [constant PASSER_WIDE] m of the line to what
+## it looks at, on the first [constant PASSER_SHARE] of the way there.
+const PASSER_NEAR := 1.7
+const PASSER_WIDE := 0.75
+const PASSER_SHARE := 0.75
+## Beyond this (m) a picture is a view, and the men in it are what it shows.
+const VIEW := 9.0
+## Everyone who fights in this mission, or null.
+var battle: Battlefield
+var _passers: Array[Soldier] = []
+
+
+## True when a man at [param feet] stands before the lens at [param eye] as it
+## looks at [param look].
+static func passes(eye: Vector3, look: Vector3, feet: Vector3) -> bool:
+	if feet.y > eye.y + 0.2 or feet.y + 2.1 < minf(eye.y, look.y):
+		return false
+	var line := Vector2(look.x - eye.x, look.z - eye.z)
+	var off := Vector2(feet.x - eye.x, feet.z - eye.z)
+	if off.length() < PASSER_NEAR and off.dot(line) > -0.3 * line.length():
+		return true
+	var far := line.length()
+	if far < 0.5 or far > VIEW:
+		return false
+	var along := off.dot(line) / far
+	return along > 0.0 and along < far * PASSER_SHARE and absf(off.cross(line)) / far < PASSER_WIDE
+
+
+## Leaves out of the picture the nameless men of the crowd who stand or walk
+## before the lens, and puts back those the camera has left.
+func _clear_passers() -> void:
+	var seen: Array[Soldier] = []
+	if is_rolling() and battle != null:
+		var cast: Array = [_shot.get("follow"), _shot.get("carry"), _shot.get("lit"), _shot.get("bare")]
+		cast.append_array(_shot.get("with", []))
+		for man in battle.soldiers:
+			if not is_instance_valid(man) or not man.is_alive() or bool(man.role.get("known", false)) or man.figure.has_name() or man in cast or man.figure in cast:
+				continue
+			if (man.visible or man in _passers) and passes(camera.global_position, _looking_at, man.global_position):
+				man.visible = false
+				man.figure.passed_over = true
+				seen.append(man)
+	for man in _passers:
+		if is_instance_valid(man) and man not in seen:
+			man.visible = true
+			man.figure.passed_over = false
+	_passers = seen
+
+
 func _exit_tree() -> void:
 	_smooth_edges(false)
 
@@ -322,6 +374,7 @@ func cut() -> void:
 	_queue = []
 	_unhand(null)
 	_clear_shafts()
+	_clear_passers()
 	auto = false
 	_face_light.visible = false
 	_smooth_edges(false)
@@ -348,6 +401,7 @@ func _place(k: float) -> void:
 	var hand := 0.35 if auto else 1.0
 	pos += Vector3(sin(_t * 0.9) * 0.05, sin(_t * 1.3 + 1.0) * 0.04, cos(_t * 0.7) * 0.05) * hand
 	camera.global_position = pos
+	_looking_at = look
 	if not pos.is_equal_approx(look):
 		var up := Vector3.UP if absf((look - pos).normalized().dot(Vector3.UP)) < 0.98 else Vector3.FORWARD
 		camera.look_at(look, up)
@@ -417,6 +471,7 @@ func _process(delta: float) -> void:
 		_drift_look = _drift_look.lerp(_come("follow"), give)
 		_place(k)
 		_clear_shafts()
+		_clear_passers()
 		_turn_lens(delta)
 		# A close-up holds on its last frame until the next speaker or the
 		# scene's end; a scripted shot hands back the view when it is done.

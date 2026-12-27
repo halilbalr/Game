@@ -229,3 +229,36 @@ func test_the_skin_no_one_sees_lies_well_inside() -> void:
 			# (None at all there is as good.)
 			var depth := (under["position"] as Vector3).z - (on["position"] as Vector3).z
 			check(depth > 0.025, "%s: the skin lies %.0f mm inside the cloth" % [key, depth * 1000.0])
+
+
+## A raised arm draws its sleeve after it, and not the cloth at his hip, which
+## only hangs near the hand.
+func test_the_cloth_at_the_hip_does_not_go_with_the_hand() -> void:
+	for key: String in _keys():
+		if key.ends_with(":veil"):
+			continue
+		# Arrange
+		var body := str(Garment.info(key)["body"])
+		var arrays := Garment.mesh(key).surface_get_arrays(0)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		var names: Array = MHBody.manifest()["bones"]
+		var arms := [names.find("arm_l"), names.find("arm_r"), names.find("fore_l"), names.find("fore_r")]
+		var belt := MHBody.joint(body, "spine").y + float(Garment.info(key)["belt"][0])
+		var cut: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		var top := 0.0
+		for p in verts:
+			top = maxf(top, p.y)
+		# Act
+		var worst := 0.0
+		for i in verts.size():
+			# (By its place in the pattern too: a sleeve may hang below a belt.)
+			if verts[i].y > belt or cut[i].y < (top - belt) * 0.85:
+				continue
+			var w := 0.0
+			for k in 4:
+				w += weights[i * 4 + k] if bones[i * 4 + k] in arms else 0.0
+			worst = maxf(worst, w)
+		# Assert
+		check(worst < 0.03, "%s: below the belt a point goes %.2f with an arm" % [key, worst])

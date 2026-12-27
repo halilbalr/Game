@@ -50,6 +50,8 @@ var pace: float = 1.0
 var riding: bool = false
 ## When false movement is frozen but looking is still allowed.
 var move_enabled: bool = true
+## True while he sits, and must keep his seat: no deed takes a step to its thing.
+var rooted: bool = false
 var combat_enabled: bool = true
 var invulnerable: bool = false
 var camera: Camera3D
@@ -1028,7 +1030,7 @@ func receive_hit(attacker: Node3D, base_damage: float, height: float, dir: Vecto
 	_grace = float(cfg.get("player_hit_grace", 0.7))
 	var to_att := attacker.global_position - global_position if attacker != null else -dir
 	var fwd := -global_transform.basis.z
-	var can_block := blocking and viewmodel.has_shield() \
+	var can_block := blocking and viewmodel.wards() \
 		and Combat.in_block_arc(fwd, to_att, float(_cfg.get("block_arc_deg", 115.0)))
 	if can_block:
 		var guard := Combat.guard(_block_age, heavy, cfg)
@@ -1239,7 +1241,7 @@ func _physics_process(delta: float) -> void:
 
 	# Shield.
 	# (Up again as soon as a blow is far enough round, not when it is over.)
-	blocking = active and combat_enabled and action == &"" and deed == &"" and Input.is_action_pressed(&"block") and viewmodel.has_shield() \
+	blocking = active and combat_enabled and action == &"" and deed == &"" and Input.is_action_pressed(&"block") and viewmodel.wards() \
 		and _slide_left <= 0.0 and _bowled <= 0.0 and _kick_t < 0.0 and (_attack_t < 0.0 or (_next == &"" \
 		and Combat.can_follow(_attack_t, _attack_hit_at, _attack_end, _held_up, Data.tuning.get("flow", {}))))
 	if debug_block:
@@ -1569,13 +1571,19 @@ func _doing_t() -> float:
 	return hold_progress * Handwork.contact(focus.action) if focus != null else 0.0
 
 
-## How he goes (m/s) to be as near to what he works at as the deed asks.
+## How he goes (m/s) to be as near to what he works at as the deed asks. To a
+## long thing that lies as it lies ("turned") he goes round to the side from
+## which it lies across him, its point to his left, for both hands to take.
 func _step_to_work() -> Vector3:
 	var near := Handwork.number(deed, "near")
-	if near <= 0.0 or not is_instance_valid(_deed_at) or deed_t > Handwork.contact(deed):
+	if near <= 0.0 or rooted or not is_instance_valid(_deed_at) or deed_t > Handwork.contact(deed):
 		return Vector3.ZERO
 	var to := _deed_at.global_position - global_position
 	to.y = 0.0
+	if Handwork.says(deed, "turned"):
+		var ahead := (-_deed_at.global_basis.z).cross(Vector3.UP).normalized()
+		to -= ahead * near
+		return (to * 6.0).limit_length(3.0) if to.length() > 0.02 else Vector3.ZERO
 	var gap := to.length() - near
 	return to.normalized() * clampf(gap * 6.0, -1.2, 3.0) if absf(gap) > 0.02 else Vector3.ZERO
 

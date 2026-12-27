@@ -120,10 +120,9 @@ static func pool(parent: Node, pos: Vector3, size: float = 1.3) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	var y := pos.y
-	# Lie on the terrain when over open ground; otherwise keep the given height.
-	var ground := TroyLayout.height(pos.x, pos.z)
-	if absf(ground - pos.y) < 0.6:
-		y = ground
+	# On what is under him, ground or deck; otherwise at the given height.
+	if parent is Battlefield:
+		y = (parent as Battlefield).underfoot(pos)
 	mi.global_position = Vector3(pos.x, y + 0.045, pos.z)
 	mi.rotation.y = randf() * TAU
 	mi.set_instance_shader_parameter(&"own", randf() * 50.0)

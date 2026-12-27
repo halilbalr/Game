@@ -46,6 +46,9 @@ var _marker_label: String = ""
 var _hurt: float = 0.0
 var _speech_left: float = 0.0
 var _speech_long: float = 0.0
+## What is being said, whole, and in the pages a scene shows it in.
+var _said: String = ""
+var _pages: PackedStringArray = PackedStringArray()
 var _toast_left: float = 0.0
 var _detection: float = 0.0
 var _alarm: float = -1.0
@@ -270,7 +273,8 @@ func objective_text() -> String:
 func marker_position() -> Vector3:
 	if _marker is Vector3:
 		return _marker
-	if _marker is Node3D and is_instance_valid(_marker):
+	# (What it stood over may have gone since.)
+	if is_instance_valid(_marker) and _marker is Node3D:
 		return (_marker as Node3D).global_position
 	return Vector3.INF
 
@@ -279,6 +283,8 @@ func marker_position() -> Vector3:
 func say(speaker: String, text: String, seconds: float) -> void:
 	_speaker.text = speaker.to_upper()
 	_speech.text = text
+	_said = text
+	_pages = PackedStringArray()
 	_speech_left = seconds
 	_speech_long = seconds
 
@@ -294,22 +300,76 @@ func _place_speech(bar: float) -> void:
 		_stand(_speech, _speech_home[0], _speech_home[2])
 		return
 	var name_height := _speaker.get_line_height() + 2.0
-	var block := name_height + _speech.get_line_height() * clampi(_speech.get_line_count() - _speech.lines_skipped, 1, SCENE_LINES)
+	var block := name_height + _speech.get_line_height() * clampi(_speech.get_line_count(), 1, SCENE_LINES)
 	var top := -bar + (bar - block) * 0.5 if block + 8.0 <= bar else -bar - block - 10.0
 	_stand(_speaker, 1.0, top)
 	_stand(_speech, 1.0, top + name_height)
 
 
-## A long speech in a scene is read as in a film: [constant SCENE_LINES] lines
-## at a time, the next ones when the voice has come so far.
+## A long speech in a scene is read as in a film: no more than
+## [constant SCENE_LINES] lines at a time, the next page when the voice has
+## come so far. Out of a scene the whole of it is shown.
 func _turn_speech(filmed: bool) -> void:
-	var skipped := 0
-	if filmed and _speech_long > 0.0:
-		var lines := _speech.get_line_count()
-		var spoken := (1.0 - _speech_left / _speech_long) * lines
-		skipped = clampi(int(spoken / SCENE_LINES), 0, maxi(ceili(lines / float(SCENE_LINES)) - 1, 0)) * SCENE_LINES
-	_speech.lines_skipped = skipped
-	_speech.max_lines_visible = SCENE_LINES if filmed else -1
+	if _said == "":
+		return
+	if not filmed:
+		if not _pages.is_empty():
+			_pages = PackedStringArray()
+			_speech.text = _said
+		return
+	if _pages.is_empty():
+		_pages = _paged(_said)
+	var spoken := (1.0 - _speech_left / _speech_long) * _said.length() if _speech_long > 0.0 else 0.0
+	var page := 0
+	var before := 0
+	while page < _pages.size() - 1 and spoken >= before + _pages[page].length():
+		before += _pages[page].length() + 1
+		page += 1
+	if _speech.text != _pages[page]:
+		_speech.text = _pages[page]
+
+
+## [param text] in as few pages as hold it, none over [constant SCENE_LINES]
+## lines as the speech is set on this screen.
+func _paged(text: String) -> PackedStringArray:
+	_speech.text = text
+	var n := maxi(ceili(_speech.get_line_count() / float(SCENE_LINES)), 1)
+	for more in 3:
+		var pages := pages_of(text, n + more)
+		var fits := true
+		for page in pages:
+			_speech.text = page
+			fits = fits and _speech.get_line_count() <= SCENE_LINES
+		if fits or more == 2:
+			return pages
+	return PackedStringArray([text])
+
+
+## [param text] parted between words into [param n] pages of about one length,
+## where a sentence or a clause ends if one ends nearby: no page is left with
+## the last word alone.
+static func pages_of(text: String, n: int) -> PackedStringArray:
+	var out := PackedStringArray()
+	var from := 0
+	for page in n - 1:
+		var fair := (text.length() - from) / float(n - page)
+		var best := -1
+		var worst := INF
+		var at := text.find(" ", from)
+		while at >= 0:
+			var off := absf(at - from - fair) / fair
+			var end := text[at - 1] if at > 0 else ""
+			var cost := off - (0.22 if end in [".", "!", "?"] else (0.14 if end in [",", ";", ":"] else 0.0))
+			if cost < worst:
+				worst = cost
+				best = at
+			at = text.find(" ", at + 1)
+		if best < 0:
+			break
+		out.append(text.substr(from, best - from))
+		from = best + 1
+	out.append(text.substr(from))
+	return out
 
 
 ## Sets a line of the interface [param top] pixels from the height
@@ -562,7 +622,7 @@ func _draw_bars() -> void:
 			_bars.draw_arc(c, 22.0, -PI * 0.5, -PI * 0.5 + TAU * player.hold_progress, 40, Ui.GOLD, 4.0, true)
 	# Objective marker.
 	var target := marker_position()
-	if _marker is Node3D and target != Vector3.INF:
+	if target != Vector3.INF and not _marker is Vector3:
 		target += Vector3(0, 2.2, 0)
 	if target != Vector3.INF and player.camera != null and player.is_alive() and not in_scene:
 		var cam := player.camera

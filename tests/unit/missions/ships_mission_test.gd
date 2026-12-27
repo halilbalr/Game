@@ -1,0 +1,80 @@
+extends TestCase
+## The fight at the ships as its data and its stage have it.
+
+
+func test_every_line_the_script_speaks_is_there_and_recorded() -> void:
+	var data := Data.mission("ships")
+	var script := FileAccess.get_file_as_string("res://src/missions/mission_ships.gd")
+	var spoken := RegEx.new()
+	spoken.compile("(?:speak|speak_over|_speak_flag)\\(\"([a-z_]+)\"")
+	var n := 0
+	for m in spoken.search_all(script):
+		var key := m.get_string(1)
+		n += 1
+		check((data["lines"] as Dictionary).has(key), "line %s" % key)
+		check(ResourceLoader.exists("res://assets/audio/voice/ships/%s.wav" % key), "voice of %s" % key)
+	check(n >= 20, "the script speaks (%d lines)" % n)
+
+
+func test_every_word_and_objective_the_script_shows_is_there() -> void:
+	var data := Data.mission("ships")
+	var script := FileAccess.get_file_as_string("res://src/missions/mission_ships.gd")
+	for pair: Array in [["[^_]text\\(\"([a-z_]+)\"", "text"], ["[^_.]objective\\(\"([a-z_0-9]+)\"", "objectives"]]:
+		var found := RegEx.new()
+		found.compile(pair[0])
+		for m in found.search_all(script):
+			check((data[pair[1]] as Dictionary).has(m.get_string(1)), "%s %s" % [pair[1], m.get_string(1)])
+
+
+func test_men_with_fire_stop_beside_the_sterns_within_reach_of_a_pike() -> void:
+	# The place a man throws from, measured from the rail nearest to it.
+	var reach := float(Data.weapons["pike"]["reach"])
+	var eye := FightingShip.DECK_Y + 1.75
+	for i in MissionShips.SPOTS.size():
+		var x := MissionShips.SPOTS[i]
+		var best := INF
+		for ship in 3:
+			var off := x - (ship - 1) * MissionShips.APART
+			var from := Vector3(clampf(off, -1.2, 1.2), eye, MissionShips.SHIP_Z - 7.6)
+			best = minf(best, from.distance_to(Vector3(off, 1.2, MissionShips.SPOT_Z)))
+		check(best < reach + 0.3, "spot %d: %.1f m from the nearest rail" % [i, best])
+
+
+func test_the_ground_under_the_ships_is_level_and_dry() -> void:
+	var isle := MissionShips.land()
+	for x: float in [-6.0, 0.0, 6.0]:
+		for z: float in [96.0, 104.0, 112.0]:
+			var h := isle.height(x, z)
+			check(h > 0.5 and h < 1.4, "ground at (%.0f, %.0f) is %.2f m" % [x, z, h])
+	check(isle.height(0.0, 150.0) < 0.0, "the sea is before their bows")
+
+
+func test_the_way_up_to_the_decks_goes_by_the_foot_of_the_plank() -> void:
+	# Arrange: the strand as it is built, and one who has fallen beside a plank.
+	var m: SeaMission = MissionShips.new()
+	m.sea_world = SeaWorld.new()
+	tree.root.add_child(m.sea_world)
+	m.sea_world.setup("day")
+	m.build_islands()
+	var map: RID = m.sea_world.get_world_3d().navigation_map
+	# (The map is made ready beside the game, a few frames after the bake.)
+	for i in 90:
+		await frames(1)
+		if not NavigationServer3D.map_get_path(map, m.call("_foot", 1.0), m.call("deck", 1, 0.0, 3.0), true).is_empty():
+			break
+	for side: float in [-1.0, 1.0]:
+		var foot: Vector3 = m.call("_foot", side)
+		for along: float in [-1.9, 1.9]:
+			var from := foot + Vector3(-side * 1.6, 0.0, along)
+			# Act
+			var path := NavigationServer3D.map_get_path(map, from, m.call("deck", 1, 0.0, 3.0), true)
+			# Assert: he comes on to it from its end, not up over its side.
+			var end := INF
+			for i in path.size() - 1:
+				end = minf(end, Geometry3D.get_closest_point_to_segment(foot, path[i], path[i + 1]).distance_to(foot))
+			check(not path.is_empty() and path[-1].distance_to(m.call("deck", 1, 0.0, 3.0)) < 1.5, "there is a way up")
+			check(end < 1.0, "from beside the plank (%s) he goes round to its foot: %.1f m from it at the nearest" % [str(from.round()), end])
+	m.sea_world.queue_free()
+	m.free()
+	await frames(2)
+

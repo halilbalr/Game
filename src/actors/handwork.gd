@@ -8,7 +8,8 @@ extends RefCounted
 ## nod, lean and push). A key says where: "v" before his eyes (metres: right,
 ## up, back), "a" from the anchor, what he does it to, in the same directions
 ## but level, or "p" on the thing itself; "b" which way the back of the hand
-## faces, "c" how far it is closed, "r" how the thing is turned. The deed is
+## faces, "c" how far it is closed, "g" how far it is a fist round the thing's
+## own shaft (its Z: see [method Viewmodel._aim_shaft]), "r" how the thing is turned. The deed is
 ## done to its object at "contact"; the rest is his hands coming away. "near"
 ## is how close he steps to the anchor, "eye" how low he stoops for it (metres
 ## over his feet). See also [method says].
@@ -78,7 +79,7 @@ static func anchor_frame(kind: StringName, eye: Vector3, hold: Transform3D) -> T
 ## The deed [param t] seconds in, in the camera's space. [param anchor] takes
 ## a point given from the anchor (level, his right and ahead) to the camera's
 ## space. {"thing": Transform3D, "shown": bool, "l" and "r": {"at", "back",
-## "close"} or absent, "body": Vector3(nod, lean, push)}
+## "close", "grip"} or absent, "body": Vector3(nod, lean, push)}
 ## [param was] is where the thing lay before he took it up, if it was in the
 ## world already: in the deed's "lift" time ([from, to]) it goes from there to
 ## where the keys have it.
@@ -112,6 +113,7 @@ static func at(kind: StringName, t: float, anchor: Transform3D, was: Variant = n
 			"at": _mixed(keys, t, func(k: Dictionary) -> Vector3: return _point(k, anchor, held)),
 			"back": back.normalized() if back.length() > 0.01 else Vector3.UP,
 			"close": _mixed(keys, t, func(k: Dictionary) -> Vector3: return Vector3(float(k.get("c", 0.3)), 0.0, 0.0)).x,
+			"grip": clampf(_mixed(keys, t, func(k: Dictionary) -> Vector3: return Vector3(float(k.get("g", 0.0)), 0.0, 0.0)).x, 0.0, 1.0),
 		}
 	return out
 

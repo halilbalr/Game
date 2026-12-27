@@ -86,6 +86,18 @@ CAST = {
     "Anticleia": ("bf_emma*bf_isabella", 0.86, 1.0, "shade"),
     "Shade of Achilles": ("am_michael*am_fenrir", 0.88, 1.0, "shade"),
     "Eurylochus": ("am_eric", 0.98, 1.0, "dry"),
+    # The ships. Ajax: the biggest of them, slow and from the chest; his
+    # brother is quicker and lighter.
+    "Ajax": ("am_onyx*am_fenrir", 0.93, 1.0, "dry"),
+    "Teucer": ("bm_daniel*am_puck", 1.0, 1.0, "dry"),
+    "Achaean": ("am_liam", 1.06, 1.0, "field"),
+    # The raft. Calypso: a goddess, but in her own cave, near and warm; Ino,
+    # who was a mortal once, out of the spray; the earthshaker, far off and
+    # huge; and a girl of the Phaeacians.
+    "Calypso": ("af_bella*bf_emma", 0.9, 1.0, "dry"),
+    "Ino": ("af_nicole*bf_lily", 0.92, 1.0, "god"),
+    "Poseidon": ("am_onyx*bm_george", 0.8, 0.78, "god"),
+    "Nausicaa": ("af_heart*bf_lily", 0.98, 1.0, "dry"),
     # Two voices in one: the Sirens sing together ("our two voices").
     "Sirens": ("bf_alice+af_nicole", 0.82, 1.0, "sirens"),
 }
@@ -94,7 +106,7 @@ CAST = {
 NARRATED = ["intro", "end_text", "death_text", "alarm_text", "anticlus_text"]
 # Narrated later, rendered after every job in NARRATED. A line's seed is its
 # place in the job list, so these go last and no recording already made moves.
-LATER_NARRATED = ["slain_text"]
+LATER_NARRATED = ["slain_text", "burnt_text", "cliff_text"]
 # Lines added to a mission after its voices were made: rendered after every
 # other job (see LATER_NARRATED), mission -> keys.
 LATER_LINES = {
@@ -104,12 +116,22 @@ LATER_LINES = {
 }
 # Missions made later still: all their jobs come after everything above, in
 # this order. Add a new mission at the end.
-LATER_MISSIONS = ["achilles", "hades"]
+LATER_MISSIONS = ["achilles", "hades", "ships", "raft"]
 
 # The model's dictionary does not know Homer. Phonemes for the names it gets
 # wrong, in the notation espeak-ng produces for British English.
 LEXICON = {
     "Menelaus": "mˌɛnɪlˈeɪəs",
+    "Calypso": "kɐlˈɪpsəʊ",
+    "Ino": "ˈaɪnəʊ",
+    "Nausicaa": "nɔːsˈɪkɪə",
+    "Phaeacians": "fiːˈeɪʃənz",
+    "Phaeacian": "fiːˈeɪʃən",
+    "Scheria": "skˈɪəɹɪə",
+    "Pleiades": "plˈaɪədiːz",
+    "Styx": "stˈɪks",
+    "Delos": "dˈiːlɒs",
+    "Hermes": "hˈɜːmiːz",
     # Diomedes' day and the raid: the model says Aeneas with the stress wrong,
     # Rhesus with the wrong vowel, and Tydeus with a clipped last syllable.
     "Aeneas": "ɪnˈiːəs",
@@ -182,6 +204,12 @@ LEXICON = {
     "Thrinacia": "θɹɪnˈeɪʃə",
     "Eurylochus": "jʊəɹˈɪləkəs",
     "Perimedes": "pˌɛɹɪmˈiːdiːz",
+    "Teucer": "tjˈuːsə",
+    "Caletor": "kəlˈiːtɔː",
+    "Clytius": "klˈɪtɪəs",
+    "Argives": "ˈɑːɡaɪvz",
+    "Danaans": "dˈaneɪənz",
+    "Dardanians": "dɑːdˈeɪnɪənz",
 }
 NAME = re.compile(r"\b(" + "|".join(sorted(LEXICON, key=len, reverse=True)) + r")\b")
 

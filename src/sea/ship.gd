@@ -24,6 +24,18 @@ const OARS_A_SIDE := 10
 ## The tiller's set at rest, its end where the helmsman holds it.
 const TILLER_YAW := -0.1
 
+## Half the beam and half the length the water sees (see [member Sea.hull]).
+var plan := Vector2(BEAM * 0.5, LENGTH * 0.5)
+## How far fore and aft, and to the sides, she feels the swell (m), and how
+## deep she lies in it.
+var ride := Vector2(8.0, 1.6)
+var draught := 0.1
+## How she answers the steering oar (rad/s at full way), and how quickly she
+## gives to the swell.
+var answers := 0.32
+var limber := 3.0
+## How quickly she is lifted (1/s).
+var heave := 4.0
 ## The water it floats on.
 var sea: Sea
 ## Callable(x, z) -> float: the height of the ground (islands, rocks) there.
@@ -33,6 +45,14 @@ var controlled: bool = false
 ## When set (and not controlled) the ship makes for this point by itself.
 var autopilot_to: Variant = null
 var max_speed: float = 5.0
+## What the wind in her sail gives her while nobody rows (a share of
+## [member max_speed]), and what wind and sea turn her by (rad/s).
+var way: float = 0.0
+var veer: float = 0.0
+## The helm's own camera keeps forward of this (m from amidships): aft of it
+## the stern climbs over a man's head and would stand before the lens (see
+## [HelmView]).
+var stern_clear: float = 9.3
 ## Metres a second, forward.
 var speed: float = 0.0
 ## Pushed by currents, waves and the whirlpool: metres a second.
@@ -246,6 +266,7 @@ func _physics_process(delta: float) -> void:
 		steer = -v.x
 		if Input.is_action_pressed(&"sprint"):
 			throttle = minf(throttle * 1.25, 1.25)
+		throttle = maxf(throttle, way)
 	elif autopilot_to is Vector3:
 		var to: Vector3 = (autopilot_to as Vector3) - global_position
 		to.y = 0.0
@@ -256,13 +277,15 @@ func _physics_process(delta: float) -> void:
 	_steer = move_toward(_steer, steer, delta * 2.0)
 	speed = move_toward(speed, _throttle * max_speed, delta * (0.9 if absf(_throttle * max_speed) > absf(speed) else 0.6))
 	# The steering oar bites harder the faster she goes.
-	_yaw += _steer * 0.32 * clampf(absf(speed) / 2.5, 0.25, 1.0) * delta * signf(speed + 0.01)
+	_yaw += _steer * answers * clampf(absf(speed) / 2.5, 0.25, 1.0) * delta * signf(speed + 0.01)
+	if not moored:
+		_yaw += veer * delta
 	var move := forward() * speed + drift
 	var next := global_position + move * delta
 	# Rock and shore: look ahead of the bow (or the stern going astern).
 	_bump_cool -= delta
 	if ground.is_valid() and not moored:
-		var probe := next + forward() * (LENGTH * 0.45 if speed >= 0.0 else -LENGTH * 0.45)
+		var probe := next + forward() * (plan.y * 0.9 if speed >= 0.0 else -plan.y * 0.9)
 		if float(ground.call(probe.x, probe.z)) > -0.8:
 			var hit := absf(speed) + drift.length()
 			speed = -speed * 0.25
@@ -287,14 +310,14 @@ func _physics_process(delta: float) -> void:
 		var f := forward()
 		var side := Vector3(-f.z, 0.0, f.x)
 		var p := global_position
-		var hb := sea.height(p.x + f.x * 8.0, p.z + f.z * 8.0)
-		var hs := sea.height(p.x - f.x * 8.0, p.z - f.z * 8.0)
-		var hl := sea.height(p.x - side.x * 1.6, p.z - side.z * 1.6)
-		var hr := sea.height(p.x + side.x * 1.6, p.z + side.z * 1.6)
-		global_position.y = lerpf(global_position.y, (hb + hs + hl + hr) * 0.25 - 0.1, minf(1.0, delta * 4.0))
-		var pitch := atan2(hb - hs, 16.0)
-		var roll := atan2(hl - hr, 3.2) * 0.8 - _steer * speed * 0.012
-		rotation = Vector3(lerp_angle(rotation.x, pitch, minf(1.0, delta * 3.0)), _yaw, lerp_angle(rotation.z, roll, minf(1.0, delta * 3.0)))
+		var hb := sea.height(p.x + f.x * ride.x, p.z + f.z * ride.x)
+		var hs := sea.height(p.x - f.x * ride.x, p.z - f.z * ride.x)
+		var hl := sea.height(p.x - side.x * ride.y, p.z - side.z * ride.y)
+		var hr := sea.height(p.x + side.x * ride.y, p.z + side.z * ride.y)
+		global_position.y = lerpf(global_position.y, (hb + hs + hl + hr) * 0.25 - draught, minf(1.0, delta * heave))
+		var pitch := atan2(hb - hs, ride.x * 2.0)
+		var roll := atan2(hl - hr, ride.y * 2.0) * 0.8 - _steer * speed * 0.012
+		rotation = Vector3(lerp_angle(rotation.x, pitch, minf(1.0, delta * limber)), _yaw, lerp_angle(rotation.z, roll, minf(1.0, delta * limber)))
 		# The bow driving into the face of a wave throws up spray: more the
 		# faster she goes and the higher the water stands at the stem.
 		_spray_cool -= delta

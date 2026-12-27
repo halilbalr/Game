@@ -71,14 +71,15 @@ func bake_shallows() -> void:
 	var img := Image.create(w, d, false, Image.FORMAT_R8)
 	img.fill(Color(0, 0, 0))
 	for isle in islands:
-		var r := isle.radii * 1.4 + Vector2(20.0, 20.0)
+		# (Beyond what is drawn of it the bottom lies too deep to show.)
+		var r := isle._grid_half()
 		var i0 := maxi(int((isle.center.x - r.x - lo.x) / cell), 0)
 		var i1 := mini(int((isle.center.x + r.x - lo.x) / cell), w - 1)
 		var j0 := maxi(int((isle.center.y - r.y - lo.y) / cell), 0)
 		var j1 := mini(int((isle.center.y + r.y - lo.y) / cell), d - 1)
 		for j in range(j0, j1 + 1):
 			for i in range(i0, i1 + 1):
-				var h := isle.height(lo.x + (i + 0.5) * cell, lo.y + (j + 0.5) * cell)
+				var h := isle.drawn_height(lo.x + (i + 0.5) * cell, lo.y + (j + 0.5) * cell)
 				var v := clampf((h + 12.0) / 16.0, 0.0, 1.0)
 				if v > img.get_pixel(i, j).r:
 					img.set_pixel(i, j, Color(v, 0, 0))
@@ -103,14 +104,14 @@ static func shore_depth(p: Vector3) -> float:
 
 
 ## Bakes where men can walk ashore, within [param area].
-func bake_navigation(area: AABB) -> void:
+func bake_navigation(area: AABB, climb: float = 0.5) -> void:
 	var t0 := Time.get_ticks_msec()
 	var navmesh := NavigationMesh.new()
 	navmesh.cell_size = 0.4
 	navmesh.cell_height = 0.25
 	navmesh.agent_radius = 0.4
 	navmesh.agent_height = 1.75
-	navmesh.agent_max_climb = 0.5
+	navmesh.agent_max_climb = climb
 	navmesh.agent_max_slope = 40.0
 	navmesh.region_min_size = 6.0
 	navmesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS

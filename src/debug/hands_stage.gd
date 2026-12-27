@@ -155,6 +155,9 @@ func _deed(kind: StringName) -> void:
 	var mark := Marker3D.new()
 	add_child(mark)
 	mark.global_position = Vector3(0.0, v[0], -v[1])
+	if Handwork.says(kind, "turned"):
+		# Lying across him, its point to his left (see Player._step_to_work).
+		mark.rotation.y = PI * 0.5
 	var him: Humanoid = null
 	if Game.args.has("man"):
 		var who := str(Game.args["man"]).split(",")

@@ -12,7 +12,7 @@ extends RefCounted
 ## [/codeblock]
 
 ## What a surface is, for the shader.
-enum Stuff { WOOD, ROPE, PAINT, LEATHER }
+enum Stuff { WOOD, ROPE, PAINT, LEATHER, REED }
 
 ## Strakes from gunwale to gunwale.
 const STRAKES := 16.0
@@ -25,6 +25,14 @@ const RED := Color(0.50, 0.10, 0.06)
 ## How far (m) above her own place a ship drawn up on land is built, so that
 ## her keel lies on the ground there.
 const LIFT := 1.05
+
+## The raised deck men fight from on a ship drawn up (see [method fighting]):
+## how high its planks are in ship space, and from where to where along her.
+const DECK := 1.30
+const DECK_FORE := -1.6
+const DECK_AFT := 9.0
+## Where the rail about the stern begins.
+const RAIL_FROM := 6.1
 
 static var _material: ShaderMaterial
 static var _ashore: ShaderMaterial
@@ -154,7 +162,155 @@ static func hull(rigged: bool, red: bool) -> ArrayMesh:
 	return _made[key]
 
 
+## A ship drawn up on land with a deck of planks laid from gunwale to gunwale
+## over her after half, to fight from: Ajax's (Iliad 15.676, "he went about on
+## the ships' decks with long strides").
+static func fighting(red: bool) -> ArrayMesh:
+	var key := "fighting%s%s" % [red, Game.lite]
+	if not _made.has(key):
+		var w := Shipwright.new()
+		w._planking(red)
+		w._frames()
+		w._posts(red)
+		w._decks()
+		w._fighting_deck()
+		w._shores()
+		for i in w._at.size():
+			w._at[i].y += LIFT
+		_made[key] = w.mesh(material_ashore())
+	return _made[key]
+
+
+## Half the width (m) of the fighting deck at [param z] along her.
+static func deck_half(z: float) -> float:
+	var v := z / Ship.LENGTH + 0.5
+	return lerpf(Ship._half_beam(v) + 0.13, room(z, DECK), smoothstep(1.05, 1.28, Ship._sheer(v)))
+
+
+## Planks to walk on from a ship to the sand or to the next, [param long] m
+## (along Z, the middle at the origin) and [param wide] m: on two spars, with
+## cleats to step on if it is steep. Where it goes up by [param rise] radians
+## a rope is stretched on posts along either side of it.
+static func gangplank(long: float, wide: float, cleats: bool, rise: float = 0.0) -> ArrayMesh:
+	var key := "plank%.2f,%.2f%s%.2f%s" % [long, wide, cleats, rise, Game.lite]
+	if not _made.has(key):
+		var w := Shipwright.new()
+		var n := maxi(int(round(wide / 0.27)), 2)
+		for i in n:
+			var salt := Sculpt.noise(i * 5.3, long)
+			w.board(Transform3D(Basis(Vector3.UP, 0.006 * (salt - 0.5)), Vector3((i - (n - 1) * 0.5) * wide / n, -0.03 + 0.006 * salt, 0.08 * (salt - 0.5))),
+				Vector3(wide / n - 0.014, 0.05, long + 0.16 * salt), PALE.lerp(OAK, 0.25 + 0.6 * salt))
+		for side: float in [-1.0, 1.0]:
+			w.rod(PackedVector3Array([Vector3(side * wide * 0.3, -0.115, -long * 0.5), Vector3(side * wide * 0.3, -0.115, long * 0.5)]), PackedFloat32Array([0.065, 0.055]), 9,
+				Color(DARK.r * 1.3, DARK.g * 1.25, DARK.b * 1.1, 0.0))
+		var steps := int(long / (0.42 if cleats else 1.4))
+		for i in steps:
+			var z := (i + 0.5) * long / steps - long * 0.5
+			w.board(Transform3D(Basis(Vector3.UP, PI * 0.5 + 0.02 * sin(i * 2.1)), Vector3(0, 0.012, z)), Vector3(0.06, 0.035, wide * 0.94), OAK)
+		if rise != 0.0:
+			# (Upright, whatever the slope they stand on.)
+			var up := Basis(Vector3.RIGHT, -rise) * Vector3.UP
+			for side: float in [-1.0, 1.0]:
+				var tops := PackedVector3Array()
+				for k in 4:
+					var foot := Vector3(side * (wide * 0.5 + 0.03), -0.12, lerpf(-long * 0.5 + 0.12, long * 0.5 - 0.12, k / 3.0))
+					var lean := Vector3(side * 0.03, 0.0, 0.02 * sin(k * 2.3 + side))
+					w.rod(PackedVector3Array([foot, foot + up * 0.6 + lean, foot + up * 0.98 + lean * 1.6]), PackedFloat32Array([0.036, 0.031, 0.027]), 8,
+						Color(DARK.r * 1.5, DARK.g * 1.4, DARK.b * 1.2, 0.0))
+					tops.append(foot + up * 0.86 + lean * 1.4)
+					w.lashing(tops[k], up, 0.031, 3)
+				for k in 3:
+					w.line(tops[k], tops[k + 1], 0.013, 0.09)
+		_made[key] = w.mesh(material_ashore())
+	return _made[key]
+
+
 # --- the parts of a ship ------------------------------------------------------
+
+## The deck of [method fighting]: beams over the gunwales, planks along her,
+## a rail about the stern, and forward a breastwork hung with shields before
+## the sail, stowed on its yard.
+func _fighting_deck() -> void:
+	var long := DECK_AFT - DECK_FORE
+	var beams := 14
+	for i in beams:
+		var z := lerpf(DECK_FORE + 0.1, DECK_AFT - 0.15, float(i) / (beams - 1))
+		var half := deck_half(z)
+		board(Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0, DECK - 0.105, z)), Vector3(0.13, 0.12, (half + (0.09 if z < 7.6 else 0.0)) * 2.0), OAK)
+	var across := 15
+	var one := 3.94 / across
+	for i in across:
+		var x := (i - (across - 1) * 0.5) * one
+		var from := DECK_FORE
+		var pieces := 3 + i % 2
+		for j in pieces:
+			var salt := Sculpt.noise(i * 7.7 + 3.0, j * 3.1)
+			var to := minf(DECK_FORE + long * (j + 1 + 0.18 * (salt - 0.5)) / pieces, DECK_AFT) if j < pieces - 1 else DECK_AFT
+			var ends := [from, to]
+			from = to
+			# Cut to the hull where she narrows.
+			var need := absf(x) + one * 0.5 - 0.02
+			while ends[1] - ends[0] > 0.2 and deck_half(ends[1]) < need:
+				ends[1] -= 0.05
+			if ends[1] - ends[0] < 0.25:
+				continue
+			board(Transform3D(Basis(Vector3.UP, 0.003 * (salt - 0.5)), Vector3(x, DECK - 0.025 + 0.007 * salt, (ends[0] + ends[1]) * 0.5)),
+				Vector3(one - 0.013, 0.05, ends[1] - ends[0] - 0.014), PALE.lerp(OAK, 0.25 + 0.65 * salt))
+	for side: float in [-1.0, 1.0]:
+		var edge := PackedVector3Array()
+		for i in 25:
+			var z := lerpf(DECK_FORE, 7.6, i / 24.0)
+			edge.append(Vector3(side * (deck_half(z) + 0.03), DECK - 0.03, z))
+		strap(edge, Vector2(0.07, 0.11), Color(DARK.r * 1.2, DARK.g * 1.15, DARK.b, 0.2), Vector3.UP)
+		# The rail about the stern: posts, a bar at the hand and one at the knee.
+		for bar: Array in [[0.98, 0.034], [0.52, 0.024]]:
+			var run := PackedVector3Array()
+			for i in 11:
+				var z := lerpf(RAIL_FROM, DECK_AFT + 0.4, i / 10.0)
+				run.append(Vector3(side * (deck_half(z) - 0.02), DECK + float(bar[0]) + 0.05 * smoothstep(RAIL_FROM, DECK_AFT, z), z))
+			rod(run, PackedFloat32Array([float(bar[1]), float(bar[1]) * 1.06, float(bar[1])]), 9, Color(PALE.r, PALE.g, PALE.b, 0.0))
+		for i in 5:
+			var z := lerpf(RAIL_FROM + 0.05, DECK_AFT + 0.3, i / 4.0)
+			var foot := Vector3(side * (deck_half(z) - 0.02), DECK - 0.12, z)
+			rod(PackedVector3Array([foot, foot + Vector3(0, 1.17, 0)]), PackedFloat32Array([0.036, 0.03]), 8, Color(OAK.r, OAK.g, OAK.b, 0.0))
+			lashing(foot + Vector3(0, 1.1, 0), Vector3.BACK, 0.045, 2)
+	# The breastwork forward.
+	var half := deck_half(DECK_FORE)
+	for i in 5:
+		var x := lerpf(-half + 0.06, half - 0.06, i / 4.0)
+		rod(PackedVector3Array([Vector3(x, DECK - 0.3, DECK_FORE + 0.04), Vector3(x, DECK + 1.24, DECK_FORE + 0.02)]), PackedFloat32Array([0.045, 0.036]), 8, Color(OAK.r, OAK.g, OAK.b, 0.0))
+	for i in 4:
+		var y := DECK + 0.16 + i * 0.29
+		board(Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.BACK, PI * 0.5 + 0.02 * sin(i * 3.0)), Vector3(0, y, DECK_FORE - 0.03)), Vector3(0.235, 0.035, half * 2.0 + 0.1),
+			PALE.lerp(OAK, 0.4 + 0.5 * Sculpt.noise(i * 4.1, 2.0)))
+	# The sail rolled on its yard, laid along the thwarts before it.
+	rod(PackedVector3Array([Vector3(0.1, 0.86, -8.6), Vector3(0.0, 0.92, -5.2), Vector3(-0.1, 0.96, -1.9)]), PackedFloat32Array([0.045, 0.078, 0.05]), 10, Color(OAK.r, OAK.g, OAK.b, 0.0))
+	var roll := PackedVector3Array()
+	var fat := PackedFloat32Array()
+	for i in 25:
+		var t := i / 24.0
+		roll.append(Vector3(lerpf(0.08, -0.1, t) + 0.02 * sin(t * 23.0), lerpf(0.9, 1.0, t), lerpf(-8.2, -2.1, t)))
+		fat.append(0.19 * (0.45 + 0.55 * sin(PI * clampf(t * 1.04, 0.0, 1.0))) * (1.0 + 0.13 * sin(t * 37.0) + 0.09 * sin(t * 61.0)))
+	rod(roll, fat, 14, Color(0.72, 0.67, 0.55, 0.0), 0.8, Stuff.PAINT)
+	for i in 6:
+		var t := lerpf(0.1, 0.9, i / 5.0)
+		lashing(roll[int(t * 24.0)], Vector3.BACK, 0.185, 2)
+	for side: float in [-1.0, 1.0]:
+		for i in 6:
+			var x := side * (0.62 + 0.085 * i)
+			rod(PackedVector3Array([Vector3(x, 0.52 + 0.04 * (i % 2), -7.6 + 0.24 * i), Vector3(x + side * 0.05, 0.56 + 0.035 * (i % 3), -2.0 + 0.1 * i)]), PackedFloat32Array([0.03, 0.026]), 7, Color(PALE.r, PALE.g, PALE.b, 0.0))
+	coil(Vector3(-0.9, DECK + 0.02, DECK_FORE + 0.62), 0.24, 4)
+	coil(Vector3(1.15, DECK + 0.02, DECK_FORE + 0.5), 0.19, 3)
+
+
+## Shores: trunks set against the rubbing strake, their feet in the sand.
+func _shores() -> void:
+	for side: float in [-1.0, 1.0]:
+		for v: float in [0.24, 0.42, 0.6, 0.77]:
+			var head := Ship._hull_point(0.5 + side * 0.42, v, -0.06)
+			var foot := Vector3(head.x + side * 1.0, -1.05, head.z + 0.25 * sin(v * 40.0))
+			rod(PackedVector3Array([foot, head]), PackedFloat32Array([0.085, 0.065]), 8, Color(DARK.r * 1.3, DARK.g * 1.25, DARK.b * 1.1, 0.0))
+
 
 ## Half the room (m) inside the hull at [param z] along it and [param y] up.
 static func room(z: float, y: float) -> float:
@@ -381,11 +537,7 @@ func _laid_up() -> void:
 		for i in 5:
 			var x := side * (0.95 + 0.075 * i)
 			rod(PackedVector3Array([Vector3(x, 0.56 + 0.03 * (i % 2), -4.8 + 0.2 * i), Vector3(x + side * 0.05, 0.6 + 0.035 * (i % 3), 0.9 + 0.2 * i)]), PackedFloat32Array([0.03, 0.026]), 7, Color(PALE.r, PALE.g, PALE.b, 0.0))
-		# Shores: trunks set against the rubbing strake, their feet in the sand.
-		for v: float in [0.24, 0.42, 0.6, 0.77]:
-			var head := Ship._hull_point(0.5 + side * 0.42, v, -0.06)
-			var foot := Vector3(head.x + side * 1.0, -1.05, head.z + 0.25 * sin(v * 40.0))
-			rod(PackedVector3Array([foot, head]), PackedFloat32Array([0.085, 0.065]), 8, Color(DARK.r * 1.3, DARK.g * 1.25, DARK.b * 1.1, 0.0))
+	_shores()
 	_steering_oar(Vector3(0.75, 0.66, 4.6), Basis(Vector3.RIGHT, -0.05) * Basis(Vector3.BACK, PI * 0.5))
 
 

@@ -136,6 +136,8 @@ var _move: Dictionary = {}
 ## physics step (see _step); the time owed, and which step this is.
 const FAR_STEP := 30.0
 var _owed: float = 0.0
+## Seconds since an archer began to draw on his man, or -1.
+var _draw_t: float = -1.0
 var _odd_step: bool = false
 ## Standing still on the ground last step (no sweep needed this one).
 var _stood: bool = false
@@ -432,7 +434,10 @@ func _choose_target() -> void:
 func _tactics(dt: float) -> void:
 	var cfg: Dictionary = Data.tuning.get("tactics", {})
 	_guard_up -= dt
-	_walled = target.global_position.distance_squared_to(global_position) < 25.0 and not battle.wall_between(self, target).is_empty()
+	_walled = target.global_position.distance_squared_to(global_position) < 25.0 and (_out_of_reach_up() or not battle.wall_between(self, target).is_empty())
+	if _walled:
+		# (He holds no other man's place at the hero while he goes round.)
+		battle.leave_player_slot(self)
 	if randf() < float(cfg.get("strafe_switch", 0.12)):
 		_strafe = -_strafe
 	if not hero and not invulnerable and not player_kill_only:
@@ -634,6 +639,12 @@ func _begin_attack() -> void:
 	_cooldown = windup + strike + recover + randf_range(lo, hi) * (1.3 - skill * 0.7)
 
 
+## True when his man stands so far above or below him (a deck, a bank) that
+## no blow of either goes home: he must go up to him.
+func _out_of_reach_up() -> bool:
+	return absf(target.global_position.y - global_position.y) > float(Data.tune("combat.reach_up", 1.4))
+
+
 func _resolve_attack() -> void:
 	if not _valid(target) or _stun > 0.0:
 		return
@@ -648,6 +659,8 @@ func _resolve_attack() -> void:
 		var vel := dvec / maxf(t, 0.05) + Vector3(0, 4.9 * t, 0)
 		vel += Vector3(randf_range(-1, 1), randf_range(-0.6, 0.6), randf_range(-1, 1)) * (1.4 - skill)
 		battle.throw_spear(self, side, from, vel, float(Data.weapons.get("spear", {}).get("throw_damage", 80.0)) * 0.55 * damage_scale)
+		return
+	if _out_of_reach_up():
 		return
 	var to := target.global_position - global_position
 	to.y = 0.0
@@ -1157,6 +1170,10 @@ func _combat_velocity(delta: float) -> Vector3:
 		var away := _path_dir(global_position + from_them * 12.0, delta)
 		_face(away, delta, 8.0)
 		return away * run
+	if weapon_id == "bow":
+		return _archer_velocity(delta, dir, dist)
+	if weapon_id == "sword" and dist > float(Data.tune("archer.bow_beyond", 9.0)) and "bow" in (role.get("weapons", []) as Array) and not _attack_pending:
+		arm("bow")
 	if swoop_every > 0.0 and not hold:
 		var rush := _swoop_velocity(delta, dir, dist, reach)
 		if rush != Vector3.INF:
@@ -1218,6 +1235,81 @@ func _combat_velocity(delta: float) -> Vector3:
 				and not civilian and not weapon.is_empty() and _step_back <= 0.0 and not _walled:
 			_begin_attack()
 	return move
+
+
+## An archer's part in the fight: he keeps his distance, raises the bow at his
+## man, draws, holds a moment on the mark and looses; with a man upon him he
+## takes his sword, if he has one, and the bow again when he is clear of him.
+## The numbers are tuning.json "archer".
+func _archer_velocity(delta: float, dir: Vector3, dist: float) -> Vector3:
+	var cfg: Dictionary = Data.tuning.get("archer", {})
+	var bow := figure.bow
+	var own: Array = role.get("weapons", [])
+	if dist < float(cfg.get("sword_within", 3.4)) and "sword" in own:
+		_draw_t = -1.0
+		arm("sword")
+		_cooldown = maxf(_cooldown, 0.5)
+		return Vector3.ZERO
+	_face(dir, delta, 7.0)
+	var staged: bool = target is Player and battle.staging
+	var run := float(Data.tune("ai.run_speed", 4.4)) * _pace
+	var near := float(cfg.get("nearest", 6.0))
+	var far := minf(float(cfg.get("farthest", 34.0)), maxf(engage_range, 8.0))
+	if bow == null or bow.broken or staged or _mood == &"rout":
+		_draw_t = -1.0
+		if bow != null:
+			bow.lower()
+		return -dir * run * 0.8 if _mood == &"rout" else Vector3.ZERO
+	var chest := target.global_position + Vector3(0.0, 1.2, 0.0)
+	if _draw_t < 0.0:
+		bow.nocked = _cooldown < 0.7
+		if _cooldown <= 0.0 and _stun <= 0.0 and dist < far and _clear_shot(chest):
+			_draw_t = 0.0
+		elif _cooldown < 0.8 and dist < far:
+			bow.aim_at(chest)
+		else:
+			bow.lower()
+		if hold:
+			return Vector3.ZERO
+		if dist > far * 0.9 or (_cooldown <= 0.0 and dist > near):
+			# Out of reach, or something between them: nearer.
+			return _path_dir(target.global_position, delta) * run * 0.8
+		return -dir * 1.6 if dist < near else Vector3.ZERO
+	if _stun > 0.0:
+		_draw_t = -1.0
+		return Vector3.ZERO
+	var draw := float(cfg.get("draw", 0.95))
+	_draw_t += delta
+	bow.aim_at(chest + (target.get("velocity") as Vector3 if "velocity" in target else Vector3.ZERO) * 0.3)
+	if _draw_t > 0.3 and bow.drawn <= 0.0:
+		Sfx.play_at(&"bow_draw", eye_position(), -8.0)
+	bow.drawn = smoothstep(0.3, 0.3 + draw, _draw_t)
+	if _draw_t >= 0.3 + draw + float(cfg.get("hold", 0.35)):
+		_let_fly(chest, cfg)
+	return Vector3.ZERO
+
+
+func _clear_shot(at: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(eye_position(), at, 1)
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## Looses the arrow at [param chest], leading a man who runs, wide by his own
+## want of skill.
+func _let_fly(chest: Vector3, cfg: Dictionary) -> void:
+	_draw_t = -1.0
+	_cooldown = randf_range(float(cfg.get("rest_min", 2.2)), float(cfg.get("rest_max", 4.2)))
+	var from := figure.bow.loose()
+	var speed := float(cfg.get("speed", 42.0))
+	var t := from.distance_to(chest) / speed
+	var aim := chest
+	if "velocity" in target:
+		aim += (target.get("velocity") as Vector3) * t * 0.8
+	var wide := float(cfg.get("miss", 1.1)) * (1.0 - skill) * from.distance_to(chest) / 20.0
+	aim += Vector3(randf_range(-wide, wide), randf_range(-wide, wide) * 0.6, randf_range(-wide, wide))
+	var v := (aim - from) / maxf(t, 0.05) + Vector3(0.0, 4.9 * t, 0.0)
+	battle.shoot_arrow(self, side, from + v.normalized() * 0.3, v, float(role.get("arrow_damage", cfg.get("damage", 30.0))) * damage_scale)
+	Sfx.play_at(&"bow_loose", from, -2.0)
 
 
 ## One step of a champion's rush (see [member swoop_every]), or INF while he
@@ -1379,6 +1471,21 @@ func _physics_process(delta: float) -> void:
 	Humanoid.prof["soldiers"] += Time.get_ticks_usec() - t0
 
 
+## [param going] without what of it would take him over an edge: along it, or
+## no step at all.
+func _from_the_edge(going: Vector3) -> Vector3:
+	var flat := Vector3(going.x, 0.0, going.z)
+	if flat.length_squared() < 0.04:
+		return going
+	var here := global_position
+	var drop := float(Data.tune("combat.reach_up", 1.4))
+	for turn: float in [0.0, 0.8, -0.8]:
+		var way := flat.rotated(Vector3.UP, turn)
+		if here.y - battle.underfoot(here + way.normalized() * 0.55) < drop:
+			return way * (1.0 if turn == 0.0 else 0.7)
+	return Vector3.ZERO
+
+
 func _step(delta: float) -> void:
 	if state == State.DEAD or _taken or yielded:
 		return
@@ -1424,6 +1531,8 @@ func _step(delta: float) -> void:
 			_cooldown = maxf(_cooldown, 0.5)
 	elif not asleep:
 		desired += battle.separation(self, float(Data.tune("ai.separation", 0.95)))
+	if battle != null and battle.edges and _mood != &"rout":
+		desired = _from_the_edge(desired)
 	# A body takes a moment to get going and a little less to stop; in the
 	# fight his feet are quicker.
 	var accel := _accel()

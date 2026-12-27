@@ -9,7 +9,19 @@ const REST := {
 	"spear": [Vector3(0.27, -0.25, -0.34), Vector3(0.05, 0.07, -1.0)],
 	"sword": [Vector3(0.29, -0.29, -0.46), Vector3(0.95, 0.12, -0.12)],
 	"dagger": [Vector3(0.26, -0.27, -0.42), Vector3(0.55, 0.1, -0.1)],
+	"pike": [Vector3(0.14, -0.27, -0.12), Vector3(0.05, 0.07, 0.0)],
 }
+
+## The weapons held in both hands, and what is left of one that was cut.
+const TWO_HANDED := ["pike", "pike_cut"]
+## Warding with one: the shaft held up across him.
+const WARD := [Vector3(0.27, -0.24, -0.34), Vector3(-0.92, 0.38, -0.12)]
+## The shoulder his forward arm hangs from, for he stands with it leading;
+## where on the shaft that hand would be (camera space, how far ahead), and how
+## near and far from the hand that thrusts it slides (m).
+const LEAD_SHOULDER := Vector3(-0.13, -0.34, -0.06)
+const LEAD_AHEAD := -0.50
+const LEAD_ALONG := Vector2(0.15, 0.62)
 
 ## How long the streak behind a blow lasts (s).
 const STREAK_LIFE := 0.11
@@ -66,6 +78,12 @@ var _bob: float = 0.0
 var _sway := Vector2.ZERO
 var _block_k: float = 0.0
 var _has_shield: bool = false
+## The two arms that hold a long pike, and the one that holds everything
+## else; how far along the shaft the forward hand is (m, < 0 before it is laid).
+var _lead: HeroArm
+var _thrust: HeroArm
+var _one: HeroArm
+var _lead_at: float = -1.0
 var _hide_weapon_until_recover: bool = false
 var _flinch: float = 0.0
 var _shield_radius: float = 0.44
@@ -106,6 +124,9 @@ var _loose_k: float = 0.0
 ## against the ropes (the strain).
 var drive: float = 0.0
 var _anchor: Node3D
+## The anchor of the work he turns to next: his hands leave the one they are
+## at before they go to it.
+var _coming: Node3D
 var _anchor_was: Transform3D = Transform3D.IDENTITY
 var _act_root: Node3D
 ## Who he is and what he wears (see [method Humanoid.resolve_look]).
@@ -268,13 +289,16 @@ func setup(look: Dictionary) -> void:
 ## bowl), &"reach" (both arms held out to someone, closing as the work goes on).
 func act(kind: StringName, anchor: Node3D = null) -> void:
 	action = kind
-	_anchor = anchor
+	_coming = anchor
+	if kind == _shown:
+		_anchor = anchor
 
 
 ## Takes up what the hands now hold: the props for [param kind] shown, the
 ## rest put away.
 func _take_up(kind: StringName) -> void:
 	_shown = kind
+	_anchor = _coming
 	_act_t = 0.0
 	_anchor_was = Transform3D.IDENTITY
 	_beat_n = 0
@@ -322,8 +346,10 @@ func _deed_pose() -> void:
 			continue
 		var hand: Dictionary = now[side]
 		var back: Vector3 = hand["back"]
+		var grip: float = hand["grip"]
+		var along: Vector3 = -(now["thing"] as Transform3D).basis.z
 		_reach_arm(arm, SHOULDER_L if left else SHOULDER_R, hand["at"], -1.0 if left else 1.0,
-			func(f: HeroArm, h: Vector3, e: Vector3) -> void: _aim_palm(f, h, e, back))
+			func(f: HeroArm, h: Vector3, e: Vector3) -> void: _aim_shaft(f, h, e, back, along, grip))
 		arm.close(hand["close"])
 	var felt: Vector3 = now["body"]
 	body_pitch = felt.x
@@ -362,6 +388,13 @@ static func carve_bowl(gb: GeoBuilder) -> void:
 		Color(0.18, 0.02, 0.04))
 
 
+static func _drawn_near(made: Mesh) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = made
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
 ## Where the thing of [param kind] is that his hands hold, in the world.
 func held(kind: StringName) -> Transform3D:
 	return _prop(kind).global_transform
@@ -383,6 +416,8 @@ func _prop(kind: StringName) -> Node3D:
 			worn["long_hair"] = false
 			worn["beard"] = false
 			mesh = FigureMesh.head(worn, mats)
+		&"pike":
+			mesh = Gear.weapon_mesh(kind, materials_true(), "view_true")
 		&"sword", &"spear":
 			mesh = Gear.weapon_mesh(kind, mats, "view")
 		&"cuirass":
@@ -398,6 +433,13 @@ func _prop(kind: StringName) -> Node3D:
 			var flame := Fire.new(0.09, false)
 			flame.position.y = 0.44
 			node.add_child(flame)
+		&"axe", &"mallet", &"veil", &"bough", &"leaves":
+			node.add_child(_drawn_near(Tools.mesh(kind)))
+		&"jar":
+			var jar := MeshInstance3D.new()
+			jar.mesh = Pottery.jar("hydria")
+			jar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			node.add_child(jar)
 		&"bow":
 			mesh = Gear.weapon_mesh("bow", mats, "view")
 		&"arrow":
@@ -577,7 +619,7 @@ func _act_pose(delta: float) -> void:
 	match _shown:
 		&"helm":
 			# Both hands on the tiller bar, wherever it is in view.
-			shown = _anchor != null and _anchor.is_inside_tree()
+			shown = is_instance_valid(_anchor) and _anchor.is_inside_tree()
 			if shown:
 				hl = to_local((_anchor.get_node("GripL") as Node3D).global_position)
 				hr = to_local((_anchor.get_node("GripR") as Node3D).global_position)
@@ -795,6 +837,8 @@ func _elbow(shoulder: Vector3, hand: Vector3, side: float) -> Vector3:
 
 ## How far a wrist bends from straight (radians).
 const WRIST_BEND := 0.87
+## How far aslant a shaft lies across the palm that grips it (radians).
+const SLANT := 0.5
 ## How far the fist turns about the hilt to spare the wrist (radians), and how
 ## fast it gets there (1/s).
 const GRIP_ROLL := 1.1
@@ -869,6 +913,42 @@ func _aim_palm(arm: HeroArm, at: Vector3, elbow: Vector3, back: Vector3) -> void
 	x = x.normalized() if x.length() > 0.01 else Vector3.RIGHT.slide(y).normalized()
 	var b := Basis(x, y, x.cross(y))
 	arm.transform = Transform3D(b, at - b * arm.laid)
+	arm.hold(b)
+
+
+## Lays an arm whose hand goes from lying open at [param at] (see [method
+## _aim_palm]) to a fist round a shaft there ([param k] 0 to 1), the shaft
+## running along [param along]: the fist is set square on it, thumb foremost,
+## turned about it toward the elbow as far as the shaft lets it, and the wrist
+## bends no further than [constant WRIST_BEND].
+func _aim_shaft(arm: HeroArm, at: Vector3, elbow: Vector3, back: Vector3, along: Vector3, k: float) -> void:
+	_aim_palm(arm, at, elbow, back)
+	if k <= 0.0:
+		return
+	var open := arm.transform.basis
+	var z := -along.normalized()
+	var to := (elbow - at).normalized()
+	# As the back of the hand says, and from there round toward the elbow. (An
+	# arm that runs along the shaft, or comes from behind the hand, leaves it.)
+	var y := z.cross((-back if arm.left else back).slide(z).normalized())
+	var aside := to.slide(z)
+	var roll := y.signed_angle_to(aside, z) if aside.length() > 0.01 else 0.0
+	roll = clampf(roll, -GRIP_ROLL, GRIP_ROLL) * smoothstep(0.1, 0.6, aside.length()) * smoothstep(3.0, 1.8, absf(roll))
+	var fist := Basis(y.cross(z), y, z).rotated(z, roll)
+	# The shaft lies aslant across the palm, as it does in any long grip.
+	var slant := clampf(atan2(to.dot(fist.z), to.dot(fist.y)), -SLANT, SLANT)
+	fist = fist.rotated(fist.x, slant)
+	fist = Basis(open.get_rotation_quaternion().slerp(fist.get_rotation_quaternion(), k))
+	var joint := at + fist * (arm.wrist - arm.laid.lerp(arm.held, k))
+	var way := (elbow - joint).normalized()
+	if fist.y.angle_to(way) > WRIST_BEND:
+		var axis := fist.y.cross(way)
+		axis = axis.normalized() if axis.length() > 0.001 else fist.x
+		way = fist.y.rotated(axis, WRIST_BEND)
+	var x := fist.x.slide(way).normalized()
+	var b := Basis(x, way, x.cross(way))
+	arm.transform = Transform3D(b, joint - b * arm.wrist)
+	arm.hold(fist)
 
 
 ## Lays a forearm whose fist grips a handle at [param at] running along
@@ -929,7 +1009,7 @@ func _stifle_pose() -> void:
 	var hr := rest_r
 	var bl := rest_back
 	var br := rest_back
-	var ok := _anchor != null and _anchor.is_inside_tree()
+	var ok := is_instance_valid(_anchor) and _anchor.is_inside_tree()
 	if ok:
 		var m := _on_face(MOUTH_AT, MOUTH_OUT)
 		var b := _on_face(BROW_AT, BROW_OUT)
@@ -1019,9 +1099,15 @@ func _takedown_pose() -> void:
 func set_weapon(id: String, long_spear: bool = false) -> void:
 	weapon_id = id
 	_hide_weapon_until_recover = false
+	_hold_in_both(id in TWO_HANDED)
 	if id == "" or id == "bow":
 		# The bow is held in both hands, as their work (see [method _act_pose]).
 		_weapon.mesh = null
+	elif id in TWO_HANDED:
+		# (At its true depth: a man at the point of it is not behind the shaft.)
+		_weapon.mesh = Gear.weapon_mesh(id, materials_true(), "view_true")
+		var point := _weapon.mesh.get_aabb().position.z
+		_blade = Vector2(point + 0.9, point)
 	else:
 		var mesh_id := "spear_long" if (id == "spear" and long_spear) else id
 		Mats.drop_own(_weapon)
@@ -1035,6 +1121,52 @@ func set_weapon(id: String, long_spear: bool = false) -> void:
 	_show_blood()
 	_streak_at.clear()
 	_streak_age.clear()
+
+
+## Takes the weapon in both hands, or in the right alone: a long pike's two
+## arms are drawn at their true depth like the pike itself.
+func _hold_in_both(both: bool) -> void:
+	if both == (_lead != null and _lead.visible):
+		return
+	if both and _lead == null:
+		var was_body := Sculpt.body
+		Sculpt.body = Sculpt.hero
+		_lead = HeroArm.make(_look, true, materials_true())
+		_thrust = HeroArm.make(_look, false, materials_true())
+		Sculpt.body = was_body
+		add_child(_lead)
+		_right.add_child(_thrust)
+		_one = _arm_r
+	if _lead == null:
+		return
+	_lead.visible = both
+	_one.visible = not both
+	_thrust.visible = both
+	_arm_r = _thrust if both else _one
+	_arm_r.close(GRIP)
+	if _has_shield:
+		_left.visible = not both
+
+
+## True while what he holds takes both his hands.
+func two_handed() -> bool:
+	return weapon_id in TWO_HANDED
+
+
+## The forward hand on the shaft of a long pike: as far ahead as the arm
+## lets it be, the shaft sliding through it as the other hand thrusts.
+func _lay_lead_hand(delta: float) -> void:
+	var from := _right.position
+	var along := -_right.basis.z
+	var want := clampf((from.z - LEAD_AHEAD) / maxf(-along.z, 0.2), LEAD_ALONG.x, LEAD_ALONG.y)
+	if _block_k > 0.0:
+		want = lerpf(want, 0.52, _block_k)
+	while want > LEAD_ALONG.x and (from + along * want).distance_to(LEAD_SHOULDER) > UPPER + LOWER - 0.03:
+		want -= 0.02
+	_lead_at = want if _lead_at < 0.0 else lerpf(_lead_at, want, 1.0 - exp(-30.0 * delta))
+	var hand := from + along * _lead_at
+	_reach_arm(_lead, LEAD_SHOULDER, hand, -1.0, func(f: HeroArm, h: Vector3, e: Vector3) -> void: _aim_grip(f, h, e, along))
+	_lead.close(GRIP)
 
 
 ## Strikes a blow, by its name in [constant BlowPath.PATHS] (the "anim" of a
@@ -1176,7 +1308,9 @@ func update(delta: float, move_speed: float, look_delta: Vector2, crouched: bool
 	_act_root.visible = acting
 	_right.visible = not acting
 	if _has_shield:
-		_left.visible = _shown == &"" or Handwork.says(_shown, "one")
+		_left.visible = (_shown == &"" or Handwork.says(_shown, "one")) and not two_handed()
+	if _lead != null:
+		_lead.visible = two_handed() and not acting
 	_lay_leg(delta)
 	_bob += delta * (2.0 + move_speed * 1.7)
 	var bob_amt := clampf(move_speed / 6.0, 0.0, 1.0)
@@ -1205,6 +1339,13 @@ func update(delta: float, move_speed: float, look_delta: Vector2, crouched: bool
 	rot += Vector3(0.12, 0.0, -0.12) * _charge_k
 	_bash = maxf(_bash - delta * 3.5, 0.0)
 	var place := {"pos": pos, "rot": Quaternion.from_euler(rot)}
+	if two_handed():
+		_block_k = lerpf(_block_k, 1.0 if blocking else 0.0, 1.0 - exp(-14.0 * delta))
+		if _block_k > 0.001:
+			var ward: Vector3 = WARD[0]
+			ward += Vector3(0.0, 0.03 * _flinch, 0.05 * _flinch - 0.16 * sin(_bash * PI))
+			place = {"pos": pos.lerp(ward, _block_k),
+				"rot": (place["rot"] as Quaternion).slerp(BlowPath.turned(WARD[1], Vector3(-0.3, -0.9, 0.0)), _block_k)}
 	var cutting := false
 	_rebound = maxf(_rebound - delta * 4.5, 0.0)
 	if _attack_t >= 0.0:
@@ -1285,13 +1426,15 @@ func update(delta: float, move_speed: float, look_delta: Vector2, crouched: bool
 	_right.position = pos + bob + Vector3(_sway.x, _sway.y - _flinch * 0.05, _flinch * 0.06)
 	_right.basis = Basis(Quaternion.from_euler(Vector3(_sway.y * 0.6, _sway.x * 0.8, 0.0)) * turned)
 	_lay_weapon_arm(delta)
+	if two_handed():
+		_lay_lead_hand(delta)
 	# The fist is closed on what it holds, harder in a blow, and opens as a
 	# spear leaves it.
 	var holds := weapon_id != "" and _weapon.visible
 	_arm_r.close(lerpf(_arm_r.closed(), (GRIP + (0.06 if _attack_t >= 0.0 else 0.0)) if holds else EMPTY, 1.0 - exp(-22.0 * delta)))
 	_draw_streak(delta, cutting and weapon_id != "" and _weapon.visible)
 
-	if _has_shield:
+	if _has_shield and not two_handed():
 		_hold_shield(delta, bob)
 
 
@@ -1391,9 +1534,15 @@ static func _streak_material() -> Material:
 	return _streak_mat
 
 
-## True when the hero carries a shield.
+## True when the hero carries a shield, on his arm and not on his back while
+## both hands hold a pike.
 func has_shield() -> bool:
-	return _has_shield
+	return _has_shield and not two_handed()
+
+
+## True when he can ward a blow off: with his shield, or the shaft of a pike.
+func wards() -> bool:
+	return has_shield() or two_handed()
 
 
 ## True while an attack animation is playing.

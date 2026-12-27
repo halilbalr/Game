@@ -16,6 +16,12 @@ uniform float swell = 1.0;      // wave height scale: 1 a fair day, 3 a storm
 // Whirlpool: centre x, z, radius of the funnel, depth at its eye.
 uniform vec4 vortex = vec4(0.0, 0.0, 0.0, 0.0);
 uniform float vortex_spin = 0.0;
+// A great wave going by itself over the sea (see Sea.raise_surge): the way it
+// goes (x, z), how far along it its crest is, its height (0 for none), and
+// where across its way its middle is. Its shape follows Sea.SURGE_*.
+uniform vec4 surge = vec4(0.0, 1.0, 0.0, 0.0);
+uniform float surge_mid = 0.0;
+const vec3 SURGE_SHAPE = vec3(9.0, 20.0, 120.0);
 // How far out, in funnel radii, the ripples still turn with the whirlpool.
 const float VORTEX_REACH = 4.0;
 // 1 on desktops; 0 on phones, where the fine ripples are dropped.
@@ -30,6 +36,8 @@ uniform vec3 sand_water : source_color = vec3(0.16, 0.5, 0.46);
 // plan follows Ship._half_beam; keep the two in step.
 uniform vec4 hull_xf = vec4(0.0, 0.0, 0.0, 1.0);
 uniform vec2 hull_size = vec2(0.0);
+// False for a raft: the water washes in between her timbers.
+uniform bool hull_dry = true;
 // Her speed through the water (m/s): the wake she leaves grows with it.
 uniform float hull_speed = 0.0;
 // The far, flat sea is cut away under the near swell (centre x, z and half
@@ -92,6 +100,23 @@ vec3 swell_at(vec2 p) {
 	return wave(W0, p) + wave(W1, p) + wave(W2, p) + wave(W3, p) + wave(W4, p) + wave(W5, p);
 }
 
+// The great wave: its height here and its slope, and in w how far ahead of the
+// crest this is, in lengths of its face (0 the crest, 1 the foot).
+vec4 surge_wave(vec2 p) {
+	if (surge.w <= 0.0) {
+		return vec4(0.0, 0.0, 0.0, 9.0);
+	}
+	vec2 side = vec2(surge.y, -surge.x);
+	float ahead = dot(surge.xy, p) - surge.z;
+	float wide = (dot(side, p) - surge_mid) / SURGE_SHAPE.z;
+	float is_front = step(0.0, ahead);
+	float len = mix(SURGE_SHAPE.y, SURGE_SHAPE.x, is_front);
+	float s = ahead / len;
+	float h = surge.w * exp(-s * s - wide * wide);
+	vec2 slope = surge.xy * (-2.0 * s / len * h) + side * (-2.0 * wide / SURGE_SHAPE.z * h);
+	return vec4(h, slope, s);
+}
+
 // The whirlpool's draw-down and its slope.
 vec3 funnel(vec2 p) {
 	if (vortex.z <= 0.0) {
@@ -108,7 +133,8 @@ vec3 funnel(vec2 p) {
 void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 s = swell_at(wp.xz) + funnel(wp.xz);
-	VERTEX.y += s.x;
+	float great = surge_wave(wp.xz).x;
+	VERTEX.y += s.x + great;
 	chop_uv = wp.xz;
 	vec3 d = vec3(0.0);
 	if (fft_count > 0) {
@@ -122,7 +148,7 @@ void vertex() {
 		VERTEX += d;
 	}
 	crest = (s.x + d.y) / max(swell * 0.6, 0.05);
-	w_pos = wp + vec3(d.x, s.x + d.y, d.z);
+	w_pos = wp + vec3(d.x, s.x + great + d.y, d.z);
 }
 
 void fragment() {
@@ -130,7 +156,7 @@ void fragment() {
 	if (near_hole.z > 0.0 && all(lessThan(abs(p - near_hole.xy), vec2(near_hole.z)))) {
 		discard;
 	}
-	if (hull_size.x > 0.0) {
+	if (hull_size.x > 0.0 && hull_dry) {
 		// The hull's own plan (Ship._half_beam): full beam amidships, narrowing
 		// to the stem and the stern, so no water shows anywhere inside her.
 		vec2 o = p - hull_xf.xy;
@@ -144,7 +170,8 @@ void fragment() {
 		}
 	}
 	vec3 s = swell_at(p) + funnel(p);
-	vec2 grad = s.yz;
+	vec4 great = surge_wave(p);
+	vec2 grad = s.yz + great.yz;
 	float dist = length(w_pos - CAMERA_POSITION_WORLD);
 	float fade = clamp(1.0 - dist / 1800.0, 0.1, 1.0);
 	// The chop's slope, strong close by and faded to a trace far off, where
@@ -164,6 +191,15 @@ void fragment() {
 		// threads and lace real foam breaks into.
 		float fray = (vnoise(chop_uv * 2.3 + sea_time * 0.2) - 0.5) * 0.5 * chop_near;
 		chop_foam = smoothstep(0.15 + 0.2 * chop_near, 0.85, g.z * fft_foam + fray) * exp(-dist * fft_fade.w);
+		// Nearer still, bubbles: rafts of froth with holes in them, never a
+		// smooth white patch.
+		float hand = clamp(1.0 - dist / 45.0, 0.0, 1.0);
+		if (hand > 0.0 && chop_foam > 0.0) {
+			float cells = abs(vnoise(chop_uv * 5.1 + g.xy * 0.6) - 0.5) * 2.0;
+			float fine = abs(vnoise(chop_uv * 13.7 - g.yx * 0.4 + 7.0) - 0.5) * 2.0;
+			float web = 1.0 - smoothstep(0.05, 0.5, min(cells, fine * 1.3));
+			chop_foam *= mix(1.0, clamp(web * 0.95 + (chop_foam - 0.62) * 0.9, 0.0, 1.0), hand);
+		}
 	}
 	// Ripples on the swell, swirling in the whirlpool.
 	vec2 q = p;
@@ -214,6 +250,21 @@ void fragment() {
 	float lace = vnoise(lp * vec2(0.35, 1.6) + vec2(sea_time * 0.15, 0.0)) * vnoise(lp * vec2(1.1, 3.4) - sea_time * 0.1);
 	foam = max(foam, smoothstep(0.4, 0.66, lace) * smoothstep(0.0, 0.7, crest) * 0.4 * fade * min(swell, 1.5));
 	foam = max(foam, chop_foam);
+	if (great.x > 0.2) {
+		// The great wave: its head breaks white and tumbles down its face in
+		// tongues; behind, it leaves the sea streaked.
+		float tall = smoothstep(0.8, 4.0, great.x);
+		vec2 across = vec2(dot(p, vec2(surge.y, -surge.x)), dot(p, surge.xy) - surge.z);
+		float tongues = vnoise(vec2(across.x * 0.55, across.y * 0.16 - sea_time * 1.1)) * 0.6
+			+ vnoise(vec2(across.x * 1.9, across.y * 0.7 - sea_time * 2.6)) * 0.4;
+		float head = smoothstep(-0.28, 0.02, great.w) * smoothstep(0.75, 0.05, great.w - 0.45 * tongues);
+		float curds = 0.55 + 0.6 * vnoise(p * 2.7 + sea_time * 0.8);
+		foam = max(foam, clamp(head * curds * 1.25, 0.0, 1.0) * tall);
+		float trail = smoothstep(-1.5, -0.2, great.w) * smoothstep(0.05, -0.2, great.w);
+		foam = max(foam, smoothstep(0.5, 0.75, vnoise(vec2(across.x * 0.9, across.y * 0.14)) * 0.7 + tongues * 0.4) * trail * 0.55 * tall);
+		// Light comes through it where it stands thin under the head.
+		col += web_lin(shallow_color) * 0.9 * tall * smoothstep(0.9, 0.15, great.w) * smoothstep(-0.1, 0.15, great.w) * (1.0 - fres * 0.6);
+	}
 	// Her foam lies within 1.4 of her radius.
 	if (vortex.z > 0.0 && vr < 1.4 * vortex.z) {
 		float r = vr / vortex.z;

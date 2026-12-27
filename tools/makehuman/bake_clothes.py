@@ -377,6 +377,10 @@ def weights(cloth, x, pairs, base, skin, skin_v, j, sleeves=None):
     shares = arm_shares(base)[skin_v]
     _, at = cKDTree(skin.g_sel).query(x)
     arms = shares[at]
+    # Only the sleeves and what hangs under them are the arms': the cloth at
+    # the hip lies by the hand, and must not be drawn up with it.
+    deep = cloth.cut["deep"]
+    arms = arms * np.clip((deep * 1.7 - cloth.pat[:, 1]) / (deep * 0.6), 0.0, 1.0)[:, None]
     if sleeves is not None:
         # A small child's arms hang close: what lies by them is not all theirs,
         # only the sleeves are (how far out and how far down on the cloth).
@@ -615,7 +619,8 @@ def bake(base, targets, body_cfg, kind, name):
     j = bb.landmarks(g, base, v, xf, foot, topo)
     shares = arm_shares(base)
     skin = Skin(g, bb.tris_of(body_q), shares, j)
-    skin.g_sel = g[body_v]
+    # The skin as it was at the fall's end, the arms still held a little off.
+    skin.g_sel = lifted(g[body_v], shares[body_v], j, ARMS_TO)
     fit = bb.fit_clothes(g, topo, j, base.skin)
     # Cut to him: as wide as his breast asks.
     shoulder = abs(j["arm_l"][0])

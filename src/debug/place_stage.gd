@@ -10,6 +10,9 @@ func _ready() -> void:
 	if Game.args.has("isle"):
 		_isle(Game.args["isle"])
 		return
+	if str(Game.args.get("what", "")) == "raft":
+		_afloat()
+		return
 	var atmo := Atmosphere.new()
 	add_child(atmo)
 	atmo.apply(Game.args.get("preset", "day"), Game.settings["quality"], Game.lite, Game.lite_tier() if Game.lite else {})
@@ -39,6 +42,40 @@ func _isle(voyage: String) -> void:
 		(m.get("cave") as Cave).set_door(Game.args.has("shut"), 0.0)
 
 
+## The raft on the sea: --swell=1, a great wave with --wave=<metres,seconds
+## until it comes>, --lose=mast or --lose=all to see her broken.
+func _afloat() -> void:
+	var world := SeaWorld.new()
+	add_child(world)
+	world.setup(Game.args.get("preset", "day"))
+	world.sea.swell = float(Game.args.get("swell", "1"))
+	var raft := Raft.new()
+	raft.sea = world.sea
+	raft.ground = func(_x: float, _z: float) -> float: return -30.0
+	add_child(raft)
+	if Game.args.has("wave"):
+		var w := str(Game.args["wave"]).split(",")
+		world.sea.raise_surge(Vector2(0, 1), Vector3.ZERO, float(w[0]), float(w[1]))
+	if Game.args.has("swim"):
+		# --swim=<stance>,<drive>,<stroke>: a man beside her in the water.
+		var how := str(Game.args["swim"]).split(",")
+		var man := Humanoid.new()
+		add_child(man)
+		man.setup("odysseus_spent", Data.characters["outfits"]["odysseus_spent"], 0, "")
+		man.stance = StringName(how[0])
+		man.drive = float(how[1])
+		man.position = Vector3(3.6, 0.0, 1.0)
+		get_tree().process_frame.connect(func() -> void:
+			man.position.y = world.sea.height(3.6, 1.0)
+			man.stroke = float(how[2]) if float(how[2]) >= 0.0 else world.sea.time * 0.6)
+	if Game.args.has("lose"):
+		await get_tree().create_timer(0.3).timeout
+		if Game.args["lose"] == "mast":
+			raft.lose_mast(1.0)
+		else:
+			raft.break_up()
+
+
 func _raise(what: String) -> void:
 	match what:
 		"trees":
@@ -66,6 +103,63 @@ func _raise(what: String) -> void:
 			up.mesh = Props.ship_mesh(false)
 			up.position = Vector3(4.0, 0.0, 0.0)
 			add_child(up)
+		"camp":
+			# A hut, and a piece of the wall about the camp with its towers and
+			# the breach in it.
+			for i in 2:
+				var hut := MeshInstance3D.new()
+				hut.mesh = Camp.hut()
+				hut.position = Vector3(-6.0 + i * 11.0, 0.0, 14.0)
+				hut.rotation.y = 0.5 - i * 0.9
+				add_child(hut)
+			Camp.rampart(self, 0.0, -40.0, 40.0, Vector2(-6.0, 6.0), func(_x: float, _z: float) -> float: return 0.0)
+		"decks":
+			# Three ships side by side with their decks and what is laid
+			# between them; --heat=<0 to 1> sets the middle one on fire.
+			for i in 3:
+				var ship := FightingShip.new(i == 1)
+				ship.position = Vector3((i - 1) * 5.6, 0.0, 0.0)
+				add_child(ship)
+				if i == 1:
+					ship.kindle(float(Game.args.get("heat", "0")))
+					if Game.args.has("blaze"):
+						ship.blaze(1.0)
+			for at: Array in [[-2.8, 0.6], [2.8, 0.6], [-2.8, 4.6], [2.8, 4.6]]:
+				var plank := MeshInstance3D.new()
+				plank.mesh = Shipwright.gangplank(2.6, 1.4, false)
+				plank.transform = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(at[0], FightingShip.DECK_Y + 0.04, at[1]))
+				add_child(plank)
+			for side: float in [-1.0, 1.0]:
+				var way := MeshInstance3D.new()
+				way.mesh = Shipwright.gangplank(5.4, 2.2, true, 0.447)
+				way.transform = Transform3D(Basis(Vector3.UP, side * PI * 0.5) * Basis(Vector3.RIGHT, 0.447), Vector3(side * (5.6 + 4.15), FightingShip.DECK_Y * 0.5 + 0.03, 3.0))
+				add_child(way)
+		"arms":
+			# How men hold what they fight with: a bow at the side, half drawn,
+			# full, and its string broken; a brand; the long pike at ease, on
+			# guard and thrust home.
+			var row := [["teucer", "bow", 0.0], ["trojan_archer", "bow", 0.5], ["teucer", "bow", 1.0], ["teucer", "bow", -1.0],
+				["trojan", "torch", 0.0], ["ajax_ships", "pike", 0.0], ["ajax_ships", "pike", 0.5], ["ajax_ships", "pike", 1.0]]
+			for i in row.size():
+				var man := Humanoid.new()
+				add_child(man)
+				man.setup(row[i][0], Data.characters["outfits"][row[i][0]], i, "")
+				man.set_weapon(row[i][1])
+				man.position = Vector3((i - 3.5) * 1.6, 0.0, 0.0)
+				man.stance = &"guard"
+				var k: float = row[i][2]
+				if man.bow != null:
+					if k > 0.0:
+						man.bow.aim_at(man.position + Vector3(0.0, 1.35, -20.0))
+						man.bow.drawn = k
+					elif k < 0.0:
+						man.bow.aim_at(man.position + Vector3(0.0, 1.35, -20.0))
+						man.bow.snap()
+				elif row[i][1] == "pike":
+					man.slung = true
+					if k > 0.6:
+						man.attack(&"pike_thrust", 0.6, 1e6, 1.0)
+						man.set("_attack_t", 0.6 + 6e5)
 		"blood":
 			# A pool run out, and a wound that sprays again and again.
 			Blood.pool(self, Vector3.ZERO, 1.3)

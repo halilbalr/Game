@@ -2,7 +2,7 @@
 // pegs, tar over them, paint, rope and leather, on one material. UV.x runs
 // metres along the grain; UV.y counts boards across it, its whole part which
 // board; UV2.x is the width of a board there (m), UV2.y the stuff (0 wood,
-// 1 rope, 2 paint or cloth, 3 leather); COLOR its tone, alpha how thickly it
+// 1 rope, 2 paint or cloth, 3 leather, 4 reeds); COLOR its tone, alpha how thickly it
 // is tarred. Photographed, three texture reads (Poly Haven's weathered
 // planks, CC0: every board takes one of the picture's thirteen).
 shader_type spatial;
@@ -14,6 +14,11 @@ shader_type spatial;
 
 // Height (m, in the ship's own space) the sea washes to: weed and salt there.
 uniform float waterline = 0.12;
+// Fire: where it has taken hold (the ship's own space), how far out from there
+// all is charred (m), and how it glows at the edge (0 to 1).
+uniform vec3 burnt_at = vec3(0.0);
+uniform float burnt = 0.0;
+uniform float glow = 0.0;
 
 varying vec3 at;
 varying vec4 tone;
@@ -46,6 +51,7 @@ void fragment() {
 	vec3 base = tone.rgb;
 	vec3 col = base;
 	float rough = 0.85;
+	float shine = 0.4;
 	float ao = 1.0;
 	float lift = 0.0; // relief, metres
 	float near = clamp(1.8 - length(VERTEX) * 0.09, 0.0, 1.0);
@@ -118,13 +124,39 @@ void fragment() {
 		float crack = smoothstep(0.46, 0.5, abs(fract(fbm(at.zy * 9.0) * 6.0) - 0.5)) * 0.3;
 		col = base * (0.8 + 0.35 * fbm(at.zy * 4.0)) * (1.0 - crack * near);
 		rough = 0.8;
-	} else {
+	} else if (stuff < 3.5) {
 		col = base * (0.7 + 0.6 * vnoise(vec2(UV.x * 90.0, UV.y * 12.0)));
 		rough = 0.6;
+	} else {
+		// Reeds laid down a roof, or earth-stained straw: stalk beside stalk,
+		// each its own yellow or grey, weathered darker toward the butts.
+		float across = UV.y * wide;
+		float stalk = across * 85.0 + 0.6 * fbm(vec2(UV.x * 2.0, across * 6.0));
+		float fine = 1.0 - smoothstep(0.35, 1.1, fwidth(stalk));
+		float own_stalk = hash11(floor(stalk) * 1.71 + 0.3);
+		float crown = mix(0.62, sin(fract(stalk) * 3.14159265), fine);
+		float bundle = fbm(vec2(across * 7.0, UV.x * 0.9));
+		col = base * (0.42 + 0.62 * crown) * mix(1.0, 0.7 + 0.6 * own_stalk, fine) * (0.62 + 0.76 * bundle);
+		float old = fbm(at.xz * 1.1 + at.y * 1.3);
+		col = mix(col, vec3(dot(col, vec3(0.333))) * vec3(1.02, 1.0, 0.94), 0.55 * old);
+		lift += 0.004 * crown * fine;
+		rough = 0.95;
+	}
+	if (burnt > 0.01) {
+		float reach = length((at - burnt_at) * vec3(1.0, 0.8, 1.0)) + (fbm(vec2(UV.x * 1.9 + board * 3.0, UV.y * 1.3)) - 0.5) * 1.5;
+		float coal = smoothstep(burnt + 0.35, burnt - 0.35, reach);
+		// Charcoal, cracked across the grain.
+		float crack = smoothstep(0.42, 0.5, abs(fract(UV.x * 9.0 + fbm(vec2(UV.x * 4.0, UV.y * 3.0)) * 2.0) - 0.5)) * near;
+		col = mix(col, vec3(0.012, 0.011, 0.011) * (1.0 + 0.8 * crack), coal * 0.94);
+		rough = mix(rough, 0.95, coal);
+		shine *= 1.0 - 0.85 * coal;
+		float rim = coal * (1.0 - smoothstep(burnt - 0.35, burnt - 1.6, reach));
+		float live = smoothstep(0.45, 0.8, fbm(vec2(UV.x * 3.0, UV.y * 2.0 - TIME * 0.12)));
+		EMISSION = web_out(vec3(1.0, 0.22, 0.03) * glow * rim * live * (0.5 + 2.0 * crack));
 	}
 	ALBEDO = web_out(col);
 	ROUGHNESS = clamp(rough, 0.05, 1.0);
-	SPECULAR = 0.4;
+	SPECULAR = shine;
 	AO = ao;
 	AO_LIGHT_AFFECT = 0.4;
 	// Relief: the picture's, along the grain and across it, and the joints'.

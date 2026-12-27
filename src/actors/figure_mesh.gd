@@ -234,6 +234,43 @@ static func _cheek_piece(gb: GeoBuilder, mat: StringName, col: Color, sx: float,
 	Sculpt.grid(gb, mat, 9, 12, pos, col, false, HEAD_C)
 
 
+## The colour of an old boar's tusk, and of the leather it is sewn to.
+const TUSK := Color(0.80, 0.70, 0.52)
+const TUSK_LEATHER := Color(0.13, 0.082, 0.05)
+
+
+## Boar's tusks split lengthwise and sewn side by side on leather, [param
+## plates] to a row in [param rows] rows, each row curving the other way from
+## the last (Iliad 10.263-265). [param on] gives the place on the leather at
+## (u, v), raised by so many metres.
+static func _tusks(gb: GeoBuilder, plates: int, rows: int, wrap: bool, inside: Variant, on: Callable) -> void:
+	# Across a plate: its edge, its round back, its other edge.
+	var fine := Sculpt.detail >= 0.8
+	var across := 5 if fine else 2
+	var up := PackedFloat32Array([0.0, 0.07, 0.3, 0.6, 0.88]) if fine else PackedFloat32Array([0.0, 0.25, 0.75])
+	var at := func(u: float, v: float) -> Array:
+		var i := int(round(u * plates * across))
+		var j := int(round(v * rows * up.size()))
+		@warning_ignore("integer_division")
+		var row := j / up.size()
+		var h := up[j % up.size()]
+		# How far over the leather: nothing at the seams, most along its back.
+		var x := float(i % across) / across
+		var back := sin(PI * x) if i % across != 0 else 0.0
+		var end := minf(1.0, 1.9 * sqrt(sin(PI * h))) if j % up.size() != 0 else 0.0
+		return [(row + h) / rows, row, back * end, h, i / across]
+	var pos := func(u: float, v: float) -> Vector3:
+		var a: Array = at.call(u, v)
+		var bend := 0.32 / plates * sin(PI * float(a[3])) * (1.0 if int(a[1]) % 2 == 0 else -1.0)
+		return on.call(u + (bend if wrap else bend * sin(PI * u)), minf(a[0], 1.0), 0.0055 * float(a[2]))
+	var tone := func(u: float, v: float) -> Color:
+		var a: Array = at.call(u, v)
+		var old := Sculpt.noise(float(a[4]) * 3.7 + 0.5, float(a[1]) * 5.1 + 0.5)
+		var tusk := TUSK.lerp(Color(0.62, 0.47, 0.29), 0.55 * old).darkened(0.18 * float(a[3]) * old)
+		return TUSK_LEATHER.lerp(tusk, smoothstep(0.05, 0.55, float(a[2])))
+	Sculpt.grid(gb, &"ivory", plates * across, rows * up.size(), pos, tone, wrap, inside)
+
+
 ## A horsehair crest: a fan standing along [param path] (z, y points from
 ## brow to tail), [param height] tall at its fullest.
 static func _crest(gb: GeoBuilder, path: PackedVector2Array, height: float, col: Color) -> void:
@@ -589,22 +626,18 @@ static func head(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 		"boar_tusk":
 			# Rows of split boar tusks sewn to a leather cap, each row
 			# curving the other way from the last (Iliad 10.261-265).
-			var tusk_pos := func(u: float, v: float) -> Vector3:
+			_tusks(gb, 24, 4, true, null, func(u: float, v: float, rise: float) -> Vector3:
 				var q := Sculpt.spline2(dome, v)
-				var row := floorf(v * 4.0)
-				var swell := 0.0035 * sin(PI * fposmod(v * 4.0, 1.0)) * (1.0 if v < 0.98 else 0.0)
-				var r := q.x + swell + 0.0012 * sin(u * TAU * 24.0 + row * PI)
-				return Vector3(cos(u * TAU) * r, q.y, sin(u * TAU) * r * 1.2)
-			var tusk_col := func(u: float, v: float) -> Color:
-				var row := floorf(v * 4.0)
-				if absf(fposmod(v * 4.0, 1.0) - 0.5) > 0.4:
-					return Color(0.3, 0.22, 0.14)
-				return Color.WHITE.darkened(0.16 * Sculpt.noise(floorf(u * 24.0 + row * 0.5), row))
-			Sculpt.grid(gb, &"ivory", Sculpt._n(24), 12, tusk_pos, tusk_col, true, null)
+				var r := q.x + rise * minf(q.x * 25.0, 1.0)
+				return Vector3(cos(u * TAU) * r, q.y + rise * 0.5 * v, sin(u * TAU) * r * 1.2))
 			for sx: float in [-1.0, 1.0]:
-				_cheek_piece(gb, &"ivory", Color(0.92, 0.9, 0.84), sx)
+				_tusks(gb, 6, 3, false, HEAD_C, func(u: float, v: float, rise: float) -> Vector3:
+					var phi := sx * (1.3 + (u - 0.5) * 0.9 * (1.0 - 0.55 * v * v))
+					var y := 0.158 - v * 0.146
+					return _helm(phi, y, 0.004 + rise + _ear_room(phi, y)))
+			_ring(gb, &"hide", 0.1, 0.143, 0.016, TUSK_LEATHER.lightened(0.1))
 			Sculpt.lathe(gb, &"ivory", Transform3D(Basis.IDENTITY, Vector3(0, 0.272, 0)), PackedVector2Array([Vector2(0.02, 0.0),
-				Vector2(0.014, 0.012), Vector2(0.024, 0.03), Vector2(0.0, 0.04)]), 8, Color.WHITE)
+				Vector2(0.014, 0.012), Vector2(0.024, 0.03), Vector2(0.0, 0.04)]), 8, TUSK)
 		"bronze_crest", "bronze_crest_tall", "bronze_gold":
 			Sculpt.lathe(gb, &"bronze", Transform3D.IDENTITY, dome, 20, Color.WHITE, 1.2)
 			_ring(gb, &"gold" if helmet == "bronze_gold" else &"bronze_dull", 0.099, 0.147, 0.015)

@@ -57,7 +57,11 @@ func _physics_process(_delta: float) -> void:
 	else:
 		Input.action_release(&"interact")
 	if p.riding:
-		_sail(p)
+		var man: Swimmer = mission.get("swimmer")
+		if man != null and man.swimming():
+			_swim(p, man)
+		else:
+			_sail(p)
 		return
 	# A stake turned in an eye: the stick goes side to side, a while to each side.
 	if mission.get("twisting") == true:
@@ -91,6 +95,16 @@ func _physics_process(_delta: float) -> void:
 		fight = true
 	elif goal != Vector3.INF:
 		dest = goal
+	# Where the mission would have him stand (on a ship's deck, over the men
+	# below): from there he thrusts at whoever comes within reach.
+	var post: Vector3 = mission.call("bot_post") if mission.has_method("bot_post") else Vector3.INF
+	var below: Node3D = null
+	if post != Vector3.INF and (enemy == null or absf(enemy.global_position.y - here.y) > 1.2 or here.distance_to(enemy.global_position) > 5.0):
+		var arm := float(Data.weapons.get(p.current_weapon(), {}).get("reach", 1.8))
+		if enemy != null and p.eye_position().distance_to(enemy.global_position + Vector3(0, 1.1, 0)) < arm + 0.3:
+			below = enemy
+		dest = post
+		fight = false
 	if dest == Vector3.INF or not p.move_enabled:
 		Input.action_release(&"move_forward")
 		_stuck = 0
@@ -123,7 +137,11 @@ func _physics_process(_delta: float) -> void:
 	var dist := here.distance_to(dest)
 	# A bow is aimed at the man from wherever he is in reach.
 	var ranged := bool(Data.weapons.get(p.current_weapon(), {}).get("ranged", false))
-	if fight and (dist < 3.4 or ranged):
+	if below != null:
+		_look(p, below.global_position + Vector3(0, 1.1, 0))
+		if _tick % 42 == 0:
+			Input.action_press(&"attack")
+	elif fight and (dist < 3.4 or ranged):
 		_look(p, enemy.global_position + Vector3(0, 1.2, 0))
 	elif p.focus != null and _stuck < 4:
 		_look(p, p.focus.focus_point())
@@ -134,7 +152,7 @@ func _physics_process(_delta: float) -> void:
 	else:
 		_look(p, Vector3(next.x, p.eye_position().y, next.z))
 	var reach := float(Data.weapons.get(p.current_weapon(), {}).get("reach", 1.8))
-	var arrived := (fight and dist < reach * 0.72) or (not fight and dist < 1.6)
+	var arrived := (fight and dist < reach * 0.72) or (not fight and dist < (0.6 if post != Vector3.INF else 1.6))
 	if arrived:
 		Input.action_release(&"move_forward")
 		Input.action_release(&"sprint")
@@ -186,6 +204,22 @@ func _usable_near(p: Player, fallback: Vector3) -> Vector3:
 	return best
 
 
+## In the water: make for the objective marker, and look at what is to be used
+## once it is within reach.
+func _swim(p: Player, man: Swimmer) -> void:
+	for action: StringName in [&"move_forward", &"move_left", &"move_right", &"sprint"]:
+		Input.action_release(action)
+	var goal := mission.hud.marker_position()
+	if goal == Vector3.INF:
+		_look(p, _usable_near(p, p.camera.global_position - p.camera.global_basis.z * 5.0))
+		return
+	_look(p, _usable_near(p, goal))
+	if man.controlled:
+		Input.action_press(&"move_forward")
+		if man.breath > 0.5 or (Input.is_action_pressed(&"sprint") and man.breath > 0.1):
+			Input.action_press(&"sprint")
+
+
 ## Aboard: steer for the objective marker if the ship is ours to steer,
 ## otherwise look at it (so that something on deck can be used).
 func _sail(p: Player) -> void:
@@ -198,7 +232,9 @@ func _sail(p: Player) -> void:
 	if not ship.controlled:
 		_look(p, goal + Vector3(0, 0.2, 0))
 		return
-	var to := goal - ship.global_position
+	# (A course to hold, where the marker is not what one steers for.)
+	var course: Vector3 = mission.call("bot_helm") if mission.has_method("bot_helm") else Vector3.INF
+	var to := (course if course != Vector3.INF else goal) - ship.global_position
 	to.y = 0.0
 	var turn := ship.forward().signed_angle_to(to, Vector3.UP)
 	Input.action_press(&"move_forward")

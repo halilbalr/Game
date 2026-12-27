@@ -80,6 +80,15 @@ vec3 cliff(vec2 f, vec3 base, inout float joint) {
 	return mix(stone, stone * vec3(1.05, 0.97, 0.86), smoothstep(0.4, 0.7, blocks));
 }
 
+// Where the one picture of rock is read for [param f] on a face: layer by
+// layer, each pushed along and stretched its own way and parted from the next
+// by a wavering joint, so that no great wall shows the same stones in rows.
+vec2 bedded(vec2 f, float size) {
+	float layer = f.y / size + (fbm(vec2(f.x * 0.045, 3.0)) - 0.5) * 1.7;
+	float h = hash21(vec2(floor(layer), 17.0));
+	return vec2(f.x * mix(0.72, 1.18, fract(h * 7.3)) + h * 53.0, f.y + fract(h * 31.7) * size);
+}
+
 void fragment() {
 	float up = normalize(w_nrm).y;
 	float y = w_pos.y;
@@ -132,8 +141,8 @@ void fragment() {
 		Photo pd = photo(sand_albedo, sand_normal, sand_arm, g, sand_size, true);
 		// The cliff on the face itself: looking along x (picture x along +z)
 		// and along z (picture x along +x), blended as the face turns.
-		Photo pa = photo(cliff_albedo, cliff_normal, cliff_arm, vec2(w_pos.z, y), cliff_size, false);
-		Photo pb = photo(cliff_albedo, cliff_normal, cliff_arm, vec2(w_pos.x, y), cliff_size, false);
+		Photo pa = photo(cliff_albedo, cliff_normal, cliff_arm, bedded(vec2(w_pos.z, y), cliff_size), cliff_size, false);
+		Photo pb = photo(cliff_albedo, cliff_normal, cliff_arm, bedded(vec2(w_pos.x, y), cliff_size), cliff_size, false);
 		vec3 cn = normalize(photo_normal_axes(pa.nrm, photo_bump, vec3(0.0, 0.0, 1.0), vec3(0.0, 1.0, 0.0)) * wt.x
 			+ photo_normal_axes(pb.nrm, photo_bump, vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0)) * wt.y);
 		Photo pc = photo_mix(pa, pb, wt.y);

@@ -149,7 +149,7 @@ func _button_shown(id: String) -> bool:
 			if id == "throw":
 				return player.current_weapon() == "spear" and player.spears > 0
 			if id == "shield":
-				return player.viewmodel.has_shield()
+				return player.viewmodel.wards()
 			return true
 		"jump", "crouch":
 			return player.move_enabled

@@ -15,18 +15,29 @@ func test_a_long_speech_in_a_scene_turns_its_page_with_the_voice() -> void:
 	var h := _hud()
 	await tree.process_frame
 	h.say("Polyphemus", LONG, 10.0)
-	var lines := h._speech.get_line_count()
-	check(lines > Hud.SCENE_LINES, "the line is long enough to need it: %d lines" % lines)
+	check(h._speech.get_line_count() > Hud.SCENE_LINES, "the line is long enough to need it")
 	# Act and assert
 	h._turn_speech(true)
-	eq(h._speech.lines_skipped, 0, "it opens with the first words")
-	eq(h._speech.max_lines_visible, Hud.SCENE_LINES, "two lines at a time")
+	check(LONG.begins_with(h._speech.text), "it opens with the first words")
+	check(h._speech.get_line_count() <= Hud.SCENE_LINES, "two lines at a time")
 	h._speech_left = 0.2
 	h._turn_speech(true)
-	check(h._speech.lines_skipped >= lines - Hud.SCENE_LINES, "and ends with the last ones")
-	check(h._speech.lines_skipped < lines, "which are there to be read")
+	check(LONG.ends_with(h._speech.text), "and ends with the last ones")
+	check(h._speech.get_line_count() <= Hud.SCENE_LINES, "two lines at a time to the end")
 	h.queue_free()
 	await frames(1)
+
+
+func test_no_page_of_a_speech_is_left_with_a_word_or_two() -> void:
+	# Act
+	var short := "I will let you go now, and with a good heart. Come: cut long beams with the bronze, and fit them into a broad raft, and I will send a wind behind you."
+	for n: int in [2, 3]:
+		var pages := Hud.pages_of(short, n)
+		# Assert
+		eq(pages.size(), n)
+		eq(" ".join(pages), short, "every word is there")
+		for page in pages:
+			check(page.length() > short.length() / float(n) * 0.5, "a page of \"%s\"" % page)
 
 
 func test_out_of_a_scene_the_whole_speech_is_shown() -> void:
@@ -39,8 +50,7 @@ func test_out_of_a_scene_the_whole_speech_is_shown() -> void:
 	# Act
 	h._turn_speech(false)
 	# Assert
-	eq(h._speech.lines_skipped, 0)
-	eq(h._speech.max_lines_visible, -1)
+	eq(h._speech.text, LONG)
 	h.queue_free()
 	await frames(1)
 

@@ -230,6 +230,11 @@ func speak(group: String, key: String) -> float:
 	return stream.get_length()
 
 
+## Seconds left of the line being spoken; 0 when no one speaks.
+func voice_left() -> float:
+	return maxf(_voice_until - Time.get_ticks_msec() * 0.001, 0.0) if _speech.playing else 0.0
+
+
 ## How open the speaker's mouth should be now, 0 to 1, read from the lip
 ## track of the line playing (see tools/audio/make_voices.py); 0 when no one
 ## speaks.

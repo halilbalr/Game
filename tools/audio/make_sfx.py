@@ -570,6 +570,70 @@ def wood() -> np.ndarray:
     return finish(room(x, 0.35, 0.1), -4.0)
 
 
+def peg() -> np.ndarray:
+    """A wooden peg driven into its hole with a mallet: a short, dry tock,
+    the timbers under it answering."""
+    dur = 0.42
+    x = np.zeros(n_(dur))
+    f = rng.uniform(0.92, 1.1)
+    place(x, modes(0.3, [310.0 * f, 690.0 * f, 1180.0 * f, 1900.0 * f], [1.0, 0.7, 0.4, 0.2], [0.05, 0.03, 0.018, 0.01]), 0.0, 1.0)
+    place(x, modes(0.4, [96.0, 171.0], [0.8, 0.5], [0.09, 0.06]), 0.0, 0.7)
+    place(x, click(0.03, 700.0, 4200.0, 0.005), 0.0, 0.7)
+    return finish(room(x, 0.25, 0.08), -3.0)
+
+
+def leaves() -> np.ndarray:
+    """An armful of dry leaves swept together."""
+    dur = rng.uniform(0.7, 0.95)
+    n = n_(dur)
+    shape = swell(n, rng.uniform(0.3, 0.5), 1.5)
+    x = crackle(dur, 900.0, 1800.0, 8200.0, shape) + 0.35 * bp(noise(n), 1500.0, 7000.0) * shape
+    x += 0.5 * crackle(dur, 130.0, 900.0, 5200.0, shape)
+    return finish(x, -8.0)
+
+
+def crack() -> np.ndarray:
+    """Green wood bent until it breaks."""
+    x = np.zeros(n_(0.6))
+    place(x, creak(0.3, 30.0, 70.0, 0.9), 0.0, 0.35)
+    for at, g in ((0.26, 0.6), (0.3, 1.0), (0.335, 0.5)):
+        place(x, click(0.05, 900.0, 7000.0, 0.006), at, g)
+        place(x, modes(0.12, [520.0, 1240.0, 2300.0], [1.0, 0.6, 0.4], [0.02, 0.012, 0.008]), at, g * 0.8)
+    return finish(room(x, 0.2, 0.06), -4.0)
+
+
+def timber() -> np.ndarray:
+    """A tall tree going over: the hinge tearing, the rush of the crown
+    through the air, and the ground struck."""
+    n = n_(4.2)
+    x = np.zeros(n)
+    place(x, creak(1.5, 10.0, 34.0, 0.9), 0.0, 0.7)
+    for at in (0.9, 1.15, 1.32, 1.42, 1.5):
+        place(x, click(0.06, 500.0, 5200.0, 0.01), at, rng.uniform(0.5, 1.0))
+        place(x, modes(0.2, [260.0, 610.0, 1130.0], [1.0, 0.5, 0.3], [0.04, 0.025, 0.015]), at, 0.6)
+    air = n_(1.5)
+    place(x, bp(noise(air), 700.0, 5200.0) * np.linspace(0.0, 1.0, air) ** 2.2, 1.3, 0.8)
+    place(x, heavy_thud(0.9), 2.75, 1.5)
+    place(x, lp(noise(n_(0.9)), 260.0, 3) * env(n_(0.9), 0.01, 0.22), 2.75, 2.2)
+    place(x, crackle(1.2, 900.0, 1500.0, 7800.0, env(n_(1.2), 0.02, 0.35)), 2.75, 0.9)
+    return finish(room(x, 0.9, 0.16), -1.5)
+
+
+def great_wave() -> np.ndarray:
+    """A wall of water coming down: the long rising roar before it, the
+    fall, and the hiss of it running away."""
+    dur = 6.0
+    n = n_(dur)
+    k = np.linspace(0.0, dur, n)
+    rise = np.clip(k / 2.6, 0, 1) ** 2.2 * np.exp(-np.maximum(k - 2.7, 0.0) / 0.9)
+    x = lp(noise(n), 190.0, 3) * rise * 2.4 + bp(noise(n), 200.0, 1500.0) * rise ** 1.5 * 0.9
+    place(x, lp(noise(n_(1.6)), 420.0, 2) * env(n_(1.6), 0.03, 0.45), 2.6, 1.9)
+    place(x, punch(0.9, 88.0, 34.0, 0.09, 0.3, 2.0), 2.62, 1.1)
+    hiss = n_(3.2)
+    place(x, hp(lp(noise(hiss), 7000.0), 1300.0) * swell(hiss, 0.18, 1.6), 2.7, 0.6)
+    return finish(room(x, 1.1, 0.18), -1.0, 0.3)
+
+
 def sheathe() -> np.ndarray:
     """A sword run home: bronze whispering down leather and wood, and the
     guard knocking on the mouth of the sheath."""
@@ -1405,6 +1469,28 @@ def amb_strait(seconds: float = 24.0) -> np.ndarray:
     return hall(wrap_fold(bed, length), 2.0, 0.3, 3000.0)
 
 
+def amb_storm(seconds: float = 26.0) -> np.ndarray:
+    """Poseidon's storm: the wind screaming in gusts through a stay, rain
+    driven on the water, and seas breaking near and far."""
+    length = n_(seconds)
+    fade = n_(3.0)
+    total = length + fade
+    t = t_(total)
+    gust = np.stack([0.62 + 0.38 * np.sin(TAU * t / 6.7 + c * 0.9) * np.sin(TAU * t / 11.3 + 0.7 + c) for c in range(2)], axis=1)
+    bed = wind(total, 1900.0, 1.0) * gust * 0.9
+    howl = np.stack([sweep(noise(total), 420.0 + 190.0 * np.sin(TAU * t / 5.1 + c) + 90.0 * np.sin(TAU * t / 1.9), 14.0) for c in range(2)], axis=1)
+    bed += howl * gust ** 2 * 0.5
+    rain = np.stack([hp(lp(noise(total), 9000.0), 2300.0) for _ in range(2)], axis=1)
+    bed += rain * (0.10 + 0.05 * gust)
+    bed += waves(total, 1.5, 3.4) * 1.0
+    bed = loopify(bed, length, fade)
+    bed = np.concatenate([bed, np.zeros((n_(3.0), 2))])
+    for _ in range(9):
+        crash = lp(noise(n_(2.2)), 1700.0) * env(n_(2.2), 0.12, 0.6)
+        scatter(bed, length, crash, rng.uniform(0, seconds), rng.uniform(0.25, 0.5), rng.uniform(-1.0, 1.0))
+    return hall(wrap_fold(bed, length), 1.4, 0.18, 3600.0)
+
+
 def far(x: np.ndarray) -> np.ndarray:
     """The same fighting heard from inside the walls."""
     return hall(looped(lambda b: lp(b, 900.0, 3), x), 2.6, 0.5, 1500.0)
@@ -1444,12 +1530,13 @@ EFFECTS = {
     "chop": (chop, 4), "sizzle": (sizzle, 3), "hiss": (hiss, 1), "knead": (knead, 3), "rope": (rope, 3),
     "pour": (pour, 1), "gulp": (gulp, 2), "bow_draw": (bow_draw, 2), "bow_loose": (bow_loose, 3),
     "wade": (wade, 6), "flood": (flood, 2),
+    "peg": (peg, 4), "leaves": (leaves, 3), "crack": (crack, 2), "timber": (timber, 1), "great_wave": (great_wave, 2),
     "shade_breath": (shade_breath, 4), "shade_cry": (shade_cry, 5), "thousands": (thousands, 1), "dig": (dig, 4), "sow": (sow, 2),
     "bleat": (bleat, 2),
 }
 VOICED = {"grunt", "hurt", "death", "shout", "effort", "roar", "gulp", "shade_cry", "bleat"}
-AMBIENCE = ["night", "day", "feast", "battle", "battle_far", "sack", "sea", "cave", "strait", "erebus"]
-SEEDED = {"sea", "cave", "strait", "erebus"}
+AMBIENCE = ["night", "day", "feast", "battle", "battle_far", "sack", "sea", "cave", "strait", "erebus", "storm"]
+SEEDED = {"sea", "cave", "strait", "erebus", "storm"}
 
 
 def main() -> None:
@@ -1490,10 +1577,10 @@ def main() -> None:
             "battle": lambda: battle, "battle_far": lambda: far(battle),
             "sack": lambda: amb_sack(cries=cries, battle=battle),
             "sea": lambda: amb_sea(), "cave": lambda: amb_cave(), "strait": lambda: amb_strait(),
-            "erebus": lambda: amb_erebus(),
+            "erebus": lambda: amb_erebus(), "storm": lambda: amb_storm(),
         }
         levels = {"night": -24.0, "day": -25.0, "feast": -21.0, "battle": -18.0, "battle_far": -22.0, "sack": -18.0,
-                  "sea": -22.0, "cave": -25.0, "strait": -18.0, "erebus": -23.0}
+                  "sea": -22.0, "cave": -25.0, "strait": -18.0, "erebus": -23.0, "storm": -17.0}
         for name in AMBIENCE:
             if name not in wanted:
                 continue

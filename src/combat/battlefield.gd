@@ -177,6 +177,24 @@ func take_player_slot(s: Soldier) -> bool:
 	return false
 
 
+## Gives up the place [param s] had among those striking at the player.
+func leave_player_slot(s: Soldier) -> void:
+	_player_slots.erase(s)
+
+
+## True where men fight high up with nothing to keep them from falling (the
+## decks of ships): they look to their feet, and stop at an edge.
+var edges: bool = false
+
+
+## What is underfoot at [param pos]: the ground, a deck or a floor, found
+## from a little over it; [param pos].y where there is nothing within 3 m.
+func underfoot(pos: Vector3) -> float:
+	var hit := get_world_3d().direct_space_state.intersect_ray(
+		PhysicsRayQueryParameters3D.create(pos + Vector3(0, 0.9, 0), pos - Vector3(0, 3.0, 0), 1))
+	return (hit["position"] as Vector3).y if not hit.is_empty() else pos.y
+
+
 func _index() -> void:
 	var frame := Engine.get_physics_frames()
 	if frame == _index_frame:
@@ -304,10 +322,7 @@ func drop_spear(pos: Vector3) -> void:
 	var node := Node3D.new()
 	add_child(node)
 	node.add_to_group(&"shafts")
-	var y := TroyLayout.height(pos.x, pos.z)
-	if absf(y - pos.y) > 1.0:
-		y = pos.y
-	node.global_position = Vector3(pos.x, y + 0.04, pos.z)
+	node.global_position = Vector3(pos.x, underfoot(pos) + 0.04, pos.z)
 	node.rotation = Vector3(0.0, randf() * TAU, 0.0)
 	var mi := MeshInstance3D.new()
 	mi.mesh = Gear.weapon_mesh("spear", Mats.all())

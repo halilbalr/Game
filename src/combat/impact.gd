@@ -288,6 +288,46 @@ static func splash(parent: Node, pos: Vector3, amount: float = 1.0) -> GPUPartic
 	return p
 
 
+## Water thrown out of a jar from [param from] so that it comes down at
+## [param to], and the steam where it does.
+static func douse(parent: Node, from: Vector3, to: Vector3) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	_ensure()
+	var takes := 0.34
+	var way := (to - from) / takes + Vector3(0, 4.9 * takes, 0)
+	var p := GPUParticles3D.new()
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	pm.emission_sphere_radius = 0.07
+	pm.direction = way.normalized()
+	pm.spread = 9.0
+	pm.initial_velocity_min = way.length() * 0.82
+	pm.initial_velocity_max = way.length() * 1.12
+	pm.gravity = Vector3(0, -9.8, 0)
+	pm.scale_min = 0.9
+	pm.scale_max = 2.6
+	pm.color_ramp = _drop_ramp
+	p.process_material = pm
+	p.draw_pass_1 = _drop_mesh
+	p.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
+	p.amount = 70 if Game.lite else 160
+	p.lifetime = 0.5
+	p.one_shot = true
+	p.explosiveness = 0.72
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(p)
+	p.global_position = from
+	p.emitting = true
+	var steam := dust(parent, to, 1.6)
+	if steam != null:
+		var pale := (steam.process_material as ParticleProcessMaterial).duplicate() as ParticleProcessMaterial
+		pale.color = Color(1.5, 1.55, 1.6)
+		pale.gravity = Vector3(0, 1.4, 0)
+		steam.process_material = pale
+	p.get_tree().create_timer(1.6).timeout.connect(p.queue_free)
+
+
 ## Spray that a wave throws forward off its crest all the time it runs, along
 ## [param wide] metres of it to each side, thrown toward [param way]. Whoever
 ## has the wave keeps it on the crest, and sets amount_ratio by its height.

@@ -54,6 +54,18 @@ const PRESETS := {
 		"exposure": 1.1, "disk": 16.0, "sky_exposure": 1.0,
 		"contrast": 1.12, "saturation": 1.1, "shadows": Color(0.94, 0.99, 1.08), "lights": Color(1.05, 1.0, 0.93),
 	},
+	# Poseidon's storm: "he hid earth, sea, and sky in cloud, and night sprang
+	# forth out of the heavens" (Odyssey 5.293).
+	"storm": {
+		"sun_dir": Vector3(-0.35, 0.62, -0.45), "sun_color": Color(0.70, 0.80, 0.92), "sun_energy": 0.5,
+		"ambient_color": Color(0.20, 0.24, 0.27),
+		"zenith": Color(0.030, 0.040, 0.052), "horizon": Color(0.205, 0.235, 0.245), "ground": Color(0.05, 0.06, 0.07),
+		"ambient": 1.0, "stars": 0.0, "clouds": 0.95, "sun_glow": 0.0, "moon": false,
+		"cloud": Color(0.36, 0.40, 0.44), "cloud_shade": Color(0.055, 0.065, 0.08),
+		"fog_color": Color(0.17, 0.20, 0.215), "fog_density": 0.0042, "vol_density": 0.012,
+		"exposure": 1.2, "disk": 0.0, "sky_exposure": 1.0,
+		"contrast": 1.16, "saturation": 0.92, "shadows": Color(0.94, 1.0, 1.05), "lights": Color(1.02, 1.0, 0.97),
+	},
 	# The land at the edge of the world that the sun never looks on, shrouded
 	# in mist and cloud (Odyssey 11.13-19): a grey light from nowhere, the
 	# far trees gone at a stone's throw.
@@ -181,8 +193,8 @@ func show_hour(hour: Dictionary, quality: int = 1, mobile: bool = false, tier: D
 	var dark := Mats.get_mat(&"dark") as ShaderMaterial
 	if dark != null:
 		dark.set_shader_parameter("window_glow", WINDOW_GLOW if night else 0.0)
-	sky_material.set_shader_parameter("cloud_color", CLOUD_NIGHT if night else CLOUD)
-	sky_material.set_shader_parameter("cloud_shadow", CLOUD_SHADE_NIGHT if night else CLOUD_SHADE)
+	sky_material.set_shader_parameter("cloud_color", _cloud_of(p, false))
+	sky_material.set_shader_parameter("cloud_shadow", _cloud_of(p, true))
 	if p.has("ambient_color"):
 		# Moonless shadow would be black; a flat cool fill keeps the night readable.
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -317,6 +329,9 @@ static func mixed(a: Dictionary, b: Dictionary, k: float) -> Dictionary:
 		out["sun_energy"] = float((a if k < 0.5 else b)["sun_energy"]) * up
 		out["disk"] = float((a if k < 0.5 else b)["disk"]) * up
 		out["sun_glow"] = float((a if k < 0.5 else b)["sun_glow"]) * up
+	if a.has("cloud") or b.has("cloud"):
+		out["cloud"] = _cloud_of(a, false).lerp(_cloud_of(b, false), k)
+		out["cloud_shade"] = _cloud_of(a, true).lerp(_cloud_of(b, true), k)
 	if a.has("ambient_color") != b.has("ambient_color"):
 		out["ambient_color"] = b.get("ambient_color", a.get("ambient_color"))
 		out["sky_share"] = 1.0 - k if b.has("ambient_color") else k
@@ -398,6 +413,14 @@ func fill_air() -> void:
 	air = Air.new()
 	add_child(air)
 	air.fill(sun.light_color, bool(_preset.get("moon", false)), _fire)
+
+
+## The painted clouds' colour in the hour [param p], in light or in shade: an
+## hour may have its own (the storm's are black).
+static func _cloud_of(p: Dictionary, shade: bool) -> Color:
+	if shade:
+		return p.get("cloud_shade", CLOUD_SHADE_NIGHT if p["moon"] else CLOUD_SHADE)
+	return p.get("cloud", CLOUD_NIGHT if p["moon"] else CLOUD)
 
 
 func _apply_clouds(quality: int) -> void:

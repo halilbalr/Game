@@ -16,6 +16,8 @@ const REFETCH_ARROWS := 6
 const THRESHOLD_MIN := 3
 ## Seconds to silence Eurycleia once she knows the scar, before her cry is heard.
 const SCAR_WINDOW := 4.0
+## How near (m) the nurse is drawn to the man who sits.
+const HUSH_NEAR := 0.66
 ## How far from the line of the axes an arrow may be aimed and still pass
 ## (degrees): the rings are a hand's breadth, but a player is not Odysseus.
 const AXE_TOLERANCE_DEG := 2.5
@@ -81,6 +83,7 @@ func prepare() -> void:
 	var stool: Vector3 = hall.markers["stool"]
 	place_player(stool + Vector3(0, 0.05, 0), 0.0)
 	player.move_enabled = false
+	player.rooted = true
 	player.combat_enabled = false
 	# The great hearth fire, and the fires on their stands.
 	var hearth := Fire.new(0.5, true, not Game.lite)
@@ -176,9 +179,10 @@ func run() -> void:
 	# Penelope goes up to her room; Eumaeus brings the bow.
 	penelope.set_goal(hall.markers["stair_top"], 0.8)
 	get_tree().create_timer(9.0).timeout.connect(_penelope_gone)
-	var hand_over := player.global_position + Vector3(0.9, 0.0, -1.0)
-	eumaeus.set_goal(hand_over, 0.5)
-	await until(func() -> bool: return eumaeus.global_position.distance_to(hand_over) < 1.2 or autoplay)
+	# (Near enough for a man who sits to take it from his hands.)
+	var hand_over := player.global_position + Vector3(0.55, 0.0, -0.95)
+	eumaeus.set_goal(hand_over, 0.2)
+	await until(func() -> bool: return eumaeus.global_position.distance_to(hand_over) < 0.35 or autoplay)
 	eumaeus.clear_goal()
 	eumaeus.look_at(Vector3(player.global_position.x, eumaeus.global_position.y, player.global_position.z))
 	await speak("eumaeus_1")
@@ -261,6 +265,7 @@ func run() -> void:
 	_remove(penelope)
 	var threshold: Vector3 = hall.markers["threshold"]
 	place_player(threshold, 0.0)
+	player.rooted = false
 	telemachus.global_position = threshold + Vector3(1.4, -0.2, -0.6)
 	eumaeus.global_position = threshold + Vector3(-1.6, -0.2, -0.8)
 	philoetius.global_position = threshold + Vector3(2.2, -0.2, -1.6)
@@ -382,15 +387,21 @@ func _footbath() -> bool:
 	if not autoplay:
 		Sfx.play_at(&"helmet", basin.global_position, -2.0)
 		Sfx.play_at(&"splash", basin.global_position, -10.0)
-	var tip := create_tween().set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	var tip := create_tween().set_parallel().set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 	tip.tween_property(basin, "rotation:z", 1.15, 0.7)
+	# (It rolls out of the way.)
+	tip.tween_property(basin, "global_position", basin.global_position + out.cross(Vector3.UP) * 0.62, 0.9).set_trans(Tween.TRANS_QUAD)
 	(basin.get_child(1) as Node3D).visible = false
 	await speak("scar")
 	scene_end()
 	var hush := add_interactable(nurse.figure.head_position() + Vector3(0, -0.3, 0), text("hint_scar_prompt"), 0.0, 3.2, 0.0, &"hush",
 		nurse.figure.mouth_anchor())
 	hush.begun.connect(func(_p: Node3D) -> void:
-		get_tree().create_timer(HANDS_UP + 0.45).timeout.connect(func() -> void: nurse.figure.flinch(0.35)))
+		get_tree().create_timer(HANDS_UP + 0.45).timeout.connect(func() -> void: nurse.figure.flinch(0.35))
+		# He sits: it is she who is drawn close to him (19.480-481).
+		var drawn := create_tween()
+		drawn.tween_property(nurse, "global_position", stool + out * HUSH_NEAR, 0.55).set_delay(HANDS_UP * 0.6) \
+			.set_trans(Tween.TRANS_SINE))
 	objective("scar", hush)
 	hud.toast(text("hint_scar"), SCAR_WINDOW)
 	var clock := [0.0]

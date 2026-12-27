@@ -118,18 +118,7 @@ static func ship_mesh(red_bow: bool) -> ArrayMesh:
 ## A camp hut: timber walls under reed thatch, as Homer describes the
 ## lodge of Achilles (Iliad 24.448-456).
 static func hut_mesh() -> ArrayMesh:
-	var gb := GeoBuilder.new()
-	gb.chunk_size = 0.0
-	var timber := Color(0.38, 0.28, 0.18)
-	var thatch := Color(0.62, 0.54, 0.32)
-	gb.box(&"tint", Transform3D(Basis.IDENTITY, Vector3(0, 1.1, 0)), Vector3(4.6, 2.2, 6.4), timber, false, 8 | 4)
-	for sx: float in [-1.0, 1.0]:
-		gb.quad_h(&"tint_2s", Vector3(sx * 2.7, 1.9, -3.6), Vector3(sx * 2.7, 1.9, 3.6), Vector3(0, 3.7, 3.6), Vector3(0, 3.7, -3.6),
-			Vector3(sx, 1, 0), thatch.darkened(0.1 if sx > 0 else 0.0), false)
-	for sz: float in [-1.0, 1.0]:
-		gb.poly(&"tint_2s", [Vector3(-2.3, 2.2, sz * 3.2), Vector3(2.3, 2.2, sz * 3.2), Vector3(0, 3.7, sz * 3.2)] as Array[Vector3],
-			Vector3(0, 0, sz), timber.darkened(0.15), false)
-	return gb.build_mesh(Mats.all())
+	return Camp.hut()
 
 
 ## The way to the sea from the city, and how far off the ships are drawn up.

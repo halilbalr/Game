@@ -26,6 +26,7 @@ func _stage(apart: float = 2.0) -> Stage:
 	m.player.configure("hector", Data.characters["roles"]["hector"])
 	m.battle.player = m.player
 	m.cinema = Cinema.new()
+	m.cinema.battle = m.battle
 	m.double = HeroDouble.new()
 	var root := Node3D.new()
 	root.name = "FilmStage"
@@ -493,4 +494,47 @@ func test_the_cut_back_to_his_own_eyes_never_shows_his_own_neck() -> void:
 	# Assert: what is drawn next is drawn without him.
 	check(st.m.player.camera.is_current(), "the picture is his own again")
 	check(not st.m.double.visible, "and he does not stand before himself in it")
+	await _clear(st)
+
+
+func test_the_crowd_is_kept_out_from_before_the_lens() -> void:
+	# Arrange: a wide floor with a man of the crowd between the lens and her.
+	var st := _stage()
+	var man := st.m.battle.spawn("trojan_spearman", Vector3(-1.2, 0.0, 0.3), 0.0, {"hold": true, "civilian": true})
+	var known := st.m.battle.spawn("hector", Vector3(1.4, 0.0, 0.3), 0.0, {"hold": true, "civilian": true})
+	await frames(3)
+	var from := Vector3(0.0, 1.6, 2.6)
+	var look := Vector3(0.0, 1.6, -2.0)
+	# Act: he stands out of the way.
+	st.m.film([Mission.pic(from, look, from, look, 6.0)])
+	await frames(2)
+	check(man.visible, "one who is not in the way is seen")
+	# Act: he walks before the lens; so does Hector, whom the story knows.
+	man.global_position = Vector3(0.1, 0.0, 0.6)
+	known.global_position = Vector3(-0.2, 0.0, 0.2)
+	await frames(2)
+	# Assert
+	check(not man.visible, "one who walks before the lens is left out of the picture")
+	check(known.visible, "but a man with a name is not")
+	check(Humanoid.find_speaker("trojan") == man.figure or man.figure.passed_over, "and he can still be spoken for")
+	# Act
+	st.m.scene_end()
+	await frames(2)
+	check(man.visible, "the scene over, he is there again")
+	await _clear(st)
+
+
+func test_a_hero_put_elsewhere_is_filmed_where_he_is() -> void:
+	# Arrange: the scene has him before the lens already.
+	var st := _stage()
+	await frames(3)
+	var from := Vector3(3.0, 1.6, 0.0)
+	st.m.film([Mission.pic(from, Vector3(0, 1.6, 0), from, Vector3(0, 1.6, 0), 6.0)])
+	await frames(2)
+	check(st.m.double.visible, "his double stands in the picture")
+	# Act: the story puts him elsewhere, and he speaks in the same moment.
+	var there := Vector3(0.0, 0.0, 9.0)
+	st.m.place_player(there, 0.0)
+	# Assert
+	near(st.m.hero_figure().head_position().distance_to(there + Vector3(0, 1.6, 0)), 0.0, 0.4, "his face is where he now stands")
 	await _clear(st)

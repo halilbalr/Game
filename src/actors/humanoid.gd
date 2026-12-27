@@ -253,6 +253,8 @@ var drive: float = 0.0
 ## Where his eyes go, overriding whoever he would watch (a world point, or
 ## null): Odysseus seen at his post looks where the player looks.
 var look_point: Variant = null
+## The veil about his chest, while he wears it (see [method bind_veil]).
+var _band: MeshInstance3D
 var _attack_kind: StringName = &""
 var _attack_t: float = -1.0
 var _attack_times := Vector3(0.3, 0.12, 0.5)
@@ -263,6 +265,9 @@ var _talk_from: float = 0.0
 var _hear_k: float = 0.0
 ## The name he goes by in this story, when his outfit has none ("Anticlus").
 var called: String = ""
+## Left out of the story's picture for now, a man of the crowd who stands
+## before the lens (see [method Cinema.passes]); he can still be spoken for.
+var passed_over: bool = false
 ## Stands with his arms at rest even when nobody speaks (see [method
 ## _apply_ease]).
 var at_ease: bool = false
@@ -409,6 +414,12 @@ var _taken_t: float = -1.0
 var reach_l: Variant = null
 var reach_r: Variant = null
 var reach_weight: float = 0.0
+## The bow in his hands, while he holds one (see [Archery]).
+var bow: Archery
+## The flame on the brand he carries, while he holds one.
+var _brand: Fire
+## How far his forward hand is on the shaft of a long pike (0 to 1).
+var _lead_k: float = 0.0
 ## Whether the right hand is closed round something that is not a weapon (a
 ## staff: see [method Shade.lean_on_staff]).
 ## What his hands are doing (a deed of [Handwork], see [method perform]), how
@@ -461,10 +472,10 @@ var watching: bool = true
 var sleeping: bool = false
 ## Stances in which a figure is free to turn its head to look at someone.
 const LOOKING := [&"idle", &"sentry", &"sit", &"seated", &"wash", &"kneel", &"hold_child", &"pray", &"row", &"tie", &"cheer", &"perch",
-	&"beseech", &"carry", &"drift"]
+	&"beseech", &"carry", &"drift", &"straddle"]
 ## Stances he is filmed in where they leave him, not where he stood before.
 const SETTLED := [&"sit", &"seated", &"wash", &"kneel", &"lie", &"beseech", &"grieve", &"dying", &"laid", &"trailed",
-	&"cling", &"grope"]
+	&"cling", &"grope", &"swim", &"straddle", &"hang"]
 
 
 static func _pick(options: Variant, variant: int) -> Variant:
@@ -998,9 +1009,15 @@ func hear(feeling: StringName, seconds: float) -> void:
 	_told_until = _told_from + seconds
 
 
+## What is held like a spear: levelled to strike, stood on its butt at ease.
+const POLES := ["spear", "long_spear", "pike", "pike_cut"]
+## Where along a long pike his forward hand holds it, from the other (m).
+const PIKE_LEAD := 0.62
+
+
 ## The two ends of the spear in his hand, in the world; [] when he holds none.
 func shaft() -> Array[Vector3]:
-	if _weapon == null or _weapon.mesh == null or not weapon_kind in ["spear", "long_spear"] or not is_inside_tree():
+	if _weapon == null or _weapon.mesh == null or not weapon_kind in POLES or not is_inside_tree():
 		return []
 	var box := _weapon.mesh.get_aabb()
 	var mid := box.get_center()
@@ -1143,6 +1160,11 @@ static func speak_as(who_speaks: String, seconds: float, voiced: bool = false, f
 	return best
 
 
+## True of one the story knows by name, not a man of the crowd.
+func has_name() -> bool:
+	return called != "" or bool(look.get("named", false))
+
+
 ## The figure who speaks for [param who_speaks], or null (the hero, the narrator).
 static func find_speaker(who_speaks: String) -> Humanoid:
 	if who_speaks == "":
@@ -1155,7 +1177,7 @@ static func find_speaker(who_speaks: String) -> Humanoid:
 	var best_d := INF
 	for h in everyone:
 		# A figure not drawn (Odysseus's own, seen through his eyes) has no face to film.
-		if not is_instance_valid(h) or h._dying or h.is_queued_for_deletion() or not h.is_visible_in_tree():
+		if not is_instance_valid(h) or h._dying or h.is_queued_for_deletion() or not (h.is_visible_in_tree() or h.passed_over):
 			continue
 		var id := str(h.look.get("id", ""))
 		# A named man armed for a fight is still himself (Paris, armed for the duel).
@@ -1330,7 +1352,17 @@ func _shield_mesh() -> Mesh:
 func set_weapon(kind: String) -> void:
 	weapon_kind = kind
 	_set_hands.call_deferred()
-	if kind == "":
+	_take_bow(kind == "bow")
+	if is_instance_valid(_brand):
+		_brand.queue_free()
+		_brand = null
+	if kind == "torch":
+		_brand = Fire.new(0.1, not Game.lite)
+		_weapon.add_child(_brand)
+		_brand.position = Vector3(0.0, 0.0, -Gear.TORCH_FLAME)
+		# (On a phone a dozen running lamps are too many.)
+		_brand.light.visible = not Game.lite
+	if kind == "" or kind == "bow":
 		_weapon.mesh = null
 	else:
 		var id := kind
@@ -1339,13 +1371,38 @@ func set_weapon(kind: String) -> void:
 		_weapon.mesh = Gear.weapon_mesh(id, Mats.all())
 
 
+func _take_bow(his: bool) -> void:
+	if his == is_instance_valid(bow):
+		return
+	if not his:
+		bow.queue_free()
+		bow = null
+		reach_l = null
+		reach_r = null
+		return
+	bow = Archery.new()
+	bow.figure = self
+	add_child(bow)
+	bow.hang_quiver(_spine)
+
+
+## Where an arm hangs from, in the world, and how long it is to what the hand
+## holds (metres at his own scale).
+func shoulder(left: bool) -> Vector3:
+	return (_arm_l if left else _arm_r).global_position
+
+
+func arm_length() -> float:
+	return _upper_arm + _forearm
+
+
 ## Closes a hand that holds something (a weapon, a shield's grip, an oar)
 ## and leaves an empty one open and at rest.
 func _set_hands() -> void:
 	var grip := stance in GRIPPING
 	var armed := weapon_kind != ""
 	var right_open := not armed and not grip and not grasping
-	var left_open := str(look.get("shield", "none")) == "none" and not grip
+	var left_open := str(look.get("shield", "none")) == "none" and not grip and not weapon_kind in ["bow", "pike", "pike_cut"]
 	if _mh != "":
 		# A hand at rest curls a little; one holding something closes on it.
 		var want := Vector2(0.22 if left_open else 1.0, 0.22 if right_open else 1.0)
@@ -1900,6 +1957,46 @@ func _stance_pose() -> Pose:
 			p.fore_r = lerpf(0.3, 0.95, k)
 			p.spine = Vector3(-0.05 - 0.14 * k, 0.0, 0.0)
 			p.head = Vector3(-0.04 - 0.2 * k, 0.12 * k, 0.1 * k)
+		&"swim":
+			_swim_pose(p)
+		&"straddle":
+			# Astride a timber in the sea, "as one rides a horse" (Odyssey
+			# 5.371): bent low over it with both hands down on the wood, his
+			# legs trailing in the water, thrown about by the swell.
+			var t := _stance_t
+			p.body_y = 0.12 - _hip_height
+			p.body_rot = Vector3(-0.34 + 0.05 * sin(t * 1.7), 0.0, 0.07 * sin(t * 1.3))
+			p.spine = Vector3(-0.12 - 0.06 * sin(t * 1.7 + 0.6), 0.05 * sin(t * 0.9), -0.05 * sin(t * 1.3))
+			p.head = Vector3(0.42 + 0.08 * sin(t * 1.7), 0.12 * sin(t * 0.7), 0.0)
+			p.thigh_l = Vector3(0.62, 0.0, -0.62)
+			p.thigh_r = Vector3(0.55, 0.0, 0.62)
+			p.shin_l = -1.45 + 0.12 * sin(t * 1.5)
+			p.shin_r = -1.35 + 0.12 * sin(t * 1.5 + 1.2)
+			p.arm_l = Vector3(0.92, 0.0, -0.12)
+			p.arm_r = Vector3(0.86, 0.0, 0.12)
+			p.fore_l = 0.25
+			p.fore_r = 0.3
+			reach_weight = 1.0
+		&"hang":
+			# Flung on the rock and holding on: both hands over his head in the
+			# cracks of it (reach_l and reach_r), his face against the stone,
+			# and the sea dragging at him from below. The harder it pulls
+			# ([member drive]) the longer he is drawn out.
+			var t := _stance_t
+			var pull := clampf(drive, 0.0, 1.0)
+			p.body_y = -0.5 - 0.12 * pull + 0.02 * sin(t * 2.1)
+			p.body_rot = Vector3(0.02 - 0.3 * pull, 0.0, 0.08 * sin(t * 1.4) * (0.4 + pull))
+			p.spine = Vector3(-0.06 + 0.12 * pull, 0.04 * sin(t * 1.1), 0.0)
+			p.head = Vector3(0.18 - 0.3 * pull, 0.35, 0.0)
+			p.arm_l = Vector3(2.5 + 0.2 * pull, 0.0, -0.18)
+			p.arm_r = Vector3(2.4 + 0.25 * pull, 0.0, 0.2)
+			p.fore_l = 0.9 * (1.0 - 0.7 * pull)
+			p.fore_r = 1.0 * (1.0 - 0.7 * pull)
+			p.thigh_l = Vector3(0.75 * (1.0 - pull) + 0.1 * sin(t * 2.7), 0.0, -0.2)
+			p.thigh_r = Vector3(0.35 * (1.0 - pull) + 0.1 * sin(t * 2.7 + 2.0), 0.0, 0.2)
+			p.shin_l = -1.3 * (1.0 - 0.7 * pull)
+			p.shin_r = -0.8 * (1.0 - 0.6 * pull)
+			reach_weight = 1.0
 		&"pray":
 			var lifted := _in_sleeves(2.05, 0.55)
 			p.arm_l = Vector3(lifted.x, 0.0, -0.62)
@@ -1918,6 +2015,46 @@ func _stance_pose() -> Pose:
 		p.body_y -= 0.06
 		p.spine.x -= 0.1
 	return p
+
+
+## Where the stroke of a swimmer is, 0 to 1 (see [method _swim_pose]).
+var stroke: float = 0.0
+
+
+## In the sea, his feet where the figure stands level with the surface. He
+## swims "with his hands spread wide" (Odyssey 5.374): both arms reach out,
+## sweep the water apart and come in to his chest, and the legs drawn up kick
+## it away behind him, his head held clear. The slower ([member drive], 0 to
+## 1) the more upright he hangs, treading water.
+func _swim_pose(p: Pose) -> void:
+	var go := clampf(drive, 0.0, 1.0)
+	var t := _stance_t
+	var s := fposmod(stroke, 1.0)
+	# The arms: out before him, swept aside, in under the chest, out again.
+	var sweep := smoothstep(0.24, 0.56, s) * (1.0 - smoothstep(0.56, 0.7, s))
+	var tuck := smoothstep(0.52, 0.72, s) * (1.0 - smoothstep(0.74, 0.96, s))
+	# The legs: drawn up while the hands come in, then kicked straight.
+	var drawn := smoothstep(0.5, 0.76, s) * (1.0 - smoothstep(0.78, 0.94, s))
+	var kick := smoothstep(0.76, 0.88, s) * (1.0 - smoothstep(0.9, 1.0, s))
+	var rise := smoothstep(0.35, 0.68, s) * (1.0 - smoothstep(0.7, 0.95, s))
+	var tread := sin(t * 2.6)
+	var tread_b := sin(t * 2.6 + PI)
+	p.body_y = -_hip_height + lerpf(-0.62 + 0.05 * tread, -0.24 + 0.05 * rise, go)
+	p.body_rot = Vector3(lerpf(-0.22, -1.24 + 0.24 * rise, go), 0.0, 0.05 * sin(t * 1.1))
+	p.spine = Vector3(lerpf(0.0, 0.12 + 0.14 * rise, go), 0.0, -0.04 * sin(t * 1.1))
+	p.head = Vector3(lerpf(0.2, 0.86 - 0.18 * rise, go), 0.0, 0.0)
+	var reach := 2.92 - 0.95 * sweep - 1.75 * tuck
+	var wide := 0.08 + 1.1 * sweep - 0.05 * tuck
+	var bent := 0.12 + 0.35 * sweep + 1.95 * tuck
+	p.arm_l = Vector3(lerpf(1.05 + 0.2 * tread, reach, go), 0.0, -lerpf(0.75 + 0.25 * tread, wide, go))
+	p.arm_r = Vector3(lerpf(1.05 + 0.2 * tread, reach, go), 0.0, lerpf(0.75 + 0.25 * tread, wide, go))
+	p.fore_l = lerpf(0.7, bent, go)
+	p.fore_r = lerpf(0.7, bent, go)
+	var up := 1.0 * drawn - 0.12 * kick
+	p.thigh_l = Vector3(lerpf(0.65 + 0.4 * tread, up, go), 0.0, -lerpf(0.3, 0.06 + 0.62 * drawn + 0.4 * kick, go))
+	p.thigh_r = Vector3(lerpf(0.65 + 0.4 * tread_b, up, go), 0.0, lerpf(0.3, 0.06 + 0.62 * drawn + 0.4 * kick, go))
+	p.shin_l = lerpf(-1.0 - 0.5 * tread_b, -0.1 - 1.9 * drawn, go)
+	p.shin_r = lerpf(-1.0 - 0.5 * tread, -0.1 - 1.9 * drawn, go)
 
 
 ## From the seat to the hip joints of one who sits on it (metres).
@@ -1942,7 +2079,8 @@ func _on_seat(p: Pose, forth_l: float, forth_r: float) -> void:
 
 func _apply_locomotion(p: Pose, delta: float) -> void:
 	var static_pose := stance in [&"sit", &"seated", &"wash", &"kneel", &"lie", &"dying", &"hide", &"stifled", &"perch",
-		&"beseech", &"grieve", &"borne", &"laid", &"trailed", &"drift", &"drink", &"cling", &"grope"]
+		&"beseech", &"grieve", &"borne", &"laid", &"trailed", &"drift", &"drink", &"cling", &"grope",
+		&"swim", &"straddle", &"hang"]
 	if static_pose:
 		return
 	var amp := clampf(speed / 4.6, 0.0, 1.0)
@@ -2379,6 +2517,8 @@ func _animate(delta: float) -> void:
 		target.spine.y += 0.45 * _flinch_twist * _flinch
 		target.head.y += 0.3 * _flinch_twist * _flinch
 		target.spine.z -= 0.12 * _flinch_twist * _flinch
+	if bow != null:
+		bow.pose(target)
 	var rate := 22.0 if blocking else 13.0
 	# Joints with weight: a little past and back, never a glide.
 	_cur.spring(target, _vel, rate * 1.15, 0.72, minf(delta, 0.05))
@@ -2389,6 +2529,8 @@ func _animate(delta: float) -> void:
 		_place_hands()
 	elif _small != null:
 		_carry_small(delta)
+	if bow != null and deed == &"":
+		bow.reach()
 	_apply_reach()
 	if profiling:
 		var t1 := Time.get_ticks_usec()
@@ -2447,7 +2589,7 @@ func _apply_ease(p: Pose, k: float) -> void:
 		p.shield_rot = p.shield_rot.lerp(Vector3(0.0, 1.45, 0.0), k)
 		p.arm_l = p.arm_l.lerp(Vector3(0.02, 0.0, -0.26), k)
 		p.fore_l = lerpf(p.fore_l, 0.3, k)
-	if weapon_kind == "spear" or weapon_kind == "long_spear":
+	if weapon_kind in POLES:
 		p.arm_r = p.arm_r.lerp(Vector3(0.3, 0.0, 0.42), k)
 		p.fore_r = lerpf(p.fore_r, 0.78, k)
 		p.weapon_pitch = lerpf(p.weapon_pitch, PI * 0.5 - 0.04, k)
@@ -2508,7 +2650,7 @@ func _apply_talk(p: Pose, delta: float) -> void:
 		k *= 0.18
 	var armed := _weapon != null and _weapon.visible and _weapon.mesh != null
 	# (A spear stood on its butt is leaned on, not waved about.)
-	var right := k * ((0.12 if weapon_kind in ["spear", "long_spear"] else 0.4) if armed else 1.0) * (0.0 if reach_r != null else 1.0)
+	var right := k * ((0.12 if weapon_kind in POLES else 0.4) if armed else 1.0) * (0.0 if reach_r != null else 1.0)
 	var left := k * (0.25 if has_shield() else 1.0) * (0.0 if reach_l != null else 1.0)
 	var arm_r := (a[0] as Vector3).lerp(b[0], t)
 	var fore_r := lerpf(a[1], b[1], t)
@@ -3015,7 +3157,7 @@ func _apply(p: Pose) -> void:
 		if _weapon != null and _weapon.visible and _weapon.mesh != null:
 			_wrist_r.rotation = Vector3(p.weapon_pitch - p.arm_r.x - p.fore_r - p.spine.x, p.weapon_yaw, 0.0)
 			var stood := 1.0 - absf(p.weapon_pitch - PI * 0.5) / SPEAR_STANDS
-			if stood > 0.0 and weapon_kind in ["spear", "long_spear"]:
+			if stood > 0.0 and weapon_kind in POLES:
 				# Stood on its butt it stands upright, however the arm is held out:
 				# else it leans in before his own face.
 				var arm := Basis.from_euler(p.spine) * Basis.from_euler(p.arm_r) * Basis(Vector3.RIGHT, p.fore_r)
@@ -3051,6 +3193,14 @@ const BLOWS := {
 	&"upstab": [Vector3(-0.4, 0.0, 0.2), 1.0, 0.3, Vector3(1.0, 0.0, -0.05), 0.7, 0.9, -0.35, 0.3, -0.12],
 	&"overstab": [Vector3(2.7, 0.0, 0.2), 1.2, 1.2, Vector3(1.4, 0.0, 0.0), 0.3, -0.5, -0.25, 0.2, -0.34],
 	&"throw": [Vector3(2.9, 0.0, 0.35), 1.3, 0.2, Vector3(1.5, 0.0, 0.1), 0.15, 0.05, -0.42, 0.38, -0.26],
+	# The long pike, held low in both hands (see [constant PIKE_LEAD]).
+	&"pike_thrust": [Vector3(-0.85, 0.0, 0.2), 1.3, 0.04, Vector3(0.75, 0.0, 0.05), 0.55, 0.0, -0.5, 0.34, -0.3],
+	&"pike_low": [Vector3(-0.6, 0.0, 0.25), 1.45, -0.2, Vector3(0.7, 0.0, 0.05), 0.45, -0.34, -0.45, 0.32, -0.36],
+	&"pike_high": [Vector3(0.6, 0.0, 0.5), 2.0, 0.1, Vector3(1.35, 0.0, 0.1), 0.6, 0.06, -0.4, 0.3, -0.3],
+	&"pike_sweep": [Vector3(0.3, 0.0, 0.6), 1.2, 0.05, Vector3(0.5, 0.0, -0.3), 0.9, 0.05, -0.75, 0.7, -0.2],
+	&"pike_drive": [Vector3(-1.0, 0.0, 0.2), 1.45, 0.04, Vector3(0.95, 0.0, 0.0), 0.35, 0.0, -0.6, 0.42, -0.42],
+	&"pike_impale": [Vector3(-0.8, 0.0, 0.2), 1.35, 0.1, Vector3(0.9, 0.0, 0.0), 0.5, 0.12, -0.5, 0.36, -0.34],
+	&"pike_plunge": [Vector3(0.9, 0.0, 0.5), 1.9, -0.5, Vector3(0.9, 0.0, 0.05), 0.5, -0.8, -0.3, 0.25, -0.45],
 }
 
 
@@ -3170,11 +3320,18 @@ func drop_gear(push: Vector3, weapon_too: bool = true) -> void:
 	var host := get_parent().get_parent() if get_parent() != null else null
 	if host == null or not is_inside_tree():
 		return
+	if bow != null:
+		bow.fling(push)
+		bow = null
 	if _cut_arm_r:
 		# It went with the arm, still in the hand.
 		pass
 	elif weapon_too and _weapon != null and _weapon.mesh != null and _weapon.visible:
-		_fling(host, _weapon, _weapon.mesh, push + Vector3(randf_range(-0.6, 0.6), 1.6, randf_range(-0.6, 0.6)), 2.0)
+		var flung := fling(_weapon, _weapon.mesh, push + Vector3(randf_range(-0.6, 0.6), 1.6, randf_range(-0.6, 0.6)), 2.0)
+		if is_instance_valid(_brand) and flung != null:
+			# A brand burns on where it falls.
+			_brand.reparent(flung, false)
+			_brand = null
 	elif not weapon_too and _weapon != null:
 		# It lies on the ground to be picked up (see Battlefield.drop_spear).
 		_weapon.visible = false
@@ -3190,7 +3347,7 @@ func drop_shield(push: Vector3) -> void:
 	if _shield.get_child_count() > 0:
 		var shield_mesh := _shield.get_child(0) as MeshInstance3D
 		if shield_mesh != null and shield_mesh.visible:
-			_fling(host, shield_mesh, shield_mesh.mesh, push * 0.6 + Vector3(0.0, 1.0, 0.0), 5.0)
+			fling(shield_mesh, shield_mesh.mesh, push * 0.6 + Vector3(0.0, 1.0, 0.0), 5.0)
 
 
 ## Cuts off [param part] (&"head", &"arm_r" or &"arm_l") at a killing blow
@@ -3297,7 +3454,10 @@ static func _disc(size: Vector3) -> ConvexPolygonShape3D:
 
 
 ## Lets [param mesh], worn or held at [param from], fly free as a rigid body.
-func _fling(host: Node, from: Node3D, mesh: Mesh, velocity: Vector3, mass: float) -> void:
+func fling(from: Node3D, mesh: Mesh, velocity: Vector3, mass: float) -> RigidBody3D:
+	var host := get_parent().get_parent() if get_parent() != null else null
+	if host == null:
+		return null
 	var size := mesh.get_aabb().size * from.global_basis.get_scale()
 	var centre := mesh.get_aabb().get_center() * from.global_basis.get_scale()
 	var rb := RigidBody3D.new()
@@ -3326,6 +3486,7 @@ func _fling(host: Node, from: Node3D, mesh: Mesh, velocity: Vector3, mass: float
 	rb.angular_velocity = Vector3(randf_range(-6.0, 6.0), randf_range(-4.0, 4.0), randf_range(-6.0, 6.0))
 	from.visible = false
 	_add_debris(rb)
+	return rb
 
 
 ## Plays this figure's part in a silent takedown of [param kind] (see
@@ -3373,6 +3534,20 @@ func attach(joint: StringName, node: Node3D) -> void:
 		&"shin_r":
 			at = _shin_r
 	at.add_child(node)
+
+
+## Binds Ino's veil about his chest, or takes it from him (Odyssey 5.346).
+func bind_veil(on: bool) -> void:
+	if on == (_band != null):
+		return
+	if not on:
+		_band.queue_free()
+		_band = null
+		return
+	_band = MeshInstance3D.new()
+	_band.name = "Veil"
+	_band.mesh = Tools.mesh(&"veil_bound")
+	attach(&"spine", _band)
 
 
 ## A point just in front of his lips that moves with his head: where a hand
@@ -3436,10 +3611,17 @@ func handhold(part: StringName) -> Node3D:
 ## elbow and the elbow swung out and down like a man's, blended over the
 ## pose by [member reach_weight]. Nothing reached for, nothing changes.
 func _apply_reach() -> void:
-	if reach_weight <= 0.001:
+	# A long pike is held in both hands, the forward one along its shaft.
+	var both := weapon_kind.begins_with("pike") and not _dying and _weapon.visible and _weapon.mesh != null and reach_l == null
+	_lead_k = move_toward(_lead_k, 1.0 if both and stance in [&"idle", &"guard"] and _down_t < 0.0 else 0.0, 0.08)
+	if reach_weight <= 0.001 and _lead_k <= 0.001:
 		return
 	for left: bool in [true, false]:
 		var target: Variant = reach_l if left else reach_r
+		var held_k := reach_weight
+		if left and target == null and both:
+			target = _weapon.global_transform * Vector3(0.0, 0.0, -PIKE_LEAD)
+			held_k = _lead_k
 		if not (target is Vector3) or (_cut_arm_l if left else _cut_arm_r):
 			continue
 		var arm := _arm_l if left else _arm_r
@@ -3447,6 +3629,12 @@ func _apply_reach() -> void:
 		var t := _spine.to_local(target) - arm.position
 		var ua := _upper_arm
 		var fa := _forearm
+		if left and reach_l == null:
+			# Stood on its butt at his right side the shaft is out of the other
+			# hand's reach: that arm hangs, and does not grasp at air.
+			held_k *= smoothstep(1.12, 0.98, t.length() / (ua + fa))
+			if held_k <= 0.001:
+				continue
 		var d := clampf(t.length(), 0.08, ua + fa - 0.005)
 		var c := clampf((ua * ua + fa * fa - d * d) / (2.0 * ua * fa), -1.0, 1.0)
 		var bend := PI - acos(c)
@@ -3465,7 +3653,7 @@ func _apply_reach() -> void:
 			continue
 		b2 = b2.normalized()
 		var swing := Basis(a2, b2, a2.cross(b2)) * Basis(a1, b1, a1.cross(b1)).inverse()
-		var w := clampf(reach_weight, 0.0, 1.0)
+		var w := clampf(held_k, 0.0, 1.0)
 		var q := Quaternion(arm.basis.orthonormalized()).slerp(Quaternion(swing.orthonormalized()), w)
 		arm.basis = Basis(q)
 		fore.rotation = Vector3(lerpf(fore.rotation.x, bend, w), 0.0, 0.0)

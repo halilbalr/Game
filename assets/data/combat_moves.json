@@ -2,9 +2,20 @@
   "sets": {
     "sword": {"chain": ["slash", "backhand", "undercut", "chop"], "openers": {"right": "backhand", "back": "point"}, "heavy": "cleave", "sprint": "lunge", "finisher": "behead", "ground": "plunge"},
     "spear": {"chain": ["thrust", "low_thrust", "sweep", "high_thrust"], "openers": {"left": "sweep", "right": "sweep"}, "heavy": "drive", "sprint": "charge", "finisher": "impale", "ground": "plunge"},
+    "pike": {"chain": ["pike_thrust", "pike_low", "pike_sweep", "pike_high"], "openers": {"left": "pike_sweep", "right": "pike_sweep"}, "heavy": "pike_drive", "sprint": "pike_charge", "finisher": "pike_impale", "ground": "pike_plunge"},
+    "pike_cut": {"chain": ["pike_thrust", "pike_low", "pike_sweep", "pike_high"], "openers": {}, "heavy": "pike_drive", "sprint": "pike_charge", "finisher": "pike_thrust", "ground": "pike_thrust"},
+    "torch": {"chain": ["slash", "backhand", "undercut", "chop"], "openers": {"right": "backhand"}, "heavy": "cleave", "sprint": "slash", "finisher": "chop", "ground": "plunge"},
     "dagger": {"chain": ["stab", "cut", "upstab", "overstab"], "openers": {"right": "cut"}, "heavy": "overstab", "sprint": "stab", "finisher": "throat", "ground": "plunge"}
   },
   "moves": {
+    "pike_thrust": {"anim": "pike_thrust", "reach": 1.0, "arc_deg": 22.0, "damage": 1.0, "aim": "body", "targets": 1, "push": 1.8},
+    "pike_low": {"anim": "pike_low", "reach": 1.0, "arc_deg": 22.0, "damage": 1.0, "aim": "legs", "targets": 1, "push": 1.2},
+    "pike_high": {"anim": "pike_high", "reach": 1.0, "arc_deg": 20.0, "damage": 1.1, "aim": "head", "targets": 1, "push": 1.4},
+    "pike_sweep": {"anim": "pike_sweep", "reach": 0.8, "arc_deg": 120.0, "damage": 0.6, "aim": "body", "targets": 4, "push": 3.2, "stagger": 0.8, "from": "right"},
+    "pike_drive": {"anim": "pike_drive", "reach": 1.06, "arc_deg": 24.0, "damage": 1.0, "aim": "body", "targets": 2, "push": 3.6},
+    "pike_charge": {"anim": "pike_drive", "reach": 1.1, "arc_deg": 24.0, "damage": 1.3, "aim": "body", "targets": 2, "push": 3.0, "dash": 5.4},
+    "pike_impale": {"anim": "pike_impale", "reach": 1.05, "arc_deg": 30.0, "damage": 1.0, "aim": "body", "targets": 1, "push": 3.4},
+    "pike_plunge": {"anim": "pike_plunge", "reach": 0.95, "arc_deg": 40.0, "damage": 1.4, "aim": "body", "targets": 1, "push": 0.2},
     "slash": {"anim": "slash", "reach": 1.0, "arc_deg": 80.0, "damage": 1.0, "aim": "body", "targets": 1, "push": 1.0, "cut": true, "from": "right"},
     "backhand": {"anim": "backhand", "reach": 1.0, "arc_deg": 80.0, "damage": 1.0, "aim": "body", "targets": 1, "push": 1.0, "cut": true, "from": "left"},
     "undercut": {"anim": "undercut", "reach": 1.0, "arc_deg": 70.0, "damage": 1.0, "aim": "body", "targets": 1, "push": 1.0, "cut": true, "from": "right"},

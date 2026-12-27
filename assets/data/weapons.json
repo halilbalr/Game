@@ -15,6 +15,48 @@
     "throw_speed": 25.0,
     "silent": false
   },
+  "pike": {
+    "name": "Ship pike",
+    "greek": "xyston naumachon",
+    "kind": "thrust",
+    "damage": 58.0,
+    "reach": 4.7,
+    "arc_deg": 22.0,
+    "windup": 0.34,
+    "strike": 0.13,
+    "recover": 0.5,
+    "stamina": 10.0,
+    "throwable": false,
+    "silent": false
+  },
+  "pike_cut": {
+    "name": "Headless pike",
+    "greek": "kolon dory",
+    "kind": "thrust",
+    "damage": 6.0,
+    "reach": 4.1,
+    "arc_deg": 22.0,
+    "windup": 0.34,
+    "strike": 0.13,
+    "recover": 0.55,
+    "stamina": 10.0,
+    "throwable": false,
+    "silent": false
+  },
+  "torch": {
+    "name": "Pitch-pine brand",
+    "greek": "dais",
+    "kind": "slash",
+    "damage": 16.0,
+    "reach": 1.5,
+    "arc_deg": 70.0,
+    "windup": 0.3,
+    "strike": 0.14,
+    "recover": 0.5,
+    "stamina": 8.0,
+    "throwable": false,
+    "silent": false
+  },
   "sword": {
     "name": "Bronze sword",
     "greek": "xiphos",

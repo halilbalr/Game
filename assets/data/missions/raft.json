@@ -1,0 +1,286 @@
+{
+ "loading": "The island of Calypso, at the navel of the sea...",
+ "text": {
+  "title": "THE RAFT",
+  "intro": "Seven years the nymph Calypso has kept Odysseus on her island, far from gods and men. By night he lies in her cave; by day he sits on the rocks and looks out over the empty sea, and weeps for home. Now Hermes has come over the waves with the word of Zeus: she must let him go. Not on a ship, for she has none. He must build what will carry him.",
+  "death_title": "ODYSSEUS IS LOST",
+  "death_text": "The sea shut over him, a long way from any land, and no one on Ithaca ever learned where.",
+  "cliff_title": "THE CLIFFS OF SCHERIA",
+  "cliff_text": "The great wave flung him on the rocks, where his skin was torn away and his bones were broken, and the backwash drew him out again to the deep.",
+  "end_title": "THE GIRL ON THE SHORE",
+  "end_text": "Nausicaa gave him food and wine and clean clothes, and showed him the way to her father's house. There, among the Phaeacians, a singer sang of Troy, and the stranger drew his cloak over his face and wept. So they asked him his name. And he told them all of it: the Cicones, the Cyclops, the dead, the Sirens. And when he had told it, they gave him a ship, and brought him home asleep.",
+  "take_axe": "Take the axe from her",
+  "chop": "Swing the axe",
+  "peg": "Drive in the peg",
+  "mast": "Set up the mast",
+  "launch": "Lever her down to the water",
+  "veil": "Take the veil",
+  "gird": "Tie the veil about your chest",
+  "aboard": "Haul yourself aboard",
+  "straddle": "Bestride the timber",
+  "cling": "Cling to the rock",
+  "pray": "Pray to the river",
+  "kiss": "Kiss the earth",
+  "return_veil": "Give back the veil",
+  "leaves": "Heap up the leaves",
+  "bough": "Break off a leafy bough",
+  "hint_chop": "Press Use to swing. Strike as the axe comes to rest.",
+  "hint_bear": "Hold the Bear on your left hand, and keep her there.",
+  "hint_wave": "Turn her bow to the great waves. One that takes her on the side can roll her over.",
+  "hint_swim": "Swim with the movement keys. Sprint swims harder and costs breath.",
+  "hint_cliff": "The surf breaks on the rocks. Keep off them, and follow the shore to where it opens."
+ },
+ "objectives": {
+  "calypso": "Speak with Calypso",
+  "calypso_sub": "She has come down to the rocks",
+  "axe": "Take the axe",
+  "axe_sub": "Bronze, both edges sharp, with a handle of olive wood",
+  "fell": "Fell the marked trees",
+  "fell_sub": "Old and dry: they will float high",
+  "raft": "Go to the raft on the shore",
+  "peg": "Peg the timbers together",
+  "peg_sub": "Fasten them as a shipwright would",
+  "mast": "Set up the mast and its yard",
+  "launch": "Get her down to the water",
+  "farewell": "Take leave of Calypso",
+  "bear": "Keep the Bear on your left hand",
+  "bear_sub": "She alone never bathes in the Ocean",
+  "land": "Make for the land",
+  "land_sub": "It lies like a shield on the misty sea",
+  "storm": "Ride out the storm",
+  "storm_sub": "Meet the great waves with her bow",
+  "swim_raft": "Swim back to the raft",
+  "ino": "Take what she holds out to you",
+  "timber": "Swim to a timber",
+  "shore": "Swim for the land",
+  "rock": "Hold on to the rock",
+  "along": "Swim along the shore",
+  "along_sub": "Look for a place where it slopes",
+  "river": "The mouth of a river",
+  "up": "Get up out of the water",
+  "veil": "Give the veil back to the sea",
+  "veil_sub": "Turn your eyes away",
+  "olives": "Find shelter under the olives",
+  "olives_sub": "Two bushes grown from one root",
+  "voices": "Go toward the voices"
+ },
+ "tuning": {
+  "chops": 3,
+  "pegs": 5,
+  "bear_seconds": 26,
+  "bear_off": 0.42,
+  "waves": [
+   [
+    4.2,
+    16.0
+   ],
+   [
+    5.2,
+    15.0
+   ],
+   [
+    6.4,
+    14.0
+   ]
+  ],
+  "wave_bow": 0.62,
+  "wave_hurt": 26,
+  "swim_speed": 2.3,
+  "swim_sprint": 3.9,
+  "swim_turn": 2.4,
+  "cling_beats": 4,
+  "surf_hurt": 14,
+  "storm_swell": 2.3,
+  "bear_wind": 0.085,
+  "last_wave": 7.0
+ },
+ "feats": {
+  "bear": "Never lost the Bear",
+  "bow_on": "Met every great wave with the bow",
+  "rocks": "Never thrown on the rocks"
+ },
+ "lines": {
+  "weeps": [
+   "",
+   "His eyes were never dry. By day he sat on the rocks and the sand, and tore his heart with weeping, and looked out over the barren sea."
+  ],
+  "go": [
+   "Calypso",
+   "Poor man, you need not sit here and grieve your life away. I will let you go now, and with a good heart. Come: cut long beams with the bronze, and fit them into a broad raft. I will give you bread and water and red wine, and a wind behind you."
+  ],
+  "doubt": [
+   "Odysseus",
+   "It is something else you mean by this, goddess, and not my homecoming. To cross that great gulf of the sea on a raft? Ships do not cross it. I will not set foot on one unless you swear a great oath to me that you are planning no new harm."
+  ],
+  "oath": [
+   "Calypso",
+   "What a rogue you are, to think of that! Then let Earth know it, and the wide Heaven above, and the water of Styx that runs below: I plan nothing against you. My heart is not made of iron."
+  ],
+  "axe": [
+   "Calypso",
+   "Here is a great axe of bronze, sharp on both sides, with a handle of olive wood. The tall trees stand at the island's end: alder and poplar, and pine as high as the sky. They have been dry a long time. They will float lightly."
+  ],
+  "fell_1": [
+   "",
+   "He began to cut the timber, and the work went fast. Twenty trees in all he brought down, and trimmed them with the bronze, and made them straight to the line."
+  ],
+  "build": [
+   "",
+   "As broad as a master shipwright lays the floor of a wide cargo ship, so broad Odysseus made his raft. He set up the ribs and the deck, and fenced her all round with woven willow to keep out the waves. And on the fourth day he had finished it all."
+  ],
+  "parting": [
+   "Calypso",
+   "So you will go home, now, at once. Then go, and be glad. But if you knew how much trouble you must still bear before you reach it, you would stay here with me and be deathless, however you long for that wife of yours."
+  ],
+  "wise": [
+   "Odysseus",
+   "Lady, do not be angry with me. I know it all myself. Penelope is less than you to look at, for she is mortal and you will never grow old. Even so I want to go home, and I long for it every day. If some god breaks me on the wine-dark sea, I will bear it. I have borne much already."
+  ],
+  "wind": [
+   "",
+   "She sent him a warm wind and a gentle one, and he spread his sail to it, glad at heart, and sat and steered her with the oar like a man who knows how."
+  ],
+  "bear": [
+   "",
+   "No sleep fell on his eyes as he watched the Pleiades, and the Ploughman that sets late, and the Bear, that some call the Wagon, who turns always in one place and watches Orion. Keep her on your left hand, Calypso had told him."
+  ],
+  "bear_lost": [
+   "Odysseus",
+   "No. She is slipping behind me. On the left hand, she said."
+  ],
+  "seventeen": [
+   "",
+   "Seventeen days he sailed. And on the eighteenth the shadowy mountains of the Phaeacians' land rose before him, where it lay nearest, like a shield on the misty sea."
+  ],
+  "poseidon": [
+   "Poseidon",
+   "So. The gods have changed their minds about Odysseus while I was away among the Ethiopians. And there he is, close to the land where he is meant to escape. But I think I can still drive him to his fill of trouble."
+  ],
+  "lament": [
+   "Odysseus",
+   "What will become of me now? She told me the truth. Three times blessed, and four times, are the Danaans who died on the wide plain of Troy! I wish I had died there too, on the day the Trojans threw their bronze spears at me over the body of Achilles. They would have given me a grave."
+  ],
+  "wave_1": [
+   "Odysseus",
+   "Here it comes. Round, round! Give it your bow!"
+  ],
+  "wave_2": [
+   "Odysseus",
+   "Another. Higher. Hold together, hold!"
+  ],
+  "great": [
+   "",
+   "As he spoke, a great wave came down on him from its height and spun the raft round. It tore the oar out of his hands, and the wind broke the mast in the middle, and he was flung far from her into the sea."
+  ],
+  "under": [
+   "Odysseus",
+   "The raft. I must get back to the raft."
+  ],
+  "tossed": [
+   "",
+   "Now the south wind tossed her to the north wind to carry, and now the east wind gave her up to the west to chase, as autumn's north wind drives thistledown over the plain."
+  ],
+  "ino_1": [
+   "Ino",
+   "Poor man! What did you do to Poseidon, that he hates you so terribly? But he shall not destroy you, much as he wants it. Do as I say. Take off those clothes, and leave the raft to the winds, and swim for the Phaeacians' land."
+  ],
+  "ino_2": [
+   "Ino",
+   "And here: take this veil and tie it round your chest. It is immortal. With it you need not fear to suffer or to die. But when your hands have touched the land, untie it and throw it back into the wine-dark sea, far from the shore, and turn your eyes away."
+  ],
+  "mistrust": [
+   "Odysseus",
+   "What if one of the gods is weaving another snare for me? No. I will not obey her yet. While the timbers hold together I stay here and endure. When the waves have broken her to pieces, then I will swim."
+  ],
+  "shatter": [
+   "",
+   "And while he turned it over in his heart, Poseidon the Earthshaker raised a great wave, terrible and high-arched, and brought it down on him. As a strong wind scatters a heap of dry chaff, so it scattered the long timbers."
+  ],
+  "mocks": [
+   "Poseidon",
+   "Wander like that now, over the sea, in your misery, until you come among men who are dear to Zeus. Even so, I think, you will not call your trouble small."
+  ],
+  "athena": [
+   "",
+   "But Athena bound the other winds and told them to be still, and sent the north wind swift, and broke the waves before him. Two nights and two days he was driven on the swell. And when the dawn of the third day came, the wind dropped, and there was a windless calm."
+  ],
+  "land": [
+   "Odysseus",
+   "Land. Land and trees. As dear as a father's life, to children who had given him up."
+  ],
+  "cliffs": [
+   "Odysseus",
+   "There is nowhere to come ashore! Only sharp points of rock, and the surf roaring round them, and the cliff goes straight up. A wave will take me and throw me on it."
+  ],
+  "octopus": [
+   "",
+   "With both hands he caught at the rock as he was hurled past, and clung there groaning until the great wave had gone over. And as pebbles stick to the suckers of an octopus when it is dragged from its hole, so the skin of his strong hands was left on the rock."
+  ],
+  "river": [
+   "Odysseus",
+   "Hear me, lord, whoever you are! I come to you as a man comes with many prayers, running from the sea and Poseidon's anger. Even the deathless gods respect a wanderer who comes as I come now, to your stream and your knees. Have pity, lord. I am your suppliant."
+  ],
+  "stilled": [
+   "",
+   "And the river stopped his flow at once, and held back his waves, and made it smooth before him, and brought him safe into his mouth."
+  ],
+  "earth": [
+   "Odysseus",
+   "Earth. It is earth."
+  ],
+  "veil_back": [
+   "",
+   "He loosed the veil of the goddess and let it go into the river that runs into the sea, and a great wave carried it down the stream, and soon Ino had it in her own hands."
+  ],
+  "leaves": [
+   "",
+   "He crept under two bushes that grew from one place, a wild olive and a tame one, so close that no wind blew through them, and no sun, and no rain. And as a man on a lonely farm hides a brand in the black ashes, to save a seed of the fire, so Odysseus hid himself in the leaves. And Athena poured sleep on his eyes."
+  ],
+  "ball": [
+   "",
+   "In the morning the king's daughter threw the ball to one of her maids. It missed her, and fell into the deep eddying water, and they all cried out aloud."
+  ],
+  "wakes": [
+   "Odysseus",
+   "Ah. What land of men have I come to now? Are they wild and lawless, or kind to strangers? That was the cry of girls. Well, let me go and see for myself."
+  ],
+  "stay": [
+   "Nausicaa",
+   "Stand still, all of you. Where are you running, because you have seen a man?"
+  ],
+  "plea": [
+   "Odysseus",
+   "I am at your knees, lady. Are you a goddess, or a mortal? Once on Delos, by the altar of Apollo, I saw a young palm tree growing as straight as you stand there, and I wondered at it as I wonder now. Yesterday, on the twentieth day, I escaped from the wine-dark sea. Have pity. You are the first I have come to. And may the gods give you all your heart wishes: a husband, and a house, and one mind between you."
+  ],
+  "strangers": [
+   "Nausicaa",
+   "Stranger, you do not seem a bad man, or a foolish one. It is Zeus who gives good fortune to men, as he will, and he has given you this, and you must bear it. But now you have come to our city and our land, and you shall not lack clothes, or anything else. Every stranger and every beggar comes from Zeus, and a gift, though small, is dear."
+  ]
+ },
+ "moods": {
+  "go": "warm",
+  "doubt": "stern",
+  "oath": "glad",
+  "axe": "warm",
+  "parting": "sad",
+  "wise": "sad",
+  "bear_lost": "urgent",
+  "poseidon": "angry",
+  "lament": "pleading",
+  "wave_1": "urgent",
+  "wave_2": "urgent",
+  "under": "urgent",
+  "ino_1": "sad",
+  "ino_2": "warm",
+  "mistrust": "stern",
+  "mocks": "scornful",
+  "land": "glad",
+  "cliffs": "afraid",
+  "river": "pleading",
+  "earth": "glad",
+  "wakes": "surprised",
+  "stay": "stern",
+  "plea": "pleading",
+  "strangers": "warm"
+ }
+}

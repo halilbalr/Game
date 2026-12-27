@@ -30,6 +30,23 @@ const BOW_HALF := 0.62
 const BOW_TIP_Z := 0.12
 
 
+## How far the point of the long pike is from the hand that thrusts it (m).
+const PIKE_AHEAD := 3.95
+## Where along a torch, from the hand, its flame burns (m ahead).
+const TORCH_FLAME := 0.56
+
+
+## The bronze head of the long pike, its socket's mouth at [param at] along
+## its shaft (Z) and the leaf ahead of it.
+static func _pike_head(gb: GeoBuilder, fwd: Basis, at: float) -> void:
+	Sculpt.lathe_hard(gb, &"bronze", Transform3D(fwd, Vector3(0, 0, at + 0.09)), PackedVector2Array([Vector2(0.024, 0.0),
+		Vector2(0.021, 0.014), Vector2(0.0175, 0.17)]), 10)
+	var leaf := PackedVector2Array([Vector2(0.013, 0.0), Vector2(0.044, 0.09), Vector2(0.038, 0.21), Vector2(0.017, 0.36), Vector2(0.0, 0.42)])
+	Sculpt.lathe(gb, &"bronze", Transform3D(fwd, Vector3(0, 0, at - 0.02)), leaf, 12, Color.WHITE, 0.16)
+	Sculpt.lathe(gb, &"bronze", Transform3D(fwd, Vector3(0, 0, at - 0.02)), PackedVector2Array([Vector2(0.013, 0.0),
+		Vector2(0.01, 0.2), Vector2(0.0, 0.4)]), 6, Color.WHITE, 1.0, 1)
+
+
 ## A weapon mesh by id ("spear", "spear_long", "sword", "dagger", "arrow"
 ## along -Z like the rest; "bow" upright along +Y, its grip at the origin and
 ## the string's side toward +Z).
@@ -66,6 +83,45 @@ static func weapon_mesh(kind: String, mats: Dictionary, cache_key: String = "wor
 				# The ring of gold that held Hector's spearhead (Iliad 6.320).
 				Sculpt.lathe_hard(gb, &"gold", Transform3D(fwd, Vector3(0, 0, tip_z + 0.1)), PackedVector2Array([Vector2(0.019, 0.0),
 					Vector2(0.023, 0.012), Vector2(0.023, 0.03), Vector2(0.019, 0.04)]), 8)
+		"pike", "pike_cut":
+			# The long pike for fighting from the ships, "jointed with rings, of
+			# two and twenty cubits" (Iliad 15.677-678), here a man's three
+			# lengths: ash scarfed in lengths under bands of bronze. Cut, it is
+			# what Hector's sword left Ajax: a shaft without a point (16.114-118).
+			var cut := kind == "pike_cut"
+			var butt := 1.15
+			var tip_z := -PIKE_AHEAD if not cut else -PIKE_AHEAD + 0.62
+			var long := butt - tip_z
+			var grain := func(u: float, v: float) -> Color:
+				var worn := smoothstep(0.35, 0.0, absf(v * long - butt - 0.25))
+				var wood := WOOD.lightened(0.06).darkened(0.25 * Sculpt.noise(floorf(u * 9.0), floorf(v * 9.0)) + 0.16 * worn)
+				return wood.lerp(Color(0.72, 0.6, 0.42), smoothstep(0.992, 1.0, v)) if cut else wood
+			var line := PackedVector2Array([Vector2(0.017, 0.0), Vector2(0.021, long * 0.2), Vector2(0.021, long * 0.45),
+				Vector2(0.019, long * 0.75), Vector2(0.0165, long)])
+			if cut:
+				line.append(Vector2(0.0, long - 0.03))
+			Sculpt.lathe(gb, &"hide", Transform3D(fwd, Vector3(0, 0, butt)), line, 10, grain, 1.0, 5)
+			# The rings over its scarfs, two and two.
+			for z: float in [-0.95, -1.3, -2.35, -2.7]:
+				Sculpt.lathe_hard(gb, &"bronze", Transform3D(fwd, Vector3(0, 0, z)), PackedVector2Array([Vector2(0.0205, 0.0),
+					Vector2(0.0245, 0.006), Vector2(0.0245, 0.045), Vector2(0.0205, 0.051)]), 10)
+			# Its foot shod with bronze.
+			Sculpt.lathe(gb, &"bronze", Transform3D(fwd, Vector3(0, 0, butt)), PackedVector2Array([Vector2(0.0, -0.05), Vector2(0.015, -0.03),
+				Vector2(0.021, 0.0), Vector2(0.0195, 0.09)]), 9, Color.WHITE, 1.0, 2)
+			if not cut:
+				_pike_head(gb, fwd, tip_z)
+		"pike_head":
+			# What flew from it: the bronze, with a hand's breadth of the ash.
+			Sculpt.lathe(gb, &"hide", Transform3D(fwd, Vector3(0, 0, 0.32)), PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.0165, 0.0),
+				Vector2(0.0165, 0.24)]), 10, func(_u: float, v: float) -> Color: return Color(0.72, 0.6, 0.42) if v < 0.1 else WOOD, 1.0, 1)
+			_pike_head(gb, fwd, 0.0)
+		"torch":
+			# A brand of pitch pine to burn the ships with: gripped near its foot,
+			# its head bound with tow and pitch.
+			var burnt := func(_u: float, v: float) -> Color:
+				return Color(0.4, 0.3, 0.19).lerp(Color(0.05, 0.04, 0.035), smoothstep(0.56, 0.7, v))
+			Sculpt.lathe(gb, &"hide", Transform3D(fwd, Vector3(0, 0, 0.16)), PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.017, 0.006),
+				Vector2(0.02, 0.3), Vector2(0.024, 0.52), Vector2(0.04, 0.56), Vector2(0.046, 0.68), Vector2(0.034, 0.76), Vector2(0.0, 0.79)]), 9, burnt, 1.0, 3)
 		"bow":
 			# A composite bow of horn, wood and sinew, like the bow of Eurytus
 			# that Iphitus gave Odysseus (Odyssey 21.11-38): the limbs sweep

@@ -49,6 +49,11 @@ var bare: Array = []
 var tint: Dictionary = {}
 ## What the ground is drawn with, once built.
 var material: ShaderMaterial
+## The ground as [method build] laid it: the height at each corner of its
+## grid, which side of a dug yard that lies, and how many cells there are.
+var _laid := PackedFloat32Array()
+var _laid_dug := PackedInt32Array()
+var _laid_n := Vector2i.ZERO
 ## The side, in metres, of the pieces the ground, scrub and boulders of an
 ## island walked on are drawn in, so those behind the eye are left out. One
 ## seen only from the sea is drawn whole: each piece is a draw call, and a
@@ -204,6 +209,15 @@ func drawn_height(x: float, z: float) -> float:
 	var j := floorf(fz)
 	var u := fx - i
 	var w := fz - j
+	if not _laid.is_empty() and i >= 0.0 and j >= 0.0 and i < _laid_n.x and j < _laid_n.y:
+		# Built already: read from what was laid.
+		var row := _laid_n.x + 1
+		var k := int(j) * row + int(i)
+		if _laid_dug[k] * _laid_dug[k + row + 1] < 0:
+			return height(x, z)
+		if u >= w:
+			return _laid[k] + (_laid[k + 1] - _laid[k]) * u + (_laid[k + row + 1] - _laid[k + 1]) * w
+		return _laid[k] + (_laid[k + row + 1] - _laid[k + row]) * u + (_laid[k + row] - _laid[k]) * w
 	var x0 := o.x + i * step
 	var z0 := o.y + j * step
 	if _dug(x0, z0) * _dug(x0 + step, z0 + step) < 0:
@@ -226,12 +240,16 @@ func build(parent: Node3D) -> void:
 	var nz := int(half.y * 2.0 / step)
 	var hs := PackedFloat32Array()
 	hs.resize((nx + 1) * (nz + 1))
+	_laid.clear()
 	var dug := PackedInt32Array()
 	dug.resize(hs.size())
 	for j in nz + 1:
 		for i in nx + 1:
 			hs[j * (nx + 1) + i] = height(center.x - half.x + i * step, center.y - half.y + j * step)
 			dug[j * (nx + 1) + i] = _dug(center.x - half.x + i * step, center.y - half.y + j * step)
+	_laid = hs
+	_laid_dug = dug
+	_laid_n = Vector2i(nx, nz)
 	var gb := GeoBuilder.new()
 	gb.chunk_size = WALKED_TILE if walked else 0.0
 	var mat := ShaderMaterial.new()
@@ -387,8 +405,10 @@ func off_track(x: float, z: float) -> float:
 
 ## Grass, flowers and small stones on the ground a man walks close by: round
 ## every levelled place (see [member flats]) to [param reach] times its
-## radius, [param thick] tufts to the square metre. Seen near only.
-func turf(parent: Node3D, reach: float = 2.0, thick: float = 2.6) -> void:
+## radius, [param thick] tufts to the square metre; a level place wider than
+## [param widest] is country, not ground underfoot, and gets none. Seen near
+## only.
+func turf(parent: Node3D, reach: float = 2.0, thick: float = 2.6, widest: float = INF) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value * 104729 + 5
 	var lite := Game.lite
@@ -398,6 +418,8 @@ func turf(parent: Node3D, reach: float = 2.0, thick: float = 2.6) -> void:
 	var stones: Array[Transform3D] = []
 	var taken := {}
 	for flat: Array in flats:
+		if float(flat[1]) > widest:
+			continue
 		var at: Vector2 = flat[0]
 		# (A yard dug out of a hill has its walls at its edge.)
 		var r := float(flat[1]) * (reach if flat.size() < 4 else 1.25)
@@ -417,7 +439,7 @@ func turf(parent: Node3D, reach: float = 2.0, thick: float = 2.6) -> void:
 					continue
 				var y := drawn_height(x, z)
 				var way := off_track(x, z)
-				var rise := absf(height(x + 1.0, z) - height(x - 1.0, z)) + absf(height(x, z + 1.0) - height(x, z - 1.0))
+				var rise := absf(drawn_height(x + 1.0, z) - drawn_height(x - 1.0, z)) + absf(drawn_height(x, z + 1.0) - drawn_height(x, z - 1.0))
 				if y < 2.4 or rise > 1.7 or bare.any(func(b: Array) -> bool: return Vector2(x, z).distance_to(b[0]) < float(b[1])):
 					continue
 				# Drifts: thick here, thin there, one flower's own patch beside another's.

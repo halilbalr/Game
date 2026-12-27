@@ -35,8 +35,28 @@ var vortex := Vector4.ZERO:
 	set(v):
 		vortex = v
 		_mat.set_shader_parameter("vortex", v)
+## A great wave going over the sea by itself, as Poseidon sends them (Odyssey
+## 5.313, 366): see [method raise_surge]. Its height (m); 0 for none.
+var surge := 0.0:
+	set(v):
+		surge = v
+		_tell_surge()
+## Which way it goes (x, z), how far along that way its crest is (m, from the
+## world's middle), how fast it goes (m/s), and where across its way its middle
+## is.
+var surge_dir := Vector2(0.0, 1.0)
+var surge_at := 0.0
+var surge_speed := 9.0
+var surge_mid := 0.0
+## How far (m) it takes to rise before its crest, to sink behind it, and how
+## far out to each side it stands. Keep in step with surge_wave in sea.gdshader.
+const SURGE_FRONT := 9.0
+const SURGE_BACK := 20.0
+const SURGE_WIDE := 120.0
 ## A ship whose hull the water is kept out of (see Ship).
 var hull: Node3D
+## False for a raft: the water washes in between her timbers.
+var hull_dry: bool = true
 ## The fine chop on the swell: wind waves from GodotOceanWaves, computed by
 ## FFT on the graphics card (see [method chop_wanted]). Null where it is not
 ## drawn; the swell alone is the sea there. Drawn only: [method height] is
@@ -168,8 +188,32 @@ func _notification(what: int) -> void:
 		_chop_norm.texture_rd_rid = RID()
 
 
+## Sends a great wave [param tall] metres high going the way [param dir], to
+## come to [param at] in [param seconds].
+func raise_surge(dir: Vector2, at: Vector3, tall: float, seconds: float, speed: float = 9.0) -> void:
+	surge_dir = dir.normalized()
+	surge_speed = speed
+	surge_at = surge_dir.dot(Vector2(at.x, at.z)) - speed * seconds
+	surge_mid = surge_dir.orthogonal().dot(Vector2(at.x, at.z))
+	surge = tall
+
+
+## How long (s) until the great wave's crest is at [param at]: less than 0 once
+## it has gone by, INF when there is none.
+func surge_due(at: Vector3) -> float:
+	return (surge_dir.dot(Vector2(at.x, at.z)) - surge_at) / surge_speed if surge > 0.0 else INF
+
+
+func _tell_surge() -> void:
+	_mat.set_shader_parameter("surge", Vector4(surge_dir.x, surge_dir.y, surge_at, surge))
+	_mat.set_shader_parameter("surge_mid", surge_mid)
+
+
 func _process(delta: float) -> void:
 	time += delta
+	if surge > 0.0:
+		surge_at += surge_speed * delta
+		_tell_surge()
 	if chop != null:
 		_chop_due += delta
 		if _chop_due >= 1.0 / float(Data.tune("ocean.updates_per_second", 30.0)):
@@ -183,7 +227,8 @@ func _process(delta: float) -> void:
 		# Both the near swell and the flat sea under it, or the one shows where the other is cut away.
 		for m: ShaderMaterial in [_mat, _calm]:
 			m.set_shader_parameter("hull_xf", xf)
-			m.set_shader_parameter("hull_size", Vector2(Ship.BEAM * 0.5, Ship.LENGTH * 0.5))
+			m.set_shader_parameter("hull_size", hull.get("plan") if hull.get("plan") != null else Vector2(Ship.BEAM * 0.5, Ship.LENGTH * 0.5))
+			m.set_shader_parameter("hull_dry", hull_dry)
 		_mat.set_shader_parameter("hull_speed", float(hull.get("speed")) if hull.get("speed") != null else 0.0)
 	var cam := get_viewport().get_camera_3d()
 	if cam != null:
@@ -210,6 +255,11 @@ func height(x: float, z: float) -> float:
 	var p := Vector2(x, z)
 	for w: Array in _waves:
 		h += float(w[3]) * swell * sin(float(w[1]) * ((w[0] as Vector2).dot(p) - float(w[2]) * time))
+	if surge > 0.0:
+		var ahead := surge_dir.dot(p) - surge_at
+		var across := (surge_dir.orthogonal().dot(p) - surge_mid) / SURGE_WIDE
+		var s := ahead / (SURGE_FRONT if ahead > 0.0 else SURGE_BACK)
+		h += surge * exp(-s * s - across * across)
 	if vortex.z > 0.0:
 		var r := p.distance_to(Vector2(vortex.x, vortex.y)) / vortex.z
 		h -= vortex.w / (1.0 + 9.0 * r * r)

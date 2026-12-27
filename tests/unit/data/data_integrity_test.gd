@@ -47,7 +47,8 @@ func test_every_weapon_has_the_numbers_combat_reads() -> void:
 			check(float(w["reach"]) > 10.0, "%s reach" % id)
 			continue
 		check(str(w["kind"]) in ["thrust", "slash", "stab"], "%s kind" % id)
-		check(float(w["reach"]) > 0.5 and float(w["reach"]) < 4.0, "%s reach" % id)
+		# (A sea pike is three men long.)
+		check(float(w["reach"]) > 0.5 and float(w["reach"]) < 5.0, "%s reach" % id)
 
 
 func test_spear_outreaches_sword_outreaches_dagger() -> void:

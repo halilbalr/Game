@@ -64,6 +64,8 @@ func stand() -> void:
 	if held != _weapon:
 		_weapon = held
 		figure.set_weapon(held)
+		# Both hands on a long pike: his shield hangs at his back.
+		figure.slung = held.begins_with("pike")
 	figure.carry_shield(not empty_handed)
 
 

@@ -22,13 +22,18 @@ func build_islands() -> void:
 	pass
 
 
+## Override: what he sails on, where it is not the ship from Troy.
+func build_ship() -> Ship:
+	return Ship.new()
+
+
 func build_stage() -> void:
 	sea_world = SeaWorld.new()
 	add_child(sea_world)
 	sea_world.setup(preset)
 	build_islands()
 	sea_world.bake_shallows()
-	ship = Ship.new()
+	ship = build_ship()
 	ship.sea = sea_world.sea
 	ship.ground = sea_world.ground_height
 	add_child(ship)
@@ -79,7 +84,8 @@ func board(spot: Node3D, steer: bool) -> void:
 	if helm_view == null:
 		helm_view = HelmView.new()
 		add_child(helm_view)
-		helm_view.setup(player, ship)
+		var role: Dictionary = Data.characters["roles"].get(hero, {})
+		helm_view.setup(player, ship, str(role.get("outfit", hero)))
 
 
 ## The camera the player sees the voyage through when no shot is rolling:
