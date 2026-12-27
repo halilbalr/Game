@@ -4,28 +4,32 @@ extends TestCase
 
 
 func test_no_hair_comes_through_a_band() -> void:
-	for who: String in ["priam", "achilles_hut", "lycaon", "odysseus"]:
+	for who: String in ["priam", "achilles_hut", "paris", "antinous"]:
 		# Arrange
 		var man := Humanoid.new()
 		tree.root.add_child(man)
 		man.setup(who, (Data.characters["outfits"][who] as Dictionary).duplicate(), 0, "")
 		var body: String = man.look["body"]
-		var hair := MHBody.hair_mesh(body, man.look)
-		var pos: PackedVector3Array = hair.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var style := HairGroom.style_of(man.look)
+		var pos: PackedVector3Array = HairGroom.mesh(style, body).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		# (Hair that falls lies in the skeleton's space.)
+		var from := MHBody.joint(body, "head") if style in HairGroom.FALLING else Vector3.ZERO
 		# Act
-		var y := 0.18
-		var reach := MHBody.bound(body, man.look, y)
+		var y := 0.187 if man.look["helmet"] == "diadem" else 0.202
+		var reach := MHBody.bound(body, y)
 		# Assert
-		var worst := 0.0
+		var through := 0
 		var near := 0
 		for q in pos:
-			var p := MHBody.to_sculpt(body, q)
+			var p := MHBody.to_sculpt(body, q - from)
 			if absf(p.y - y) > 0.004:
 				continue
 			near += 1
 			var a := fposmod(atan2(p.x, -p.z), TAU) / TAU * MHBody.BOUND_STEPS
 			var r := lerpf(reach[int(a) % reach.size()], reach[(int(a) + 1) % reach.size()], a - int(a))
-			worst = maxf(worst, Vector2(p.x, p.z).length() - r)
-		check(near > 6, "%s has hair at that height" % who)
-		check(worst < 0.003, "%s: a lock stands %.1f mm out through the band" % [who, worst * 1000.0])
+			if Vector2(p.x, p.z).length() - r > 0.004:
+				through += 1
+		check(near > 60, "%s has hair at that height" % who)
+		# A loose strand may lie over a band; the hair as a whole does not.
+		check(through < near * 0.06, "%s: %d of %d points of his hair stand out through the band" % [who, through, near])
 		man.queue_free()

@@ -127,7 +127,7 @@ func _init(flame_size: float = 0.25, with_smoke: bool = false, shadows: bool = f
 		sp.angular_velocity_min = -14.0
 		sp.angular_velocity_max = 14.0
 		var ssc := Curve.new()
-		ssc.add_point(Vector2(0.0, 0.3))
+		ssc.add_point(Vector2(0.0, 0.5))
 		ssc.add_point(Vector2(1.0, 1.6))
 		var ssct := CurveTexture.new()
 		ssct.curve = ssc
@@ -135,14 +135,14 @@ func _init(flame_size: float = 0.25, with_smoke: bool = false, shadows: bool = f
 		var sramp := Gradient.new()
 		sramp.set_color(0, Color(0.25, 0.14, 0.08, 0.0))
 		sramp.set_color(1, Color(0.05, 0.05, 0.05, 0.0))
-		sramp.add_point(0.15, Color(0.16, 0.11, 0.08, 0.5))
-		sramp.add_point(0.6, Color(0.07, 0.065, 0.06, 0.32))
+		sramp.add_point(0.15, Color(0.15, 0.11, 0.085, 0.36))
+		sramp.add_point(0.6, Color(0.075, 0.068, 0.062, 0.24))
 		var srt := GradientTexture1D.new()
 		srt.gradient = sramp
 		sp.color_ramp = srt
 		_smoke.process_material = sp
 		_smoke.draw_pass_1 = _smoke_mesh
-		_smoke.amount = clampi(int(16 + size * 8.0), 16, 60)
+		_smoke.amount = clampi(int(24 + size * 12.0), 24, 60)
 		_smoke.lifetime = 5.0 + size
 		_smoke.preprocess = 3.0
 		_smoke.position = Vector3(0.0, size * 1.6, 0.0)
@@ -153,7 +153,7 @@ func _init(flame_size: float = 0.25, with_smoke: bool = false, shadows: bool = f
 
 	light = OmniLight3D.new()
 	# Paler than the flame itself, or skin by firelight goes the colour of brick.
-	light.light_color = Color(1.0, 0.68, 0.38)
+	light.light_color = Color(1.0, 0.75, 0.5)
 	_base_energy = 1.4 + size * 4.5
 	light.light_energy = _base_energy
 	light.omni_range = 7.0 + size * 22.0
@@ -175,6 +175,12 @@ func _init(flame_size: float = 0.25, with_smoke: bool = false, shadows: bool = f
 		light.distance_fade_length = 12.0
 		if _smoke != null:
 			_smoke.amount = maxi(8, _smoke.amount / 2)
+
+
+## Gives [param times] the light it had.
+func give(times: float) -> void:
+	_base_energy *= times
+	light.light_energy = _base_energy
 
 
 ## Lets it burn over all of a thing rather than in one place: [param radius]

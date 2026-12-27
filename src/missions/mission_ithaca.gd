@@ -182,11 +182,17 @@ func run() -> void:
 	eumaeus.clear_goal()
 	eumaeus.look_at(Vector3(player.global_position.x, eumaeus.global_position.y, player.global_position.z))
 	await speak("eumaeus_1")
-	var take := add_interactable(eumaeus.global_position + Vector3(0, 1.1, 0), "Take the bow", 0.0, 3.0, 0.0)
+	mark("bow")
+	# He holds it out to him, in both hands.
+	var bow := _the_bow()
+	eumaeus.figure.perform(&"hold_out", null, bow)
+	eumaeus.figure.deed_t = Handwork.contact(&"hold_out") - 0.6 if not autoplay else Handwork.contact(&"hold_out")
+	var take := add_interactable(eumaeus.global_position + Vector3(0, 1.1, 0), "Take the bow", 0.0, 3.0, 0.0, &"take_bow", bow)
 	objective("take", take)
 	await used(take)
 	take.queue_free()
-	Sfx.play(&"pickup")
+	bow.queue_free()
+	eumaeus.figure.end_deed()
 	hud.set_objective("")
 
 	# Stringing it.
@@ -366,7 +372,10 @@ func _footbath() -> bool:
 	var basin := _basin(stool + out * 0.74)
 	player.look_toward(nurse.figure.head_position())
 	scene_begin()
+	var washing := _wash(nurse.figure)
 	await speak("footbath")
+	washing.kill()
+	nurse.figure.reach_weight = 0.0
 	# Her hand comes to the scar: his foot falls, and the bronze goes over.
 	nurse.figure.stance = &"kneel"
 	nurse.idle_stance = &"kneel"
@@ -378,12 +387,17 @@ func _footbath() -> bool:
 	(basin.get_child(1) as Node3D).visible = false
 	await speak("scar")
 	scene_end()
-	var hush := add_interactable(nurse.figure.head_position() + Vector3(0, -0.3, 0), text("hint_scar_prompt"), 0.0, 3.2, 0.0)
+	var hush := add_interactable(nurse.figure.head_position() + Vector3(0, -0.3, 0), text("hint_scar_prompt"), 0.0, 3.2, 0.0, &"hush",
+		nurse.figure.mouth_anchor())
+	hush.begun.connect(func(_p: Node3D) -> void:
+		get_tree().create_timer(HANDS_UP + 0.45).timeout.connect(func() -> void: nurse.figure.flinch(0.35)))
 	objective("scar", hush)
 	hud.toast(text("hint_scar"), SCAR_WINDOW)
 	var clock := [0.0]
 	var done := [false]
 	hush.used.connect(func(_p: Node3D) -> void: done[0] = true)
+	if autoplay:
+		player.use(hush)
 	await until(func() -> bool:
 		clock[0] += 0.15
 		return done[0] or clock[0] >= SCAR_WINDOW or autoplay, 0.15)
@@ -393,9 +407,16 @@ func _footbath() -> bool:
 	if not silenced:
 		fail(text("scar_fail_title"), text("scar_fail_text"))
 		return false
-	Sfx.play(&"pickup", -6.0)
 	scene_begin()
+	# His hand stays where it is while he speaks into her ear.
+	var me := hero_figure()
+	if me != null and not autoplay:
+		me.perform(&"hush", nurse.figure.mouth_anchor())
+		me.deed_t = Handwork.contact(&"hush")
+		me.deed_waits = true
 	await speak("odysseus_hush")
+	if me != null:
+		me.end_deed()
 	await speak("eurycleia_hush")
 	scene_end()
 	nurse.set_goal(hall.markers["stair_top"], 0.8)
@@ -403,7 +424,36 @@ func _footbath() -> bool:
 	return true
 
 
+## The great bow, unstrung, as Eumaeus carries it down the hall.
+func _the_bow() -> Node3D:
+	var bow := Node3D.new()
+	add_child(bow)
+	var mi := MeshInstance3D.new()
+	mi.mesh = Gear.weapon_mesh("bow", Mats.all())
+	bow.add_child(mi)
+	return bow
+
+
 ## The bronze basin the beggar's feet are washed in, with the water in it.
+## Her hands at his foot: the left under the ankle, the right up and down the
+## shin (Odyssey 19.467), for as long as the tween returned runs.
+func _wash(nurse: Humanoid) -> Tween:
+	var rub := create_tween().set_loops()
+	var stroke := func(k: float) -> void:
+		var him := hero_figure()
+		if him == null:
+			return
+		var ankle := him.handhold(&"foot")
+		var up_the_shin := ankle.global_basis.y.normalized()
+		var to_her := (nurse.global_position - ankle.global_position) * Vector3(1, 0, 1)
+		to_her = to_her.normalized()
+		nurse.reach_l = ankle.global_position + to_her * 0.05 - up_the_shin * 0.05
+		nurse.reach_r = ankle.global_position + to_her * 0.075 + up_the_shin * lerpf(0.02, 0.24, 0.5 - 0.5 * cos(k * TAU))
+		nurse.reach_weight = minf(nurse.reach_weight + 0.05, 1.0)
+	rub.tween_method(stroke, 0.0, 1.0, 2.2)
+	return rub
+
+
 func _basin(at: Vector3) -> Node3D:
 	var basin := Node3D.new()
 	add_child(basin)

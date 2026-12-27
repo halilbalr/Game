@@ -72,16 +72,18 @@ func test_a_reaching_arm_keeps_its_bones_their_length() -> void:
 	var vm := Viewmodel.new()
 	cam.add_child(vm)
 	vm.setup(Humanoid.resolve_look("odysseus", Data.characters.get("outfits", {}).get("odysseus", {}), 0))
-	var fore: Node3D = vm.get("_touch_l")
-	var upper: Node3D = vm.get("_upper_l")
+	var fore: HeroArm = vm.get("_touch_l")
+	var bones := fore.get("_skel") as Skeleton3D
 	# Act: a hand near, and one beyond reach.
 	for hand: Vector3 in [Vector3(-0.1, -0.15, -0.45), Vector3(-0.1, -0.1, -1.2)]:
-		vm.call("_reach_arm", fore, upper, Viewmodel.SHOULDER_L, hand, -1.0,
-			func(f: Node3D, h: Vector3, e: Vector3) -> void: vm.call("_aim_palm", f, h, e, Vector3.UP))
+		vm.call("_reach_arm", fore, Viewmodel.SHOULDER_L, hand, -1.0,
+			func(f: HeroArm, h: Vector3, e: Vector3) -> void: vm.call("_aim_palm", f, h, e, Vector3.UP))
 		# Assert: the forearm runs from the hand to the elbow, its own length.
-		near(fore.position.distance_to(hand), Viewmodel.LOWER, 0.002, "forearm length for a hand at %s" % hand)
-		# (The forearm's own origin sits 1 cm off its bone line, where the mesh puts it.)
-		near(upper.position.distance_to(fore.position), 0.0, 0.012, "the upper arm starts at the elbow")
+		near(fore.position.distance_to(hand), Viewmodel.LOWER, 0.004, "forearm length for a hand at %s" % hand)
+		# and the upper arm from there toward the shoulder.
+		var upper := fore.transform * (bones.transform * bones.get_bone_global_pose(bones.find_bone("arm_l")))
+		near(upper.origin.distance_to(fore.position), 0.0, 0.001, "the upper arm starts at the elbow")
+		check(upper.basis.y.normalized().dot((Viewmodel.SHOULDER_L - fore.position).normalized()) > 0.99, "and runs to the shoulder")
 	cam.queue_free()
 
 

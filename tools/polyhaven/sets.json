@@ -10,5 +10,6 @@
   "mud": {"id": "clay_block_wall", "for": "mud plaster and mud brick of houses and roofs"},
   "timber": {"id": "weathered_brown_planks", "for": "beams, doors, decks, the horse"},
   "cliff": {"id": "marble_cliff_01", "for": "limestone cliffs of the islands"},
-  "sand": {"id": "coast_sand_01", "for": "beaches"}
+  "sand": {"id": "coast_sand_01", "for": "beaches"},
+  "bark": {"id": "bark_brown_02", "for": "the bark of every tree, toned to its kind"}
 }

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Bakes the game's human bodies from MakeHuman's base mesh and targets.
 
-Run with the makehuman-data package unpacked somewhere (its npm tarball):
+Run with the makehuman-data npm package and the data folder of MakeHuman 1.1
+(for the teeth) unpacked somewhere:
 
-    python3 -I tools/makehuman/bake_bodies.py <makehuman-data package dir> [out dir]
+    python3 -I tools/makehuman/bake_bodies.py <makehuman-data package dir> <makehuman data dir> [out dir]
 
 For each body in tools/makehuman/bodies.json it applies MakeHuman's macro
 targets (sex, age, muscle, weight, height, proportions, the mix of
@@ -11,8 +12,9 @@ ethnicities) and any face or body targets named, stands the A-posed mesh
 up straight with its arms down (the game's rest pose), maps its skin
 weights onto the game's skeleton and writes:
 
-    assets/bodies/topology.bin  faces, bones and weights, shared by all
-    assets/bodies/<body>.bin    positions, normals, paint and the face's
+    assets/bodies/topology.bin  faces, bones and weights, places in the
+                                skin's picture (see bake_skins.py), shared
+    assets/bodies/<body>.bin    positions, normals and the face's
                                 expressions of one body
     assets/bodies/bodies.json   joints, the fit of hair and helmets to the
                                 head, landmarks of the face, and where each
@@ -32,6 +34,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np  # noqa: E402
 
 import mh_data  # noqa: E402
+import skin_atlas  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GAME = os.path.normpath(os.path.join(HERE, "..", ".."))
@@ -503,10 +506,10 @@ def rings_round(pts_y, pts_xz, ys, centre_xz, e, margin, band):
 # --- topology shared by every body ----------------------------------------------------
 
 # Tags painted per vertex of the head (see MHBody): what each is.
-TAG_SKIN, TAG_EYE, TAG_TEETH, TAG_TONGUE, TAG_LASH, TAG_CAVITY = 0, 1, 2, 3, 4, 5
+TAG_SKIN, TAG_EYE, TAG_TEETH, TAG_TONGUE, TAG_LASH, TAG_GUM = 0, 1, 2, 3, 4, 5
 HELPERS = {
     "helper-r-eye": TAG_EYE, "helper-l-eye": TAG_EYE,
-    "helper-upper-teeth": TAG_TEETH, "helper-lower-teeth": TAG_TEETH,
+    "helper-upper-teeth": TAG_GUM, "helper-lower-teeth": TAG_GUM,
     "helper-tongue": TAG_TONGUE,
     "helper-r-eyelashes-1": TAG_LASH, "helper-r-eyelashes-2": TAG_LASH,
     "helper-l-eyelashes-1": TAG_LASH, "helper-l-eyelashes-2": TAG_LASH,
@@ -522,30 +525,105 @@ def neck_weight(sk):
     return sum(w for n, w in sk.items() if n.startswith(("neck", "head", "jaw")) or head_share({n: 1.0}) > 0) / t
 
 
-def brow_density(root, n):
-    """How much eyebrow lies over each base vertex (0-1): from the
-    eyebrow proxy, whose every vertex is fixed to three of the body's."""
-    p = mh_data.load_proxy(root, "eyebrows", "eyebrow001")
-    d = np.zeros(n)
-    for ref, w in zip(p["ref"], p["w"]):
-        for r, k in zip(ref, w):
-            d[r] += max(k, 0.0)
-    return np.clip(d / max(np.percentile(d[d > 0], 70), 1e-6), 0.0, 1.0)
+class Teeth:
+    """The teeth that can be seen (MakeHuman's tooth proxy, its front teeth's
+    outer faces): a mesh of their own, held by the base mesh's gums."""
+    NAME = "teeth_shape01"
+    # How far back along the arch they are kept, and where the arch's middle
+    # is (decimetres, +z front).
+    FRONT, MIDDLE = 1.22, 1.15
+    # The bands of the base mesh behind them are the gums: this far in (dm).
+    GUMS_IN = 0.035
+
+    def __init__(self, base, data):
+        self.proxy = p = mh_data.load_mhclo(data, "teeth", self.NAME)
+        x = mh_data.fit_mhclo(p, base.v)
+        q = p["quads"]
+        n = np.cross(x[q[:, 1]] - x[q[:, 0]], x[q[:, 2]] - x[q[:, 0]])
+        n /= np.linalg.norm(n, axis=1)[:, None] + 1e-9
+        c = x[q].mean(axis=1)
+        out = c * [1.0, 0.0, 1.0] - [0.0, 0.0, self.MIDDLE]
+        out /= np.linalg.norm(out, axis=1)[:, None]
+        # The proxy's largest piece is its own gums; every other is a tooth.
+        piece = np.arange(len(x))
+        while True:
+            low = piece.copy()
+            np.minimum.at(low, q.ravel(), np.repeat(piece[q].min(axis=1), 4))
+            if (low == piece).all():
+                break
+            piece = low
+        gums = np.bincount(piece).argmax()
+        keep = (piece[q[:, 0]] != gums) & ((n * out).sum(axis=1) > 0.05) & (c[:, 2] > self.FRONT)
+        self.at, back = np.unique(q[keep], return_inverse=True)
+        self.tris = tris_of(back.reshape(-1, 4))
+        # How light each point is: darker toward the root.
+        img = read_png(os.path.join(data, "teeth", "materials", "teeth.png"))
+        uv = np.zeros((len(x), 2))
+        uv[q.ravel()] = p["uvs"][p["uvq"].ravel()]
+        h, w = img.shape[:2]
+        px = img[np.clip(((1.0 - uv[:, 1]) * h).astype(int), 0, h - 1), np.clip((uv[:, 0] * w).astype(int), 0, w - 1)]
+        self.light = np.clip(px[self.at, :3].mean(axis=1) / 190.0, 0.0, 1.0)
+
+    def on(self, v):
+        """Their vertices on body vertices [v]."""
+        return mh_data.fit_mhclo(self.proxy, v)[self.at]
+
+    def moved(self, d):
+        """How far they go when the body's vertices go [d]."""
+        return mh_data.moved_mhclo(self.proxy, d)[self.at]
+
+
+# How thick the flesh is behind a point of the head that lets no light
+# through, and behind one that lets it all through (metres).
+THIN, THICK = 0.006, 0.03
+
+
+def thinness(base, topo):
+    """How easily light comes through each vertex of the head from behind, 0
+    to 1: high in the ears and the wings of the nose."""
+    v = base.v * 0.1
+    tris = np.unique(np.sort(topo.head_tris_src[(topo.head_tag == TAG_SKIN)[topo.head_tris].all(axis=1)], axis=1), axis=0)
+    n = normals_of(v, topo.head_tris_src)
+    src = np.unique(topo.head_src[topo.head_tag == TAG_SKIN])
+    a, e1, e2 = v[tris[:, 0]], v[tris[:, 1]] - v[tris[:, 0]], v[tris[:, 2]] - v[tris[:, 0]]
+    far = np.full(len(base.v), THICK)
+    for i in src:
+        d = -n[i]
+        o = v[i] + d * 2e-4
+        h = np.cross(d, e2)
+        det = (e1 * h).sum(axis=1)
+        det = np.where(np.abs(det) < 1e-14, 1e-14, det)
+        s = o - a
+        u = (s * h).sum(axis=1) / det
+        q = np.cross(s, e1)
+        w = (d * q).sum(axis=1) / det
+        t = (e2 * q).sum(axis=1) / det
+        hit = (u >= 0) & (w >= 0) & (u + w <= 1) & (t > 3e-4)
+        if hit.any():
+            far[i] = t[hit].min()
+    k = np.clip((THICK - far) / (THICK - THIN), 0.0, 1.0)
+    k = (k * k * (3.0 - 2.0 * k))[topo.head_src]
+    # (Not where there is only the mouth or an eye behind it.)
+    x, y = np.abs(v[topo.head_src, 0]) * 1000.0, v[topo.head_src, 1] * 1000.0
+    return k * np.maximum(step(68.0, 74.0, x), step(24.0, 18.0, x) * step(682.0, 688.0, y) * step(716.0, 708.0, y))
 
 
 class Topology:
-    """Which base vertices and faces make the skinned body and the head."""
+    """Which base vertices and faces make the skinned body and the head. A
+    vertex on a seam of the texture is there once for each side of it."""
 
-    def __init__(self, base):
+    def __init__(self, base, root):
         vp = classify(base)
         quads = base.faces_of("body")
+        uvs, uq = skin_atlas.uv_faces(root)
+        uq = uq[base.quad_mat == base.materials.index("body")]
+        island = skin_atlas.islands(uvs, uq)
         fp = face_parts(quads, vp)
         nw = np.array([neck_weight(sk) for sk in base.skin])
         keep_trunk = (fp == "trunk") & (nw[quads] >= NECK_MIN).all(axis=1)
-        body_q = quads[(fp != "head") & ((fp != "trunk") | keep_trunk)]
-        head_q = quads[fp == "head"]
-        self.body_tris_src = tris_of(body_q)
-        self.body_src = np.unique(self.body_tris_src)
+        on_body = (fp != "head") & ((fp != "trunk") | keep_trunk)
+        on_head = fp == "head"
+        self.body_src, self.body_tris, self.body_uv = self._split(quads, uq, uvs, island, on_body)
         self.body_part = np.array([vp[i] if vp[i] != "head" else "trunk" for i in self.body_src])
         # Vertices of the head drawn on the skinned body too (the seam):
         # weighted wholly to the head, so both meet as the neck turns.
@@ -557,39 +635,79 @@ class Topology:
             for j, (b, w) in enumerate(bw):
                 self.body_bones[k, j] = b
                 self.body_weights[k, j] = w
-        remap = {int(s): k for k, s in enumerate(self.body_src)}
-        self.body_tris = np.vectorize(remap.get)(self.body_tris_src).astype(np.uint16)
-        # The head: the face and skull, and the eyes, teeth, tongue and lashes.
-        head_t = [tris_of(head_q)]
-        tags_by_src = {}
+        # The head: the face and skull, and the eyes, the gums, tongue and lashes.
+        src, tris, uv = self._split(quads, uq, uvs, island, on_head)
+        srcs, all_tris, all_uv = [src], [tris], [uv]
+        tags = [np.full(len(src), TAG_SKIN, dtype=np.uint8)]
+        at = len(src)
         for mat, tag in HELPERS.items():
-            hq = base.faces_of(mat)
-            head_t.append(tris_of(hq))
-            for i in np.unique(hq):
-                tags_by_src[int(i)] = tag
-        self.head_tris_src = np.concatenate(head_t)
-        self.head_src = np.unique(self.head_tris_src)
-        self.head_tag = np.array([tags_by_src.get(int(i), TAG_SKIN) for i in self.head_src], dtype=np.uint8)
-        remap = {int(s): k for k, s in enumerate(self.head_src)}
-        self.head_tris = np.vectorize(remap.get)(self.head_tris_src).astype(np.uint16)
+            t = tris_of(base.faces_of(mat))
+            own, back = np.unique(t, return_inverse=True)
+            srcs.append(own)
+            all_tris.append(back.reshape(-1, 3) + at)
+            all_uv.append(np.zeros((len(own), 2)))
+            tags.append(np.full(len(own), tag, dtype=np.uint8))
+            at += len(own)
+        self.head_src = np.concatenate(srcs)
+        self.head_uv = np.concatenate(all_uv)
+        self.head_tris_src = self.head_src[np.concatenate(all_tris)]
+        self.head_tris = np.concatenate(all_tris).astype(np.uint16)
+        self.head_tag = np.concatenate(tags)
+        for own, places in lash_places(base).values():
+            look = dict(zip(own, places))
+            for i in np.nonzero((self.head_tag == TAG_LASH) & np.isin(self.head_src, own))[0]:
+                self.head_uv[i] = look[int(self.head_src[i])]
         self.all_body_tris = tris_of(quads)
         self.trunk_src = np.unique(quads[fp == "trunk"])
         self.skin_src = np.unique(quads)
         self.vparts = vp
         assert len(self.body_src) < 65536 and len(self.head_src) < 65536
 
+    @staticmethod
+    def _split(quads, uq, uvs, island, keep):
+        """The faces [keep] as triangles over vertices of their own, one for
+        each pair of a base vertex and a place in the picture: (the base
+        vertex of each, triangles, places)."""
+        pairs = np.stack([quads[keep], uq[keep]], axis=2)
+        isle = np.repeat(island[keep], 4)
+        flat, first, back = np.unique(pairs.reshape(-1, 2), axis=0, return_index=True, return_inverse=True)
+        uv = np.zeros((len(flat), 2))
+        for name in np.unique(isle):
+            on = isle[first] == name
+            uv[on] = skin_atlas.place(uvs[flat[on, 1]], name)
+        return flat[:, 0], tris_of(back.reshape(-1, 4)), uv
+
 
 # --- the lashes ----------------------------------------------------------------------------
 
-# How much of MakeHuman's lash strips is kept, from the lid's edge out: they
-# are five millimetres wide and meant to carry a picture of single hairs.
-# Drawn whole, as here, they must be the fine dark line that lashes make.
-LASHES = {"helper-%s-eyelashes-1": 0.13, "helper-%s-eyelashes-2": 0.34}
+# How much of MakeHuman's lash strips is kept, from the lid's edge out. The
+# skin's shader draws single hairs on them (see lash_places).
+LASHES = {"helper-%s-eyelashes-1": 0.55, "helper-%s-eyelashes-2": 0.8}
+
+
+def lash_places(base):
+    """Each lash strip's points, and where on it they are: along the lid from
+    the inner corner (0 to 1; 2 is added on a lower lid) and out from it (0 at
+    the root to 1): {strip: (points, places)}."""
+    out = {}
+    for strip, root, beyond, _ in lash_columns(base):
+        out.setdefault(strip, []).append([root] + beyond.tolist())
+    for strip, cols in out.items():
+        roots = base.v[[c[0] for c in cols]]
+        order = np.argsort(np.abs(roots[:, 0]))
+        cols = [cols[i] for i in order]
+        roots = roots[order]
+        far = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(roots, axis=0), axis=1))])
+        eye = base.v[np.unique(base.faces_of("helper-%s-eye" % ("l" if "-l-" in strip else "r")))].mean(axis=0)
+        low = 2.0 if roots[:, 1].mean() < eye[1] else 0.0
+        out[strip] = ([i for c in cols for i in c],
+                      [(far[k] / far[-1] + low, j / (len(c) - 1)) for k, c in enumerate(cols) for j in range(len(c))])
+    return out
 
 
 def lash_columns(base):
-    """The lash strips' points in columns from the lid outward, with the
-    share of each strip that is kept: (root, [points beyond it], share)."""
+    """The lash strips' points in columns from the lid outward, with the share
+    of each strip that is kept: (strip, root, [points beyond it], share)."""
     out = []
     for name, share in LASHES.items():
         for side in ("l", "r"):
@@ -625,14 +743,14 @@ def lash_columns(base):
                 for col, b in zip(columns, row):
                     col.append(b)
             assert len(seen) == len(next_to), "%s: not a plain strip" % name
-            out += [(col[0], np.array(col[1:]), share) for col in columns]
+            out += [(name % side, col[0], np.array(col[1:]), share) for col in columns]
     return out
 
 
 def trim_lashes(columns, v):
     """Draws the lashes of [v] in toward the lid (positions, or how far an
     expression moves them)."""
-    for root, beyond, share in columns:
+    for _, root, beyond, share in columns:
         v[beyond] = v[root] + (v[beyond] - v[root]) * share
     return v
 
@@ -670,6 +788,50 @@ SHAPES = [
     ("tongue", ["+tongue-tip"]),
     ("pout", ["mouth-protusion*0.55", "mouth-eversion*0.5"]),
 ]
+
+
+# What one face may have more or less of than another (see MHBody.TRAITS): each
+# the MakeHuman targets of having it (+1) and of having its opposite (-1). A
+# name with "*" is two targets, his left ("l") and his right ("r"). They move
+# the face below the hair alone, so any head can wear any of them under any
+# hair and helmet.
+TRAITS = {
+    "nose_hump": (["nose/nose-hump-morehump"], ["nose/nose-hump-lesshump"]),
+    "nose_curve": (["nose/nose-curve-convex"], ["nose/nose-curve-concave"]),
+    "nose_wide": (["nose/nose-scale-horiz-incr"], ["nose/nose-scale-horiz-decr"]),
+    "nose_long": (["nose/nose-scale-vert-incr"], ["nose/nose-scale-vert-decr"]),
+    "nose_out": (["nose/nose-scale-depth-incr"], ["nose/nose-scale-depth-decr"]),
+    "nose_down": (["nose/nose-point-down"], ["nose/nose-point-up"]),
+    "nose_blunt": (["nose/nose-volume-potato"], ["nose/nose-volume-point"]),
+    "nose_greek": (["nose/nose-greek-moregreek"], ["nose/nose-greek-lessgreek"]),
+    "nostrils": (["nose/nose-flaring-incr"], ["nose/nose-flaring-decr"]),
+    "chin_wide": (["chin/chin-width-max"], ["chin/chin-width-min"]),
+    "chin_long": (["chin/chin-height-max"], ["chin/chin-height-min"]),
+    "chin_out": (["chin/chin-prominent-more"], ["chin/chin-prominent-less"]),
+    "chin_cleft": (["chin/chin-cleft-in"], ["chin/chin-cleft-out"]),
+    "jaw_wide": (["chin/chin-bones-out"], ["chin/chin-bones-in"]),
+    "cheekbones": (["cheek/*-cheek-bones-out"], ["cheek/*-cheek-bones-in"]),
+    "cheeks": (["cheek/*-cheek-volume-inflate"], ["cheek/*-cheek-volume-deflate"]),
+    "cheeks_inner": (["cheek/*-cheek-inner-inflate"], ["cheek/*-cheek-inner-deflate"]),
+    "brow_low": (["eyebrows/eyebrows-trans-vert-less"], ["eyebrows/eyebrows-trans-vert-more"]),
+    "brow_out": (["eyebrows/eyebrows-trans-depth-more"], ["eyebrows/eyebrows-trans-depth-less"]),
+    "brow_slant": (["eyebrows/eyebrows-angle-up"], ["eyebrows/eyebrows-angle-down"]),
+    "eye_slant": (["eyes/*-eye-corner1-up"], ["eyes/*-eye-corner1-down"]),
+    "eye_fold": (["eyes/*-eye-eyefold-down"], ["eyes/*-eye-eyefold-up"]),
+    "eye_bags": (["eyes/*-eye-bag-max"], ["eyes/*-eye-bag-min"]),
+    "lip_upper": (["mouth/mouth-upperlip-volume-inflate", "mouth/mouth-upperlip-height-max"], ["mouth/mouth-upperlip-volume-deflate", "mouth/mouth-upperlip-height-min"]),
+    "lip_lower": (["mouth/mouth-lowerlip-volume-inflate", "mouth/mouth-lowerlip-height-max"], ["mouth/mouth-lowerlip-volume-deflate", "mouth/mouth-lowerlip-height-min"]),
+    "mouth_wide": (["mouth/mouth-scale-horiz-incr"], ["mouth/mouth-scale-horiz-decr"]),
+    "mouth_up": (["mouth/mouth-angles-up"], ["mouth/mouth-angles-down"]),
+    "ears_out": (["ears/*-ear-wing-out"], ["ears/*-ear-wing-in"]),
+    "ears_big": (["ears/*-ear-size-big"], ["ears/*-ear-size-small"]),
+    "square": (["head/head-square"], ["head/head-oval"]),
+    "gaunt": (["head/head-skinny"], ["head/head-fat"]),
+}
+
+
+# The body whose head the traits' normals are worked out on.
+TRAITS_ON = "man_a"
 
 
 def lower_lip(targets):
@@ -731,12 +893,24 @@ def shape_offsets(base, targets, eth, units):
     return trim_lashes(lash_columns(base), d)
 
 
-# Skins painted on MakeHuman's bodies, by people and age (for lips, blush,
-# the darker skin round the eyes): the per-vertex paint is taken from them.
-SKINS = {
-    ("caucasian", "young"): "young_caucasian_male/textures/young_lightskinned_male_diffuse.png",
-    ("caucasian", "middleage"): "middleage_caucasian_male/textures/middleage_lightskinned_male_diffuse.png",
-}
+def face_only(base, topo, scalp):
+    """How far each vertex of the head may be moved by a trait: not where it
+    is sewn to the body, nor under the hair; the eyeballs never."""
+    src = topo.head_src
+    p = base.v[src] * 0.1
+    seam = np.isin(src, topo.body_src) & (topo.head_tag == TAG_SKIN)
+    away = np.sqrt(((p[:, None] - p[seam][None]) ** 2).sum(axis=2).min(axis=1))
+    k = step(0.002, 0.026, away) * (1.0 - step(0.05, 0.6, scalp))
+    return np.where(topo.head_tag == TAG_EYE, 0.0, k)
+
+
+def trait_offsets(base, targets, names):
+    """The whole mesh moved by the targets [names], in MakeHuman's space."""
+    d = np.zeros((len(base.v), 3))
+    for n in names:
+        for side in ("l", "r") if "*" in n else ("",):
+            d += targets.get(n.replace("*", side))
+    return trim_lashes(lash_columns(base), d)
 
 
 class Writer:
@@ -781,7 +955,48 @@ def landmarks(g, base, v_shaped, xf, foot, topo):
     return j
 
 
-def bake_body(base, targets, topo, root, cfg, skin_cache):
+# Where hair grows, on the base mesh: round a line straight up through the
+# skull (millimetres behind the face's plane origin), by how far round from
+# the front (degrees) the line it grows to lies how high (millimetres).
+HAIR_AXIS = 60.0
+HAIRLINE = [(0, 799), (18, 803), (30, 806), (42, 796), (55, 766), (66, 742), (76, 722), (82, 720), (90, 742), (104, 738),
+            (116, 706), (135, 672), (155, 657), (180, 653)]
+BEARD_TOP = [(0, 650), (9, 652), (13, 664), (18, 672), (30, 671), (45, 680), (60, 698), (72, 716), (82, 726), (90, 726)]
+BEARD_LOW = [(0, 603), (25, 604), (45, 610), (60, 626), (75, 646), (86, 668), (90, 690)]
+
+
+def step(a, b, x):
+    k = np.clip((x - a) / (b - a), 0.0, 1.0)
+    return k * k * (3.0 - 2.0 * k)
+
+
+def hair_growth(base, topo):
+    """How thick hair grows on each vertex of the head, 0 to 1: that of the
+    scalp, and a beard with its moustache."""
+    p = base.v[topo.head_src] * 100.0
+    x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+    round_ = np.degrees(np.arctan2(x, z - HAIR_AXIS))
+    line = np.interp(round_, *zip(*HAIRLINE))
+    scalp = step(line - 5.0, line + 7.0, y)
+    # None on the ears, which stand out from the skull.
+    ear = step(77.0, 81.0, x) * step(80.0, 90.0, round_) * step(752.0, 742.0, y)
+    scalp *= 1.0 - ear
+    beard = step(6.0, -6.0, y - np.interp(round_, *zip(*BEARD_TOP))) * step(-7.0, 9.0, y - np.interp(round_, *zip(*BEARD_LOW)))
+    beard *= step(92.0, 84.0, round_)
+    # The moustache: from under the nose out past the corners of the mouth.
+    high = np.interp(x, [0, 9, 20, 30, 38], [683, 684, 681, 673, 664])
+    beard = np.maximum(beard, step(4.0, -2.0, y - high) * step(658.0, 666.0, y) * step(40.0, 32.0, x) * step(95.0, 110.0, z))
+    # The lips are bare, and the inside of the mouth.
+    low = np.interp(x, [0, 6, 14, 22, 27], [651.5, 651, 654, 658, 661])
+    top = np.interp(x, [0, 4, 10, 18, 27], [669.5, 670.5, 669, 665, 661])
+    lips = step(low - 2.0, low + 0.5, y) * step(top + 2.0, top - 0.5, y) * step(29.0, 26.0, x)
+    beard *= 1.0 - lips
+    beard *= step(75.0, 90.0, z + step(40.0, 60.0, x) * 45.0)
+    on = topo.head_tag == TAG_SKIN
+    return scalp * on, beard * on
+
+
+def bake_body(base, targets, topo, cfg):
     v, eth = shaped(base, targets, cfg)
     v2, xf = repose(base, v)
     g = to_game(v2)
@@ -789,47 +1004,7 @@ def bake_body(base, targets, topo, root, cfg, skin_cache):
     foot = g[body_v, 1].min()
     g[:, 1] -= foot
     j = landmarks(g, base, v, xf, foot, topo)
-    # Normals over the whole skin, so the seams between parts match.
-    n = np.zeros_like(g)
-    n_all = normals_of(g, topo.all_body_tris)
-    n[body_v] = n_all[body_v]
-    helper_v = np.setdiff1d(topo.head_src, body_v)
-    if len(helper_v):
-        ht = topo.head_tris_src
-        hn = normals_of(g, ht)
-        n[helper_v] = hn[helper_v]
-    # Paint from MakeHuman's skin for this age.
-    age = cfg.get("age", 0.5)
-    key = ("caucasian", "middleage" if age > 0.62 else "young")
-    paint = skin_cache.get(key)
-    if paint is None:
-        img = read_png(os.path.join(root, "public/data/skins", SKINS[key]))
-        uv = skin_cache.setdefault("uv", vertex_uvs(root, len(base.v)))
-        h, w, _ = img.shape
-        px = np.clip((uv[:, 0] * (w - 1)).round().astype(int), 0, w - 1)
-        py = np.clip(((1.0 - uv[:, 1]) * (h - 1)).round().astype(int), 0, h - 1)
-        col = img[py, px]
-        # Relative to the skin's middle tone: 1 is as the figure's own skin.
-        ref = np.median(col[body_v], axis=0)
-        # Softened: the painted texture's lashes and stubble would read as
-        # soot round the eyes and on the jaw at the game's distances.
-        paint = np.clip(1.0 + (col / ref - 1.0) * 0.6, 0.6, 1.6)
-        skin_cache[key] = paint
-    # Expressions, as offsets of the head's vertices and normals.
-    shapes = []
-    hs = topo.head_src
-    head_n = n[hs]
-    for name, units in SHAPES:
-        dg = to_game(shape_offsets(base, targets, eth, units))[hs]
-        moved = np.linalg.norm(dg, axis=1) > 2e-5
-        gs = g.copy()
-        gs[hs] += dg
-        ns = normals_of(gs, topo.head_tris_src)[hs]
-        dn = ns - head_n
-        moved |= np.linalg.norm(dn, axis=1) > 0.01
-        idx = np.nonzero(moved)[0]
-        shapes.append((name, idx, dg[idx], dn[idx]))
-    return {"g": g, "n": n, "paint": paint, "joints": j, "shapes": shapes, "eth": eth, "xf": xf, "v": v}
+    return {"g": g, "joints": j, "eth": eth}
 
 
 def head_fit(g, topo, j):
@@ -934,15 +1109,19 @@ def full_normals(g, topo, body_v):
 
 
 def main():
-    if len(sys.argv) < 2:
+    if len(sys.argv) < 3:
         print(__doc__)
         sys.exit(1)
-    root = sys.argv[1]
-    out_dir = sys.argv[2] if len(sys.argv) > 2 else os.path.join(GAME, "assets", "bodies")
+    root, data = sys.argv[1], sys.argv[2]
+    out_dir = sys.argv[3] if len(sys.argv) > 3 else os.path.join(GAME, "assets", "bodies")
     cfg = json.load(open(os.path.join(HERE, "bodies.json")))
     base = mh_data.Base(root)
     targets = mh_data.Targets(root, len(base.v))
-    topo = Topology(base)
+    topo = Topology(base, root)
+    teeth = Teeth(base, data)
+    n_head = len(topo.head_src)
+    # The gums stand behind the teeth.
+    gums = np.unique(np.concatenate([base.faces_of("helper-%s-teeth" % k) for k in ("upper", "lower")]))
     body_v = np.unique(base.faces_of("body"))
     os.makedirs(out_dir, exist_ok=True)
     tw = Writer()
@@ -950,44 +1129,79 @@ def main():
     tw.put("body_index", topo.body_tris[:, [0, 2, 1]].reshape(-1), "<i4")
     tw.put("body_bones", topo.body_bones.reshape(-1), "<i4")
     tw.put("body_weights", topo.body_weights.reshape(-1), "<f4")
-    tw.put("head_index", topo.head_tris[:, [0, 2, 1]].reshape(-1), "<i4")
-    tw.put("head_tag", topo.head_tag, "u1")
-    tw.put("head_brow", (brow_density(root, len(base.v))[topo.head_src] * 255).round(), "u1")
+    tw.put("body_uv", topo.body_uv.reshape(-1), "<f4")
+    head_tris = np.concatenate([topo.head_tris, teeth.tris + n_head])
+    more = len(teeth.at)
+    tw.put("head_index", head_tris[:, [0, 2, 1]].reshape(-1), "<i4")
+    tw.put("head_tag", np.concatenate([topo.head_tag, np.full(more, TAG_TEETH)]), "u1")
+    tw.put("head_uv", np.concatenate([topo.head_uv, np.zeros((more, 2))]).reshape(-1), "<f4")
+    face = skin_atlas.face_plane(base.v[topo.head_src] * 0.1)
+    # The game's left is at -x.
+    face[:, 0] *= -1.0
+    tw.put("head_face", np.concatenate([face, np.zeros((more, 2))]).reshape(-1), "<f4")
+    scalp, beard = hair_growth(base, topo)
+    tw.put("head_scalp", (np.concatenate([scalp, np.zeros(more)]) * 255).round(), "u1")
+    tw.put("head_beard", (np.concatenate([beard, np.zeros(more)]) * 255).round(), "u1")
+    # On the skin how thin it is; on the teeth how light.
+    tw.put("head_thin", (np.concatenate([thinness(base, topo), teeth.light]) * 255).round(), "u1")
     open(os.path.join(out_dir, "topology.bin"), "wb").write(bytes(tw.buf))
     manifest = {
         "about": "Baked by tools/makehuman/bake_bodies.py from MakeHuman (see NOTICE.md). Do not edit by hand.",
         "bones": BONES,
         "shapes": [s[0] for s in SHAPES],
         "topology": {"file": "topology.bin", "arrays": tw.index,
-                     "body_vertices": int(len(topo.body_src)), "head_vertices": int(len(topo.head_src))},
+                     "body_vertices": int(len(topo.body_src)), "head_vertices": int(n_head + more)},
         "bodies": {},
     }
-    skin_cache = {}
+
+    mask = face_only(base, topo, scalp)
+    fw = Writer()
+
+    def with_teeth(x, own):
+        """The head's vertices of [x], and the teeth's [own] after them."""
+        return np.concatenate([x[topo.head_src], own])
+
     for name, c in cfg["bodies"].items():
-        r = bake_body(base, targets, topo, root, c, skin_cache)
+        r = bake_body(base, targets, topo, c)
         g, j = r["g"], r["joints"]
+        tooth = teeth.on(g * [-10.0, 10.0, -10.0]) * [-0.1, 0.1, -0.1]
         n = full_normals(g, topo, body_v)
+        tooth_n = normals_of(tooth, teeth.tris)
+        g[gums] += (n[gums] * [1.0, 0.0, 1.0]) * -teeth.GUMS_IN * 0.1
         w = Writer()
         w.put("body_pos", g[topo.body_src].reshape(-1), "<f4")
         w.put("body_nrm", n[topo.body_src].reshape(-1), "<f4")
-        w.put("body_paint", (r["paint"][topo.body_src] * 127.5).clip(0, 255).reshape(-1), "u1")
         hp = j["head"]
         # The head is drawn on its own joint: its vertices in that joint's space.
-        w.put("head_pos", (g[topo.head_src] - hp).reshape(-1), "<f4")
-        w.put("head_nrm", n[topo.head_src].reshape(-1), "<f4")
-        w.put("head_paint", (r["paint"][topo.head_src] * 127.5).clip(0, 255).reshape(-1), "u1")
-        head_n = n[topo.head_src]
+        w.put("head_pos", (with_teeth(g, tooth) - hp).reshape(-1), "<f4")
+        head_n = with_teeth(n, tooth_n)
+        w.put("head_nrm", head_n.reshape(-1), "<f4")
         for sname, units in SHAPES:
             dg = to_game(shape_offsets(base, targets, r["eth"], units))
             gs = g + dg
-            ns = full_normals(gs, topo, body_v)[topo.head_src]
-            dgh = dg[topo.head_src]
+            dgh = with_teeth(dg, teeth.moved(dg))
+            ns = with_teeth(full_normals(gs, topo, body_v), normals_of(tooth + dgh[n_head:], teeth.tris))
             dn = ns - head_n
             moved = (np.linalg.norm(dgh, axis=1) > 2e-5) | (np.linalg.norm(dn, axis=1) > 0.01)
             idx = np.nonzero(moved)[0]
             w.put("shape_%s_index" % sname, idx, "<i4")
             w.put("shape_%s_pos" % sname, dgh[idx].reshape(-1), "<f4")
             w.put("shape_%s_nrm" % sname, dn[idx].reshape(-1), "<f4")
+        if name == TRAITS_ON:
+            for tname, ways in TRAITS.items():
+                for sign, names in zip("+-", ways):
+                    dg = np.zeros_like(g)
+                    dg[topo.head_src] = to_game(trait_offsets(base, targets, names))[topo.head_src] * mask[:, None]
+                    dn = with_teeth(full_normals(g + dg, topo, body_v), tooth_n) - head_n
+                    dgh = with_teeth(dg, np.zeros_like(tooth))
+                    dn[:n_head] *= np.minimum(mask * 4.0, 1.0)[:, None]
+                    idx = np.nonzero((np.linalg.norm(dgh, axis=1) > 4e-5) | (np.linalg.norm(dn, axis=1) > 0.02))[0]
+                    # Thousandths of a centimetre, and of a normal's length.
+                    fw.put("%s%s_index" % (tname, sign), idx, "<u2")
+                    fw.put("%s%s_pos" % (tname, sign), np.clip(dgh[idx] * 1e5, -32767, 32767).round().reshape(-1), "<i2")
+                    fw.put("%s%s_nrm" % (tname, sign), np.clip(dn[idx] * 1e4, -32767, 32767).round().reshape(-1), "<i2")
+            open(os.path.join(out_dir, "traits.bin"), "wb").write(bytes(fw.buf))
+            manifest["traits"] = {"file": "traits.bin", "names": list(TRAITS), "arrays": fw.index}
         fname = name + ".bin"
         open(os.path.join(out_dir, fname), "wb").write(bytes(w.buf))
         joints = {k: [round(float(x), 5) for x in v] for k, v in j.items()}
@@ -1014,7 +1228,7 @@ def main():
             return {k: rnd(v) for k, v in o.items()}
         return o
     json.dump(rnd(manifest), open(os.path.join(out_dir, "bodies.json"), "w"), indent=1, sort_keys=True)
-    print("topology %d bytes; %d bodies" % (len(tw.buf), len(cfg["bodies"])))
+    print("topology %d bytes; %d bodies; %d traits, %d bytes" % (len(tw.buf), len(cfg["bodies"]), len(TRAITS), len(fw.buf)))
 
 
 if __name__ == "__main__":

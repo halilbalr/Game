@@ -63,8 +63,16 @@ var action: StringName = &""
 var action_anchor: Node3D
 ## The strength of the action (the strain against the ropes, the turn of the tiller).
 var action_drive: float = 0.0
+var _action_t: float = 0.0
 ## 0 to 1 progress of a hold-to-use interaction.
 var hold_progress: float = 0.0
+## The deed his hands are doing (see [method perform]), or &"", how far into it
+## they are (seconds), what they do it to, and what is used by it.
+var deed: StringName = &""
+var deed_t: float = 0.0
+var _deed_at: Node3D
+var _deed_use: Interactable
+var _deed_told: bool = false
 var kills: int = 0
 ## His prowess, and his day of glory when the meter fills (see Prowess and
 ## tuning.json "prowess"). The HUD shows it; the rules live in Prowess.
@@ -1194,7 +1202,8 @@ func _physics_process(delta: float) -> void:
 		elif fx > 0.86:
 			_turn(-2.2 * delta * (fx - 0.86) / 0.14 * look_scale, 0.0)
 	_bowled = maxf(_bowled - delta, 0.0)
-	var can_move := active and move_enabled and _bowled <= 0.0
+	var can_move := active and move_enabled and _bowled <= 0.0 and (deed == &"" or Handwork.says(deed, "free"))
+	_run_deed(delta)
 
 	# Gamepad look.
 	if active:
@@ -1224,11 +1233,13 @@ func _physics_process(delta: float) -> void:
 	elif hold_progress > 0.0 and focus != null and focus.action == &"dig":
 		# Down on one knee to it.
 		eye_target = minf(eye_target, 1.0)
+	elif _doing() != &"" and _doing_t() < Handwork.contact(_doing()) + 0.25:
+		eye_target = minf(eye_target, Handwork.number(_doing(), "eye", eye_target))
 	_head.position.y = lerpf(_head.position.y, eye_target, 1.0 - exp(-12.0 * delta))
 
 	# Shield.
 	# (Up again as soon as a blow is far enough round, not when it is over.)
-	blocking = active and combat_enabled and action == &"" and Input.is_action_pressed(&"block") and viewmodel.has_shield() \
+	blocking = active and combat_enabled and action == &"" and deed == &"" and Input.is_action_pressed(&"block") and viewmodel.has_shield() \
 		and _slide_left <= 0.0 and _bowled <= 0.0 and _kick_t < 0.0 and (_attack_t < 0.0 or (_next == &"" \
 		and Combat.can_follow(_attack_t, _attack_hit_at, _attack_end, _held_up, Data.tuning.get("flow", {}))))
 	if debug_block:
@@ -1288,6 +1299,10 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.x = move_toward(velocity.x, wish.x * speed, accel * delta)
 		velocity.z = move_toward(velocity.z, wish.z * speed, accel * delta)
+		if deed != &"" and not can_move:
+			var step := _step_to_work()
+			velocity.x = step.x
+			velocity.z = step.z
 	if is_on_floor():
 		velocity.y = -1.0
 		# Jump pressed while stepping sideways or back is a dodge: a quick
@@ -1339,24 +1354,24 @@ func _physics_process(delta: float) -> void:
 				_dust_underfoot(float(Data.tune("impact.sprint_dust", 0.2)))
 
 	# Attacks.
-	if active and combat_enabled and action == &"" and _attack_t < 0.0 and takedown_target != null \
+	if active and combat_enabled and action == &"" and deed == &"" and _attack_t < 0.0 and takedown_target != null \
 			and is_instance_valid(takedown_target) and takedown_target.can_be_taken() \
 			and (Input.is_action_just_pressed(&"interact") or Input.is_action_just_pressed(&"attack")):
 		_begin_takedown(takedown_target)
 		return
-	_fight(delta, active and combat_enabled and action == &"" and _bowled <= 0.0, input, cfg)
+	_fight(delta, active and combat_enabled and action == &"" and deed == &"" and _bowled <= 0.0, input, cfg)
 
 	# Interaction.
 	_update_focus()
-	if focus != null and active:
+	if focus != null and active and deed == &"":
 		if focus.hold_seconds <= 0.0:
 			if Input.is_action_just_pressed(&"interact"):
-				focus.interact(self)
+				use(focus)
 		elif Input.is_action_pressed(&"interact"):
 			hold_progress += delta / focus.hold_seconds
 			if hold_progress >= 1.0:
 				hold_progress = 0.0
-				focus.interact(self)
+				use(focus, true)
 		else:
 			hold_progress = maxf(hold_progress - delta * 2.0, 0.0)
 
@@ -1487,9 +1502,82 @@ func _tick_prowess(delta: float) -> void:
 
 ## Puts the hands to [param kind] until told otherwise (see [member action]).
 func set_action(kind: StringName, anchor: Node3D = null) -> void:
+	if kind != action:
+		# What his hands have just done they need not begin again.
+		_action_t = Handwork.contact(kind) if kind == deed and deed != &"" else 0.0
 	action = kind
 	action_anchor = anchor
 	action_drive = 0.0
+
+
+## Uses [param it]: the hands do its deed, and it is used when the deed is
+## done to it (at [method Handwork.contact]). [param held] is set when they have
+## already come that far while Use was held.
+func use(it: Interactable, held: bool = false) -> void:
+	if not Handwork.has(it.action):
+		it.interact(self)
+		return
+	perform(it.action, it.handhold(), it)
+	if held:
+		deed_t = Handwork.contact(deed)
+
+
+## Does the deed [param kind] with his own hands (see [Handwork]), to
+## [param at] (or to nothing); [param it] is used by it.
+func perform(kind: StringName, at: Node3D = null, it: Interactable = null) -> void:
+	deed = kind
+	# (What he holds goes down out of the way first.)
+	deed_t = -0.2
+	_deed_at = at
+	_deed_use = it
+	_deed_told = false
+	hold_progress = 0.0
+	blocking = false
+	if _attack_t >= 0.0:
+		_attack_t = -1.0
+		viewmodel.break_off()
+	if it != null:
+		it.begun.emit(self)
+
+
+func _run_deed(delta: float) -> void:
+	if deed == &"":
+		return
+	deed_t += delta
+	if not _deed_told and deed_t >= Handwork.contact(deed):
+		_deed_told = true
+		if is_instance_valid(_deed_use):
+			var it := _deed_use
+			_deed_use = null
+			it.interact(self)
+	if deed_t >= Handwork.seconds(deed):
+		deed = &""
+		_deed_at = null
+
+
+## The deed his hands are at, done in one or held (see [member hold_progress]),
+## and how far into it they are.
+func _doing() -> StringName:
+	if deed != &"":
+		return deed
+	return focus.action if focus != null and hold_progress > 0.0 and Handwork.has(focus.action) else &""
+
+
+func _doing_t() -> float:
+	if deed != &"":
+		return deed_t
+	return hold_progress * Handwork.contact(focus.action) if focus != null else 0.0
+
+
+## How he goes (m/s) to be as near to what he works at as the deed asks.
+func _step_to_work() -> Vector3:
+	var near := Handwork.number(deed, "near")
+	if near <= 0.0 or not is_instance_valid(_deed_at) or deed_t > Handwork.contact(deed):
+		return Vector3.ZERO
+	var to := _deed_at.global_position - global_position
+	to.y = 0.0
+	var gap := to.length() - near
+	return to.normalized() * clampf(gap * 6.0, -1.2, 3.0) if absf(gap) > 0.02 else Vector3.ZERO
 
 
 func _process(delta: float) -> void:
@@ -1501,20 +1589,31 @@ func _process(delta: float) -> void:
 	if _td != null:
 		viewmodel.act(&"takedown" if _td_kind == &"stand" else &"takedown_low", _td.figure.mouth_anchor())
 		viewmodel.progress = _td_t
+	elif deed != &"":
+		viewmodel.act(deed, _deed_at if is_instance_valid(_deed_at) else null)
+		viewmodel.progress = deed_t
 	elif focus != null and focus.action != &"" and hold_progress > 0.0:
-		viewmodel.act(focus.action)
-		viewmodel.progress = hold_progress
+		viewmodel.act(focus.action, focus.handhold())
+		viewmodel.progress = _doing_t() if Handwork.has(focus.action) else hold_progress
 	else:
 		# The bow is held in both hands: it is shown as their work.
 		viewmodel.act(&"bow" if action == &"" and current_weapon() == "bow" else action, action_anchor)
-		viewmodel.progress = 0.0
+		# (A deed kept up is held at the point where it has hold of its object.)
+		_action_t += delta
+		viewmodel.progress = minf(_action_t, Handwork.contact(action)) if Handwork.has(action) else 0.0
 	# At work on something, the eyes settle on it.
-	if focus != null and focus.action != &"" and hold_progress > 0.0 and control_enabled:
-		var to := focus.focus_point() - eye_position()
+	var work: Variant = null
+	if deed != &"" and is_instance_valid(_deed_at) and not Handwork.says(deed, "free"):
+		if deed_t < Handwork.contact(deed) + 0.2:
+			work = _deed_at.global_position
+	elif focus != null and focus.action != &"" and hold_progress > 0.0:
+		work = focus.focus_point()
+	if work != null and control_enabled:
+		var to := (work as Vector3) - eye_position()
 		var yaw := atan2(-to.x, -to.z)
 		if riding:
 			yaw -= get_parent_node_3d().global_rotation.y
-		var k := 1.0 - exp(-2.5 * delta)
+		var k := 1.0 - exp((-7.0 if deed != &"" else -2.5) * delta)
 		rotation.y = lerp_angle(rotation.y, yaw, k)
 		_pitch = lerpf(_pitch, clampf(atan2(to.y, Vector2(to.x, to.z).length()), -1.4, 1.4), k)
 		_head.rotation.x = _pitch

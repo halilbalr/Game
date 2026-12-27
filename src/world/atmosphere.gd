@@ -70,6 +70,13 @@ const PRESETS := {
 
 ## How bright the lamplit windows of the town are at night (see dark.gdshader).
 const WINDOW_GLOW := 2.4
+## The sky's clouds, by day and by night, in light and in shade; and what a
+## burning city throws up on it.
+const CLOUD := Color(1.0, 0.97, 0.93)
+const CLOUD_SHADE := Color(0.52, 0.57, 0.68)
+const CLOUD_NIGHT := Color(0.16, 0.19, 0.27)
+const CLOUD_SHADE_NIGHT := Color(0.03, 0.04, 0.07)
+const SKY_FIRE := Color(1.0, 0.35, 0.08)
 ## How far the sun's shadows reach with Full detail in a browser or on a
 ## phone (m): beyond it a small screen shows nothing of them.
 const FULL_COMPAT_SHADOW := 140.0
@@ -89,6 +96,12 @@ var _mobile: bool = false
 var _sky_frozen: bool = false
 var _compat: bool = false
 var _tier: Dictionary = {}
+## What the browser's shaders were last told; and the sky's light by the way a
+## surface faces, with what it was worked out from.
+var _told: Dictionary = {}
+var _sky_light: Dictionary = {}
+var _sky_seen: Dictionary = {}
+var _sky_of: Dictionary = {}
 ## Height of the ground fog's floor: the plain of Troy, or the sea.
 var fog_floor: float = TroyLayout.PLAIN_Y
 
@@ -127,8 +140,8 @@ func _init() -> void:
 ## Applies the named preset and the given quality level. [param mobile]
 ## selects the phone tier: no screen-space or volumetric effects, a short
 ## two-split sun shadow and a sky that is drawn once instead of every frame.
-## [param tier] refines that tier: "shadow" (metres), "splits" (2 or 4) and
-## "glow" (bool). See [constant Game.LITE_TIERS].
+## [param tier] refines that tier: "shadow" (metres), "glow" and "contact"
+## (whether there are any). See [constant Game.LITE_TIERS].
 func apply(preset_name: String, quality: int = 1, mobile: bool = false, tier: Dictionary = {}) -> void:
 	show_hour(PRESETS.get(preset_name, PRESETS["day"]), quality, mobile, tier)
 
@@ -168,8 +181,8 @@ func show_hour(hour: Dictionary, quality: int = 1, mobile: bool = false, tier: D
 	var dark := Mats.get_mat(&"dark") as ShaderMaterial
 	if dark != null:
 		dark.set_shader_parameter("window_glow", WINDOW_GLOW if night else 0.0)
-	sky_material.set_shader_parameter("cloud_color", Color(0.16, 0.19, 0.27) if night else Color(1.0, 0.97, 0.93))
-	sky_material.set_shader_parameter("cloud_shadow", Color(0.03, 0.04, 0.07) if night else Color(0.52, 0.57, 0.68))
+	sky_material.set_shader_parameter("cloud_color", CLOUD_NIGHT if night else CLOUD)
+	sky_material.set_shader_parameter("cloud_shadow", CLOUD_SHADE_NIGHT if night else CLOUD_SHADE)
 	if p.has("ambient_color"):
 		# Moonless shadow would be black; a flat cool fill keeps the night readable.
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -182,15 +195,12 @@ func show_hour(hour: Dictionary, quality: int = 1, mobile: bool = false, tier: D
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 		env.ambient_light_sky_contribution = p["sky_share"]
 	env.ambient_light_energy = p["ambient"]
-	# The OpenGL renderer used in browsers shows the same scene brighter and
-	# hazier than the Vulkan ones: pull exposure and fog back to match.
 	_compat = RenderingServer.get_current_rendering_method() == "gl_compatibility"
-	# It also has no AgX curve; Filmic is the nearest it offers.
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC if _compat else Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = (p["exposure"] as float) * (0.8 if _compat else 1.0)
+	env.tonemap_exposure = p["exposure"]
+	sky_material.set_shader_parameter("seen_at", p["exposure"] if _compat else 1.0)
 	env.fog_enabled = true
 	env.fog_light_color = p["fog_color"]
-	env.fog_density = (p["fog_density"] as float) * (0.55 if _compat else 1.0)
+	env.fog_density = p["fog_density"]
 	env.fog_sun_scatter = 0.25
 	env.fog_aerial_perspective = 0.6
 	env.fog_sky_affect = 0.0
@@ -198,6 +208,83 @@ func show_hour(hour: Dictionary, quality: int = 1, mobile: bool = false, tier: D
 	env.fog_height_density = 0.02
 	_apply_quality(quality)
 	set_fire(_fire)
+
+
+func _process(_delta: float) -> void:
+	if _compat:
+		_tell_web()
+
+
+## Tells the browser's shaders what lies under the sun's light (see
+## web_light.gdshaderinc), whenever any of it has changed.
+func _tell_web() -> void:
+	var fog := env.fog_light_color.srgb_to_linear() * env.fog_light_energy
+	var up := _ambient(Vector3.UP)
+	var side := _ambient(Vector3.RIGHT)
+	var down := _ambient(Vector3.DOWN)
+	var now := {
+		&"web_sky_up": Vector4(up.x, up.y, up.z, 1.0 if sun.shadow_enabled and sun.visible else 0.0),
+		&"web_sky_side": Vector4(side.x, side.y, side.z, env.tonemap_exposure),
+		&"web_sky_down": Vector4(down.x, down.y, down.z, 0.0),
+		&"web_fog": Vector4(fog.r, fog.g, fog.b, env.fog_density if env.fog_enabled else 0.0),
+		&"web_fog_low": Vector4(env.fog_height, env.fog_height_density if env.fog_enabled else 0.0, env.fog_sun_scatter, 0.0),
+	}
+	for key: StringName in now:
+		if _told.get(key) != now[key]:
+			_told[key] = now[key]
+			RenderingServer.global_shader_parameter_set(key, now[key])
+
+
+## The light the surroundings throw on what faces [param way], as the
+## environment is set now (linear).
+func _ambient(way: Vector3) -> Vector3:
+	var flat := env.ambient_light_color.srgb_to_linear()
+	var out := Vector3(flat.r, flat.g, flat.b)
+	var share := env.ambient_light_sky_contribution if env.ambient_light_source == Environment.AMBIENT_SOURCE_SKY else 0.0
+	if share > 0.0:
+		if _sky_of != _preset:
+			_sky_of = _preset
+			_sky_seen.clear()
+		if _sky_seen.get(way) != _fire:
+			_sky_seen[way] = _fire
+			_sky_light[way] = sky_light(way)
+		out = out.lerp(_sky_light[way], share)
+	return out * env.ambient_light_energy
+
+
+## The sky's light on what faces [param way] at this hour (linear): the sky
+## of sky.gdshader, its few clouds left out, summed over the half of it that
+## surface sees.
+func sky_light(way: Vector3) -> Vector3:
+	var p := _preset
+	var horizon := _light_of(p["horizon"])
+	var zenith := _light_of(p["zenith"])
+	var ground := _light_of(p["ground"])
+	var sun_color := _light_of(p["sun_color"])
+	var to_sun := (p["sun_dir"] as Vector3).normalized()
+	var sum := Vector3.ZERO
+	const N := 256
+	for i in N:
+		# Directions spread evenly over the sphere.
+		var y := 1.0 - (2.0 * i + 1.0) / N
+		var r := sqrt(1.0 - y * y)
+		var a := i * 2.399963
+		var dir := Vector3(cos(a) * r, y, sin(a) * r)
+		# (Every side alike, whichever way the sun stands.)
+		var weight := maxf(dir.dot(way), 0.0) if absf(way.y) > 0.5 else r / PI
+		if weight <= 0.0:
+			continue
+		var col := horizon.lerp(zenith, pow(y, 0.42)) if y > 0.0 else horizon.lerp(ground, minf(-y * 6.0, 1.0))
+		var sd := maxf(dir.dot(to_sun), 0.0)
+		col += sun_color * (pow(sd, 6.0) * 0.35 + pow(sd, 48.0) * 0.6) * float(p["sun_glow"]) * (1.0 - maxf(y, 0.0) * 0.5)
+		col += _light_of(SKY_FIRE) * exp(-maxf(y, 0.0) * 4.5) * _fire * 1.4 * 0.7
+		sum += col * weight
+	return sum * 4.0 / N * float(p["sky_exposure"])
+
+
+static func _light_of(c: Color) -> Vector3:
+	var l := c.srgb_to_linear()
+	return Vector3(l.r, l.g, l.b)
 
 
 ## The hour [param k] of the way (0 to 1) from preset [param a] to preset
@@ -259,7 +346,7 @@ func _apply_quality(quality: int) -> void:
 	# A clear, sunlit palette: richer colour and a little more snap than life,
 	# the shapes still lit as real light would light them.
 	env.adjustment_contrast = p["contrast"]
-	env.adjustment_saturation = (p["saturation"] as float) * (0.93 if _compat else 1.0)
+	env.adjustment_saturation = p["saturation"]
 	env.adjustment_color_correction = _grade(p["shadows"], p["lights"])
 	_apply_clouds(quality)
 	sun.directional_shadow_max_distance = [120.0, 220.0, 320.0][clampi(quality, 0, 2)]
@@ -273,13 +360,16 @@ func _apply_quality(quality: int) -> void:
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 		sun.directional_shadow_max_distance = minf(sun.directional_shadow_max_distance, FULL_COMPAT_SHADOW)
 	if _mobile:
-		env.ssao_enabled = false
+		env.ssao_enabled = _compat and not Game.mobile and bool(_tier.get("contact", false))
 		env.ssil_enabled = false
 		env.volumetric_fog_enabled = false
-		env.glow_enabled = false
-		env.adjustment_enabled = false
+		# A browser's picture is laid out at its own size and graded on its way
+		# to the screen in any case; and its bright parts are cut off at white
+		# before the film curve sees them, unless there is a glow.
+		env.glow_enabled = _compat or bool(_tier.get("glow", false))
+		env.adjustment_enabled = env.glow_enabled
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-		sun.directional_shadow_max_distance = 70.0
+		sun.directional_shadow_max_distance = float(_tier.get("shadow", 70.0))
 		sun.directional_shadow_blend_splits = false
 
 
@@ -327,6 +417,11 @@ func _apply_clouds(quality: int) -> void:
 	sky_material.set_shader_parameter("cloud_cover", 0.0 if clouds != null else p["clouds"])
 
 
+## How much plain fog stands in for each part of the volumetric (matched on
+## the town wall at evening, seen in both).
+const HAZE := 0.35
+
+
 ## Sets how far the city is alight (0 none, 1 the whole town burning). Tints
 ## the sky, fog and ambient light.
 func set_fire(amount: float) -> void:
@@ -336,11 +431,12 @@ func set_fire(amount: float) -> void:
 	sky_material.set_shader_parameter("fire_glow", _fire * 1.4)
 	var base_fog: Color = _preset["fog_color"]
 	env.fog_light_color = base_fog.lerp(Color(0.55, 0.20, 0.07), _fire * 0.8)
-	env.fog_density = lerpf(_preset["fog_density"], 0.006, _fire)
 	env.volumetric_fog_density = lerpf(_preset.get("vol_density", 0.005), 0.03, _fire)
-	if _mobile:
-		# No volumetric smoke on a phone: thicken the plain fog a little instead.
-		env.fog_density = lerpf(_preset["fog_density"], 0.011, _fire)
+	env.fog_density = lerpf(_preset["fog_density"], 0.006, _fire)
+	if _compat or _mobile:
+		# Neither a phone nor a browser draws the air itself: its haze is laid
+		# on with the plain fog instead, and its smoke.
+		env.fog_density = lerpf(float(_preset["fog_density"]) + HAZE * float(_preset.get("vol_density", 0.005)), 0.011, _fire)
 	env.volumetric_fog_albedo = Color(0.9, 0.88, 0.84).lerp(Color(0.75, 0.55, 0.45), _fire)
 	env.ambient_light_energy = lerpf(_preset["ambient"], _preset["ambient"] * 1.8, _fire)
 	if air != null:

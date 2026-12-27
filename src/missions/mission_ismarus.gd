@@ -12,6 +12,8 @@ const STRAND_Z := 104.0
 const CAMP := Vector2(0.0, 86.0)
 ## Where the line is held, before the ships.
 const LINE := Vector2(0.0, 54.0)
+## The fires the men drank by.
+const FIRES: Array[Vector2] = [CAMP + Vector2(-7.0, 2.0), CAMP + Vector2(6.0, -1.0), CAMP + Vector2(0.0, 7.0)]
 ## The hills inland, whence the Cicones come.
 const HILLS := Vector2(0.0, -22.0)
 ## Ways down on either side of the line, for the Cicones who come round it.
@@ -32,6 +34,8 @@ const CREW := 4
 const MAN_HEALTH := 170.0
 
 var _sleepers: Array[Soldier] = []
+## What lies on the ground beside each of them: his spear or sword and shield.
+var _by_them: Dictionary = {}
 var _men: Array[Soldier] = []
 ## The objective the count of men is shown under, kept up to date while it stands.
 var _men_text := ""
@@ -77,7 +81,14 @@ static func land() -> Island:
 
 
 func build_islands() -> void:
-	sea_world.add_island(land())
+	var isle := land()
+	# The way the men have trodden from the ships through the camp and inland.
+	isle.track.assign([Vector2(6.0, 118.0), Vector2(3.0, 104.0), Vector2(-2.0, 92.0), Vector2(1.0, 78.0), Vector2(-1.5, 64.0), Vector2(1.0, 46.0),
+		Vector2(-3.0, 24.0), Vector2(2.0, 4.0), Vector2(0.0, -18.0)])
+	for at: Vector2 in FIRES:
+		isle.bare.append([at, 1.3])
+	sea_world.add_island(isle)
+	isle.turf(sea_world, 1.7)
 	_dress_shore()
 	sea_world.bake_navigation(AABB(Vector3(-120.0, -4.0, -50.0), Vector3(240.0, 40.0, 185.0)))
 
@@ -103,6 +114,7 @@ func _dress_shore() -> void:
 	Props._multimesh(sea_world, Props.ship_mesh(true), red, "FleetRedBowed")
 	# Wine jars from the sack, standing and fallen about the fires.
 	var jars: Array[Transform3D] = []
+	var lying: Array[Transform3D] = []
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 939
 	for i in 14:
@@ -110,9 +122,12 @@ func _dress_shore() -> void:
 		var r := rng.randf_range(4.0, 14.0)
 		var x := CAMP.x + cos(a) * r
 		var z := CAMP.y + sin(a) * r * 0.6
-		var fallen := Basis(Vector3(1, 0, 0), PI * 0.5) if rng.randf() < 0.35 else Basis.IDENTITY
-		jars.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * fallen, _g(x, z, 0.0)))
-	Props._multimesh(sea_world, Clutter.amphorae_mesh(), jars, "Jars")
+		if rng.randf() < 0.45:
+			lying.append(Pottery.fallen("amphora", _g(x, z, 0.0), rng.randf() * TAU))
+		else:
+			jars.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU), _g(x, z, 0.0)))
+	Pottery.stand(sea_world, lying, ["amphora"], "JarsLying")
+	Pottery.stand(sea_world, jars, ["amphora", "hydria", "stirrup"], "Jars")
 	# The houses of the town on its hill.
 	var huts: Array[Transform3D] = []
 	for i in 7:
@@ -130,7 +145,7 @@ func prepare() -> void:
 	go_ashore(start, yaw_to(start, _g(LINE.x, LINE.y)))
 	player.combat_enabled = true
 	# The fires the men drank by all night, burned low.
-	for at: Vector2 in [CAMP + Vector2(-7.0, 2.0), CAMP + Vector2(6.0, -1.0), CAMP + Vector2(0.0, 7.0)]:
+	for at: Vector2 in FIRES:
 		var fire := Fire.new(0.35, true, false)
 		add_child(fire)
 		fire.global_position = _g(at.x, at.y, 0.05)
@@ -151,6 +166,9 @@ func prepare() -> void:
 		var s := spawn("achaean_swordsman" if i % 2 == 0 else "achaean_spearman", _g(at.x, at.y, 0.05), a + PI,
 			{"asleep": true, "aware": false, "stance": &"lie", "hold": true, "invulnerable": true, "variant": i * 3 + 1})
 		_sleepers.append(s)
+		var beside := s.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.75, 0.0, 0.2))
+		beside.origin = _g(beside.origin.x, beside.origin.z, 0.0)
+		_by_them[s] = s.figure.lay_by_arms(self, beside, true)
 	for i in CREW:
 		var p := _g(LINE.x - 9.0 + i * 6.0, LINE.y + 14.0, 0.1)
 		_men.append(spawn("achaean_spearman" if i % 2 == 0 else "achaean_swordsman", p, PI,
@@ -163,9 +181,20 @@ func _line_spot(i: int, n: int) -> Vector3:
 	return _g(x, LINE.y + 1.5 + (i % 2) * 1.2, 0.1)
 
 
+## Shaken by the shoulder he rolls with the hand, and comes to.
+func _shaken(s: Soldier) -> void:
+	for at: float in [0.65, 1.05]:
+		get_tree().create_timer(HANDS_UP + at).timeout.connect(func() -> void:
+			if is_instance_valid(s) and s.asleep:
+				s.figure.flinch(0.3, 0.6))
+
+
 ## Wakes a sleeper: he gets up, takes his weapon and goes to the line.
 func _rouse(s: Soldier) -> void:
 	s.asleep = false
+	if _by_them.has(s):
+		s.figure.take_up_arms(_by_them[s])
+		_by_them.erase(s)
 	s.aware = true
 	s.figure.sleeping = false
 	s.idle_stance = &"guard"
@@ -278,8 +307,10 @@ func run() -> void:
 	# Rouse the drunken men.
 	var prompts := {}
 	for s in _sleepers:
-		var it := add_interactable(s.global_position + Vector3(0, 0.3, 0), "Rouse him", 0.7, 2.6, 0.0)
+		var it := add_interactable(s.global_position + Vector3(0, 0.3, 0), "Rouse him", 0.0, 2.6, 0.0, &"rouse",
+			s.figure.handhold(&"shoulder"))
 		prompts[s] = it
+		it.begun.connect(func(_by: Node3D) -> void: _shaken(s))
 		it.used.connect(func(_by: Node3D) -> void:
 			_rouse(s)
 			it.queue_free())

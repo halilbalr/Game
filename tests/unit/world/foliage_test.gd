@@ -18,8 +18,9 @@ func test_the_field_is_told_who_stands_in_it() -> void:
 	# Act
 	Clutter.part_grass([Vector4(1, 2, 3, 0.75), Vector4(4, 5, 6, 0.75)] as Array[Vector4])
 	# Assert: both kinds of plant know, and the empty places part nothing.
-	for key: StringName in [&"grass", &"scrub"]:
-		var at: PackedVector4Array = (Mats.get_mat(key) as ShaderMaterial).get_shader_parameter("walkers")
+	var plants := {"grass": Mats.get_mat(&"grass"), "bushes": Arbor.bush_material()}
+	for key: String in plants:
+		var at: PackedVector4Array = (plants[key] as ShaderMaterial).get_shader_parameter("walkers")
 		eq(at.size(), 4)
 		eq(at[0], Vector4(1, 2, 3, 0.75), "%s: the first" % key)
 		eq(at[2].w, 0.0, "%s: nobody in the third place" % key)

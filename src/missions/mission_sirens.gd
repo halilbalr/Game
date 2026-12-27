@@ -103,6 +103,7 @@ func build_islands() -> void:
 	meadow.stacks.append([SIRENS + Vector2(-112.0, 14.0), 4.0, 6.0])
 	meadow.stacks.append([SIRENS + Vector2(-90.0, -70.0), 5.0, 8.0])
 	sea_world.add_island(meadow)
+	meadow.turf(sea_world, 2.4, 3.0)
 	# Scylla's rock: a sheer cliff whose peak is lost in cloud.
 	var cliff := Island.new(SCYLLA, Vector2(160.0, 300.0), 160.0, 33)
 	cliff.cliffs = 1.0

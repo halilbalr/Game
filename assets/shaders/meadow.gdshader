@@ -8,6 +8,8 @@
 shader_type spatial;
 render_mode cull_disabled, skip_vertex_transform;
 
+#include "res://assets/shaders/coding.gdshaderinc"
+
 #include "foliage_sway.gdshaderinc"
 
 group_uniforms place;
@@ -67,11 +69,11 @@ void vertex() {
 	VERTEX = (VIEW_MATRIX * vec4(p, 1.0)).xyz;
 	NORMAL = mat3(VIEW_MATRIX) * up;
 	float tip = UV.y;
-	v_col = mix(dry, green, clamp(patch * 1.5 - 0.55 + 0.4 * (hash(home + 7.7) - 0.5), 0.0, 1.0)) * mix(0.5, 1.12, tip) * (0.85 + 0.3 * luck);
+	v_col = mix(web_lin(dry), web_lin(green), clamp(patch * 1.5 - 0.55 + 0.4 * (hash(home + 7.7) - 0.5), 0.0, 1.0)) * mix(0.5, 1.12, tip) * (0.85 + 0.3 * luck);
 }
 
 void fragment() {
-	ALBEDO = v_col;
+	ALBEDO = web_out(v_col);
 	ROUGHNESS = 0.88;
 	SPECULAR = 0.2;
 	BACKLIGHT = v_col * shine_through;
@@ -80,3 +82,7 @@ void fragment() {
 		NORMAL = -NORMAL;
 	}
 }
+
+#define WEB_LIGHT
+#define WEB_SPECULAR 0.2
+#include "res://assets/shaders/web_light.gdshaderinc"

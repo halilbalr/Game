@@ -22,6 +22,7 @@ const PHOTO := {
 	&"plaster": {"photo": ["mud", 2.0]},
 	&"plaster_fine": {"photo": ["mud", 2.5]},
 	&"roof": {"photo": ["mud", 3.0]},
+	&"trodden": {"photo": ["earth", 0.0]},
 	&"rubble": {"photo": ["fieldstone", 0.0]},
 	&"paving": {"photo": ["paving", 2.5]},
 	&"wood": {"photo": ["timber", 0.0]},
@@ -41,12 +42,14 @@ const FIGURE := {
 	&"figure": ["figure.gdshader", {}],
 	&"metal": ["metal.gdshader", {"base_color": Color.WHITE}],
 	&"skin": ["figure.gdshader", {"rough": 0.58, "grain": 0.07, "grain_size": 90.0, "sheen": 0.22}],
+	&"mh_skin": ["skin.gdshader", {}],
+	&"mh_hair": ["hair.gdshader", {}],
 	&"hair": ["figure.gdshader", {"rough": 0.72, "grain": 0.12, "strands": 0.85, "sheen": 0.1}],
 	&"scalp": ["figure.gdshader", {"rough": 0.72, "grain": 0.04, "strands": 0.85, "sheen": 0.1, "flow": 1.0}],
 	&"eye": ["figure.gdshader", {"rough": 0.12, "grain": 0.0}],
 	&"wool": ["figure.gdshader", {"rough": 0.92, "grain": 0.1, "grain_size": 25.0, "weave": 900.0}],
 	&"tint": ["figure.gdshader", {"rough": 0.8, "grain": 0.08}],
-	&"hide": ["figure.gdshader", {"rough": 0.62, "grain": 0.2, "grain_size": 40.0}],
+	&"hide": ["figure.gdshader", {"rough": 0.74, "grain": 0.2, "grain_size": 40.0}],
 	&"oxhide": ["figure.gdshader", {"rough": 0.7, "grain": 0.14, "grain_size": 30.0, "dapple": 1.0}],
 	&"ivory": ["figure.gdshader", {"rough": 0.4, "grain": 0.08, "grain_size": 50.0}],
 	&"bronze": ["metal.gdshader", {}],
@@ -218,6 +221,9 @@ static func _build() -> void:
 		"plaster_color": Color(0.90, 0.86, 0.76), "reveal": 0.0, "bump": 0.5})
 	_lib[&"roof"] = _shader("plaster.gdshader", {
 		"plaster_color": Color(0.60, 0.50, 0.37), "reveal": 0.0, "bump": 1.4})
+	# Earth trodden hard underfoot: a yard, a hut's or a cave's floor.
+	_lib[&"trodden"] = _shader("plaster.gdshader", {
+		"plaster_color": Color(0.36, 0.28, 0.19), "reveal": 0.0, "bump": 1.2})
 	_lib[&"rubble"] = _shader("rubble.gdshader", {"stone_scale": 4.0, "joint_width": 0.03, "moss": 0.7, "grime": 0.6})
 	_lib[&"paving"] = _shader("rubble.gdshader", {
 		"base_color": Color(0.60, 0.56, 0.48), "stone_scale": 2.3, "joint_width": 0.022,
@@ -236,9 +242,7 @@ static func _build() -> void:
 	_lib[&"cloth_sway"] = _shader("cloth.gdshader", {"sway": 1.0})
 	_lib[&"ground"] = _shader("ground.gdshader")
 	var wind: Array = Data.tune("wind.over_ground", [1.9, 0.8])
-	for key: StringName in [&"grass", &"scrub"]:
-		_lib[key] = _shader("foliage.gdshader", {"wind": Vector2(wind[0], wind[1]),
-			"give": 1.0 if key == &"grass" else 0.25, "shine_through": 0.35 if key == &"grass" else 0.15})
+	_lib[&"grass"] = _shader("foliage.gdshader", {"wind": Vector2(wind[0], wind[1])})
 	_lib[&"meadow"] = _shader("meadow.gdshader", {"wind": Vector2(wind[0], wind[1])})
 	_lib[&"water"] = _shader("water.gdshader")
 
@@ -316,6 +320,8 @@ static func set_detail(scale: float) -> void:
 			var sm := table[key] as ShaderMaterial
 			if sm != null:
 				sm.set_shader_parameter("detail_scale", scale)
+	MHBody.set_detail(scale)
+	HairGroom.set_detail(scale)
 
 
 ## Drops cached materials so a new session starts clean.

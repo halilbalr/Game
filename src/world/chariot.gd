@@ -9,6 +9,9 @@ const WHEEL := 0.48
 const TRACK := 0.78
 
 var _wheels: Array[Node3D] = []
+## The coats of the near and the off horse ([constant HorseHide.COATS]); set
+## before it enters the scene.
+var coats: Array[String] = ["white", "white"]
 var _team: Array[TeamHorse] = []
 var _car: Node3D
 var _t: float = 0.0
@@ -64,6 +67,7 @@ func build() -> void:
 		wheel.add_child(wm)
 		_wheels.append(wheel)
 		var horse := TeamHorse.new()
+		horse.coat = coats[0 if sx < 0.0 else 1]
 		add_child(horse)
 		horse.build()
 		horse.position = Vector3(sx * TeamHorse.ABREAST * 0.42, 0.0, -2.5)

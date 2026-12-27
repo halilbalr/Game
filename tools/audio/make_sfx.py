@@ -550,6 +550,40 @@ def gate() -> np.ndarray:
     return finish(room(x, 1.0, 0.2), -2.0)
 
 
+def cloth() -> np.ndarray:
+    """A hand taking hold of wool: a short rub, and the weave giving."""
+    dur = rng.uniform(0.26, 0.36)
+    n = n_(dur)
+    x = bp(noise(n), 500.0, 3800.0) * swell(n, rng.uniform(0.2, 0.35), 1.6)
+    x += crackle(dur, 700.0, 900.0, 4200.0, swell(n, 0.3)) * 0.5
+    place(x, lp(noise(n_(0.1)), 380.0) * swell(n_(0.1), 0.2), 0.02, 0.9)
+    return finish(x, -7.0)
+
+
+def wood() -> np.ndarray:
+    """Timber shifted on timber: a short groan and a knock as it seats."""
+    n = n_(0.8)
+    x = np.zeros(n)
+    place(x, creak(0.45, 26.0, 40.0, 0.7), 0.0, 0.55)
+    place(x, modes(0.3, [240.0, 510.0, 880.0], [1.0, 0.5, 0.25], [0.05, 0.035, 0.02]), 0.4, 0.8)
+    place(x, click(0.04, 500.0, 3000.0, 0.007), 0.4, 0.6)
+    return finish(room(x, 0.35, 0.1), -4.0)
+
+
+def sheathe() -> np.ndarray:
+    """A sword run home: bronze whispering down leather and wood, and the
+    guard knocking on the mouth of the sheath."""
+    n = n_(0.8)
+    x = np.zeros(n)
+    slide = n_(rng.uniform(0.3, 0.38))
+    k = np.linspace(0.0, 1.0, slide)
+    place(x, sweep(noise(slide), 3600.0 - 1500.0 * k, 5.0) * swell(slide, 0.7, 1.3), 0.0, 0.7)
+    place(x, bp(noise(slide), 300.0, 1400.0) * swell(slide, 0.6), 0.0, 0.4)
+    place(x, modes(0.2, [310.0, 760.0, 1300.0], [1.0, 0.5, 0.3], [0.03, 0.02, 0.012]), slide / SR, 0.9)
+    place(x, bronze(0.4, rng.uniform(1500, 1900), 0.07, 0.8), slide / SR, 0.3)
+    return finish(x, -5.0)
+
+
 def knock() -> np.ndarray:
     """Knuckles on the hollow flank of the horse."""
     n = n_(1.3)
@@ -1404,7 +1438,8 @@ EFFECTS = {
     "step": (step, 8), "gear_step": (gear_step, 6), "parry": (parry, 4), "effort": (effort, 8),
     "grunt": (grunt, 8), "hurt": (hurt, 5), "death": (death, 8), "shout": (shout, 6),
     "pickup": (pickup, 1), "objective": (objective, 1), "horn": (horn, 1), "alarm": (alarm, 1), "bar": (bar, 1),
-    "gate": (gate, 1), "knock": (knock, 1), "hatch": (hatch, 1), "fire": (fire_burst, 2), "thunder": (thunder, 2),
+    "gate": (gate, 1), "knock": (knock, 1), "hatch": (hatch, 1), "cloth": (cloth, 3), "wood": (wood, 2),
+    "sheathe": (sheathe, 2), "fire": (fire_burst, 2), "thunder": (thunder, 2),
     "helmet": (helmet, 1), "splash": (splash, 3), "roar": (roar, 3),
     "chop": (chop, 4), "sizzle": (sizzle, 3), "hiss": (hiss, 1), "knead": (knead, 3), "rope": (rope, 3),
     "pour": (pour, 1), "gulp": (gulp, 2), "bow_draw": (bow_draw, 2), "bow_loose": (bow_loose, 3),

@@ -1,61 +1,51 @@
 class_name TeamHorse
 extends Node3D
-## One of the white horses of Rhesus's team, "whiter than snow, and swift as
-## the winds" (Iliad 10.437): a small, thickset horse of the Bronze Age, with
-## a standing neck, a mane down one side of it, a bridle, and legs that walk
-## and trot under him. He stands with his head toward local -Z. Freed, he
-## goes after whoever leads him ([method follow]; see mission_rhesus.gd).
+## A horse of the Bronze Age, small and thickset, with a standing neck, a mane
+## down one side of it, a bridle, and legs that walk and trot under him: those
+## of Rhesus's team, "whiter than snow, and swift as the winds" (Iliad
+## 10.437), and the teams of the chariots. One skin over all his joints
+## ([HorseHide]). He stands with his head toward local -Z. Freed, he goes
+## after whoever leads him ([method follow]; see mission_rhesus.gd).
 
-## The height of the horse's body above the ground, at the centre of the barrel.
-const BODY_HEIGHT := 1.12
-
-const COAT := Color(0.85, 0.84, 0.8)
-const SHADE := Color(0.62, 0.58, 0.56)
-const MUZZLE := Color(0.42, 0.36, 0.35)
-const MANE := Color(0.78, 0.75, 0.68)
-const HOOF := Color(0.2, 0.17, 0.15)
-const STRAP := Color(0.42, 0.1, 0.08)
+const STRAP := Color(0.36, 0.09, 0.07)
 
 ## Where each leg hangs from the body, and the height of its middle joint
 ## (knee or hock) over the ground. Hind first, left then right.
-const HIPS := [Vector3(-0.145, 1.0, 0.52), Vector3(0.145, 1.0, 0.52), Vector3(-0.13, 0.93, -0.46), Vector3(0.13, 0.93, -0.46)]
+const HIPS := [Vector3(-0.138, 1.0, 0.52), Vector3(0.138, 1.0, 0.52), Vector3(-0.129, 0.93, -0.46), Vector3(0.129, 0.93, -0.46)]
 const HOCK := 0.52
 const KNEE := 0.47
 ## How far behind its hip a hind leg's hock stands.
 const HOCK_BACK := 0.12
+## The height of the fetlock, which lets the hoof stand flat whatever way the
+## leg leans over it, and hang when it is lifted.
+const FETLOCK := 0.135
 
-## The barrel, neck and head as rings for [method Sculpt.loft], each strung
-## along its own length: [along, half width, depth below, depth above, 0, height, squareness].
-const BARREL := [
-	[-0.80, 0.0, 0.0, 0.0, 0.0, 1.12, 2.0], [-0.75, 0.13, 0.2, 0.13, 0.0, 1.13, 2.1],
-	[-0.60, 0.225, 0.29, 0.21, 0.0, 1.13, 2.2], [-0.36, 0.25, 0.27, 0.235, 0.0, 1.12, 2.2],
-	[-0.08, 0.255, 0.3, 0.215, 0.0, 1.1, 2.1], [0.2, 0.25, 0.32, 0.235, 0.0, 1.1, 2.1],
-	[0.42, 0.215, 0.31, 0.3, 0.0, 1.09, 2.0], [0.58, 0.18, 0.26, 0.25, 0.0, 1.09, 2.0],
-	[0.69, 0.12, 0.17, 0.17, 0.0, 1.08, 2.0], [0.735, 0.0, 0.0, 0.0, 0.0, 1.08, 2.0]]
-const NECK := [
-	[-0.24, 0.14, 0.2, 0.2, 0.0, 0.0, 2.0], [-0.02, 0.135, 0.215, 0.19, 0.0, 0.0, 2.0],
-	[0.2, 0.1, 0.165, 0.15, 0.0, 0.015, 2.0], [0.42, 0.078, 0.125, 0.125, 0.0, 0.03, 2.0],
-	[0.6, 0.068, 0.105, 0.105, 0.0, 0.025, 2.0], [0.7, 0.055, 0.075, 0.07, 0.0, 0.01, 2.0],
-	[0.74, 0.0, 0.0, 0.0, 0.0, 0.0, 2.0]]
-const HEAD := [
-	[-0.085, 0.0, 0.0, 0.0, 0.0, 0.0, 2.0], [-0.055, 0.056, 0.055, 0.045, 0.0, 0.0, 2.2],
-	[0.03, 0.08, 0.108, 0.058, 0.0, 0.0, 2.4], [0.13, 0.083, 0.128, 0.058, 0.0, 0.0, 2.5],
-	[0.24, 0.063, 0.086, 0.052, 0.0, 0.0, 2.5], [0.36, 0.047, 0.055, 0.045, 0.0, 0.0, 2.4],
-	[0.45, 0.053, 0.056, 0.046, 0.0, -0.002, 2.4], [0.505, 0.043, 0.046, 0.034, 0.0, -0.006, 2.2],
-	[0.525, 0.0, 0.0, 0.0, 0.0, -0.008, 2.0]]
 const NECK_AT := Vector3(0.0, 1.17, -0.5)
-const NECK_LENGTH := 0.66
+const POLL := Vector3(0.0, 1.70, -0.885)
+const EAR := Vector3(0.042, 1.733, -0.853)
+const TAIL := Vector3(0.0, 1.235, 0.72)
+## The eye in the head's own space: along the head, and out of the forehead.
+const EYE := Vector3(0.0528, 0.152, 0.02)
+
+## Which coat he wears ([constant HorseHide.COATS]); set before [method build].
+var coat: String = "white"
 
 var _hips: Array[Node3D] = []
 var _knees: Array[Node3D] = []
+var _hooves: Array[Node3D] = []
+var _ears: Array[Node3D] = []
 var _trunk: Node3D
 var _neck: Node3D
 var _head: Node3D
 var _tail: Node3D
+var _bones: Skeleton3D
+## The joints in the order of the skin's weights (horse.json).
+var _joints: Array[Node3D] = []
 ## How far through the stride he is, 0 to 1, and how fast he is going.
 var _stride := 0.0
 var _pace := 0.0
 var _t := 0.0
+var _startled := 0.0
 
 
 func _init() -> void:
@@ -66,33 +56,56 @@ func _init() -> void:
 func build() -> void:
 	_t = float(get_index()) * 1.7
 	_trunk = _joint(self, Vector3.ZERO)
-	var gb := _begin()
-	# Laid along the horse: up the loft is forward, its back is his back.
-	var along := Basis(Vector3.RIGHT, -PI * 0.5)
-	Sculpt.loft(gb, &"hide", Transform3D(along, Vector3.ZERO), BARREL, 22, func(u: float, v: float) -> Color:
-		return COAT.lerp(SHADE, 0.45 * smoothstep(0.35, 1.0, -sin(u * TAU)) * (1.0 - absf(v - 0.5))))
-	_end(gb, _trunk)
 	_neck = _joint(_trunk, NECK_AT)
 	_neck.basis = _leaning(Vector3(0.0, 0.82, -0.57))
-	gb = _begin()
-	Sculpt.loft(gb, &"hide", Transform3D.IDENTITY, NECK, 16, COAT)
-	_mane(gb)
-	_end(gb, _neck)
-	_head = _joint(_neck, Vector3(0.0, NECK_LENGTH, 0.03))
-	_head.basis = _neck.basis.inverse() * _leaning(Vector3(0.0, -0.66, -0.75))
-	gb = _begin()
-	_face(gb)
-	_end(gb, _head)
-	_tail = _joint(_trunk, Vector3(0.0, 1.24, 0.74))
-	gb = _begin()
-	Sculpt.loft(gb, &"hair", Transform3D.IDENTITY, [[0.03, 0.03, 0.03, 0.03, 0.0, -0.04, 2.0],
-		[-0.06, 0.045, 0.045, 0.045, 0.0, 0.05, 2.0], [-0.3, 0.075, 0.06, 0.06, 0.0, 0.1, 2.0],
-		[-0.62, 0.07, 0.055, 0.055, 0.0, 0.09, 2.0], [-0.86, 0.035, 0.03, 0.03, 0.0, 0.07, 2.0],
-		[-0.96, 0.004, 0.004, 0.004, 0.0, 0.06, 2.0]], 12, func(_u: float, v: float) -> Color: return MANE.lerp(SHADE, v * 0.4))
-	_end(gb, _tail)
+	_neck_rest = _neck.rotation
+	_head = _joint(_neck, _neck.transform.affine_inverse() * POLL)
+	_head.basis = _neck.basis.inverse() * _leaning(Vector3(0.0, -0.74, -0.673))
+	_head_rest = _head.rotation
+	for side: float in [-1.0, 1.0]:
+		_ears.append(_joint(_head, (_neck.transform * _head.transform).affine_inverse() * (EAR * Vector3(side, 1, 1))))
+	_tail = _joint(_trunk, TAIL)
 	for i in 4:
-		_leg(i)
+		var hind := i < 2
+		_hips.append(_joint(self, HIPS[i]))
+		_knees.append(_joint(_hips[i], Vector3(0.0, (HOCK if hind else KNEE) - (HIPS[i] as Vector3).y, HOCK_BACK if hind else 0.0)))
+		_hooves.append(_joint(_knees[i], Vector3(0.0, FETLOCK - (HOCK if hind else KNEE), 0.0)))
+	_joints = [_trunk, _neck, _head, _ears[0], _ears[1], _tail]
+	for i in 4:
+		_joints.append_array([_hips[i], _knees[i], _hooves[i]])
+	_put_on_skin()
+	_bridle()
 	_pose(0.0)
+
+
+## His skin and hair over the joints as they stand now.
+func _put_on_skin() -> void:
+	_bones = Skeleton3D.new()
+	add_child(_bones)
+	var skin := Skin.new()
+	for i in _joints.size():
+		_bones.add_bone("j%d" % i)
+		skin.add_bind(i, _in_me(_joints[i]).affine_inverse())
+	var parts := {HorseHide.mesh(): HorseHide.hide(coat)}
+	for hair: String in ["mane", "forelock", "tail"]:
+		parts[HorseHide.locks(hair)] = HorseHide.hair(coat)
+	for mesh: ArrayMesh in parts:
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.skin = skin
+		mi.material_override = parts[mesh]
+		_bones.add_child(mi)
+		mi.skeleton = NodePath("..")
+
+
+## Where joint [param j] is, in his own space.
+func _in_me(j: Node3D) -> Transform3D:
+	var out := j.transform
+	var on := j.get_parent() as Node3D
+	while on != self:
+		out = on.transform * out
+		on = on.get_parent() as Node3D
+	return out
 
 
 ## Leads [param team] after [param leader] over the ground, abreast, at no
@@ -135,6 +148,16 @@ func go(speed: float, delta: float) -> void:
 	_pose(delta)
 
 
+## Someone strange at his head: he throws it up.
+func toss() -> void:
+	_startled = 1.0
+
+
+## Where the ring of his halter is, under the jaw, for the rope tied to it.
+func halter() -> Vector3:
+	return _head.to_global(Vector3(0.0, 0.33, -0.085))
+
+
 func _stride_length() -> float:
 	return lerpf(1.35, 2.35, smoothstep(1.0, 4.5, _pace))
 
@@ -156,23 +179,45 @@ func _pose(_delta: float) -> void:
 	var low := smoothstep(-0.1, 0.8, sin(_t * 0.23)) * 0.34 * idle
 	_neck.rotation = _neck_rest + Vector3(-low + sin(_stride * TAU * 2.0 + 0.8) * 0.045 * going - 0.12 * trot,
 		sin(_t * 0.31) * 0.16 * idle, 0.0)
+	if _startled > 0.0:
+		_startled = maxf(_startled - _delta * 0.8, 0.0)
+		_neck.rotation.x += sin(_startled * TAU * 1.6) * 0.3 * _startled + 0.16 * _startled
+		_neck.rotation.y += sin(_startled * 9.0) * 0.12 * _startled
 	_head.rotation = _head_rest + Vector3(low * 0.4 + sin(_t * 0.9) * 0.02, 0.0, sin(_t * 0.31) * 0.06 * idle)
-	_tail.rotation = Vector3(-0.1 - 0.4 * trot - 0.1 * going, 0.0, sin(_t * 1.1) * 0.14 + maxf(sin(_t * 0.7), 0.0) ** 6.0 * sin(_t * 7.0) * 0.35)
+	# (At a trot he carries it; at rest it hangs, and drives off the flies.)
+	_tail.rotation = Vector3(-0.38 * trot - 0.08 * going + sin(_stride * TAU * 2.0) * 0.05 * going, 0.0, sin(_t * 1.1) * 0.07 + maxf(sin(_t * 0.7), 0.0) ** 6.0 * sin(_t * 7.0) * 0.35)
+	# His ears go their own ways after what he hears, and back when he is afraid.
+	for i in 2:
+		var side := i * 2.0 - 1.0
+		var listens := smoothstep(0.35, 0.9, sin(_t * (0.53 + 0.17 * i) + i * 2.6)) * idle
+		_ears[i].rotation = Vector3(0.75 * _startled + 0.18 * trot, -side * 1.1 * listens, side * 0.12 * listens)
+	_wear()
+
+
+## Bends the skin to the joints; his sides go out and in as he breathes.
+func _wear() -> void:
+	for i in _joints.size():
+		var at := _in_me(_joints[i])
+		if i == 0:
+			at.basis = at.basis.scaled_local(Vector3(1.0 + (0.012 + 0.008 * smoothstep(1.0, 4.0, _pace)) * sin(_t * (1.5 + _pace * 0.5)), 1.0, 1.0))
+		_bones.set_bone_pose(i, at)
 
 
 ## Puts the hoof of leg [param i] [param ahead] metres before where it stands
 ## at rest and [param lift] over the ground, and bends the leg to reach it:
-## the knee forward, the hock back.
+## the knee forward, the hock back, the hoof flat on the ground and hanging
+## from the fetlock as it is lifted.
 func _step(i: int, ahead: float, lift: float) -> void:
 	var hind := i < 2
 	var hip: Vector3 = HIPS[i]
 	var low := HOCK if hind else KNEE
 	var back := HOCK_BACK if hind else 0.0
 	var high := Vector2(hip.y - low, back).length()
-	var bent := Gait.bend(hip.y, high, low, ahead - back, lift, -1.0 if hind else 1.0)
+	var bent := Gait.bend(hip.y, high, low - FETLOCK, ahead - back, lift + FETLOCK, -1.0 if hind else 1.0)
 	_hips[i].position = Vector3(hip.x, bent.x, hip.z)
 	_hips[i].rotation.x = bent.y + atan2(back, hip.y - low)
 	_knees[i].rotation.x = bent.z - _hips[i].rotation.x
+	_hooves[i].rotation.x = -bent.z * (1.0 - smoothstep(0.02, 0.1, lift)) - minf(lift * 5.0, 1.0)
 
 
 var _neck_rest: Vector3
@@ -193,101 +238,43 @@ func _joint(on: Node3D, at: Vector3) -> Node3D:
 	return j
 
 
-func _begin() -> GeoBuilder:
+## The bridle and his eyes, on the head.
+func _bridle() -> void:
 	var gb := GeoBuilder.new()
 	gb.chunk_size = 0.0
-	return gb
-
-
-func _end(gb: GeoBuilder, on: Node3D) -> void:
+	var home := _in_me(_head).affine_inverse()
+	for name_: String in ["nose", "poll", "brow", "cheek_l", "cheek_r"]:
+		var made := HorseHide.strap(name_)
+		_strap(gb, home, made[0], made[1], 0.019 if name_ == "nose" else 0.016)
+	for side: float in [-1.0, 1.0]:
+		var at := Vector3(side * EYE.x, EYE.y, EYE.z)
+		# A dark eye, wide set, with the light on it.
+		var ball := PackedVector2Array([Vector2(0.0, -0.0205), Vector2(0.0105, -0.0175), Vector2(0.0178, -0.0102), Vector2(0.0205, 0.0), Vector2(0.0178, 0.0102), Vector2(0.0105, 0.0175), Vector2(0.0, 0.0205)])
+		Sculpt.lathe(gb, &"eye", Transform3D(Basis.IDENTITY, at), ball, 16, Color(0.05, 0.028, 0.018))
+		var ring := home * (HorseHide.strap("cheek_l" if side < 0.0 else "cheek_r")[0][13])
+		var boss := PackedVector2Array([Vector2(0.0, -0.006), Vector2(0.012, -0.005), Vector2(0.015, 0.0), Vector2(0.011, 0.005), Vector2(0.0, 0.007)])
+		Sculpt.lathe(gb, &"bronze_dull", Transform3D(Basis(Vector3.BACK, -side * PI * 0.5), ring), boss, 14, Color.WHITE)
 	var mi := MeshInstance3D.new()
 	mi.mesh = gb.build_mesh(Mats.all())
-	on.add_child(mi)
-	_neck_rest = _neck.rotation if _neck != null else Vector3.ZERO
-	_head_rest = _head.rotation if _head != null else Vector3.ZERO
+	_head.add_child(mi)
 
 
-## The mane, falling to the right of the crest in uneven locks.
-func _mane(gb: GeoBuilder) -> void:
-	Sculpt.grid(gb, &"wool_2s", 26, 5, func(u: float, v: float) -> Vector3:
-		var crest: Vector3 = Sculpt.loft_point(NECK, 0.25, lerpf(0.24, 0.9, u))
-		var fall := v * (0.2 + 0.05 * sin(u * 31.0) + 0.03 * sin(u * 73.0)) * (0.55 + 0.45 * sin(u * PI))
-		return crest + Vector3(0.012 + minf(v * 0.16, 0.085) + 0.012 * sin(u * 57.0) * v, -fall * 0.12 + 0.012,
-			0.022 * (1.0 - v) - fall * 0.95),
-		func(u: float, v: float) -> Color: return MANE.lerp(SHADE, 0.18 + 0.2 * sin(u * 57.0) + 0.2 * v), false)
-
-
-## The head: his long face, eyes, nostrils and ears, the forelock, and the bridle.
-func _face(gb: GeoBuilder) -> void:
-	Sculpt.loft(gb, &"hide", Transform3D.IDENTITY, HEAD, 18, func(_u: float, v: float) -> Color:
-		return COAT.lerp(MUZZLE, smoothstep(0.7, 0.95, v)))
-	for side: float in [-1.0, 1.0]:
-		var ball := PackedVector2Array([Vector2(0.0, -0.02), Vector2(0.015, -0.014), Vector2(0.02, 0.0), Vector2(0.015, 0.014), Vector2(0.0, 0.02)])
-		Sculpt.lathe(gb, &"eye", Transform3D(Basis.IDENTITY, Vector3(side * 0.068, 0.1, 0.026)), ball, 10, Color(0.05, 0.035, 0.03))
-		# The bone over the eye.
-		Sculpt.lathe(gb, &"hide", Transform3D(Basis.IDENTITY.scaled(Vector3(0.8, 1.5, 0.7)), Vector3(side * 0.062, 0.085, 0.043)), ball, 10, COAT)
-		Sculpt.lathe(gb, &"hide", Transform3D(Basis.IDENTITY.scaled(Vector3(0.5, 0.8, 0.45)), Vector3(side * 0.036, 0.468, 0.022)), ball, 8, Color(0.08, 0.05, 0.05))
-		# Ears, pricked forward.
-		var ear := Transform3D(Basis(Vector3.BACK, -side * 0.28) * Basis(Vector3.RIGHT, 0.35), Vector3(side * 0.042, -0.03, 0.03))
-		Sculpt.loft(gb, &"hide", ear * Transform3D(Basis(Vector3.RIGHT, PI * 0.75), Vector3.ZERO), [[-0.01, 0.016, 0.012, 0.014, 0.0, 0.0, 2.0],
-			[0.04, 0.026, 0.012, 0.02, 0.0, 0.0, 2.0], [0.08, 0.017, 0.008, 0.014, 0.0, 0.0, 2.0], [0.115, 0.002, 0.002, 0.002, 0.0, 0.0, 2.0]],
-			8, COAT.lerp(SHADE, 0.2))
-	Sculpt.loft(gb, &"hair", Transform3D.IDENTITY, [[-0.07, 0.03, 0.02, 0.02, 0.0, 0.045, 2.0], [0.0, 0.035, 0.012, 0.014, 0.0, 0.062, 2.0],
-		[0.08, 0.025, 0.01, 0.012, 0.0, 0.066, 2.0], [0.14, 0.003, 0.003, 0.003, 0.0, 0.06, 2.0]], 8, MANE)
-	# The bridle: brow, nose and cheek straps, with bronze at the bit.
-	for at: float in [0.045, 0.325]:
-		_strap(gb, at)
-	for side: float in [-1.0, 1.0]:
-		var top := Vector3(side * 0.083, 0.045, -0.02)
-		var bit := Vector3(side * 0.053, 0.385, -0.02)
-		var d := bit - top
-		Sculpt.loft(gb, &"hide", Transform3D(Basis(Quaternion(Vector3.UP, d.normalized())), top), [[0.0, 0.004, 0.011, 0.011, 0.0, 0.0, 3.0],
-			[d.length() * 0.35, 0.004, 0.011, 0.011, side * 0.008, 0.0, 3.0], [d.length(), 0.004, 0.011, 0.011, 0.0, 0.0, 3.0]], 6, STRAP)
-		var boss := PackedVector2Array([Vector2(0.0, -0.006), Vector2(0.02, -0.004), Vector2(0.022, 0.002), Vector2(0.0, 0.01)])
-		Sculpt.lathe(gb, &"bronze", Transform3D(Basis(Vector3.BACK, -side * PI * 0.5), bit), boss, 12, Color.WHITE)
-
-
-## A strap round the head, [param at] along it.
-func _strap(gb: GeoBuilder, at: float) -> void:
-	var span: float = HEAD[-1][0] - HEAD[0][0]
-	Sculpt.grid(gb, &"hide", 18, 2, func(u: float, v: float) -> Vector3:
-		# The loft is even in its rings, not in its length: find the ring here.
-		var want := at + (v - 0.5) * 0.024
-		var f := 0.0
-		for i in HEAD.size() - 1:
-			if want >= HEAD[i][0]:
-				f = (i + clampf((want - HEAD[i][0]) / (HEAD[i + 1][0] - HEAD[i][0]), 0.0, 1.0)) / (HEAD.size() - 1.0)
-		var p := Sculpt.loft_point(HEAD, u, f)
-		return Vector3(p.x, want, p.z) + Vector3(p.x, 0.0, p.z).normalized() * (0.005 if v == 0.5 else 0.003), STRAP, true,
-		Vector3(0.0, at, 0.0) if span > 0.0 else null)
-
-
-func _leg(i: int) -> void:
-	var hind := i < 2
-	var hip := _joint(self, HIPS[i])
-	_hips.append(hip)
-	var top: float = (HIPS[i] as Vector3).y
-	var gb := _begin()
-	var fold := (HOCK if hind else KNEE) - top
-	# The blade and the haunch lean in over the ribs.
-	var inward := -signf(hip.position.x) * 0.045
-	if hind:
-		Sculpt.loft(gb, &"hide", Transform3D.IDENTITY, [[0.21, 0.0, 0.0, 0.0, inward, 0.02, 2.0], [0.16, 0.05, 0.09, 0.08, inward, 0.02, 2.0], [0.06, 0.085, 0.18, 0.16, 0.0, 0.03, 2.0],
-			[-0.12, 0.088, 0.165, 0.15, 0.0, 0.0, 2.0], [-0.27, 0.062, 0.09, 0.095, 0.0, 0.03, 2.0], [-0.39, 0.043, 0.052, 0.062, 0.0, 0.085, 2.0],
-			[fold, 0.042, 0.045, 0.062, 0.0, HOCK_BACK, 2.0], [fold - 0.06, 0.03, 0.03, 0.035, 0.0, HOCK_BACK, 2.0]], 14, COAT)
-	else:
-		Sculpt.loft(gb, &"hide", Transform3D.IDENTITY, [[0.29, 0.0, 0.0, 0.0, inward, 0.02, 2.0], [0.2, 0.045, 0.08, 0.09, inward, 0.02, 2.0], [0.06, 0.075, 0.12, 0.13, 0.0, 0.0, 2.0],
-			[-0.1, 0.066, 0.085, 0.095, 0.0, 0.0, 2.0], [-0.26, 0.047, 0.052, 0.058, 0.0, 0.0, 2.0], [-0.38, 0.037, 0.04, 0.042, 0.0, 0.0, 2.0],
-			[fold, 0.044, 0.05, 0.042, 0.0, 0.0, 2.2], [fold - 0.06, 0.03, 0.03, 0.03, 0.0, 0.0, 2.0]], 14, COAT)
-	_end(gb, hip)
-	var knee := _joint(hip, Vector3(0.0, fold, HOCK_BACK if hind else 0.0))
-	_knees.append(knee)
-	var h := HOCK if hind else KNEE
-	gb = _begin()
-	Sculpt.loft(gb, &"hide", Transform3D.IDENTITY, [[0.04, 0.03, 0.03, 0.035, 0.0, 0.0, 2.0], [0.0, 0.041, 0.045, 0.05, 0.0, 0.0, 2.2],
-		[-0.08, 0.032, 0.034, 0.04, 0.0, 0.0, 2.0], [-h * 0.55, 0.027, 0.029, 0.034, 0.0, 0.0, 2.0], [0.13 - h, 0.036, 0.036, 0.045, 0.0, 0.004, 2.0],
-		[0.085 - h, 0.031, 0.034, 0.034, 0.0, -0.012, 2.0], [0.05 - h, 0.04, 0.045, 0.035, 0.0, -0.025, 2.0]], 12, func(_u: float, v: float) -> Color:
-			return COAT.lerp(SHADE, 0.7 * smoothstep(0.55, 1.0, v)))
-	Sculpt.loft(gb, &"ivory", Transform3D.IDENTITY, [[0.065 - h, 0.03, 0.03, 0.03, 0.0, -0.022, 2.0], [0.055 - h, 0.043, 0.05, 0.038, 0.0, -0.025, 2.0],
-		[0.004 - h, 0.054, 0.066, 0.043, 0.0, -0.034, 2.0], [-h, 0.002, 0.002, 0.002, 0.0, -0.034, 2.0]], 14, HOOF)
-	_end(gb, knee)
+## A leather strap [param wide] metres across along [param line] on the skin,
+## out along [param outs]; [param home] brings both into the space of the mesh.
+func _strap(gb: GeoBuilder, home: Transform3D, line: PackedVector3Array, outs: PackedVector3Array, wide: float) -> void:
+	var last := line.size() - 1
+	var pos := func(u: float, v: float) -> Vector3:
+		var f := v * last
+		var i := mini(int(f), last - 1)
+		var p := line[i].lerp(line[i + 1], f - i)
+		var out := outs[i].slerp(outs[i + 1], f - i).normalized()
+		var way := (line[mini(i + 2, last)] - line[maxi(i - 1, 0)]).normalized()
+		var side := way.cross(out).normalized()
+		# Round its edge: over, down the side, and back beneath.
+		var a := u * TAU
+		return home * (p + side * wide * 0.5 * signf(cos(a)) * pow(absf(cos(a)), 0.35) + out * 0.0035 * sin(a))
+	var inside := func(_u: float, v: float) -> Vector3:
+		var f := v * last
+		var i := mini(int(f), last - 1)
+		return home * line[i].lerp(line[i + 1], f - i)
+	Sculpt.grid(gb, &"hide", 8, last * 2, pos, STRAP, true, inside)

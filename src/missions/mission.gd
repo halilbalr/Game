@@ -1072,16 +1072,45 @@ static func nearest_living(group: Array, from: Vector3) -> Soldier:
 func used(item: Interactable) -> void:
 	if autoplay:
 		await wait(0.1)
-		item.interact(player)
-		return
+		if ended:
+			await _never
+		if Handwork.has(item.action) and player.is_alive():
+			# (The deed is done as at a press; the use comes when his hands get
+			# there, as for anyone.)
+			player.use.call_deferred(item, item.hold_seconds > 0.0)
+		else:
+			item.interact(player)
+			return
 	await item.used
 	if ended:
 		await _never
 
 
-## Adds something the player can use at a world position.
-func add_interactable(pos: Vector3, prompt: String, hold: float = 0.0, radius: float = 2.6, focus_height: float = 0.0) -> Interactable:
+## How long his hands take to be free for a deed after the press (s): what he
+## holds goes down first (see [method Player.perform]).
+const HANDS_UP := 0.2
+
+
+## Has [param who] do the deed [param kind] (see [method Humanoid.perform]) in
+## the scene now playing, and goes on when it is done: at once when the scene is
+## skipped, so see to it that things are where the deed leaves them.
+func act_out(who: Humanoid, kind: StringName, at: Node3D = null, thing: Node3D = null) -> void:
+	if autoplay or _skipping or ended or not is_instance_valid(who):
+		return
+	who.perform(kind, at, thing)
+	await wait(Handwork.seconds(kind) - 0.03)
+	if is_instance_valid(who) and who.deed == kind and _skipping:
+		who.end_deed()
+
+
+## Adds something the player can use at a world position. [param action] is
+## what his hands do then (see [member Interactable.action]), to
+## [param hands_at] where that is another node than this one.
+func add_interactable(pos: Vector3, prompt: String, hold: float = 0.0, radius: float = 2.6, focus_height: float = 0.0,
+		action: StringName = &"", hands_at: Node3D = null) -> Interactable:
 	var it := Interactable.new()
+	it.action = action
+	it.hands_at = hands_at
 	it.prompt = prompt
 	it.hold_seconds = hold
 	it.radius = radius
@@ -1208,7 +1237,9 @@ func feats_text() -> String:
 ## A beat of effort, [param beats] times: after a rest the hero's breath is the
 ## cue, and Use must be pressed within the window. Pressed early, or not at
 ## all, the beat is lost and comes again. The objective shows the count.
-func rhythm(label: String, beats: int, marker: Variant = null, rest: float = 0.9, window: float = 0.7) -> void:
+## [param each] is called with the count at every one that is met.
+func rhythm(label: String, beats: int, marker: Variant = null, rest: float = 0.9, window: float = 0.7,
+		each: Callable = Callable()) -> void:
 	var done := 0
 	while done < beats and not ended and not autoplay:
 		hud.set_objective(label, marker, "%d of %d" % [done, beats])
@@ -1238,6 +1269,8 @@ func rhythm(label: String, beats: int, marker: Variant = null, rest: float = 0.9
 			Sfx.play(&"rope", -6.0)
 			if player.viewmodel != null:
 				player.viewmodel.progress = float(done) / beats
+			if each.is_valid():
+				each.call(done)
 		else:
 			hud.toast("Too slow.", 1.2)
 	hud.set_objective("")

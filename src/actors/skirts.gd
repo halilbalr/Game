@@ -27,8 +27,12 @@ var shin: float = 0.47
 var hem: float = 0.38
 
 
-func _init(is_long: bool = false) -> void:
+## [param size] is how he measures against a grown man (see [method
+## MHBody.size_of]).
+func _init(is_long: bool = false, size: float = 1.0) -> void:
 	long = is_long
+	shin *= size
+	hem *= size
 	angles.resize(AROUND * 2)
 	_speeds.resize(AROUND * 2)
 

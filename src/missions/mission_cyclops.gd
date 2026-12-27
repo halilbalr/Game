@@ -7,6 +7,8 @@ extends SeaMission
 const BEACH := Vector2(10.0, 197.0)
 const CAVE := Vector2(40.0, 108.0)
 const CAVE_FLOOR := 14.0
+## How far (m) from the foot of the mountain's face the yard is level.
+const YARD := 18.5
 const HILLTOP := Vector2(-95.0, 168.0)
 const GOAT_ISLAND := Vector2(-420.0, 640.0)
 const START := Vector3(70.0, 0.0, 520.0)
@@ -76,9 +78,15 @@ func build_islands() -> void:
 	land.flats.append([Vector2(20.0, 176.0), 11.0, 4.2])
 	land.flats.append([Vector2(29.0, 156.0), 11.0, 8.0])
 	land.flats.append([Vector2(36.0, 137.0), 11.0, 11.6])
-	land.flats.append([CAVE, 22.0, CAVE_FLOOR])
+	# The cave goes into the mountain: only its yard is dug out of the slope.
+	land.flats.append([CAVE + Vector2(0.0, Cave.FACE_Z - 0.9), YARD, CAVE_FLOOR, Vector2(0.0, 1.0)])
 	land.hills.append([HILLTOP, 42.0, 34.0])
+	# The way his flocks have worn from the strand up to his door.
+	land.track.assign([Vector2(11.0, 194.0), Vector2(15.0, 184.0), Vector2(20.0, 174.0), Vector2(24.0, 165.0), Vector2(30.0, 154.0), Vector2(35.0, 143.0),
+		Vector2(39.0, 134.0), Vector2(41.0, 128.0), Vector2(37.5, 123.6), Vector2(43.0, 123.6), Vector2(40.0, 112.0)])
+	land.bare.append([CAVE, Cave.R + 1.4])
 	sea_world.add_island(land)
+	land.turf(sea_world)
 	# Across the bay, the wooded goat island where the fleet waits.
 	var goats := Island.new(GOAT_ISLAND, Vector2(120.0, 90.0), 30.0, 3)
 	goats.ridges = 0.4
@@ -89,7 +97,11 @@ func build_islands() -> void:
 	cave.position = Vector3(CAVE.x, CAVE_FLOOR, CAVE.y)
 	var rock := ShaderMaterial.new()
 	rock.shader = load("res://assets/shaders/island.gdshader")
+	if Mats.photo_wanted():
+		Mats.apply_photo(rock, Mats.ISLAND_PHOTO)
 	cave.build(rock)
+	Cave.face(sea_world, land, CAVE, CAVE_FLOOR)
+	Cave.yard(sea_world, land, CAVE, CAVE_FLOOR)
 	# Walkable ground is found without the door stone, which moves.
 	cave.remove_child(cave.stone)
 	sea_world.bake_navigation(AABB(Vector3(-20.0, -4.0, 85.0), Vector3(100.0, 40.0, 140.0)))
@@ -105,12 +117,12 @@ func prepare() -> void:
 	board(ship.helm, true)
 	cave.set_door(false, 0.0)
 	# The fire, the giant (out with his flocks until evening).
-	var fire := Fire.new(0.7, true, true)
-	add_child(fire)
-	# The only light in a shut cave: let it reach the walls and the giant.
-	fire.light.omni_range = 18.0
-	fire.light.light_energy *= 1.8
-	fire.global_position = _cave_point(cave.hearth) + Vector3(0, 0.15, 0)
+	var fire := cave.fireplace.burn(0.62, true, true)
+	# The only light in a shut cave: let it reach the walls and the giant, and
+	# not burn away the men who stand by it.
+	fire.light.omni_range = 22.0
+	fire.light.omni_attenuation = 0.8
+	fire.give(0.75)
 	giant = Humanoid.new()
 	add_child(giant)
 	giant.setup("polyphemus", Data.characters["outfits"]["polyphemus"], 0, "")
@@ -134,6 +146,38 @@ func _giant_walk(to: Vector3, seconds: float) -> void:
 
 
 ## Two more of the men are gone.
+## How near the giant's seat he stands to hand him the bowl (m).
+const WINE_REACH := 2.45
+
+
+## The great hand comes down and takes the bowl out of his, and it is emptied
+## at a draught.
+func _he_drinks() -> void:
+	var gb := GeoBuilder.new()
+	gb.chunk_size = 0.0
+	Viewmodel.carve_bowl(gb)
+	var bowl := MeshInstance3D.new()
+	bowl.mesh = gb.build_mesh(Mats.all())
+	add_child(bowl)
+	bowl.global_transform = player.viewmodel.held(&"bowl")
+	bowl.visible = false
+	if not autoplay and not _skipping:
+		player.look_toward(giant.head_position())
+		giant.perform(&"quaff", null, bowl)
+		await wait(Handwork.contact(&"quaff"))
+		bowl.global_transform = player.viewmodel.held(&"bowl")
+		bowl.visible = true
+		player.set_action(&"")
+		await wait(1.4)
+		for n in 3:
+			Sfx.play_at(&"gulp", giant.head_position(), 2.0)
+			await wait(0.5)
+		await wait(1.0)
+	player.set_action(&"")
+	giant.end_deed()
+	bowl.queue_free()
+
+
 func _eaten() -> void:
 	await hud.fade(1.0, 0.6 if not autoplay else 0.05)
 	Sfx.play(&"death", -6.0)
@@ -490,31 +534,21 @@ func run() -> void:
 	await speak("evening")
 	scene_end()
 	await _eaten()
-	var at_giant := giant.global_position + (_cave_point(Vector3.ZERO) - giant.global_position).normalized() * 3.0
+	var at_giant := giant.global_position + (_cave_point(Vector3.ZERO) - giant.global_position).normalized() * WINE_REACH
 	for i in 3:
 		# The marker shows where to stand and hold up the bowl, before his knees.
 		objective("wine", at_giant)
-		var bowl := add_interactable(at_giant + Vector3(0, 0.3, 0), "Give him the wine", 0.0, 5.0, 2.0)
+		var bowl := add_interactable(at_giant + Vector3(0, 0.3, 0), "Give him the wine", 0.0, 5.0, 2.0, &"give_bowl", giant.mouth_anchor())
 		await used(bowl)
 		bowl.queue_free()
 		hud.set_objective("")
-		# The bowl held up to him while he drinks.
-		player.set_action(&"bowl")
-		Sfx.play(&"pour", -6.0)
 		mark("bowl")
 		scene_begin()
-		match i:
-			0:
-				await speak("wine_1")
-				Sfx.play_at(&"gulp", giant.head_position(), 2.0)
-				await speak("poly_wine")
-			1:
-				await speak("wine_2")
-				Sfx.play_at(&"gulp", giant.head_position(), 2.0)
-				await speak("poly_wine")
-			2:
-				await speak("name")
-				await speak("poly_gift")
+		# Held up to him while he is spoken to, then out of his hands.
+		player.set_action(&"give_bowl", giant.mouth_anchor())
+		await speak(["wine_1", "wine_2", "name"][i])
+		await _he_drinks()
+		await speak(["poly_wine", "poly_wine", "poly_gift"][i])
 		scene_end()
 		player.set_action(&"")
 	giant.stance = &"lie"

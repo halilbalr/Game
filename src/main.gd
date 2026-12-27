@@ -6,6 +6,7 @@ extends Node
 ##   -- --menu=options              open the menu with its options shown
 ##   -- --scene=figures             line-up of outfits
 ##   -- --scene=hands               the hero's arms at work on a bare floor (src/debug/hands_stage.gd)
+##   -- --scene=deeds               what a man does with his hands, seen from outside (src/debug/deed_stage.gd)
 ##   -- --scene=takedown            a silent takedown, pictured step by step
 ##   -- --scene=sirens              a Siren singing on her crag (src/debug/siren_stage.gd)
 ##   -- --scene=horses              the white team of Rhesus (src/debug/horse_stage.gd)
@@ -29,6 +30,8 @@ func _ready() -> void:
 		add_child((load("res://src/debug/arena.gd") as GDScript).new())
 	elif scene == "hands":
 		add_child((load("res://src/debug/hands_stage.gd") as GDScript).new())
+	elif scene == "deeds":
+		add_child((load("res://src/debug/deed_stage.gd") as GDScript).new())
 	elif scene == "faces":
 		add_child((load("res://src/debug/face_stage.gd") as GDScript).new())
 	elif scene == "bodies":
@@ -41,6 +44,8 @@ func _ready() -> void:
 		add_child((load("res://src/debug/siren_stage.gd") as GDScript).new())
 	elif scene == "horses":
 		add_child((load("res://src/debug/horse_stage.gd") as GDScript).new())
+	elif scene == "place":
+		add_child((load("res://src/debug/place_stage.gd") as GDScript).new())
 	elif scene == "flock":
 		add_child((load("res://src/debug/flock_stage.gd") as GDScript).new())
 	elif scene == "river":

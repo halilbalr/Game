@@ -27,9 +27,8 @@ var _weapon: MeshInstance3D
 ## The weapon arm: a fist set on the hilt, turned with the weapon so the
 ## grip always lies in the fingers, the forearm from its wrist to the elbow
 ## and the upper arm on to the shoulder (see [method _lay_weapon_arm]).
-var _arm_r: MeshInstance3D
-var _fist_r: MeshInstance3D
-var _upper_wr: MeshInstance3D
+var _arm_r: HeroArm
+var _grip_roll: float = 0.0
 var _shield: MeshInstance3D
 var _attack_kind: StringName = &""
 var _attack_t: float = -1.0
@@ -57,8 +56,7 @@ var _streak_age: PackedFloat32Array = []
 ## The weapon's foot and point along its own axis (-Z), from its mesh.
 var _blade := Vector2(-0.12, -0.6)
 ## The leg he kicks with and slides on: thigh and shin, and how far out it is.
-var _thigh: MeshInstance3D
-var _shin: MeshInstance3D
+var _leg: HeroLeg
 var _kick_t: float = -1.0
 var _kick_times := Vector2(0.17, 0.44)
 ## True while he slides on the ground, the leg out before him.
@@ -108,9 +106,14 @@ var _loose_k: float = 0.0
 ## against the ropes (the strain).
 var drive: float = 0.0
 var _anchor: Node3D
+var _anchor_was: Transform3D = Transform3D.IDENTITY
 var _act_root: Node3D
-var _hand_l: MeshInstance3D
-var _hand_r: MeshInstance3D
+## Who he is and what he wears (see [method Humanoid.resolve_look]).
+var _look: Dictionary = {}
+## The look of the man whose armour he takes (the deed &"strip").
+var spoils: Dictionary = {}
+var _hand_l: HeroArm
+var _hand_r: HeroArm
 var _props: Dictionary = {}
 var _act_t: float = 0.0
 var _act_k: float = 0.0
@@ -118,19 +121,22 @@ var _act_k: float = 0.0
 ## in): drawn at their true depth, so his head can hide what is behind it,
 ## and laid on his surfaces rather than in them. Two open hands, a fist,
 ## and the knife it holds.
-var _touch_l: MeshInstance3D
-var _touch_r: MeshInstance3D
-var _grip_r: MeshInstance3D
+var _touch_l: HeroArm
+var _touch_r: HeroArm
+var _grip_r: HeroArm
 var _knife: MeshInstance3D
-var _upper_l: MeshInstance3D
-var _upper_r: MeshInstance3D
 static var _mats_true: Dictionary = {}
 ## The hero's shoulders in camera space, and the lengths of his arm's two
 ## bones: the arms reaching out to touch are bent at the elbow between them.
 const SHOULDER_L := Vector3(-0.19, -0.3, 0.12)
 const SHOULDER_R := Vector3(0.19, -0.3, 0.12)
-const UPPER := 0.31
-const LOWER := 0.3
+const UPPER := HeroArm.UPPER
+const LOWER := HeroArm.LOWER
+## How far the fingers are closed (see [method HeroArm.close]): of a hand laid
+## flat on something, round a hilt, and with nothing in them.
+const LYING := 0.08
+const GRIP := 0.96
+const EMPTY := 0.3
 
 ## Where a hand goes on a face, in the space of a mouth anchor (see
 ## Humanoid.mouth_anchor): the point on the skin and the way out of it.
@@ -143,12 +149,19 @@ const PALM_DEPTH := 0.034
 const CONTACT_ACTS := [&"takedown", &"takedown_low", &"stifle"]
 
 
+## Figure materials the hero's own arms have no use for: he does not see his
+## head.
+const NOT_WORN := [&"mh_hair"]
+
+
 ## The view-model material set, keyed like [Mats]: the figure materials,
 ## each with its depth pulled toward the camera so a long spear never pokes
 ## through a wall or a man standing close.
 static func materials() -> Dictionary:
 	if _mats.is_empty():
 		for key: StringName in Mats.FIGURE:
+			if key in NOT_WORN:
+				continue
 			var spec: Array = Mats.FIGURE[key]
 			var src := Mats.shader(str(spec[0]))
 			var sh := Shader.new()
@@ -170,6 +183,8 @@ static func materials() -> Dictionary:
 static func materials_true() -> Dictionary:
 	if _mats_true.is_empty():
 		for key: StringName in Mats.FIGURE:
+			if key in NOT_WORN:
+				continue
 			var spec: Array = Mats.FIGURE[key]
 			var src := Mats.shader(str(spec[0]))
 			var sh := Shader.new()
@@ -185,6 +200,7 @@ static func materials_true() -> Dictionary:
 ## Builds the arms for a hero's outfit.
 func setup(look: Dictionary) -> void:
 	# Always in sight and close: rounded as finely as the named characters.
+	_look = look
 	var was_body := Sculpt.body
 	Sculpt.body = Sculpt.hero
 	var mats := materials()
@@ -193,17 +209,9 @@ func setup(look: Dictionary) -> void:
 	_weapon = MeshInstance3D.new()
 	_weapon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_right.add_child(_weapon)
-	_arm_r = _forearm(look, mats, false, true, false)
+	_arm_r = HeroArm.make(look, false, mats)
 	_right.add_child(_arm_r)
-	_upper_wr = _upper_arm(look, mats)
-	_right.add_child(_upper_wr)
-	var fist := GeoBuilder.new()
-	fist.chunk_size = 0.0
-	FigureMesh.hand(fist, look.get("skin", Color(0.7, 0.5, 0.36)), Vector3.ZERO)
-	_fist_r = MeshInstance3D.new()
-	_fist_r.mesh = fist.build_mesh(mats)
-	_fist_r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_right.add_child(_fist_r)
+	_arm_r.close(GRIP)
 	_left = Node3D.new()
 	add_child(_left)
 	var shield_kind: String = look.get("shield", "none")
@@ -214,20 +222,14 @@ func setup(look: Dictionary) -> void:
 		_shield.mesh = Gear.shield_mesh(shield_kind, look.get("shield_hide", Color(0.4, 0.28, 0.18)), mats, "view")
 		_shield.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_left.add_child(_shield)
-		var arm_l := _forearm(look, mats)
+		var arm_l := HeroArm.make(look, true, mats)
 		_left.add_child(arm_l)
 		arm_l.rotation = Vector3(PI * 0.5 - 0.5, 0.0, 0.5)
-		arm_l.position = Vector3(0.02, 0.0, 0.07) + arm_l.basis * Vector3(0, 0.3, 0.0)
-	_thigh = MeshInstance3D.new()
-	_shin = MeshInstance3D.new()
-	var bare := look.duplicate()
-	bare.erase("fit")
-	_thigh.mesh = FigureMesh.leg(bare, true, mats)
-	_shin.mesh = FigureMesh.leg(bare, false, mats)
-	for leg: MeshInstance3D in [_thigh, _shin]:
-		leg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		leg.visible = false
-		add_child(leg)
+		arm_l.position = Vector3(0.02, 0.0, 0.07) - arm_l.basis * arm_l.held
+		arm_l.close(1.0)
+	_leg = HeroLeg.make(look, mats)
+	_leg.visible = false
+	add_child(_leg)
 	_streak_mesh = ImmediateMesh.new()
 	_streak = MeshInstance3D.new()
 	_streak.mesh = _streak_mesh
@@ -237,20 +239,21 @@ func setup(look: Dictionary) -> void:
 	_act_root = Node3D.new()
 	_act_root.visible = false
 	add_child(_act_root)
-	_hand_l = _forearm(look, mats)
-	_hand_r = _forearm(look, mats)
+	_hand_l = HeroArm.make(look, true, mats)
+	_hand_r = HeroArm.make(look, false, mats)
 	_act_root.add_child(_hand_l)
 	_act_root.add_child(_hand_r)
 	var deep := materials_true()
-	_touch_l = _forearm(look, deep, true, true)
-	_touch_r = _forearm(look, deep, true, true)
-	_grip_r = _forearm(look, deep, false, true)
-	_upper_l = _upper_arm(look, deep)
-	_upper_r = _upper_arm(look, deep)
+	_touch_l = HeroArm.make(look, true, deep)
+	_touch_r = HeroArm.make(look, false, deep)
+	_grip_r = HeroArm.make(look, false, deep)
+	_touch_l.close(LYING)
+	_touch_r.close(LYING)
+	_grip_r.close(1.0)
 	_knife = MeshInstance3D.new()
 	_knife.mesh = Gear.weapon_mesh("dagger", deep, "view_true")
 	_knife.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for node: Node3D in [_touch_l, _touch_r, _grip_r, _knife, _upper_l, _upper_r]:
+	for node: Node3D in [_touch_l, _touch_r, _grip_r, _knife]:
 		node.visible = false
 		_act_root.add_child(node)
 	Sculpt.body = was_body
@@ -273,15 +276,15 @@ func act(kind: StringName, anchor: Node3D = null) -> void:
 func _take_up(kind: StringName) -> void:
 	_shown = kind
 	_act_t = 0.0
+	_anchor_was = Transform3D.IDENTITY
 	_beat_n = 0
 	for k: StringName in _props:
 		(_props[k] as Node3D).visible = false
-	var touching := kind in CONTACT_ACTS
+	var deed := Handwork.has(kind)
+	var touching := kind in CONTACT_ACTS or (deed and Handwork.says(kind, "touch"))
 	_touch_l.visible = touching
-	_touch_r.visible = kind == &"stifle"
-	_upper_l.visible = touching
-	_upper_r.visible = touching
-	_grip_r.visible = touching and kind != &"stifle"
+	_touch_r.visible = touching and (deed or kind == &"stifle")
+	_grip_r.visible = touching and not _touch_r.visible
 	_knife.visible = _grip_r.visible
 	_hand_l.visible = not touching
 	_hand_r.visible = not touching
@@ -292,6 +295,44 @@ func _take_up(kind: StringName) -> void:
 	elif kind == &"bow":
 		for k: StringName in [&"bow", &"arrow", &"cord"]:
 			_prop(k).visible = true
+
+
+## A deed of [Handwork], [member progress] seconds into it: the hands and what
+## they hold where its keys say, reached for from the shoulders.
+func _deed_pose() -> void:
+	var eye := global_transform
+	# (What he worked at may be gone the moment it is used: his hands leave it
+	# from where it was.)
+	if is_instance_valid(_anchor) and _anchor.is_inside_tree():
+		_anchor_was = _anchor.global_transform
+	var hold := _anchor_was if _anchor_was != Transform3D.IDENTITY else eye
+	var t := maxf(progress, 0.0)
+	var now := Handwork.at(_shown, t, eye.affine_inverse() * Handwork.anchor_frame(_shown, eye.origin, hold))
+	var kind := Handwork.prop(_shown)
+	if kind != &"":
+		var thing := _prop(kind)
+		thing.visible = now["shown"]
+		thing.transform = now["thing"]
+	var touch := Handwork.says(_shown, "touch")
+	for side: String in ["l", "r"]:
+		var left := side == "l"
+		var arm: HeroArm = (_touch_l if left else _touch_r) if touch else (_hand_l if left else _hand_r)
+		arm.visible = now.has(side)
+		if not arm.visible:
+			continue
+		var hand: Dictionary = now[side]
+		var back: Vector3 = hand["back"]
+		_reach_arm(arm, SHOULDER_L if left else SHOULDER_R, hand["at"], -1.0 if left else 1.0,
+			func(f: HeroArm, h: Vector3, e: Vector3) -> void: _aim_palm(f, h, e, back))
+		arm.close(hand["close"])
+	var felt: Vector3 = now["body"]
+	body_pitch = felt.x
+	body_roll = felt.y
+	body_push = felt.z
+	var sounds := Handwork.beats(_shown)
+	while _beat_n < sounds.size() and t >= float((sounds[_beat_n] as Array)[0]):
+		beat.emit(StringName(str((sounds[_beat_n] as Array)[1])))
+		_beat_n += 1
 
 
 ## Work done with the weapon in the hand.
@@ -312,6 +353,20 @@ func _every(period: float, kind: StringName) -> bool:
 	return false
 
 
+## The ivy-wood bowl, brimming with dark wine (Odyssey 9.346).
+static func carve_bowl(gb: GeoBuilder) -> void:
+	Sculpt.lathe_hard(gb, &"hide", Transform3D.IDENTITY, PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.06, 0.0),
+		Vector2(0.11, 0.035), Vector2(0.135, 0.08), Vector2(0.128, 0.082), Vector2(0.1, 0.04), Vector2(0.0, 0.03)]), 40,
+		Color(0.46, 0.33, 0.18))
+	Sculpt.lathe_hard(gb, &"tint", Transform3D.IDENTITY, PackedVector2Array([Vector2(0.0, 0.07), Vector2(0.124, 0.07)]), 40,
+		Color(0.18, 0.02, 0.04))
+
+
+## Where the thing of [param kind] is that his hands hold, in the world.
+func held(kind: StringName) -> Transform3D:
+	return _prop(kind).global_transform
+
+
 func _prop(kind: StringName) -> Node3D:
 	if _props.has(kind):
 		return _props[kind]
@@ -321,6 +376,28 @@ func _prop(kind: StringName) -> Node3D:
 	var node := Node3D.new()
 	var mesh: Mesh = null
 	match kind:
+		&"helmet":
+			# His own, off his head: as it sits there, the head's joint its middle.
+			var worn := _look.duplicate()
+			worn["mh"] = true
+			worn["long_hair"] = false
+			worn["beard"] = false
+			mesh = FigureMesh.head(worn, mats)
+		&"sword", &"spear":
+			mesh = Gear.weapon_mesh(kind, mats, "view")
+		&"cuirass":
+			# The armour of the man it is taken from (see [member spoils]).
+			mesh = FigureMesh.torso(spoils, materials_true())
+		&"brand":
+			# A billet of pitch pine, alight at the end: gripped a hand from its
+			# foot, it stands along +Y.
+			var burnt := func(_u: float, v: float) -> Color:
+				return Color(0.4, 0.3, 0.19).lerp(Color(0.07, 0.05, 0.04), smoothstep(0.62, 0.8, v))
+			Sculpt.lathe(gb, &"hide", Transform3D.IDENTITY, PackedVector2Array([Vector2(0.0, -0.12), Vector2(0.017, -0.115),
+				Vector2(0.02, 0.1), Vector2(0.023, 0.3), Vector2(0.028, 0.42), Vector2(0.0, 0.46)]), 9, burnt, 1.0, 3)
+			var flame := Fire.new(0.09, false)
+			flame.position.y = 0.44
+			node.add_child(flame)
 		&"bow":
 			mesh = Gear.weapon_mesh("bow", mats, "view")
 		&"arrow":
@@ -356,12 +433,7 @@ func _prop(kind: StringName) -> Node3D:
 			tip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			node.add_child(tip)
 		&"bowl":
-			# The ivy-wood bowl, brimming with dark wine.
-			Sculpt.lathe_hard(gb, &"hide", Transform3D.IDENTITY, PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.06, 0.0),
-				Vector2(0.11, 0.035), Vector2(0.135, 0.08), Vector2(0.128, 0.082), Vector2(0.1, 0.04), Vector2(0.0, 0.03)]), 18,
-				Color(0.46, 0.33, 0.18))
-			Sculpt.lathe_hard(gb, &"tint", Transform3D.IDENTITY, PackedVector2Array([Vector2(0.0, 0.07), Vector2(0.124, 0.07)]), 18,
-				Color(0.18, 0.02, 0.04))
+			carve_bowl(gb)
 		&"pour":
 			# A two-handled jug, its mouth toward -Z when it is tipped.
 			var clay := Color(0.55, 0.32, 0.19)
@@ -431,17 +503,27 @@ func _prop(kind: StringName) -> Node3D:
 				var th := PI * v
 				var lump := 1.0 + 0.15 * sin(u * TAU * 3.0) * sin(th * 2.0)
 				return Vector3(sin(th) * cos(u * TAU) * 0.05, -cos(th) * 0.035, sin(th) * sin(u * TAU) * 0.045) * lump
-			Sculpt.grid(gb, &"tint", 10, 6, cake, Color(0.86, 0.72, 0.38), true)
+			Sculpt.grid(gb, &"tint", 20, 12, cake, Color(0.6, 0.43, 0.19), true)
 		&"bound":
-			# Turns of rope about each wrist.
-			for side: float in [-1.0, 1.0]:
-				for t in 3:
-					var c := Vector3(side * 0.31, -0.375 + t * 0.028, -0.4)
-					var turn := func(u: float, v: float) -> Vector3:
-						var ring := Vector3(cos(u * TAU) * 0.055, 0.0, sin(u * TAU) * 0.055)
-						var tube := Vector3(cos(u * TAU), 0.0, sin(u * TAU)) * cos(v * TAU) * 0.01 + Vector3(0, sin(v * TAU) * 0.01, 0)
-						return c + ring + tube
-					Sculpt.grid(gb, &"hide", 10, 5, turn, Color(0.62, 0.52, 0.34), true, c)
+			# Three turns of rope about each wrist, laid on them each frame.
+			var lay := func(u: float, v: float) -> Vector3:
+				var turned := u * 3.0
+				var out := Vector3(cos(turned * TAU) * 1.12, 0.0, sin(turned * TAU))
+				# Three strands, twisted about each other.
+				var thick := 0.0075 * (1.0 + 0.2 * absf(sin((v * 3.0 + u * 60.0) * PI)))
+				return out * (0.034 + 0.0075) + out * cos(v * TAU) * thick + Vector3(0.0, sin(v * TAU) * thick + 0.05 * (u - 0.5), 0.0)
+			Sculpt.grid(gb, &"hide", 120, 9, lay, func(u: float, v: float) -> Color:
+				return Color(0.52, 0.41, 0.26).darkened(0.35 * absf(cos((v * 3.0 + u * 60.0) * PI))), true, null)
+			var one := gb.build_mesh(mats)
+			for i in 2:
+				var turns := MeshInstance3D.new()
+				turns.mesh = one
+				turns.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				node.add_child(turns)
+			node.visible = false
+			_act_root.add_child(node)
+			_props[kind] = node
+			return node
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh if mesh != null else gb.build_mesh(mats)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -460,17 +542,30 @@ func _cord(length: Node3D, a: Vector3, b: Vector3) -> void:
 	length.transform = Transform3D(Basis(x, along, x.cross(y)), a)
 
 
-## Lays a forearm from [param hand] (the grip) back toward [param elbow], in camera space.
-func _aim(arm: Node3D, hand: Vector3, elbow: Vector3, roll: float = 0.0) -> void:
+## Lays an arm with its closed hand at [param hand], the elbow toward
+## [param elbow] and the upper arm to the shoulder, in camera space. The back
+## of the hand faces out to its own side; [param roll] turns it from there,
+## the palm down for the more of it (PI / 2: flat on a table).
+func _aim(arm: HeroArm, hand: Vector3, elbow: Vector3, roll: float = 0.0) -> void:
 	var y := (elbow - hand).normalized()
 	var x := Vector3.RIGHT.slide(y).normalized()
-	var b := Basis(x, y, x.cross(y)) * Basis(Vector3.UP, roll)
-	arm.transform = Transform3D(b, hand + b * Vector3(0, 0.3, 0.01))
+	var b := Basis(x, y, x.cross(y)) * Basis(Vector3.UP, -roll if arm.left else roll)
+	arm.transform = Transform3D(b, hand - b * arm.held)
+	arm.aim_upper(SHOULDER_L if arm.left else SHOULDER_R)
+
+
+## How far the fingers of each hand (left, right) are closed in each work,
+## where it is not a fist (1).
+const CLOSING := {&"wax": Vector2(0.62, 0.62), &"bowl": Vector2(0.42, 0.42), &"pour": Vector2(0.42, 0.85),
+	&"sow": Vector2(0.45, 0.5), &"reach": Vector2(0.14, 0.14), &"bear": Vector2(0.35, 0.35), &"bow": Vector2(1.0, 0.8)}
 
 
 ## Poses the hands and props for the current action.
 func _act_pose(delta: float) -> void:
 	_act_t += delta
+	if Handwork.has(_shown):
+		_deed_pose()
+		return
 	var t := _act_t
 	var hl := Vector3(-0.12, -0.3, -0.42)
 	var hr := Vector3(0.12, -0.3, -0.42)
@@ -487,18 +582,17 @@ func _act_pose(delta: float) -> void:
 				hl = to_local((_anchor.get_node("GripL") as Node3D).global_position)
 				hr = to_local((_anchor.get_node("GripR") as Node3D).global_position)
 				shown = hl.z < -0.05 and hl.length() < 1.5 and hr.length() < 1.5
-			roll_l = 1.2
-			roll_r = -1.2
+			roll_l = 1.3
+			roll_r = 1.3
 			# Leaning on the tiller as she answers it.
 			body_roll = -drive * 0.025
 		&"bound":
 			# Lashed at his sides; against the song he strains at the ropes.
 			var pull := drive * (0.06 + 0.03 * sin(t * 23.0))
-			hl = Vector3(-0.31, -0.35 + pull, -0.4 - pull * 0.5)
-			hr = Vector3(0.31, -0.35 + pull * 0.9, -0.4 - pull * 0.4)
+			hl = Vector3(-0.31, -0.26 + pull, -0.47 - pull * 0.5)
+			hr = Vector3(0.31, -0.26 + pull * 0.9, -0.47 - pull * 0.4)
 			el = Vector3(-0.36, -0.62, 0.05)
 			er = Vector3(0.36, -0.62, 0.05)
-			(_props[&"bound"] as Node3D).position = Vector3(0, pull, -pull * 0.45)
 			# Straining at the ropes: the whole body jerks against them.
 			body_roll = drive * 0.018 * sin(t * 11.0)
 			body_pitch = drive * 0.02 * sin(t * 7.0)
@@ -508,13 +602,13 @@ func _act_pose(delta: float) -> void:
 		&"wax":
 			# Kneading the wax warm in the sun.
 			var k := sin(t * 5.0) * 0.025
-			hl = Vector3(-0.07 + k, -0.24, -0.38)
-			hr = Vector3(0.07 + k, -0.24 - k, -0.38)
+			hl = Vector3(-0.055 + k, -0.24, -0.4)
+			hr = Vector3(0.055 + k, -0.24 - k, -0.4)
 			var wax: Node3D = _props[&"wax"]
-			wax.position = Vector3(k, -0.25, -0.39)
+			wax.position = Vector3(k, -0.235, -0.41)
 			wax.rotation = Vector3(0.3, t * 1.4, 0.2 * sin(t * 5.0))
-			roll_l = 1.4
-			roll_r = -1.4
+			roll_l = 0.5 + 0.3 * sin(t * 5.0)
+			roll_r = 0.5 - 0.3 * sin(t * 5.0)
 			_every(0.63, &"knead")
 			body_pitch = -0.03
 		&"fire":
@@ -553,8 +647,8 @@ func _act_pose(delta: float) -> void:
 			hr = bowl.position + Vector3(0.12, 0.0, 0.01)
 			el = Vector3(-0.28, -0.5 + 0.2 * lift, -0.1)
 			er = Vector3(0.28, -0.5 + 0.2 * lift, -0.1)
-			roll_l = 0.8
-			roll_r = -0.8
+			roll_l = -0.45
+			roll_r = -0.45
 		&"pour":
 			# Held out over the pit and tipped: it runs while Use is held.
 			var tip := smoothstep(0.0, 0.16, progress) * (1.0 - smoothstep(0.93, 1.0, progress))
@@ -565,8 +659,8 @@ func _act_pose(delta: float) -> void:
 			hl = jug.position + jug.basis * Vector3(-0.055, -0.10, 0.03)
 			er = Vector3(0.36, -0.46, -0.06)
 			el = Vector3(-0.30, -0.62, -0.02)
-			roll_r = -1.2
-			roll_l = 0.9
+			roll_r = 0.5
+			roll_l = -0.9
 			body_pitch = -0.05 * tip
 			var run: Node3D = jug.get_node("Run")
 			run.visible = tip > 0.75
@@ -586,14 +680,14 @@ func _act_pose(delta: float) -> void:
 			bowl.position = Vector3(-0.10, -0.29, -0.44)
 			bowl.rotation = Vector3(0.12, 0.0, 0.1)
 			hl = bowl.position + Vector3(-0.09, 0.0, 0.02)
-			roll_l = 0.8
+			roll_l = -0.8
 			var ph := fposmod(t / 1.05, 1.0) if progress > 0.0 else 0.0
 			var dip := bowl.position + Vector3(0.03, 0.10, 0.03)
 			var far_out := Vector3(0.16, -0.12, -0.72)
 			var cast := smoothstep(0.38, 0.62, ph) * (1.0 - smoothstep(0.74, 1.0, ph))
 			hr = dip.lerp(far_out, cast) + Vector3(0.0, 0.07 * sin(clampf(ph / 0.4, 0.0, 1.0) * PI) * (1.0 - cast), 0.0)
 			er = Vector3(0.33, -0.5, 0.0)
-			roll_r = 0.9 - 1.5 * cast
+			roll_r = 1.3 - 1.5 * cast
 			if progress > 0.0 and int((t + 0.45) / 1.05) > _beat_n:
 				_beat_n = int((t + 0.45) / 1.05)
 				var grain: CPUParticles3D = bowl.get_node("Grain")
@@ -612,8 +706,8 @@ func _act_pose(delta: float) -> void:
 			hr.y -= tremble
 			el = Vector3(-0.36, -0.52, -0.02)
 			er = Vector3(0.36, -0.52, -0.02)
-			roll_l = 1.1
-			roll_r = -1.1
+			roll_l = lerpf(0.0, 0.25, shut)
+			roll_r = lerpf(0.0, 0.25, shut)
 			body_push = 0.10 * k
 		&"takedown", &"takedown_low":
 			_takedown_pose()
@@ -651,7 +745,7 @@ func _act_pose(delta: float) -> void:
 			el = Vector3(-0.36, -0.46, -0.2).lerp(Vector3(-0.3, -0.36, -0.3), d)
 			hr = nock + Vector3(0.022, -0.012, 0.02) + Vector3(0.05, 0.015, 0.1) * _loose_k
 			er = Vector3(0.3, -0.56, -0.08).lerp(Vector3(0.4, -0.14, 0.05), maxf(d, _loose_k * 0.6))
-			roll_l = -0.3
+			roll_l = 0.1
 			roll_r = 1.3
 		&"cling":
 			# Fists in the fleece of the ram that carries him, step by step.
@@ -664,34 +758,25 @@ func _act_pose(delta: float) -> void:
 		&"bear":
 			# Both arms under a man: the weight of him in every step.
 			var sink := sin(t * 1.6) * 0.008
-			hl = Vector3(-0.34, -0.44 + sink, -0.46)
-			hr = Vector3(0.36, -0.42 + sink, -0.46)
+			hl = Vector3(-0.30, -0.36 + sink, -0.50)
+			hr = Vector3(0.32, -0.34 + sink, -0.50)
 			el = Vector3(-0.3, -0.62, 0.02)
 			er = Vector3(0.3, -0.62, 0.02)
-			roll_l = 2.4
-			roll_r = -2.4
+			roll_l = -1.3
+			roll_r = -1.3
 			body_pitch = -0.05 + sink
 			body_roll = sin(t * 0.8) * 0.008
 	_hand_l.visible = shown
 	_hand_r.visible = shown
 	_aim(_hand_l, hl, el, roll_l)
 	_aim(_hand_r, hr, er, roll_r)
-
-## The upper arm, elbow (y = 0) to shoulder (y = UPPER): the muscle of it,
-## and the tunic's sleeve over the top.
-func _upper_arm(look: Dictionary, mats: Dictionary) -> MeshInstance3D:
-	var gb := GeoBuilder.new()
-	gb.chunk_size = 0.0
-	var skin: Color = look.get("skin", Color(0.7, 0.5, 0.36))
-	Sculpt.loft(gb, &"skin", Transform3D.IDENTITY, [[-0.03, 0.0, 0.0, 0.0, 0, 0, 2], [-0.01, 0.045, 0.045, 0.046, 0, 0, 2],
-		[0.08, 0.05, 0.05, 0.052, 0, 0, 2], [0.18, 0.057, 0.06, 0.058, 0, 0, 2], [UPPER, 0.06, 0.06, 0.06, 0, 0, 2]], 10, skin, 1)
-	var tunic: Color = look.get("tunic", Color(0.8, 0.75, 0.65))
-	Sculpt.loft(gb, &"wool", Transform3D.IDENTITY, [[0.2, 0.066, 0.066, 0.066, 0, 0, 2], [UPPER + 0.02, 0.068, 0.068, 0.068, 0, 0, 2]],
-		10, tunic, 1)
-	var mi := MeshInstance3D.new()
-	mi.mesh = gb.build_mesh(mats)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return mi
+	var shut: Vector2 = CLOSING.get(_shown, Vector2.ONE)
+	if _shown == &"bound":
+		for i in 2:
+			var arm: HeroArm = [_hand_l, _hand_r][i]
+			(_props[&"bound"].get_child(i) as Node3D).transform = arm.transform * Transform3D(Basis.IDENTITY, arm.wrist + Vector3(0.0, 0.03, 0.0))
+	_hand_l.close(shut.x)
+	_hand_r.close(shut.y)
 
 
 ## Where the elbow goes for a hand at [param hand] from [param shoulder]
@@ -708,12 +793,12 @@ func _elbow(shoulder: Vector3, hand: Vector3, side: float) -> Vector3:
 	return shoulder + along * a + perp * h
 
 
-## From the middle of a fist to its wrist, in the fist's own space.
-const WRIST := Vector3(0.0, 0.055, 0.0)
-## From the wrist to the elbow along the forearm (see FigureMesh.forearm).
-const WRIST_TO_ELBOW := Vector3(0.0, 0.245, 0.01)
 ## How far a wrist bends from straight (radians).
 const WRIST_BEND := 0.87
+## How far the fist turns about the hilt to spare the wrist (radians), and how
+## fast it gets there (1/s).
+const GRIP_ROLL := 1.1
+const GRIP_SETTLES := 16.0
 ## How far the body lunges into a blow that reaches past the arm (m).
 const LUNGE := 0.1
 ## The shoulder the weapon arm hangs from (camera space): lower and further
@@ -722,40 +807,40 @@ const LUNGE := 0.1
 const WEAPON_SHOULDER := Vector3(0.27, -0.44, 0.06)
 
 
-## Lays the weapon arm: the forearm from the wrist of the fist on the hilt
-## toward where the elbow would be for a hand there (see [method _elbow]),
-## the wrist bent no further than [constant WRIST_BEND], and the upper arm
-## from that elbow to the shoulder. All in the space of the hand.
-func _lay_weapon_arm() -> void:
+## Lays the weapon arm: the fist turned about the hilt so that its wrist
+## looks toward where the elbow would be for a hand there (see [method
+## _elbow]), as far as [constant GRIP_ROLL]; the forearm from the wrist toward
+## that elbow, the wrist bent no further than [constant WRIST_BEND]; and the
+## upper arm from there to the shoulder. All in the space of the hand.
+func _lay_weapon_arm(delta: float) -> void:
 	var to_hand := _right.transform.affine_inverse()
-	var shoulder := WEAPON_SHOULDER
-	var e := to_hand * _elbow(shoulder, _right.position, 1.0)
-	var y := (e - WRIST).normalized()
-	var bend := acos(clampf(y.y, -1.0, 1.0))
-	if bend > WRIST_BEND:
-		var axis := Vector3.UP.cross(y)
-		axis = axis.normalized() if axis.length() > 0.001 else Vector3.RIGHT
-		y = Vector3.UP.rotated(axis, WRIST_BEND)
-	var x := Vector3.RIGHT.slide(y).normalized()
+	var e := to_hand * _elbow(WEAPON_SHOULDER, _right.position, 1.0)
+	var roll := clampf(atan2(-e.x, e.y), -GRIP_ROLL, GRIP_ROLL) * smoothstep(0.0, 0.1, Vector2(e.x, e.y).length())
+	_grip_roll = lerpf(_grip_roll, roll, 1.0 - exp(-GRIP_SETTLES * delta))
+	var fist := Basis(Vector3.BACK, _grip_roll)
+	var at := fist * wrist()
+	var y := (e - at).normalized()
+	var up := fist.y
+	if up.angle_to(y) > WRIST_BEND:
+		var axis := up.cross(y)
+		axis = axis.normalized() if axis.length() > 0.001 else fist.x
+		y = up.rotated(axis, WRIST_BEND)
+	var x := fist.x.slide(y).normalized()
 	var b := Basis(x, y, x.cross(y))
-	var elbow := WRIST + b * WRIST_TO_ELBOW
-	_arm_r.transform = Transform3D(b, elbow)
-	_aim_upper(_upper_wr, elbow, to_hand * shoulder)
+	_arm_r.transform = Transform3D(b, at - b * _arm_r.wrist)
+	_arm_r.hold(fist)
+	_arm_r.aim_upper(to_hand * WEAPON_SHOULDER)
+
+
+## Where the wrist of the weapon hand is from the shaft of what it holds, in
+## the hand's own space.
+func wrist() -> Vector3:
+	return _arm_r.wrist - _arm_r.held
 
 
 ## How far the weapon forearm bends from the fist at the wrist (radians).
 func wrist_bend() -> float:
-	return acos(clampf(_arm_r.basis.y.normalized().dot(_fist_r.basis.y.normalized()), -1.0, 1.0))
-
-
-## Lays the upper arm from [param elbow] up to [param shoulder].
-func _aim_upper(upper: Node3D, elbow: Vector3, shoulder: Vector3) -> void:
-	var y := shoulder - elbow
-	var len := y.length()
-	y = y.normalized()
-	var x := Vector3.RIGHT.slide(y)
-	x = x.normalized() if x.length() > 0.01 else Vector3.FORWARD
-	upper.transform = Transform3D(Basis(x, y, x.cross(y)).scaled(Vector3(1.0, maxf(len / UPPER, 0.6), 1.0)), elbow)
+	return _arm_r.basis.y.angle_to(Basis(Vector3.BACK, _grip_roll).y)
 
 
 ## A whole arm from the shoulder to a hand at [param hand]: the forearm laid
@@ -764,7 +849,7 @@ func _aim_upper(upper: Node3D, elbow: Vector3, shoulder: Vector3) -> void:
 ## With [param elbow_to] (camera space) and [param elbow_k] the elbow is
 ## drawn toward a given place instead, so an arm can go round something
 ## (a man's head) rather than through it.
-func _reach_arm(fore: Node3D, upper: Node3D, shoulder: Vector3, hand: Vector3, side: float, lay: Callable,
+func _reach_arm(fore: HeroArm, shoulder: Vector3, hand: Vector3, side: float, lay: Callable,
 		elbow_to: Variant = null, elbow_k: float = 0.0) -> void:
 	var e := _elbow(shoulder, hand, side)
 	if elbow_to is Vector3 and elbow_k > 0.0:
@@ -772,29 +857,28 @@ func _reach_arm(fore: Node3D, upper: Node3D, shoulder: Vector3, hand: Vector3, s
 	# The forearm is one bone: the elbow lies its length from the hand.
 	e = hand + (e - hand).normalized() * LOWER
 	lay.call(fore, hand, e)
-	_aim_upper(upper, e, shoulder)
-	upper.visible = fore.visible
+	fore.aim_upper(shoulder)
 
 
 ## Lays a forearm whose open hand rests at [param at] (the middle of the
 ## hand, in camera space), the arm running back toward [param elbow] and the
 ## back of the hand facing [param back] (the palm the other way).
-func _aim_palm(arm: Node3D, at: Vector3, elbow: Vector3, back: Vector3) -> void:
+func _aim_palm(arm: HeroArm, at: Vector3, elbow: Vector3, back: Vector3) -> void:
 	var y := (elbow - at).normalized()
-	var x := back.slide(y)
+	var x := (-back if arm.left else back).slide(y)
 	x = x.normalized() if x.length() > 0.01 else Vector3.RIGHT.slide(y).normalized()
 	var b := Basis(x, y, x.cross(y))
-	arm.transform = Transform3D(b, at + b * Vector3(0, 0.3, 0.01))
+	arm.transform = Transform3D(b, at - b * arm.laid)
 
 
 ## Lays a forearm whose fist grips a handle at [param at] running along
 ## [param along] (the way the blade points), toward [param elbow].
-func _aim_grip(arm: Node3D, at: Vector3, elbow: Vector3, along: Vector3) -> void:
+func _aim_grip(arm: HeroArm, at: Vector3, elbow: Vector3, along: Vector3) -> void:
 	var y := (elbow - at).normalized()
 	var z := (-along).slide(y)
 	z = z.normalized() if z.length() > 0.01 else Vector3.BACK.slide(y).normalized()
 	var b := Basis(y.cross(z), y, z)
-	arm.transform = Transform3D(b, at + b * Vector3(0, 0.3, 0.01))
+	arm.transform = Transform3D(b, at - b * arm.held)
 
 
 func _nlerp(a: Vector3, b: Vector3, k: float) -> Vector3:
@@ -856,8 +940,8 @@ func _stifle_pose() -> void:
 		ok = (m[0] as Vector3).z < -0.1 and (m[0] as Vector3).length() < 1.6
 	_touch_l.visible = ok
 	_touch_r.visible = ok
-	_reach_arm(_touch_l, _upper_l, SHOULDER_L, hl, -1.0, func(f: Node3D, h: Vector3, e: Vector3) -> void: _aim_palm(f, h, e, bl))
-	_reach_arm(_touch_r, _upper_r, SHOULDER_R, hr, 1.0, func(f: Node3D, h: Vector3, e: Vector3) -> void: _aim_palm(f, h, e, br))
+	_reach_arm(_touch_l, SHOULDER_L, hl, -1.0, func(f: HeroArm, h: Vector3, e: Vector3) -> void: _aim_palm(f, h, e, bl))
+	_reach_arm(_touch_r, SHOULDER_R, hr, 1.0, func(f: HeroArm, h: Vector3, e: Vector3) -> void: _aim_palm(f, h, e, br))
 	body_push = 0.07 * reach
 	body_roll = 0.02 * sin(t * 9.0) * fight
 	body_pitch = -0.02 * fight * sin(t * 5.0)
@@ -900,7 +984,7 @@ func _takedown_pose() -> void:
 	var round_head: Variant = null
 	if ok and not low:
 		round_head = to_local(_anchor.global_transform * Vector3(-0.24, -0.1, 0.16))
-	_reach_arm(_touch_l, _upper_l, SHOULDER_L, hl, -1.0, func(f: Node3D, h: Vector3, e: Vector3) -> void: _aim_palm(f, h, e, bl),
+	_reach_arm(_touch_l, SHOULDER_L, hl, -1.0, func(f: HeroArm, h: Vector3, e: Vector3) -> void: _aim_palm(f, h, e, bl),
 		round_head, reach * (1.0 - away))
 	# Right: the knife, from low and drawn back, into him, and out again.
 	var rest_r := Vector3(0.2, -0.32, -0.36)
@@ -919,7 +1003,7 @@ func _takedown_pose() -> void:
 		hr = rest_r.lerp(held, ready).lerp(Vector3(0.14, -0.36, -0.46), out).lerp(rest_r, away)
 		along = _nlerp(_nlerp(rest_along, into_c, ready), rest_along, out)
 	_grip_r.visible = true
-	_reach_arm(_grip_r, _upper_r, SHOULDER_R, hr, 1.0, func(f: Node3D, h: Vector3, e: Vector3) -> void: _aim_grip(f, h, e, along))
+	_reach_arm(_grip_r, SHOULDER_R, hr, 1.0, func(f: HeroArm, h: Vector3, e: Vector3) -> void: _aim_grip(f, h, e, along))
 	_knife.transform = Transform3D(Basis.looking_at(along, Vector3.UP if absf(along.y) < 0.95 else Vector3.BACK), hr)
 	_touch_l.visible = true
 	_grip_r.visible = true
@@ -929,25 +1013,6 @@ func _takedown_pose() -> void:
 	body_push = 0.06 * reach * (1.0 - away) + 0.04 * jolt
 	body_roll = 0.02 * sin(progress * 11.0) * fight
 	body_pitch = -0.03 * jolt
-
-
-func _forearm(look: Dictionary, mats: Dictionary, open: bool = false, jointed: bool = false, with_hand: bool = true) -> MeshInstance3D:
-	var gb := GeoBuilder.new()
-	gb.chunk_size = 0.0
-	FigureMesh.forearm(gb, look, open, false, with_hand)
-	var skin: Color = look.get("skin", Color(0.7, 0.5, 0.36))
-	if jointed:
-		# Ends at the elbow, rounded off: the upper arm is its own piece.
-		Sculpt.loft(gb, &"skin", Transform3D.IDENTITY, [[-0.01, 0.046, 0.046, 0.047, 0, 0, 2], [0.03, 0.044, 0.044, 0.045, 0, 0, 2],
-			[0.055, 0.0, 0.0, 0.0, 0, 0, 2]], 10, skin, 1)
-	else:
-		# The arm runs on up out of sight.
-		Sculpt.loft(gb, &"skin", Transform3D.IDENTITY, [[0.0, 0.046, 0.046, 0.047, 0, 0, 2], [0.2, 0.056, 0.056, 0.056, 0, 0, 2],
-			[0.5, 0.058, 0.058, 0.058, 0, 0, 2]], 10, skin, 1)
-	var mi := MeshInstance3D.new()
-	mi.mesh = gb.build_mesh(mats)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return mi
 
 
 ## Shows the given weapon in the right hand ("" for an empty hand).
@@ -1026,8 +1091,7 @@ func _show_blood() -> void:
 		Blood.stain(_weapon, Vector3(box.get_center().x, box.get_center().y, box.position.z), length * sqrt(_blooded) if _blooded > 0.0 else 0.0)
 	# Spatters on the fist and the forearm once there has been enough of it.
 	var on_hand := clampf(_blooded * 1.4 - 0.35, 0.0, 1.0) * float(Data.tune("blood.on_hand", 0.17))
-	Blood.stain(_fist_r, Vector3(0.0, 0.02, -0.04), on_hand)
-	Blood.stain(_arm_r, Vector3(0.0, -0.2, -0.03), on_hand * 1.3)
+	Blood.stain(_arm_r.skin_mesh(), Vector3(0.01, -0.31, -0.03), on_hand * 1.5)
 
 
 func landed(on: StringName) -> void:
@@ -1094,6 +1158,9 @@ func update(delta: float, move_speed: float, look_delta: Vector2, crouched: bool
 		_raise = maxf(_raise - delta * 4.5, 0.0)
 		if _raise <= 0.0:
 			_take_up(action)
+			if Handwork.has(action):
+				# (Its hands come from below by themselves.)
+				_raise = 1.0
 	else:
 		_raise = minf(_raise + delta * 3.2, 1.0)
 	var low := Vector3(0.0, -0.42, 0.08) * (1.0 - _raise * _raise * (3.0 - 2.0 * _raise))
@@ -1109,17 +1176,19 @@ func update(delta: float, move_speed: float, look_delta: Vector2, crouched: bool
 	_act_root.visible = acting
 	_right.visible = not acting
 	if _has_shield:
-		_left.visible = _shown == &""
+		_left.visible = _shown == &"" or Handwork.says(_shown, "one")
 	_lay_leg(delta)
+	_bob += delta * (2.0 + move_speed * 1.7)
+	var bob_amt := clampf(move_speed / 6.0, 0.0, 1.0)
+	var bob := Vector3(sin(_bob) * 0.012, absf(cos(_bob)) * 0.014, 0.0) * bob_amt
 	if acting:
 		_draw_streak(delta, false)
 		_now = {}
 		_act_pose(delta)
 		_act_root.position = low
+		if _has_shield and _left.visible:
+			_hold_shield(delta, bob)
 		return
-	_bob += delta * (2.0 + move_speed * 1.7)
-	var bob_amt := clampf(move_speed / 6.0, 0.0, 1.0)
-	var bob := Vector3(sin(_bob) * 0.012, absf(cos(_bob)) * 0.014, 0.0) * bob_amt
 	_sway = _sway.lerp(Vector2(clampf(-look_delta.x * 1.4, -0.06, 0.06), clampf(look_delta.y * 1.4, -0.05, 0.05)),
 		1.0 - exp(-9.0 * delta))
 	_flinch = maxf(_flinch - delta * 4.0, 0.0)
@@ -1215,19 +1284,28 @@ func update(delta: float, move_speed: float, look_delta: Vector2, crouched: bool
 	pos += low
 	_right.position = pos + bob + Vector3(_sway.x, _sway.y - _flinch * 0.05, _flinch * 0.06)
 	_right.basis = Basis(Quaternion.from_euler(Vector3(_sway.y * 0.6, _sway.x * 0.8, 0.0)) * turned)
-	_lay_weapon_arm()
+	_lay_weapon_arm(delta)
+	# The fist is closed on what it holds, harder in a blow, and opens as a
+	# spear leaves it.
+	var holds := weapon_id != "" and _weapon.visible
+	_arm_r.close(lerpf(_arm_r.closed(), (GRIP + (0.06 if _attack_t >= 0.0 else 0.0)) if holds else EMPTY, 1.0 - exp(-22.0 * delta)))
 	_draw_streak(delta, cutting and weapon_id != "" and _weapon.visible)
 
-	_block_k = lerpf(_block_k, 1.0 if blocking else 0.0, 1.0 - exp(-16.0 * delta))
 	if _has_shield:
-		# At rest only the rim shows at the lower left; raised, the player looks over its top edge.
-		var r := _shield_radius
-		var lp := Vector3(-0.22 - r * 0.8, -0.2 - r * 0.98, -0.52).lerp(Vector3(-0.2, -0.13 - r, -0.56), _block_k)
-		var lr := Vector3(0.1, -0.5, 0.2).lerp(Vector3(0.06, -0.1, 0.04), _block_k)
-		var punch := sin(_bash * PI) * 0.34
-		_left.position = lp + bob * 0.8 + Vector3(_sway.x + punch * 0.25, _sway.y + _flinch * 0.03 + punch * 0.3,
-			_flinch * 0.08 * _block_k - punch)
-		_left.rotation = lr
+		_hold_shield(delta, bob)
+
+
+## The shield on his left arm: at rest only its rim shows at the lower left;
+## raised, he looks over its top edge.
+func _hold_shield(delta: float, bob: Vector3) -> void:
+	_block_k = lerpf(_block_k, 1.0 if blocking else 0.0, 1.0 - exp(-16.0 * delta))
+	var r := _shield_radius
+	var lp := Vector3(-0.22 - r * 0.8, -0.2 - r * 0.98, -0.52).lerp(Vector3(-0.2, -0.13 - r, -0.56), _block_k)
+	var lr := Vector3(0.1, -0.5, 0.2).lerp(Vector3(0.06, -0.1, 0.04), _block_k)
+	var punch := sin(_bash * PI) * 0.34
+	_left.position = lp + bob * 0.8 + Vector3(_sway.x + punch * 0.25, _sway.y + _flinch * 0.03 + punch * 0.3,
+		_flinch * 0.08 * _block_k - punch)
+	_left.rotation = lr
 
 
 ## The leg he kicks with, or slides on: drawn up, driven out before him, and
@@ -1246,8 +1324,7 @@ func _lay_leg(delta: float) -> void:
 			body_push += 0.1 * out
 			body_roll += -0.02 * out
 	var shown := out > 0.01 or _slide_k > 0.01
-	_thigh.visible = shown
-	_shin.visible = shown
+	_leg.visible = shown
 	if not shown:
 		return
 	# The heel: from under him, up, and out at a man's belly; or, sliding,
@@ -1256,8 +1333,8 @@ func _lay_leg(delta: float) -> void:
 	var heel := Vector3(0.14, -1.15, -0.25).lerp(Vector3(0.03, -0.35, -0.84), out)
 	heel = heel.lerp(Vector3(0.10, -0.52, -0.95), BlowPath.ease_both(_slide_k) * (1.0 - out))
 	var to := heel - hip
-	var thigh := 0.44
-	var shin := 0.45
+	var thigh := HeroLeg.THIGH
+	var shin := HeroLeg.SHIN
 	var d := clampf(to.length(), 0.2, thigh + shin - 0.004)
 	var along := to.normalized()
 	var a := (thigh * thigh - shin * shin + d * d) / (2.0 * d)
@@ -1265,10 +1342,9 @@ func _lay_leg(delta: float) -> void:
 	var pole := (Vector3(0.12, 1.0, -0.2) - along * along.dot(Vector3(0.12, 1.0, -0.2))).normalized()
 	var knee := hip + along * a + pole * bend
 	var end := knee + (hip + along * d - knee).normalized() * shin
-	_thigh.transform = Transform3D(_leg_basis(hip, knee), hip)
 	# The foot is bent up, the sole to what he strikes: the shin's own -Z is
 	# where the toes point.
-	_shin.transform = Transform3D(_leg_basis(knee, end), knee)
+	_leg.lay(Transform3D(_leg_basis(hip, knee), hip), Transform3D(_leg_basis(knee, end), knee))
 
 
 ## A leg bone from [param top] to [param bottom], its front (-Z) turned up.

@@ -1,0 +1,136 @@
+{
+ "_doc": "The horse shaped by tools/animals/bake_horse.py: where each array of horse.bin begins (bytes) and how many numbers it has.",
+ "rows": {
+  "mane": 8,
+  "forelock": 7,
+  "tail": 10
+ },
+ "points": 7503,
+ "triangles": 14998,
+ "joints": [
+  "trunk",
+  "neck",
+  "head",
+  "ear_l",
+  "ear_r",
+  "tail",
+  "hind_l",
+  "hock_l",
+  "hoof_hl",
+  "hind_r",
+  "hock_r",
+  "hoof_hr",
+  "fore_l",
+  "knee_l",
+  "hoof_fl",
+  "fore_r",
+  "knee_r",
+  "hoof_fr"
+ ],
+ "arrays": {
+  "vertex": [
+   0,
+   22509
+  ],
+  "normal": [
+   90036,
+   22509
+  ],
+  "lie": [
+   180072,
+   22509
+  ],
+  "colour": [
+   270108,
+   30012
+  ],
+  "bones": [
+   300120,
+   30012
+  ],
+  "weights": [
+   330132,
+   30012
+  ],
+  "index": [
+   360144,
+   44994
+  ],
+  "mane": [
+   450132,
+   5520
+  ],
+  "mane_bones": [
+   472212,
+   920
+  ],
+  "mane_weights": [
+   473132,
+   920
+  ],
+  "forelock": [
+   474052,
+   546
+  ],
+  "forelock_bones": [
+   476236,
+   104
+  ],
+  "forelock_weights": [
+   476340,
+   104
+  ],
+  "tail": [
+   476444,
+   2520
+  ],
+  "tail_bones": [
+   486524,
+   336
+  ],
+  "tail_weights": [
+   486860,
+   336
+  ],
+  "strap_nose": [
+   487196,
+   120
+  ],
+  "strap_nose_out": [
+   487676,
+   120
+  ],
+  "strap_poll": [
+   488156,
+   84
+  ],
+  "strap_poll_out": [
+   488492,
+   84
+  ],
+  "strap_brow": [
+   488828,
+   78
+  ],
+  "strap_brow_out": [
+   489140,
+   78
+  ],
+  "strap_cheek_r": [
+   489452,
+   42
+  ],
+  "strap_cheek_r_out": [
+   489620,
+   42
+  ],
+  "strap_cheek_l": [
+   489788,
+   42
+  ],
+  "strap_cheek_l_out": [
+   489956,
+   42
+  ]
+ }
+}

@@ -9,6 +9,8 @@
 // multiplies for the scales.
 shader_type spatial;
 
+#include "res://assets/shaders/coding.gdshaderinc"
+
 group_uniforms curve;
 uniform vec3 p0;  // the root, inside the cave
 uniform vec3 p1;
@@ -72,13 +74,15 @@ void fragment() {
 	// The belly in broad pale plates; the back dark.
 	float belly = smoothstep(0.05, 0.6, v_belly);
 	float plate = smoothstep(0.0, 0.12, fract(v_s * scale_rows * 0.3));
-	vec3 c = mix(back_color, belly_color, belly);
+	vec3 c = mix(web_lin(back_color), web_lin(belly_color), belly);
 	c *= mix(mix(0.6, 1.08, edge), 0.78 + 0.22 * plate, belly);
-	ALBEDO = c;
+	ALBEDO = web_out(c);
 	// Wet: the domes of the scales catch the light.
 	ROUGHNESS = mix(0.55, 0.28, edge);
 	SPECULAR = 0.5;
 }
+
+#include "res://assets/shaders/web_light.gdshaderinc"
 
 void light() {
 	float ndl = dot(NORMAL, LIGHT);
@@ -91,4 +95,5 @@ void light() {
 	// An edge of light on the silhouette, so the necks read against the cliff.
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	DIFFUSE_LIGHT += rim * 0.3 * smoothstep(-0.3, 0.3, ndl) * ATTENUATION * LIGHT_COLOR / PI;
+	WEB_SUN_APART
 }

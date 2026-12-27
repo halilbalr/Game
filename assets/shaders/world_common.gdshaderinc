@@ -1,6 +1,8 @@
 // Shared by every architectural shader: metric texture coordinates derived
 // from world position and face normal, so generated geometry needs no UVs.
 
+#include "res://assets/shaders/coding.gdshaderinc"
+
 uniform bool local_space = false;
 // 1 on desktops; 0 on phones, where the bump pass and half the noise octaves are dropped.
 uniform float detail_scale = 1.0;
@@ -145,7 +147,7 @@ Photo photo(sampler2D alb, sampler2D nor, sampler2D arm, vec2 uv, float size, bo
 	vec2 dy = dFdy(st);
 	Photo p;
 	if (!vary || detail_scale < 0.5) {
-		p.albedo = textureGrad(alb, st, dx, dy).rgb;
+		p.albedo = web_lin(textureGrad(alb, st, dx, dy).rgb);
 		p.nrm = textureGrad(nor, st, dx, dy).rg * 2.0 - 1.0;
 		vec3 m = textureGrad(arm, st, dx, dy).rgb;
 		p.ao = m.r;
@@ -156,8 +158,8 @@ Photo photo(sampler2D alb, sampler2D nor, sampler2D arm, vec2 uv, float size, bo
 	float i = floor(k);
 	vec2 oa = sin(vec2(3.0, 7.0) * i);
 	vec2 ob = sin(vec2(3.0, 7.0) * (i + 1.0));
-	vec3 a1 = textureGrad(alb, st + oa, dx, dy).rgb;
-	vec3 a2 = textureGrad(alb, st + ob, dx, dy).rgb;
+	vec3 a1 = web_lin(textureGrad(alb, st + oa, dx, dy).rgb);
+	vec3 a2 = web_lin(textureGrad(alb, st + ob, dx, dy).rgb);
 	float t = smoothstep(0.2, 0.8, fract(k) - 0.1 * dot(a1 - a2, vec3(1.0)));
 	p.albedo = mix(a1, a2, t);
 	p.nrm = mix(textureGrad(nor, st + oa, dx, dy).rg, textureGrad(nor, st + ob, dx, dy).rg, t) * 2.0 - 1.0;

@@ -104,3 +104,7 @@ void fragment() {
 	ROUGHNESS = clamp(r, 0.14, 0.95);
 	NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * bend);
 }
+
+#define WEB_LIGHT
+#define WEB_SPECULAR 0.5
+#include "res://assets/shaders/web_light.gdshaderinc"

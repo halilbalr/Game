@@ -7,6 +7,7 @@
   "bow_loose": 3,
   "chop": 4,
   "clang": 4,
+  "cloth": 3,
   "death": 8,
   "dig": 4,
   "effort": 8,
@@ -35,6 +36,7 @@
   "rope": 3,
   "shade_breath": 4,
   "shade_cry": 5,
+  "sheathe": 2,
   "shout": 6,
   "sizzle": 3,
   "sow": 2,
@@ -47,5 +49,6 @@
   "wade": 6,
   "whoosh_slash": 4,
   "whoosh_throw": 3,
-  "whoosh_thrust": 4
+  "whoosh_thrust": 4,
+  "wood": 2
 }

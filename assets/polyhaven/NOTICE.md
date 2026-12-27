@@ -19,3 +19,4 @@ is required; it is given here all the same. Fetched with
 | `timber` | [Weathered Brown Planks](https://polyhaven.com/a/weathered_brown_planks) | Dimitrios Savva, Rico Cilliers |
 | `cliff` | [Marble Cliff 01](https://polyhaven.com/a/marble_cliff_01) | Amal Kumar |
 | `sand` | [Coast Sand 01](https://polyhaven.com/a/coast_sand_01) | Rob Tuytel |
+| `bark` | [Bark Brown 02](https://polyhaven.com/a/bark_brown_02) | Rob Tuytel |

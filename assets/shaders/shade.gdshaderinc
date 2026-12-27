@@ -11,6 +11,8 @@
 group_uniforms shade;
 // The height of the ground he hangs over (world, m), and how tall he is
 // against a man (his scale).
+#include "res://assets/shaders/coding.gdshaderinc"
+
 uniform float shade_ground = 0.0;
 uniform float shade_tall = 1.0;
 // How far he has let himself down, on his knees (m): he is whole from
@@ -105,6 +107,6 @@ vec3 shade_light(vec3 at, float smoke, float facing) {
 	// such pixel burns white.)
 	float rim = pow(max(1.0 - facing, 0.0), 2.0) * (0.45 + 1.1 * smoke);
 	float low = 1.0 - smoothstep(0.35, 1.35, up);
-	return shade_glow * shade_glow_energy * (rim * (1.0 - 0.6 * shade_life) + 0.015)
-		+ shade_mist * (low * 0.8 + 0.10 * smoke) * (1.0 - 0.3 * shade_life);
+	return web_lin(shade_glow) * shade_glow_energy * (rim * (1.0 - 0.6 * shade_life) + 0.015)
+		+ web_lin(shade_mist) * (low * 0.8 + 0.10 * smoke) * (1.0 - 0.3 * shade_life);
 }

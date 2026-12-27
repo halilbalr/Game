@@ -18,11 +18,14 @@ const WALL_REACH := 34.0
 const PARIS_WOUNDED := 0.35
 ## Seconds the hero must kneel at Patroclus's body to strip the armour, and the
 ## Achaeans who come through the front ranks to take the body back.
-const STRIP_HOLD := 2.4
+const STRIP_OFF := 2.2
 const BODY_FIGHT := 4
 
 var andromache: Soldier
 var nurse: Soldier
+var astyanax: Humanoid
+## Patroclus as he lies on the ground, in the armour of Achilles.
+var _slain: Humanoid
 var paris: Soldier
 var patroclus: Soldier
 ## True once Paris has been wounded and gone back through the gate.
@@ -79,7 +82,14 @@ func prepare() -> void:
 	andromache = spawn("andromache", meet, yaw_to(meet, start), {"stance": &"idle", "invulnerable": true})
 	nurse = spawn("townswoman", _g(meet + _side * 1.3 + _inward * 0.4), yaw_to(meet, start),
 		{"stance": &"hold_child", "invulnerable": true, "name": "Nurse", "variant": 1})
-	nurse.figure.add_child(_child_bundle())
+	# The boy, "fair as a star" (Iliad 6.401), on his nurse's arm.
+	astyanax = Humanoid.new()
+	add_child(astyanax)
+	astyanax.setup("astyanax", Data.characters["outfits"]["astyanax"], 0, "")
+	astyanax.stance = &"in_arms"
+	astyanax.drive = 0.6
+	astyanax.global_position = nurse.global_position + Vector3(0.0, 0.8, 0.0)
+	nurse.figure.hold_small(astyanax)
 	# The watch on the gate and people of the town looking on.
 	for sgn: float in [-1.0, 1.0]:
 		spawn("trojan_spearman", _g(_gp + _inward * 3.5 + _side * sgn * 4.4), yaw_to(_gp, _gp + _inward), {"stance": &"sentry", "hold": true, "engage_range": 6.0})
@@ -89,19 +99,6 @@ func prepare() -> void:
 	# The Trojan line at the oak.
 	_allies = spawn_group(["trojan_spearman", "trojan_swordsman", "trojan_spearman"], 10, _g(_oak + _inward * 6.0), 6.0,
 		yaw_to(_gp, _oak), {"damage_scale": 0.7, "hold": true, "engage_range": 10.0})
-
-
-func _child_bundle() -> Node3D:
-	var gb := GeoBuilder.new()
-	gb.chunk_size = 0.0
-	var wrap := PackedVector2Array([Vector2(0.0, -0.2), Vector2(0.07, -0.16), Vector2(0.09, 0.0), Vector2(0.075, 0.12), Vector2(0.0, 0.16)])
-	gb.lathe(&"tint", Transform3D(Basis(Vector3(0, 0, 1), 1.2), Vector3.ZERO), wrap, 8, Color(0.86, 0.8, 0.66))
-	var head := PackedVector2Array([Vector2(0.0, -0.07), Vector2(0.06, -0.03), Vector2(0.065, 0.02), Vector2(0.0, 0.07)])
-	gb.lathe(&"tint", Transform3D(Basis.IDENTITY, Vector3(-0.2, 0.09, 0.0)), head, 8, Color(0.78, 0.6, 0.48))
-	var mi := MeshInstance3D.new()
-	mi.mesh = gb.build_mesh(Mats.all())
-	mi.position = Vector3(0.02, 1.2, -0.27)
-	return mi
 
 
 func _release_allies() -> void:
@@ -413,6 +410,7 @@ func _last_words() -> void:
 	holder.add_child(him)
 	him.setup("patroclus", look, 0, "")
 	him.stance = &"dying"
+	_slain = him
 	patroclus.global_position = at
 	patroclus.visible = false
 	place_player(_g(at + toward * 1.9, 0.05), yaw_to(at + toward * 1.9, at))
@@ -437,14 +435,138 @@ func _last_words() -> void:
 	scene_end()
 
 
+## What Hector does with his bare head (6.466-484), before everyone's eyes:
+## the helmet set shining on the ground, the boy taken, kissed and swung up in
+## his arms, the prayer over him, and the child laid in his mother's arms.
+func _with_his_son() -> void:
+	var up := Vector3.UP
+	var hector := hero_figure()
+	var crest := ""
+	var helmet: Node3D = null
+	var ground := Marker3D.new()
+	add_child(ground)
+	stage_hero(nurse, 1.5)
+	var here := player.global_position
+	var ahead := (nurse.global_position - here).normalized()
+	var right := ahead.cross(up)
+	ground.global_position = _g(here + ahead * 0.5 + right * 0.42)
+	var arms: Node3D = null
+	if hector != null:
+		crest = str(hector.look.get("helmet", "none"))
+		helmet = hector.take_helmet(self)
+		# His hands are free: the spear stands in the earth, the shield against it.
+		arms = hector.lay_by_arms(self, Transform3D(Basis(up, player.rotation.y - 0.5), _g(here - ahead * 0.55 + right * 0.95)))
+	var her := nurse.global_position
+	var mother := andromache.global_position
+	# He sets it down; the boy looks round at the bare face he knows.
+	astyanax.mood = &"glad"
+	create_tween().tween_property(astyanax, "drive", 1.0, 1.4 if not autoplay else 0.01)
+	andromache.figure.hear(&"glad", 6.0)
+	nurse.figure.hear(&"glad", 6.0)
+	var told := {"done": false}
+	_say_over_film("laugh", [
+		pic(here + ahead * 1.5 + right * 1.9 + up * 1.0, here + ahead * 0.45 + up * 0.95,
+			here + ahead * 1.3 + right * 1.7 + up * 0.75, ground.global_position + up * 0.35, 2.6, 40.0),
+		pic(here + ahead * 0.25 - right * 0.35 + up * 1.62, her + up * 1.32, here + ahead * 0.45 - right * 0.3 + up * 1.58, her + up * 1.36, 2.2, 30.0),
+		pic(here + ahead * 0.9 - right * 2.6 + up * 1.5, her - ahead * 0.35 + up * 1.35,
+			here + ahead * 1.0 - right * 2.2 + up * 1.55, her - ahead * 0.35 + up * 1.4, 3.0, 36.0),
+	], told)
+	await act_out(hector, &"set_down", ground, helmet)
+	if helmet != null:
+		helmet.global_transform = Transform3D(Basis(up, player.rotation.y + 0.5).scaled(helmet.global_basis.get_scale()), ground.global_position + up * 0.02)
+	await wait(0.4)
+	# To his son, and the boy is lifted off her arm.
+	stage_hero(nurse, 0.86)
+	if not autoplay and not _skipping:
+		get_tree().create_timer(Handwork.contact(&"take_child")).timeout.connect(nurse.figure.hold_small.bind(null))
+	await act_out(hector, &"take_child", nurse.figure.handhold(&"breast"), astyanax)
+	nurse.figure.stance = &"idle"
+	await act_out(hector, &"dandle", null, astyanax)
+	await until(func() -> bool: return told["done"] or autoplay)
+	# The prayer, the boy held up before the gods.
+	if hector != null and not autoplay and not _skipping:
+		hector.perform(&"uphold", null, astyanax)
+	here = player.global_position
+	await speak_over("prayer", [
+		pic(here + ahead * 1.7 - right * 1.2 + up * 1.1, here + ahead * 0.25 + up * 1.85, here + ahead * 1.4 - right * 1.5 + up * 0.9, here + ahead * 0.25 + up * 1.95, 5.0, 36.0),
+		pic(here - ahead * 0.55 + right * 0.75 + up * 1.75, here + ahead * 0.45 + up * 1.9, here - ahead * 0.5 + right * 0.6 + up * 1.7, here + ahead * 0.45 + up * 1.95, 4.0, 34.0),
+		portrait(&"close", andromache.figure, 2.5, 1.0),
+	])
+	# "He laid his child in his dear wife's arms" (6.482).
+	stage_hero(andromache, 0.86)
+	andromache.figure.stance = &"hold_child"
+	here = player.global_position
+	ahead = (mother - here).normalized()
+	right = ahead.cross(up)
+	if not autoplay and not _skipping:
+		film([pic(here + ahead * 0.5 + right * 2.5 + up * 1.5, here + ahead * 0.43 + up * 1.35, here + ahead * 0.5 + right * 2.1 + up * 1.5, here + ahead * 0.43 + up * 1.4, 4.0, 34.0)])
+		get_tree().create_timer(Handwork.contact(&"give_child")).timeout.connect(andromache.figure.hold_small.bind(astyanax))
+	await act_out(hector, &"give_child", andromache.figure.handhold(&"breast"), astyanax)
+	if andromache.figure.small_child() == null:
+		nurse.figure.hold_small(null)
+		andromache.figure.hold_small(astyanax)
+	andromache.figure.stance = &"hold_child"
+	nurse.figure.stance = &"idle"
+	astyanax.drive = 0.7
+	# (Laughing through her tears, 6.484.)
+	andromache.figure.hear(&"warm", 4.0)
+	stage_hero(andromache, 1.5)
+	await speak("fate")
+	if hector != null:
+		hector.end_deed()
+		# He takes up the helmet again, and is Hector of the shining helm.
+		if not autoplay and not _skipping:
+			film([pic(here + ahead * 0.9 + right * 1.6 + up * 1.35, here + up * 1.5, here + ahead * 1.1 + right * 1.2 + up * 1.5, here + up * 1.6, 2.0, 32.0)])
+		await act_out(hector, &"don", null, helmet)
+		hector.wear_helmet(crest, helmet)
+		hector.take_up_arms(arms)
+	elif helmet != null:
+		helmet.queue_free()
+	ground.queue_free()
+
+
+## Speaks [param key] over [param pictures] while the story goes on;
+## [param state]["done"] turns true when it has been said.
+func _say_over_film(key: String, pictures: Array, state: Dictionary) -> void:
+	await speak_over(key, pictures)
+	state["done"] = true
+
+
 func _strip_armour() -> void:
 	var body := patroclus.global_position if is_instance_valid(patroclus) else _g(_oak)
-	var strip := add_interactable(body + Vector3(0, 0.3, 0), text("strip_prompt"), STRIP_HOLD, 3.0, 0.0)
+	var strip := add_interactable(body + Vector3(0, 0.3, 0), text("strip_prompt"), 0.0, 3.0, 0.0, &"strip")
+	var spoil: Dictionary = {}
+	if is_instance_valid(_slain):
+		strip.hands_at = _slain.handhold(&"breast")
+		spoil = _slain.look
+		player.viewmodel.spoils = spoil
+		# The same man without it, lying as he lies, for when it is lifted off.
+		var look: Dictionary = (Data.characters["outfits"]["patroclus"] as Dictionary).duplicate(true)
+		for piece: String in ["helmet", "shield", "armor"]:
+			look[piece] = ["none"]
+		look["greaves"] = [false]
+		var bare := Humanoid.new()
+		bare.scale = _slain.scale
+		_slain.get_parent().add_child(bare)
+		bare.setup("patroclus", look, 0, "")
+		bare.lie_dead(false)
+		bare.visible = false
+		strip.begun.connect(func(_p: Node3D) -> void:
+			get_tree().create_timer(HANDS_UP + STRIP_OFF).timeout.connect(func() -> void:
+				bare.visible = true
+				_slain.visible = false))
 	objective("strip", strip)
 	await used(strip)
 	strip.queue_free()
 	hud.set_objective("")
-	Sfx.play(&"helmet")
+	await wait(Handwork.seconds(&"strip") - Handwork.contact(&"strip"))
+	if not spoil.is_empty():
+		# The armour of Achilles, laid by on the ground.
+		var laid := MeshInstance3D.new()
+		laid.mesh = FigureMesh.torso(spoil, Mats.all())
+		add_child(laid)
+		var by := player.global_position + player.global_basis.x * 0.62 - player.global_basis.z * 0.25
+		laid.global_transform = Transform3D(Basis(Vector3.UP, player.rotation.y + 0.4) * Basis(Vector3.RIGHT, -PI * 0.5 + 0.12), _g(by, 0.15))
 	_trace("armour stripped")
 	await speak("strip")
 	var from := _g(body + _out * 28.0)
@@ -508,19 +630,21 @@ func run() -> void:
 	await speak("andromache_3")
 	await speak("hector_1")
 	await speak("hector_2")
-	player.look_toward(nurse.global_position + Vector3(0, 1.3, 0))
+	stage_hero(nurse, 1.5)
+	# "He shrank back crying against the bosom of his nurse" (6.467).
+	astyanax.mood = &"afraid"
+	create_tween().tween_property(astyanax, "drive", 0.0, 0.5 if not autoplay else 0.01)
 	await speak("child")
 	scene_end()
-	var helm := add_interactable(nurse.global_position, "Take off your helmet", 0.0, 6.0, 1.2)
+	player.look_toward(nurse.global_position + Vector3(0, 1.3, 0))
+	var helm := add_interactable(nurse.global_position, text("helmet_prompt"), 0.0, 6.0, 1.2, &"doff")
 	objective("helmet", nurse)
+	mark("helmet")
 	await used(helm)
 	helm.queue_free()
 	hud.set_objective("")
-	Sfx.play(&"helmet")
 	scene_begin()
-	await speak("laugh")
-	await speak("prayer")
-	await speak("fate")
+	await _with_his_son()
 	var home := _way(78.0)
 	andromache.set_goal(home, 2.0)
 	nurse.set_goal(home + Vector3(1.5, 0, 0), 2.0)

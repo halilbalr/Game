@@ -13,7 +13,7 @@ func _horse() -> TeamHorse:
 
 ## The sole of leg [param i], in the world.
 func _sole(h: TeamHorse, i: int) -> Vector3:
-	return h._knees[i].to_global(Vector3(0.0, -(TeamHorse.HOCK if i < 2 else TeamHorse.KNEE), 0.0))
+	return h._hooves[i].to_global(Vector3(0.0, -TeamHorse.FETLOCK, 0.0))
 
 
 func test_standing_he_has_four_feet_on_the_ground() -> void:

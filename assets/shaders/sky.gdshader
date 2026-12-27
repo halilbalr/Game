@@ -2,6 +2,8 @@
 // and the starlit night the city fell. Driven by uniforms from Atmosphere.
 shader_type sky;
 
+#include "res://assets/shaders/coding.gdshaderinc"
+
 uniform vec3 zenith_color : source_color = vec3(0.16, 0.34, 0.66);
 uniform vec3 horizon_color : source_color = vec3(0.70, 0.80, 0.90);
 uniform vec3 ground_color : source_color = vec3(0.30, 0.27, 0.22);
@@ -18,6 +20,9 @@ uniform float cloud_speed = 0.004;
 uniform vec3 fire_color : source_color = vec3(1.0, 0.35, 0.08);
 uniform float fire_glow = 0.0;
 uniform float exposure = 1.0;
+// The picture's exposure, where the renderer has laid it on the light of the
+// sky once already (the browser's does).
+uniform float seen_at = 1.0;
 
 float hash21(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -69,12 +74,12 @@ float stars(vec3 dir, float t) {
 void sky() {
 	vec3 dir = normalize(EYEDIR);
 	float h = dir.y;
-	vec3 col = mix(horizon_color, zenith_color, pow(clamp(h, 0.0, 1.0), 0.42));
+	vec3 col = mix(web_lin(horizon_color), web_lin(zenith_color), pow(clamp(h, 0.0, 1.0), 0.42));
 	if (h < 0.0) {
-		col = mix(horizon_color, ground_color, clamp(-h * 6.0, 0.0, 1.0));
+		col = mix(web_lin(horizon_color), web_lin(ground_color), clamp(-h * 6.0, 0.0, 1.0));
 	}
 
-	vec3 light = sun_color;
+	vec3 light = web_lin(sun_color);
 	float sd = 0.0;
 	if (LIGHT0_ENABLED) {
 		sd = max(dot(dir, LIGHT0_DIRECTION), 0.0);
@@ -112,7 +117,7 @@ void sky() {
 		float detail = fbm(cuv * 2.3 + 5.0);
 		float c = smoothstep(1.0 - cloud_cover, 1.0 - cloud_cover + 0.28, dens * 0.75 + detail * 0.25);
 		float lit = clamp(0.55 + 0.45 * (dens - detail) * 2.0 + pow(sd, 4.0) * 0.5, 0.0, 1.0);
-		vec3 ccol = mix(cloud_shadow, cloud_color, lit);
+		vec3 ccol = mix(web_lin(cloud_shadow), web_lin(cloud_color), lit);
 		ccol += light * pow(sd, 10.0) * 0.5 * sun_glow;
 		float horizon_fade = smoothstep(0.0, 0.18, h);
 		col = mix(col, ccol, c * horizon_fade * 0.92 * (1.0 - disk * 0.5));
@@ -124,8 +129,10 @@ void sky() {
 		float flicker = 0.85 + 0.15 * sin(TIME * 2.3) * sin(TIME * 3.7 + 1.0);
 		float smoke = fbm(dir.xz * 3.0 / (abs(h) + 0.3) + vec2(TIME * 0.02, 0.0));
 		col = mix(col, col * 0.4, smoke * fire_glow * 0.6 * smoothstep(0.0, 0.4, h));
-		col += fire_color * low * fire_glow * flicker * (0.5 + 0.7 * smoke);
+		col += web_lin(fire_color) * low * fire_glow * flicker * (0.5 + 0.7 * smoke);
 	}
 
-	COLOR = col * exposure;
+	// (A sky, too, is taken in the screen's coding there: uncoded, it would be
+	// darkened twice, and all the shade in the world with it.)
+	COLOR = web_out(col * exposure / (AT_CUBEMAP_PASS ? seen_at : 1.0));
 }

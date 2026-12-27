@@ -10,6 +10,8 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_back, shadows_disabled;
 
+#include "res://assets/shaders/coding.gdshaderinc"
+
 uniform vec3 ash : source_color = vec3(0.50, 0.57, 0.60);
 uniform vec3 mist : source_color = vec3(0.30, 0.36, 0.40);
 // How many have gathered (0 none, 1 all).
@@ -75,10 +77,14 @@ void fragment() {
 	if (a < 0.01) {
 		discard;
 	}
-	vec3 col = ash * (0.35 + 0.65 * who.w) * (0.7 + 0.5 * s);
+	vec3 col = web_lin(ash) * (0.35 + 0.65 * who.w) * (0.7 + 0.5 * s);
 	ALBEDO = OUTPUT_IS_SRGB ? pow(col, vec3(1.0 / 2.2)) : col;
-	EMISSION = mist * (0.55 + 0.6 * pow(max(1.0 - facing, 0.0), 2.0) + 0.3 * (1.0 - smoothstep(0.2, 1.3, up))) * (0.5 + 0.5 * who.w);
+	EMISSION = web_out(web_lin(mist) * (0.55 + 0.6 * pow(max(1.0 - facing, 0.0), 2.0) + 0.3 * (1.0 - smoothstep(0.2, 1.3, up))) * (0.5 + 0.5 * who.w));
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.1;
 	ALPHA = a;
 }
+
+#define WEB_LIGHT
+#define WEB_SPECULAR 0.1
+#include "res://assets/shaders/web_light.gdshaderinc"

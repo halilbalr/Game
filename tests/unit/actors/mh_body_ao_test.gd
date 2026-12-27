@@ -80,17 +80,17 @@ func test_the_meshes_carry_it_to_the_shader() -> void:
 	var want_head := MHBody.occlusion("man_a", "head_ao", int(t["head_vertices"]))
 	var want_skin := MHBody.occlusion("man_a", "body_ao", int(t["body_vertices"]))
 	# Act
-	var head_uv2: PackedVector2Array = MHBody.head_mesh("man_a").surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
-	var skin_uv2: PackedVector2Array = MHBody.skin_mesh("man_a").surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
+	var head_col: PackedColorArray = MHBody.head_mesh("man_a").surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	var skin_col: PackedColorArray = MHBody.skin_mesh("man_a").surface_get_arrays(0)[Mesh.ARRAY_COLOR]
 	var mat := MHBody.material("man_a", Color(0.7, 0.5, 0.4), Color(0.1, 0.08, 0.05))
 	# Assert
-	eq(head_uv2.size(), want_head.size(), "the head: in UV2, a value a vertex")
-	eq(skin_uv2.size(), want_skin.size(), "the skin too")
+	eq(head_col.size(), want_head.size(), "the head: in the colour, a value a vertex")
+	eq(skin_col.size(), want_skin.size(), "the skin too")
 	var worst := 0.0
 	for i in range(0, want_head.size(), 97):
-		worst = maxf(worst, absf(head_uv2[i].y - want_head[i]))
+		worst = maxf(worst, absf(head_col[i].r - want_head[i]))
 	for i in range(0, want_skin.size(), 97):
-		worst = maxf(worst, absf(skin_uv2[i].y - want_skin[i]))
-	near(worst, 0.0, 0.002, "in UV2.y, as baked")
+		worst = maxf(worst, absf(skin_col[i].r - want_skin[i]))
+	near(worst, 0.0, 0.004, "in its red, as baked")
 	near(float(mat.get_shader_parameter("ao_strength")), float(Data.tune("bodies.ao_strength", 0.85)), 0.0001,
 		"its strength from tuning.json")

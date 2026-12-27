@@ -132,6 +132,16 @@ static func cloth(src: Material) -> Material:
 ## The code of a figure's shader [param code] with the look of the dead in it.
 static func shade_code(code: String) -> String:
 	var out := code.replace("shader_type spatial;", "shader_type spatial;\nrender_mode depth_draw_always;")
+	if code.contains("alpha_to_coverage"):
+		# Hair is cut out strand by strand: his is, and is smoke besides.
+		out = out.replace(", alpha_to_coverage", "")
+		var kept := PackedStringArray()
+		for line in out.split("\n"):
+			if line.contains("ALPHA_SCISSOR_THRESHOLD"):
+				kept.append("\tif (ALPHA < 0.5) {\n\t\tdiscard;\n\t}")
+			elif not line.contains("ALPHA_ANTIALIASING_EDGE") and not line.contains("ALPHA_TEXTURE_COORDINATE"):
+				kept.append(line)
+		out = "\n".join(kept)
 	out = out.replace("void vertex() {", "#include \"res://assets/shaders/shade.gdshaderinc\"\n\nvoid vertex() {")
 	if code.contains("void hang("):
 		# Down on hands and knees his cloak lies along his back.
@@ -146,7 +156,7 @@ static func shade_code(code: String) -> String:
 		+ "\tif (shade_a < 0.02) {\n\t\tdiscard;\n\t}\n"
 		+ "\tcol = shade_colour(col, shade_s);\n"
 		+ "\tALBEDO = OUTPUT_IS_SRGB ? pow(max(col, vec3(0.0)), vec3(1.0 / 2.2)) : col;\n"
-		+ "\tEMISSION = shade_light(shade_at, shade_s, shade_facing);\n"
+		+ "\tEMISSION = web_out(shade_light(shade_at, shade_s, shade_facing));\n"
 		+ "\tMETALLIC *= 0.25;\n\tROUGHNESS = max(ROUGHNESS, 0.45);\n\tRIM = 0.0;\n"
 		+ "\tALPHA = shade_a;\n")
 

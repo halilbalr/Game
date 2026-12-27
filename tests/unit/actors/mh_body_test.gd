@@ -35,7 +35,10 @@ func test_the_baked_bodies_are_whole() -> void:
 	for name: String in bodies:
 		var b: Dictionary = bodies[name]
 		var height: float = b["height"]
-		check(height > 1.4 and height < 1.95, "%s stands a man's or woman's height (%.2f m)" % [name, height])
+		if name == "infant":
+			check(height > 0.6 and height < 0.85, "%s is as long as a child in arms (%.2f m)" % [name, height])
+		else:
+			check(height > 1.4 and height < 1.95, "%s stands a man's or woman's height (%.2f m)" % [name, height])
 		var hips := MHBody.joint(name, "hips")
 		var knee := MHBody.joint(name, "shin_l")
 		var head := MHBody.joint(name, "head")
@@ -93,7 +96,8 @@ func test_a_look_is_drawn_with_a_body_of_its_sex_and_age() -> void:
 	check(bool(MHBody.info(bw)["female"]), "Andromache a woman's (%s)" % bw)
 	check(float(MHBody.info(bo)["age"]) > 0.8, "Priam an old man's (%s)" % bo)
 	var cyclops := _figure("polyphemus")
-	eq(cyclops._mh, "", "the Cyclops is no man: sculpted as before")
+	eq(cyclops._mh, "man_d", "the Cyclops has a great heavy man's body")
+	check(cyclops.get("_one_eye") != null or bool(cyclops.look.get("cyclops", false)), "and the one eye of his kind")
 	cyclops.free()
 
 
@@ -308,7 +312,8 @@ func test_the_lips_are_found_where_the_mouth_opens() -> void:
 		var lips := MHBody.lip_line(body)
 		var head: Dictionary = MHBody.info(body)["head"]
 		# Assert: between the chin and the nose, at the front of the face.
-		check(lips.y > float(head["chin"]) + 0.03 and lips.y < float(head["chin"]) + 0.06, "%s: %.3f above the chin" % [body, lips.y - float(head["chin"])])
+		var chin := 0.018 if body == "infant" else 0.03
+		check(lips.y > float(head["chin"]) + chin and lips.y < float(head["chin"]) + 0.06, "%s: %.3f above the chin" % [body, lips.y - float(head["chin"])])
 		check(lips.z < float(head["eyes_mid"][2]) - 0.01, "%s: before the eyes" % body)
 
 
@@ -334,6 +339,8 @@ func test_a_beard_leaves_the_lips_bare() -> void:
 
 func test_the_skin_of_the_neck_goes_down_inside_the_collar() -> void:
 	for body: String in MHBody.manifest()["bodies"]:
+		if body == "infant":
+			continue # Swaddled and smocked: no collar (see Infant).
 		# Arrange
 		var fit: Dictionary = MHBody.info(body)["fit"]
 		var ring: Array = fit["trunk"][-1]
@@ -366,8 +373,9 @@ func test_the_skin_of_the_neck_goes_down_inside_the_collar() -> void:
 		check(nodding < 0.05, "%s: nor is it drawn out as the head bows (%.2f)" % [body, nodding])
 
 
-func test_the_lashes_are_a_fine_line_along_the_lids() -> void:
-	# (Full strips of them, in the hair's colour, looked like paint round the eyes.)
+func test_the_lashes_are_hairs_along_the_lids() -> void:
+	# (Full strips of them, in the hair's colour, looked like paint round the
+	# eyes: the shader draws single hairs on what is kept of them.)
 	for body: String in MHBody.manifest()["bodies"]:
 		# Arrange
 		var arrays := MHBody.head_mesh(body).surface_get_arrays(0)
@@ -379,8 +387,23 @@ func test_the_lashes_are_a_fine_line_along_the_lids() -> void:
 		for i in range(0, index.size(), 3):
 			if int(tags[index[i]]) == MHBody.TAG_LASH:
 				area += (pos[index[i + 1]] - pos[index[i]]).cross(pos[index[i + 2]] - pos[index[i]]).length() * 0.5
-		# Assert: four lines, each some 30 mm long and at most 1.8 mm wide.
-		check(area > 0.00004 and area < 0.00022, "%s: the lashes cover %.0f square millimetres" % [body, area * 1e6])
+		# Assert: four strips, each some 30 mm long and a few millimetres wide.
+		check(area > 0.0002 and area < 0.0007, "%s: the lashes cover %.0f square millimetres" % [body, area * 1e6])
+		# Each point knows where along the lid it is and how far out on a hair.
+		var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		var upper := Rect2(Vector2(8.5, 0.3), Vector2.ZERO)
+		var lower := Rect2(Vector2(10.5, 0.5), Vector2.ZERO)
+		for i in tags.size():
+			if int(tags[i]) == MHBody.TAG_LASH:
+				if uv[i].x < 9.5:
+					upper = upper.expand(uv[i])
+				else:
+					lower = lower.expand(uv[i])
+		near(upper.position.x, 8.0, 0.01, "%s: from the inner corner of the upper lid" % body)
+		near(upper.end.x, 9.0, 0.01, "%s: to the outer" % body)
+		near(lower.end.x, 11.0, 0.01, "%s: and along the lower" % body)
+		near(upper.position.y, 0.0, 0.01, "%s: from the root" % body)
+		check(upper.end.y > 0.4, "%s: out (%.2f)" % [body, upper.end.y])
 
 
 ## However far back he throws his head, no gap opens between his chin and his
@@ -454,6 +477,8 @@ func test_the_throat_goes_with_the_jaw() -> void:
 
 func test_no_hair_grows_on_the_ears() -> void:
 	for body: String in MHBody.manifest()["bodies"]:
+		if body == "infant":
+			continue # His down is never drawn as a shell of long hair.
 		# Arrange: the outermost point of each ear.
 		var tags := MHBody._topo("head_tag", 1)
 		var head := MHBody._own(body, "head_pos", 4).to_vector3_array()

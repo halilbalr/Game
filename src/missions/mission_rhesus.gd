@@ -26,6 +26,8 @@ var diomedes: Soldier
 var rhesus: Soldier
 var _sleepers: Array[Soldier] = []
 var _team: Array[TeamHorse] = []
+var _leads: Array[Cord] = []
+var _knot: Node3D
 var _team_free := false
 var _camp := Vector3.ZERO
 var _dir := Vector3.FORWARD
@@ -82,6 +84,51 @@ func prepare() -> void:
 		h.build()
 		# From left to right on the way home, or they would cross as they set out.
 		_team.push_front(h)
+	_tether()
+
+
+## The picket the team is tied to: a post in the ground before them, a rope
+## from it to each halter, and the knot.
+func _tether() -> void:
+	var heads := (_team[0].halter() + _team[1].halter()) * 0.5
+	var at := _g(heads - (_team[0].global_basis.z + _team[1].global_basis.z).normalized() * 0.75)
+	var post := Node3D.new()
+	add_child(post)
+	post.global_position = at
+	var gb := GeoBuilder.new()
+	gb.chunk_size = 0.0
+	gb.cylinder(&"wood_dark", Vector3(0.0, -0.3, 0.0), 0.062, 0.05, 1.42, 9)
+	var hemp := Color(0.5, 0.42, 0.29)
+	# The turns round it, and the hitch.
+	for i in 4:
+		gb.cylinder(&"cloth", Vector3(0.0, 0.93 + 0.021 * i, 0.0), 0.066, 0.066, 0.019, 12, hemp.darkened(0.05 * (i % 2)))
+	gb.commit(post, Mats.all_local())
+	_knot = Node3D.new()
+	post.add_child(_knot)
+	var tie := GeoBuilder.new()
+	tie.chunk_size = 0.0
+	tie.cylinder(&"cloth", Vector3(-0.034, 0.0, 0.0), 0.017, 0.017, 0.068, 9, hemp, true, true, Basis(Vector3(0, 0, 1), -PI * 0.5 + 0.35))
+	tie.cylinder(&"cloth", Vector3(-0.03, 0.006, -0.012), 0.015, 0.015, 0.06, 9, hemp.darkened(0.08), true, true, Basis(Vector3(0, 0, 1), -PI * 0.5 - 0.5))
+	tie.cylinder(&"cloth", Vector3(0.012, -0.115, 0.0), 0.009, 0.012, 0.11, 8, hemp, true, true)
+	tie.commit(_knot, Mats.all_local(), false)
+	# On the side a man comes to it from.
+	var out := (_team[0].global_basis.z + _team[1].global_basis.z).normalized() * -1.0
+	_knot.position = post.global_basis.inverse() * out * 0.075 + Vector3(0.0, 0.965, 0.0)
+	_knot.rotation.y = atan2(out.x, out.z)
+	for h in _team:
+		var lead := Cord.new(0.011, 9, hemp)
+		add_child(lead)
+		_leads.append(lead)
+
+
+## The leads go with the horses' heads; untied, their ends hang.
+func _hang_leads() -> void:
+	for i in _leads.size():
+		var ring := _team[i].halter()
+		if _team_free:
+			_leads[i].span(ring, ring + Vector3(0.0, -0.62, 0.0) - _team[i].global_basis.z * 0.05, 0.0)
+		else:
+			_leads[i].span(ring, _knot.global_position, 0.05)
 
 
 ## The men who woke, by themselves or by a blow: the whole camp goes up.
@@ -101,6 +148,7 @@ func _process(delta: float) -> void:
 		if not _team_free:
 			h.go(0.0, delta)
 		h.global_position.y = TroyLayout.height(h.global_position.x, h.global_position.z)
+	_hang_leads()
 
 
 ## The Thracian camp from the dark above it, the sleepers and the king's
@@ -174,15 +222,14 @@ func run() -> void:
 	# The horses: untie the team at the picket line.
 	mark("horses")
 	objective("horses", _team[0])
-	var untie := add_interactable(_team[0].global_position + Vector3(0.0, 1.4, 0.0), "Untie the team", 1.2, 3.2, 0.8)
+	var untie := add_interactable(_knot.global_position, "Untie the team", 0.0, 3.2, 0.0, &"untie", _knot)
 	untie.aim_cone = 1.3
-	var freed := {"done": false}
-	untie.used.connect(func(_p: Node3D) -> void: freed["done"] = true)
-	if autoplay:
-		untie.interact(player)
-	await until(func() -> bool:
-		return freed["done"] or autoplay)
+	untie.begun.connect(func(_p: Node3D) -> void:
+		for i in _team.size():
+			get_tree().create_timer(0.3 + 0.7 * i).timeout.connect(_team[i].toss))
+	await used(untie)
 	untie.queue_free()
+	_knot.visible = false
 	_team_free = true
 	await speak("diomedes_2")
 

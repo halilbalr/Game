@@ -323,6 +323,7 @@ func make_spear_pickup(spear: Node3D) -> void:
 func _attach_pickup(node: Node3D, focus: float) -> void:
 	var it := Interactable.new()
 	it.prompt = "Take spear"
+	it.action = &"pick"
 	it.radius = 2.3
 	it.focus_height = focus
 	it.wanted_by = func(p: Node3D) -> bool: return p is Player and (p as Player).has_spear_room()

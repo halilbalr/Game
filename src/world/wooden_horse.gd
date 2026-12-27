@@ -117,7 +117,22 @@ func _build_interior() -> void:
 	var l := 6.2
 	var dark := Color(0.75, 0.7, 0.66)
 	# A box of planks seen from within: floor, roof, two sides, two ends.
-	gb.quad_h(&"wood_pale", Vector3(-w * 0.5, 0, -l * 0.5), Vector3(w * 0.5, 0, -l * 0.5), Vector3(w * 0.5, 0, l * 0.5), Vector3(-w * 0.5, 0, l * 0.5), Vector3.UP, dark, true)
+	# (The floor goes round the hatch.)
+	var x0 := HATCH.position.x
+	var x1 := HATCH.end.x
+	var z0 := HATCH.position.y
+	var z1 := HATCH.end.y
+	for part: Rect2 in [Rect2(-w * 0.5, -l * 0.5, w, z0 + l * 0.5), Rect2(-w * 0.5, z1, w, l * 0.5 - z1),
+			Rect2(-w * 0.5, z0, x0 + w * 0.5, z1 - z0), Rect2(x1, z0, w * 0.5 - x1, z1 - z0)]:
+		var a := part.position
+		var b := part.end
+		gb.quad_h(&"wood_pale", Vector3(a.x, 0, a.y), Vector3(b.x, 0, a.y), Vector3(b.x, 0, b.y), Vector3(a.x, 0, b.y), Vector3.UP, dark, true)
+	# Its frame, let into the planks.
+	for sx: float in [x0 - 0.04, x1 + 0.04]:
+		gb.box(&"wood_dark", Transform3D(Basis.IDENTITY, Vector3(sx, 0.012, (z0 + z1) * 0.5)), Vector3(0.08, 0.05, z1 - z0 + 0.16), Color.WHITE, false, 0)
+	for sz: float in [z0 - 0.04, z1 + 0.04]:
+		gb.box(&"wood_dark", Transform3D(Basis.IDENTITY, Vector3(0, 0.012, sz)), Vector3(x1 - x0, 0.05, 0.08), Color.WHITE, false, 0)
+	_build_hatch()
 	gb.quad_h(&"wood_pale", Vector3(-w * 0.5, h, -l * 0.5), Vector3(w * 0.5, h, -l * 0.5), Vector3(w * 0.5, h, l * 0.5), Vector3(-w * 0.5, h, l * 0.5), Vector3.DOWN, dark, true)
 	for sx: float in [-1.0, 1.0]:
 		gb.quad_h(&"wood_pale", Vector3(sx * w * 0.5, 0, -l * 0.5), Vector3(sx * w * 0.5, 0, l * 0.5), Vector3(sx * w * 0.5, h, l * 0.5), Vector3(sx * w * 0.5, h, -l * 0.5), Vector3(-sx, 0, 0), dark, true)
@@ -127,9 +142,6 @@ func _build_interior() -> void:
 			gb.box(&"wood_dark", Transform3D(Basis.IDENTITY, Vector3(sx * (w * 0.5 - 0.07), h * 0.5, z)), Vector3(0.14, h, 0.16), Color.WHITE, false, 0)
 	for sz: float in [-1.0, 1.0]:
 		gb.quad_h(&"wood_pale", Vector3(-w * 0.5, 0, sz * l * 0.5), Vector3(w * 0.5, 0, sz * l * 0.5), Vector3(w * 0.5, h, sz * l * 0.5), Vector3(-w * 0.5, h, sz * l * 0.5), Vector3(0, 0, -sz), dark, true)
-	# The hatch outlined in the floor.
-	gb.box(&"wood_dark", Transform3D(Basis.IDENTITY, Vector3(0, 0.02, 1.2)), Vector3(1.0, 0.04, 1.6), Color.WHITE, false, 8)
-	gb.box(&"bronze_dull", Transform3D(Basis.IDENTITY, Vector3(0.3, 0.06, 1.2)), Vector3(0.1, 0.05, 0.3), Color.WHITE, false, 8)
 	gb.commit(interior, Mats.all_local(), false)
 	# Chinks between the planks, where the firelight of the feast leaks in.
 	var seam := StandardMaterial3D.new()
@@ -168,9 +180,69 @@ func bench(index: int) -> Transform3D:
 	return interior.global_transform * Transform3D(Basis(Vector3.UP, yaw), p)
 
 
+## The hatch in the floor inside (x and z, m), its hinge along the far side.
+const HATCH := Rect2(-0.46, 0.42, 0.92, 1.2)
+
+var _hatch_door: Node3D
+var _hatch_bolt: Node3D
+
+
+func _build_hatch() -> void:
+	_hatch_door = Node3D.new()
+	_hatch_door.position = Vector3(0.0, 0.0, HATCH.end.y)
+	interior.add_child(_hatch_door)
+	var gb := GeoBuilder.new()
+	gb.chunk_size = 0.0
+	var long := HATCH.size.y - 0.02
+	for i in 4:
+		var x := HATCH.position.x + HATCH.size.x * (i + 0.5) / 4.0
+		gb.box(&"wood_pale", Transform3D(Basis.IDENTITY, Vector3(x, -0.02, -long * 0.5)), Vector3(HATCH.size.x / 4.0 - 0.012, 0.05, long), Color(0.8, 0.74, 0.68), false, 0)
+	for z: float in [-0.16, -long + 0.16]:
+		gb.box(&"wood_dark", Transform3D(Basis.IDENTITY, Vector3(0, 0.022, z)), Vector3(HATCH.size.x - 0.1, 0.035, 0.1), Color.WHITE, false, 0)
+	# The staples the bolt runs in.
+	for x: float in [-0.2, 0.06]:
+		gb.box(&"bronze_dull", Transform3D(Basis.IDENTITY, Vector3(x, 0.05, -long + 0.05)), Vector3(0.035, 0.05, 0.07), Color.WHITE, false, 0)
+	gb.commit(_hatch_door, Mats.all_local(), false)
+	_hatch_bolt = Node3D.new()
+	_hatch_bolt.position = Vector3(0.0, 0.05, -long + 0.05)
+	_hatch_door.add_child(_hatch_bolt)
+	var bolt := GeoBuilder.new()
+	bolt.chunk_size = 0.0
+	bolt.cylinder(&"bronze", Vector3(-0.36, 0.0, 0.0), 0.014, 0.014, 0.62, 10, Color.WHITE, true, true, Basis(Vector3(0, 0, 1), -PI * 0.5))
+	bolt.cylinder(&"bronze", Vector3(0.12, 0.0, 0.0), 0.011, 0.013, 0.07, 8, Color.WHITE, false, true)
+	bolt.commit(_hatch_bolt, Mats.all_local(), false)
+	# Night, and the paving far down, where the floor opens.
+	var under := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(2.4, 2.8)
+	var night := StandardMaterial3D.new()
+	night.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	night.albedo_color = Color(0.012, 0.018, 0.034)
+	q.material = night
+	under.mesh = q
+	under.rotation.x = -PI * 0.5
+	under.position = Vector3(0.0, -1.9, HATCH.get_center().y)
+	interior.add_child(under)
+
+
+## The bolt of the hatch, for the hand that draws it.
+func hatch_bolt() -> Node3D:
+	return _hatch_bolt
+
+
+## Draws the bolt over [param seconds] ...
+func draw_bolt(seconds: float = 0.4) -> void:
+	create_tween().tween_property(_hatch_bolt, "position:x", -0.24, seconds).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+
+## ... and lets the hatch swing down out of the belly.
+func drop_hatch(seconds: float = 0.8) -> void:
+	create_tween().tween_property(_hatch_door, "rotation:x", -1.75, seconds).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+
+
 ## World position of the hatch inside.
 func hatch() -> Vector3:
-	return interior.global_transform * Vector3(0.0, 0.1, 1.2)
+	return interior.global_transform * Vector3(0.0, 0.05, HATCH.position.y + 0.06)
 
 
 ## World position at the foot of the rope outside.

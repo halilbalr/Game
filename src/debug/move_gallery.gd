@@ -23,7 +23,7 @@ func _process(_delta: float) -> void:
 	if _wait > 0:
 		return
 	if _i > 0:
-		_save(_moves[_i - 1])
+		await _save(_moves[_i - 1])
 	if _i >= _moves.size():
 		set_process(false)
 		await get_tree().process_frame
@@ -39,17 +39,18 @@ func _process(_delta: float) -> void:
 			vm.kick(0.17, 0.44)
 		else:
 			vm.attack(kind, 0.24, 0.12, 0.4)
+		(mission.get("player") as Player).set_process(false)
+		(mission.get("player") as Player).set_physics_process(false)
 		var left := float(_moves[_i].get_slice("@", 1))
 		while left > 0.0:
 			vm.update(minf(left, 1.0 / 120.0), 0.0, Vector2.ZERO, false)
 			left -= 1.0 / 120.0
-		(mission.get("player") as Player).set_process(false)
 	elif Game.args.get("fp_hold", "hit") == "wind":
 		(mission.get("player") as Player).viewmodel.attack(kind, 0.2, 1e4, 1e4)
 	else:
 		(mission.get("player") as Player).viewmodel.attack(kind, 0.2, 0.1, 1e4)
 	_i += 1
-	_wait = 4 if "@" in _moves[_i - 1] else 30
+	_wait = 5 if "@" in _moves[_i - 1] else 30
 
 
 func _save(kind: String) -> void:

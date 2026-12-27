@@ -66,6 +66,52 @@ func test_a_phone_draws_at_its_tier_scale_less_what_a_slow_frame_rate_gave_up() 
 	eq(int(seen["msaa"]), Viewport.MSAA_DISABLED, "no multisampling pass on a phone")
 
 
+func test_a_browser_with_time_to_spare_draws_every_pixel() -> void:
+	# Arrange: a computer's browser at Medium, whose tier draws two thirds.
+	var was := {"web": Game.web, "mobile": Game.mobile, "scale": Game._res_scale, "quality": Game.settings["quality"], "full": Game.settings.get("full", false)}
+	Game.web = true
+	Game.mobile = false
+	Game.settings["quality"] = 1
+	Game.settings["full"] = false
+	Game._res_scale = 1.0
+	Game.apply_settings()
+	var first := Game.render_scale()
+	var plain := Game.get_viewport().msaa_3d
+	# Act: sixty frames a second for half a minute.
+	for i in 20:
+		Game._res_scale = Game.sharper(Game._res_scale, 60.0, Game._res_top)
+	var best := Game.render_scale()
+	var smooth: Viewport.MSAA = Game._multisampling()
+	var top := Game._res_top
+	Game.mobile = true
+	Game.apply_settings()
+	var phone_top := Game._res_top
+	var on_phone := Game.render_scale()
+	Game.web = was["web"]
+	Game.mobile = was["mobile"]
+	Game.settings["quality"] = was["quality"]
+	Game.settings["full"] = was["full"]
+	Game._res_scale = was["scale"]
+	Game.apply_settings()
+	# Assert
+	near(first, float(Game.LITE_TIERS[1]["scale"]), 0.001, "it does not begin at its tier's")
+	eq(plain, Viewport.MSAA_DISABLED, "")
+	near(best, 1.0, 0.001, "it stays at %.2f of the pixels" % best)
+	eq(smooth, Viewport.MSAA_2X, "its edges stay jagged")
+	check(top > 1.4, "")
+	near(phone_top, 1.0, 0.001, "a phone goes over its option")
+	near(on_phone, float(Game.LITE_TIERS[1]["scale"]), 0.001, "")
+
+
+func test_sharpness_gives_way_before_the_frame_rate_does() -> void:
+	near(Game.sharper(1.3, 60.0, 1.49), 1.3 * 1.08, 0.001, "")
+	near(Game.sharper(1.45, 60.0, 1.49), 1.49, 0.001, "over the top")
+	check(Game.sharper(1.4, 40.0, 1.49) < 1.4, "forty frames a second are not smooth: what was added goes")
+	near(Game.sharper(1.0, 40.0, 1.49), 1.0, 0.001, "but the option's own sharpness stays")
+	check(Game.sharper(1.0, 22.0, 1.49) < 0.9, "")
+	near(Game.sharper(0.46, 10.0, 1.49), 0.45, 0.001, "there is a floor")
+
+
 func test_on_a_phone_a_struck_man_still_falls_in_the_physics_engine() -> void:
 	# Arrange
 	var floor_body := StaticBody3D.new()

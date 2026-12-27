@@ -155,6 +155,19 @@ func box(mat: StringName, xform: Transform3D, size: Vector3, col: Color = Color.
 		quad(mat, p[1], p[0], p[4], p[5], col, collide, top)
 
 
+## A box that is only felt: collision, with nothing drawn.
+func solid(xform: Transform3D, size: Vector3) -> void:
+	var h := size * 0.5
+	var faces := _col(_chunk_key(xform.origin))
+	for face: Array in [[2, 1, 5, 6], [0, 3, 7, 4], [7, 6, 5, 4], [0, 1, 2, 3], [3, 2, 6, 7], [1, 0, 4, 5]]:
+		var p: Array[Vector3] = []
+		for k: int in face:
+			p.append(xform * Vector3(h.x if k in [1, 2, 5, 6] else -h.x, h.y if k >= 4 else -h.y, h.z if k in [2, 3, 6, 7] else -h.z))
+		for k in [0, 2, 1, 0, 3, 2]:
+			faces.append(p[k])
+	_collision[_chunk_key(xform.origin)] = faces
+
+
 ## Axis-aligned box given by its minimum corner and size, optionally rotated
 ## about the vertical axis through [param pivot].
 func block(mat: StringName, min_corner: Vector3, size: Vector3, col: Color = Color.WHITE,

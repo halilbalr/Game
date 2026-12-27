@@ -12,12 +12,18 @@ extends RefCounted
 
 ## Height (m) below which the sea bottom drops away steeply.
 const SHELF := 0.5
+## A step (m) between dug ground and the hill it is dug from that is left open
+## for a face of rock.
+const SHEER := 0.8
 
 var center: Vector2
 var radii: Vector2
 var peak: float
 var seed_value: int
-## Areas levelled to a height: [centre Vector2, radius, height]. Blended at the edges.
+## Areas levelled to a height: [centre Vector2, radius, height]. Blended at the
+## edges. With a fourth, a unit Vector2, only the half on that side of the
+## centre is dug out, and the hill stands sheer behind it: the ground is left
+## out along that line, for whoever dug it to face with rock (see Cave.face).
 var flats: Array = []
 ## Extra hills: [centre Vector2, radius, height].
 var hills: Array = []
@@ -30,6 +36,14 @@ var cliffs: float = 0.0
 var walked: bool = false
 ## False for ground whose trees and stones someone else sets out.
 var clothed: bool = true
+## Ways worn in the turf by feet and hooves, as points (x, z) the way runs
+## through, at most [constant TRACK_POINTS]: bare earth, and no grass on it.
+var track: Array[Vector2] = []
+const TRACK_POINTS := 12
+## How wide (m) such a way is worn.
+const TRACK_WIDTH := 1.5
+## Places where [method turf] sets nothing: [centre Vector2, radius].
+var bare: Array = []
 ## Colours of the ground other than an Aegean island's: parameters of
 ## island.gdshader (sand, wet_sand, rock, scrub, grass) by name.
 var tint: Dictionary = {}
@@ -142,6 +156,8 @@ func height(x: float, z: float) -> float:
 			h = maxf(h, lerpf(-8.0, top, pow(clampf(1.0 - pow(d, 4.0), 0.0, 1.0), 0.35)))
 	for flat: Array in flats:
 		var d := Vector2(x, z).distance_to(flat[0])
+		if flat.size() > 3 and (Vector2(x, z) - (flat[0] as Vector2)).dot(flat[3]) < 0.0:
+			continue
 		var k := smoothstep(float(flat[1]) * 1.6, float(flat[1]), d)
 		h = lerpf(h, float(flat[2]), k)
 	# Below the strand the bottom falls away quickly, so the shallows never
@@ -149,6 +165,16 @@ func height(x: float, z: float) -> float:
 	if h < SHELF:
 		h = SHELF + (h - SHELF) * 2.6
 	return h
+
+
+## Where (x, z) lies by a flat dug into a hillside: 1 on the dug side, -1 on
+## the hill, 0 away from any.
+func _dug(x: float, z: float) -> int:
+	for flat: Array in flats:
+		var off := Vector2(x, z) - (flat[0] as Vector2)
+		if flat.size() > 3 and off.length() < float(flat[1]) * 1.7:
+			return 1 if off.dot(flat[3]) >= 0.0 else -1
+	return 0
 
 
 ## The spacing (m) of the drawn ground's grid.
@@ -180,6 +206,8 @@ func drawn_height(x: float, z: float) -> float:
 	var w := fz - j
 	var x0 := o.x + i * step
 	var z0 := o.y + j * step
+	if _dug(x0, z0) * _dug(x0 + step, z0 + step) < 0:
+		return height(x, z)
 	var a := height(x0, z0)
 	var c := height(x0 + step, z0 + step)
 	# The cell's two triangles, a-c-b and a-d-c, split along a to c.
@@ -198,9 +226,12 @@ func build(parent: Node3D) -> void:
 	var nz := int(half.y * 2.0 / step)
 	var hs := PackedFloat32Array()
 	hs.resize((nx + 1) * (nz + 1))
+	var dug := PackedInt32Array()
+	dug.resize(hs.size())
 	for j in nz + 1:
 		for i in nx + 1:
 			hs[j * (nx + 1) + i] = height(center.x - half.x + i * step, center.y - half.y + j * step)
+			dug[j * (nx + 1) + i] = _dug(center.x - half.x + i * step, center.y - half.y + j * step)
 	var gb := GeoBuilder.new()
 	gb.chunk_size = WALKED_TILE if walked else 0.0
 	var mat := ShaderMaterial.new()
@@ -211,6 +242,12 @@ func build(parent: Node3D) -> void:
 		Mats.apply_photo(mat, Mats.ISLAND_PHOTO)
 	for key: String in tint:
 		mat.set_shader_parameter(key, tint[key])
+	if not track.is_empty():
+		var way := PackedVector2Array(track)
+		way.resize(TRACK_POINTS)
+		mat.set_shader_parameter("track", way)
+		mat.set_shader_parameter("track_points", mini(track.size(), TRACK_POINTS))
+		mat.set_shader_parameter("track_width", TRACK_WIDTH)
 	material = mat
 	for j in nz:
 		for i in nx:
@@ -222,20 +259,27 @@ func build(parent: Node3D) -> void:
 			var d := Vector3(x0, hs[(j + 1) * (nx + 1) + i], z0 + step)
 			if maxf(maxf(a.y, b.y), maxf(c.y, d.y)) < -3.0:
 				continue
-			var na := _normal(hs, nx, nz, i, j, step)
-			var nb := _normal(hs, nx, nz, i + 1, j, step)
-			var nc := _normal(hs, nx, nz, i + 1, j + 1, step)
-			var nd := _normal(hs, nx, nz, i, j + 1, step)
+			var sides := [dug[j * (nx + 1) + i], dug[j * (nx + 1) + i + 1], dug[(j + 1) * (nx + 1) + i + 1], dug[(j + 1) * (nx + 1) + i]]
+			if sides.has(1) and sides.has(-1) and maxf(maxf(a.y, b.y), maxf(c.y, d.y)) - minf(minf(a.y, b.y), minf(c.y, d.y)) > SHEER:
+				continue
+			var na := _normal(hs, dug, nx, nz, i, j, step)
+			var nb := _normal(hs, dug, nx, nz, i + 1, j, step)
+			var nc := _normal(hs, dug, nx, nz, i + 1, j + 1, step)
+			var nd := _normal(hs, dug, nx, nz, i, j + 1, step)
 			gb.tri_smooth(&"island", a, c, b, na, nc, nb, Color.WHITE, Color.WHITE, Color.WHITE, true)
 			gb.tri_smooth(&"island", a, d, c, na, nd, nc, Color.WHITE, Color.WHITE, Color.WHITE, true)
 	gb.commit(parent, {&"island": mat})
 
 
-static func _normal(hs: PackedFloat32Array, nx: int, nz: int, i: int, j: int, step: float) -> Vector3:
-	var l := hs[j * (nx + 1) + maxi(i - 1, 0)]
-	var r := hs[j * (nx + 1) + mini(i + 1, nx)]
-	var u := hs[maxi(j - 1, 0) * (nx + 1) + i]
-	var dn := hs[mini(j + 1, nz) * (nx + 1) + i]
+static func _normal(hs: PackedFloat32Array, dug: PackedInt32Array, nx: int, nz: int, i: int, j: int, step: float) -> Vector3:
+	var here := j * (nx + 1) + i
+	# (The hill behind dug ground is not its slope, nor the ground before it the hill's.)
+	var by := func(k: int) -> float:
+		return hs[here] if dug[k] * dug[here] < 0 else hs[k]
+	var l: float = by.call(j * (nx + 1) + maxi(i - 1, 0))
+	var r: float = by.call(j * (nx + 1) + mini(i + 1, nx))
+	var u: float = by.call(maxi(j - 1, 0) * (nx + 1) + i)
+	var dn: float = by.call(mini(j + 1, nz) * (nx + 1) + i)
 	return Vector3(l - r, 2.0 * step, u - dn).normalized()
 
 
@@ -307,14 +351,20 @@ func dress(parent: Node3D) -> void:
 	for kind: String in trees:
 		var list: Array[Transform3D] = trees[kind]
 		if not list.is_empty():
-			var mmi := Props._multimesh(parent, Props.tree_mesh(kind, seed_value + kind.length()), list, "Trees_" + kind, 1400.0)
-			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if lite else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			# Two of each kind, in turn; in pieces, as the ground is, so only
+			# the nearest are drawn in full.
+			for half in 2 if walked else 1:
+				var some: Array[Transform3D] = []
+				for i in range(half, list.size(), 2 if walked else 1):
+					some.append(list[i])
+				if not some.is_empty():
+					Clutter._scatter(parent, Arbor.tree(kind, seed_value + kind.length() + half), some, "Trees_%s%d" % [kind, half], 1400.0, not lite, WALKED_TILE * 0.5 if walked else 0.0)
 	# In pieces as the ground is (see WALKED_TILE). A piece is dropped by
 	# the distance to its middle, so its reach grows with its size.
 	var tile := WALKED_TILE if walked else 0.0
 	var reach := tile * 0.5 if walked else maxf(radii.x, radii.y)
 	if not scrub.is_empty():
-		Clutter._scatter(parent, Clutter.scrub_mesh(), scrub, "Maquis", (500.0 if lite else 900.0) + reach, false, tile)
+		Arbor.plant(parent, scrub, "Maquis", (500.0 if lite else 900.0) + reach, false, tile * 0.5)
 	# Photoscanned boulders and faces of rock (Scans) where the photographed
 	# materials are drawn; else the procedural stone, the steep ones among
 	# the rest.
@@ -324,6 +374,75 @@ func dress(parent: Node3D) -> void:
 	if not (Scans.wanted() and Scans.scatter(parent, "boulder", rocks, "Boulders", range_end, not lite, tile, Scans.ISLAND)):
 		if not rocks.is_empty():
 			Clutter._scatter(parent, Clutter.stone_mesh(), rocks, "Boulders", range_end, not lite, tile)
+
+
+## How far (m) (x, z) lies from the nearest worn way ([member track]).
+func off_track(x: float, z: float) -> float:
+	var q := Vector2(x, z)
+	var best := INF
+	for i in track.size() - 1:
+		best = minf(best, q.distance_to(Geometry2D.get_closest_point_to_segment(q, track[i], track[i + 1])))
+	return best
+
+
+## Grass, flowers and small stones on the ground a man walks close by: round
+## every levelled place (see [member flats]) to [param reach] times its
+## radius, [param thick] tufts to the square metre. Seen near only.
+func turf(parent: Node3D, reach: float = 2.0, thick: float = 2.6) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value * 104729 + 5
+	var lite := Game.lite
+	var step := 1.0 / sqrt(thick * (0.45 if lite else 1.0))
+	var kinds := {"straw": [] as Array[Transform3D], "green": [] as Array[Transform3D], "white": [] as Array[Transform3D],
+		"red": [] as Array[Transform3D]}
+	var stones: Array[Transform3D] = []
+	var taken := {}
+	for flat: Array in flats:
+		var at: Vector2 = flat[0]
+		# (A yard dug out of a hill has its walls at its edge.)
+		var r := float(flat[1]) * (reach if flat.size() < 4 else 1.25)
+		var n := int(r / step)
+		for j in range(-n, n + 1):
+			for i in range(-n, n + 1):
+				var cell := Vector2i(roundi(at.x / step) + i, roundi(at.y / step) + j)
+				if taken.has(cell):
+					continue
+				taken[cell] = true
+				var x := (cell.x + rng.randf_range(-0.5, 0.5)) * step
+				var z := (cell.y + rng.randf_range(-0.5, 0.5)) * step
+				var turn := rng.randf() * TAU
+				var size := rng.randf_range(0.7, 1.35)
+				var pick := rng.randf()
+				if Vector2(x, z).distance_to(at) > r or _dug(x, z) < 0:
+					continue
+				var y := drawn_height(x, z)
+				var way := off_track(x, z)
+				var rise := absf(height(x + 1.0, z) - height(x - 1.0, z)) + absf(height(x, z + 1.0) - height(x, z - 1.0))
+				if y < 2.4 or rise > 1.7 or bare.any(func(b: Array) -> bool: return Vector2(x, z).distance_to(b[0]) < float(b[1])):
+					continue
+				# Drifts: thick here, thin there, one flower's own patch beside another's.
+				var drift := Island._fbm(Vector2(x, z) * 0.09, seed_value + 41.0)
+				if pick < 0.012 or (way < TRACK_WIDTH * 0.8 and pick < 0.02):
+					var s := rng.randf_range(0.25, 0.8)
+					stones.append(bed(x, y, z, Vector2.ZERO, turn, s, 0.9))
+				if way < TRACK_WIDTH * (0.55 + 0.5 * drift) or pick > 0.35 + 1.1 * drift:
+					continue
+				var xf := Transform3D(Basis(Vector3.UP, turn).scaled(Vector3(size, size * rng.randf_range(0.8, 1.2), size)), Vector3(x, y - 0.02, z))
+				var bloom := Island._fbm(Vector2(x, z) * 0.13, seed_value + 47.0)
+				var kind := "green" if Island._fbm(Vector2(x, z) * 0.05, seed_value + 43.0) > 0.48 else "straw"
+				if bloom > 0.62 and rng.randf() < 0.4:
+					kind = "white"
+				elif bloom < 0.34 and rng.randf() < 0.3:
+					kind = "red"
+				(kinds[kind] as Array[Transform3D]).append(xf)
+	var far := 34.0 if lite else 80.0
+	var meshes := {"straw": Clutter.grass_mesh(Clutter.STRAW, 0.36), "green": Clutter.grass_mesh(Clutter.OLIVE.lerp(Clutter.STRAW, 0.25), 0.3),
+		"white": Clutter.meadow_mesh(true), "red": Clutter.meadow_mesh(false)}
+	for kind: String in kinds:
+		if not (kinds[kind] as Array).is_empty():
+			Clutter._scatter(parent, meshes[kind], kinds[kind], "Turf_" + kind, far, false, 24.0, Mats.get_mat(&"grass"))
+	if not (Scans.wanted() and Scans.scatter(parent, "field", stones, "TurfStones", 120.0, false, 48.0, Scans.ISLAND)) and not stones.is_empty():
+		Clutter._scatter(parent, Clutter.stone_mesh(), stones, "TurfStones", 120.0, false, 48.0)
 
 
 ## A boulder of scale [param r] (a stone's 0.6 m footprint times it) and
@@ -354,6 +473,10 @@ static func crag_basis(downhill: Vector2, s: float, jitter: float) -> Basis:
 
 func _in_flat(x: float, z: float) -> bool:
 	for flat: Array in flats:
-		if Vector2(x, z).distance_to(flat[0]) < float(flat[1]) * 1.15:
+		var off := Vector2(x, z) - (flat[0] as Vector2)
+		# (Behind a dug one the hill goes on, but for the edge of its face.)
+		if off.length() < float(flat[1]) * (1.15 if flat.size() < 4 else 1.7) and (flat.size() < 4 or absf(off.dot(flat[3])) < 7.0):
+			return true
+		if off.length() < float(flat[1]) * 1.15 and (flat.size() < 4 or off.dot(flat[3]) > 0.0):
 			return true
 	return false

@@ -156,5 +156,19 @@
       0.1706,
       0.1067
     ]
+  },
+  "bark": {
+    "asset": "bark_brown_02",
+    "name": "Bark Brown 02",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "url": "https://polyhaven.com/a/bark_brown_02",
+    "size_m": 1.0,
+    "mean_albedo": [
+      0.1195,
+      0.0976,
+      0.0576
+    ]
   }
 }

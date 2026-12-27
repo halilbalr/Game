@@ -92,6 +92,28 @@ func bar_position() -> Vector3:
 	return _bar.global_position
 
 
+## The bar itself, for the hands that go under it.
+func bar_node() -> Node3D:
+	return _bar
+
+
+## How high the bar's brackets hold it: raised this far, it is out of them (m).
+const BRACKETS := 0.42
+
+
+## Raises the bar to [param k] (0 to 1) of the way out of its brackets, as a
+## man heaves at it: up with a jerk, and settling a little.
+func heave(k: float) -> void:
+	if not barred:
+		return
+	Sfx.play_at(&"wood", _bar.global_position)
+	var to := 1.35 + BRACKETS * k
+	var tw := create_tween()
+	tw.tween_property(_bar, "position:y", to + 0.035, 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(_bar, "rotation:z", 0.012 * (1.0 if int(k * 10.0) % 2 == 0 else -1.0), 0.34)
+	tw.tween_property(_bar, "position:y", to, 0.22).set_trans(Tween.TRANS_SINE)
+
+
 ## Lifts the bar out of its brackets.
 func lift_bar() -> void:
 	if not barred:

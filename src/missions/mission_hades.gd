@@ -698,7 +698,7 @@ func _tiresias() -> void:
 	player.combat_enabled = true
 	mark("let_drink")
 	objective("give", pit.global_position + Vector3(0.0, 0.3, 0.0))
-	await _put_up("Put up your sword", pit.global_position, 0.2)
+	await _put_up("Put up your sword", pit.global_position, 0.2, &"sheathe")
 	hud.set_objective("")
 	player.combat_enabled = false
 	scene_begin()
@@ -730,11 +730,12 @@ func _tiresias() -> void:
 
 
 ## The sword put away, or a hand held out: one press of Use at [param at].
-func _put_up(prompt: String, at: Vector3, height: float) -> void:
-	var it := add_interactable(at, prompt, 0.7, 5.5, height)
+func _put_up(prompt: String, at: Vector3, height: float, deed: StringName) -> void:
+	var it := add_interactable(at, prompt, 0.0, 5.5, height, deed)
 	it.aim_cone = 0.6
 	await used(it)
 	it.queue_free()
+	await wait(Handwork.seconds(deed) - Handwork.contact(deed))
 
 
 ## [param s] kneels to the blood from [param from], at [param lip], and drinks:
@@ -784,7 +785,7 @@ func _mother() -> void:
 	var hers := _her_place()
 	_settle(mother, hers, player.global_position)
 	objective("let_her", mother)
-	await _put_up("Let her come to the blood", mother.global_position, 1.3)
+	await _put_up("Let her come to the blood", mother.global_position, 1.3, &"offer")
 	hud.set_objective("")
 	player.combat_enabled = false
 	Sfx.music(&"lament")
@@ -980,7 +981,7 @@ func _ajax(me: Vector3, apart: Vector3) -> void:
 	_put_hero(me, apart + Vector3(0.0, 1.6, 0.0))
 	player.move_enabled = false
 	objective("call", ajax)
-	var it := add_interactable(apart, "Call to Ajax", 0.0, 16.0, 1.6)
+	var it := add_interactable(apart, "Call to Ajax", 0.0, 16.0, 1.6, &"call")
 	await used(it)
 	it.queue_free()
 	hud.set_objective("")

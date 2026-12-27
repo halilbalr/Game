@@ -119,7 +119,7 @@ static func weapon_mesh(kind: String, mats: Dictionary, cache_key: String = "wor
 					Sculpt.lathe(gb, &"silver", Transform3D(Basis(Vector3(0, 0, 1), -sx * PI * 0.5), Vector3(sx * 0.0125, 0, z)),
 						PackedVector2Array([Vector2(0.006, 0.0), Vector2(0.004, 0.003), Vector2(0.0, 0.004)]), 6, Color.WHITE, 1.0, 1)
 			Sculpt.lathe(gb, &"ivory", Transform3D(fwd, Vector3(0, 0, 0.078)), PackedVector2Array([Vector2(0.0, -0.024), Vector2(0.021, -0.012),
-				Vector2(0.025, 0.004), Vector2(0.0, 0.02)]), 10, Color.WHITE)
+				Vector2(0.025, 0.004), Vector2(0.0, 0.02)]), 12, Color(0.78, 0.69, 0.52), 0.85)
 	Sculpt.body = was_body
 	var mesh := Sculpt.mesh_with_lods(gb, mats)
 	_cache[key] = mesh

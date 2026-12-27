@@ -6,6 +6,8 @@
 // Compatibility; photographed, 15 texture reads a pixel (12 on phones).
 shader_type spatial;
 
+#include "res://assets/shaders/coding.gdshaderinc"
+
 #include "world_common.gdshaderinc"
 
 uniform vec3 sand : source_color = vec3(0.72, 0.64, 0.48);
@@ -13,6 +15,12 @@ uniform vec3 wet_sand : source_color = vec3(0.42, 0.37, 0.28);
 uniform vec3 rock : source_color = vec3(0.64, 0.61, 0.55);
 uniform vec3 scrub : source_color = vec3(0.30, 0.34, 0.17);
 uniform vec3 grass : source_color = vec3(0.58, 0.52, 0.30);
+// Ways trodden bare: the points a way runs through (x, z), how many of them
+// are set, and how wide it is worn (m). See Island.track.
+uniform vec2 track[12];
+uniform int track_points = 0;
+uniform float track_width = 1.5;
+uniform vec3 earth : source_color = vec3(0.50, 0.41, 0.29);
 uniform float meadow = 0.0; // 1: green and flowering (the Sirens' meadow)
 
 group_uniforms photo;
@@ -36,6 +44,18 @@ uniform sampler2D sand_arm : hint_default_white, filter_linear_mipmap_anisotropi
 uniform float sand_size = 15.0;
 uniform vec3 sand_mean = vec3(0.3);
 group_uniforms;
+
+// How far a way's middle is from [param p], in its own half widths.
+float off_track(vec2 p) {
+	float best = 1e6;
+	for (int i = 0; i < track_points - 1; i++) {
+		vec2 a = track[i];
+		vec2 ab = track[i + 1] - a;
+		vec2 d = p - a - ab * clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0);
+		best = min(best, dot(d, d));
+	}
+	return sqrt(best) / track_width;
+}
 
 void vertex() {
 	WORLD_UV(VERTEX, NORMAL, MODEL_MATRIX)
@@ -65,9 +85,15 @@ void fragment() {
 	float y = w_pos.y;
 	float n = fbm(w_pos.xz * 0.08);
 	float fine = fbm(w_pos.xz * 0.9 + 3.0);
-	vec3 green = mix(grass, scrub, smoothstep(0.35, 0.65, n));
+	vec3 green = mix(web_lin(grass), web_lin(scrub), smoothstep(0.35, 0.65, n));
 	green = mix(green, vec3(0.22, 0.4, 0.14), meadow);
-	vec3 col = green;
+	float worn = 0.0;
+	if (track_points > 1) {
+		// Its edges wander, and grass creeps in between the feet.
+		float off = off_track(w_pos.xz + (vec2(n, fine) - 0.5) * 1.6);
+		worn = smoothstep(1.25, 0.45, off + (fine - 0.5) * 0.7);
+	}
+	vec3 col = mix(green, web_lin(earth), worn);
 	// Steep ground is bare stone, banded by its bedding.
 	float steep = smoothstep(0.82, 0.62, up + (n - 0.5) * 0.2);
 	// On a cliff face the ground plane's noise runs straight down the rock
@@ -77,12 +103,12 @@ void fragment() {
 	vec2 wt = pow(an.xz, vec2(4.0));
 	wt /= max(wt.x + wt.y, 1e-4);
 	float joint = 0.0;
-	vec3 stone = cliff(vec2(w_pos.z, y), rock, joint) * wt.x + cliff(vec2(w_pos.x, y), rock, joint) * wt.y;
+	vec3 stone = cliff(vec2(w_pos.z, y), web_lin(rock), joint) * wt.x + cliff(vec2(w_pos.x, y), web_lin(rock), joint) * wt.y;
 	joint *= 0.5;
 	col = mix(col, stone, steep);
 	// Sand on the shore, darker where the sea wets it.
 	float shore = smoothstep(2.2, 1.0, y + (n - 0.5) * 0.8);
-	col = mix(col, mix(sand, wet_sand, smoothstep(0.9, 0.1, y)) * (0.9 + 0.2 * fine), shore * (1.0 - steep * 0.6));
+	col = mix(col, mix(web_lin(sand), web_lin(wet_sand), smoothstep(0.9, 0.1, y)) * (0.9 + 0.2 * fine), shore * (1.0 - steep * 0.6));
 	// Wildflowers in the meadow: a round head in one cell in ten, white,
 	// yellow or now and then red, each with a darker eye. Far off, where a
 	// cell is smaller than a pixel, a soft pale speckle in the green instead.
@@ -114,9 +140,18 @@ void fragment() {
 		vec3 gn = photo_normal_axes(pg.nrm, photo_bump, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, -1.0));
 		vec3 dn = photo_normal_axes(pd.nrm, photo_bump, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, -1.0));
 		vec3 cg = photo_tone(pg.albedo, grass_mean, green, photo_tone_amount);
-		vec3 cc = photo_tone(pc.albedo, cliff_mean, rock * (0.86 + 0.26 * fbm(vec2(w_pos.x + w_pos.z, y) * 0.06)), photo_tone_amount);
-		cc *= 1.0 - 0.16 * smoothstep(0.55, 0.85, fbm(vec2((w_pos.x + w_pos.z) * 0.35, y * 0.03) + 11.0));
-		vec3 cd = photo_tone(pd.albedo, sand_mean, mix(sand, wet_sand, smoothstep(0.9, 0.1, y)), photo_tone_amount);
+		// Trodden earth: the turf's own picture, dry, pale and flattened.
+		cg = mix(cg, web_lin(earth) * (0.75 + 0.5 * dot(pd.albedo / sand_mean, vec3(0.333))) * 0.85, worn);
+		gn = normalize(mix(gn, mix(dn, vec3(0.0, 1.0, 0.0), 0.4), worn));
+		vec3 cc = photo_tone(pc.albedo, cliff_mean, web_lin(rock) * (0.86 + 0.26 * fbm(vec2(w_pos.x + w_pos.z, y) * 0.06)), photo_tone_amount);
+		// What no one picture of rock can show: rain that has run black down the
+		// face from the ledges, iron bled out in ochre, and paler falls.
+		vec2 face = vec2(w_pos.x + w_pos.z, y);
+		float run = smoothstep(0.5, 0.8, fbm(vec2(face.x * 0.35, y * 0.03) + 11.0)) * (0.55 + 0.45 * fbm(face * vec2(1.1, 0.12)));
+		cc *= mix(vec3(1.0), vec3(0.50, 0.49, 0.50), run);
+		cc *= mix(vec3(1.0), vec3(1.12, 0.86, 0.62), smoothstep(0.52, 0.74, fbm(face * vec2(0.055, 0.09) + 31.0)) * 0.75);
+		cc *= 0.82 + 0.4 * fbm(face * 0.045 + 5.0);
+		vec3 cd = photo_tone(pd.albedo, sand_mean, mix(web_lin(sand), web_lin(wet_sand), smoothstep(0.9, 0.1, y)), photo_tone_amount);
 		// Grass, then cliff over it where steep, then sand on the shore.
 		float sh = shore * (1.0 - steep * 0.6);
 		vec3 c = mix(mix(cg, cc, steep), cd, sh);
@@ -133,7 +168,7 @@ void fragment() {
 			float bloom = step(0.9, h) * mix(smoothstep(0.22, 0.15, d), 0.35, far);
 			c = mix(c, petal, bloom * meadow * (1.0 - steep) * (1.0 - shore));
 		}
-		ALBEDO = c;
+		ALBEDO = web_out(c);
 		float wet = sh * smoothstep(0.9, 0.0, y);
 		ROUGHNESS = mix(mix(mix(pg.rough, pc.rough, steep), pd.rough, sh), 0.35, wet);
 		AO = mix(mix(pg.ao, pc.ao, steep), pd.ao, sh);
@@ -141,7 +176,7 @@ void fragment() {
 		vec3 wn = normalize(mix(mix(gn, cn, steep), dn, sh));
 		NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	} else {
-		ALBEDO = col * mix(0.85 + 0.25 * fine, 1.0, steep);
+		ALBEDO = web_out(col * mix(0.85 + 0.25 * fine, 1.0, steep));
 		ROUGHNESS = mix(0.95, 0.6, shore * smoothstep(0.9, 0.0, y));
 		if (detail_scale > 0.5) {
 			float e = 0.15;
@@ -154,3 +189,7 @@ void fragment() {
 		}
 	}
 }
+
+#define WEB_LIGHT
+#define WEB_SPECULAR 0.3
+#include "res://assets/shaders/web_light.gdshaderinc"

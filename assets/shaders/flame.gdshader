@@ -9,6 +9,8 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
+#include "res://assets/shaders/coding.gdshaderinc"
+
 group_uniforms shape;
 // Tileable noise; r is read.
 uniform sampler2D noise_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
@@ -61,7 +63,7 @@ void fragment() {
 	eaten -= (1.0 - COLOR.a) * 0.42;
 	float a = smoothstep(0.0, 0.34, eaten) * smoothstep(0.0, 0.1, COLOR.a);
 	float heart = smoothstep(0.25, 0.8, eaten + (0.5 - fine) * 0.5) * (1.0 - age);
-	vec3 hue = mix(edge_color, COLOR.rgb * vec3(1.0, 0.72, 0.5), smoothstep(0.05, 0.5, eaten));
-	ALBEDO = mix(hue, heart_color, heart) * brightness;
+	vec3 hue = mix(web_lin(edge_color), COLOR.rgb * vec3(1.0, 0.72, 0.5), smoothstep(0.05, 0.5, eaten));
+	ALBEDO = web_out(mix(hue, web_lin(heart_color), heart) * brightness);
 	ALPHA = a * cover;
 }

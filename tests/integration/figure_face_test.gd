@@ -232,10 +232,13 @@ func test_a_beard_goes_with_the_jaw_it_grows_on() -> void:
 	# Act
 	man.call("_shape_mouth")
 	# Assert
-	var hair: MeshInstance3D = man.get("_hair")
-	check(hair.get_blend_shape_count() == MHBody.shapes().size(), "his beard has the face's movements")
-	near(hair.get_blend_shape_value(MHBody.S_JAW), (man.get("_head_mesh") as MeshInstance3D).get_blend_shape_value(MHBody.S_JAW), 0.0001, "and drops with his jaw")
-	check(hair.get_blend_shape_value(MHBody.S_JAW) > 0.3)
+	var beard: MeshInstance3D = man.get("_whiskers")
+	check(beard != null, "he has a beard of locks")
+	if beard != null:
+		check(beard.get_blend_shape_count() == MHBody.BEARD_MOVES.size(), "his beard has the face's movements")
+		var jaw := MHBody.BEARD_MOVES.find(MHBody.shapes()[MHBody.S_JAW])
+		near(beard.get_blend_shape_value(jaw), (man.get("_head_mesh") as MeshInstance3D).get_blend_shape_value(MHBody.S_JAW), 0.0001, "and drops with his jaw")
+		check(beard.get_blend_shape_value(jaw) > 0.3)
 	_done([man])
 
 

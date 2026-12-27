@@ -8,6 +8,8 @@
 shader_type spatial;
 render_mode cull_disabled, depth_draw_opaque;
 
+#include "res://assets/shaders/coding.gdshaderinc"
+
 // The crust, or the water where nothing gleams.
 uniform vec3 dark : source_color = vec3(0.022, 0.014, 0.012);
 uniform vec3 glow : source_color = vec3(1.0, 0.30, 0.05);
@@ -52,10 +54,10 @@ void fragment() {
 	fine = mix(fine, 0.5, smoothstep(0.35, 1.1, max(grain.x, grain.y)));
 	float seam = 1.0 - abs(plates * 2.0 - 1.0);
 	float heat = smoothstep(1.0 - open_share, 1.12 - open_share * 0.4, seam + 0.30 * (fine - 0.5) + 0.25 * mid * open_share);
-	vec3 fire = mix(glow, hot, heat * heat * smoothstep(0.3, 1.0, mid));
-	vec3 col = dark * (0.6 + 0.8 * fine);
+	vec3 fire = mix(web_lin(glow), web_lin(hot), heat * heat * smoothstep(0.3, 1.0, mid));
+	vec3 col = web_lin(dark) * (0.6 + 0.8 * fine);
 	ALBEDO = OUTPUT_IS_SRGB ? pow(col, vec3(1.0 / 2.2)) : col;
-	EMISSION = fire * heat * glow_energy * (0.85 + 0.15 * sin(TIME * 2.3 + UV.y * 9.0));
+	EMISSION = web_out(fire * heat * glow_energy * (0.85 + 0.15 * sin(TIME * 2.3 + UV.y * 9.0)));
 	ROUGHNESS = mix(roughness, 0.8, heat);
 	SPECULAR = 0.6;
 	float eaten = ragged * ((fine - 0.5) + 2.0 * (plates - 0.5));
@@ -64,3 +66,7 @@ void fragment() {
 		discard;
 	}
 }
+
+#define WEB_LIGHT
+#define WEB_SPECULAR 0.6
+#include "res://assets/shaders/web_light.gdshaderinc"

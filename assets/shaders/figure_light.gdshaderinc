@@ -3,6 +3,8 @@
 // that includes this has: uniform float stylize, translucent; varying float
 // v_sheen, v_skin, v_hair, v_wet.
 
+#include "res://assets/shaders/web_light.gdshaderinc"
+
 void light() {
 	float ndl = dot(NORMAL, LIGHT);
 	// Two broad tones with a soft step between, and a little light wrapping
@@ -28,4 +30,5 @@ void light() {
 	DIFFUSE_LIGHT += vec3(0.55, 0.16, 0.07) * scatter * 0.6 * ATTENUATION * LIGHT_COLOR / PI;
 	// Light through cloth from behind.
 	DIFFUSE_LIGHT += ALBEDO * translucent * clamp(-ndl, 0.0, 1.0) * ATTENUATION * LIGHT_COLOR / PI;
+	WEB_SUN_APART
 }

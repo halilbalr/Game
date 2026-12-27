@@ -2,6 +2,8 @@
 shader_type spatial;
 render_mode cull_back, depth_draw_opaque, specular_schlick_ggx;
 
+#include "res://assets/shaders/coding.gdshaderinc"
+
 uniform vec3 deep_color : source_color = vec3(0.03, 0.10, 0.16);
 uniform vec3 shallow_color : source_color = vec3(0.10, 0.26, 0.28);
 uniform float wave_scale = 0.08;
@@ -46,8 +48,12 @@ void fragment() {
 	vec3 wn = normalize(vec3(-grad.x * 1.6 * fade, 1.0, -grad.y * 1.6 * fade));
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	float fres = pow(1.0 - clamp(dot(normalize(VIEW), NORMAL), 0.0, 1.0), 4.0);
-	ALBEDO = mix(shallow_color, deep_color, clamp(0.4 + fres, 0.0, 1.0));
+	ALBEDO = web_out(mix(web_lin(shallow_color), web_lin(deep_color), clamp(0.4 + fres, 0.0, 1.0)));
 	METALLIC = 0.0;
 	SPECULAR = 0.6;
 	ROUGHNESS = roughness + 0.1 * (1.0 - fade);
 }
+
+#define WEB_LIGHT
+#define WEB_SPECULAR 0.6
+#include "res://assets/shaders/web_light.gdshaderinc"

@@ -458,7 +458,8 @@ func _shards(at: Vector3) -> void:
 ## is down again.
 func _seize() -> void:
 	mark("seize")
-	var it := add_interactable(paris.global_position, "Seize him by the crest", 0.9, 3.2, 0.9)
+	var it := add_interactable(paris.global_position, "Seize him by the crest", 0.0, 3.2, 0.9, &"seize",
+		paris.figure.handhold(&"crest"))
 	it.aim_cone = 1.3
 	var seized := {"done": false}
 	it.used.connect(func(_p: Node3D) -> void: seized["done"] = true)
@@ -472,7 +473,7 @@ func _seize() -> void:
 		it.enabled = true
 		objective("seize", paris)
 		if autoplay:
-			it.interact(player)
+			player.use(it)
 		var t := 0.0
 		var daze := _tune("daze_seconds", 8.0)
 		while not seized["done"] and t < daze and paris.is_alive():
@@ -538,6 +539,7 @@ func _process(_delta: float) -> void:
 		paris.figure.reach_r = throat + p_side * 0.05
 		_men.reach_r = _crest()
 		_men.reach_weight = 1.0
+		_men.grasping = true
 	if _held_helmet != null and is_instance_valid(_held_helmet) and _helmet_hand != null and is_instance_valid(_helmet_hand):
 		# The empty helmet hangs from a fist by its crest.
 		_held_helmet.global_position = _helmet_hand.hand_transform().origin - Vector3(0, 0.2, 0)

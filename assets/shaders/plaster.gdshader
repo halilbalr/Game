@@ -3,6 +3,8 @@
 shader_type spatial;
 render_mode cull_back, depth_draw_opaque;
 
+#include "res://assets/shaders/coding.gdshaderinc"
+
 #include "world_common.gdshaderinc"
 #include "photo_set.gdshaderinc"
 
@@ -49,7 +51,7 @@ void fragment() {
 	vec2 id;
 	float bm = brick_mask(uv_m, id);
 	float rv = reveal_mask(uv_m, height);
-	vec3 plaster = plaster_color * COLOR.rgb;
+	vec3 plaster = web_lin(plaster_color) * COLOR.rgb;
 	float blotch = fbm(uv_m * 1.3);
 	plaster *= 0.84 + 0.30 * blotch;
 	// Straw temper flecks in the mud.
@@ -60,20 +62,20 @@ void fragment() {
 	plaster = mix(plaster, plaster * vec3(0.60, 0.55, 0.48), damp * 0.75);
 	float streak = smoothstep(0.5, 0.85, fbm(vec2(uv_m.x * 3.0, uv_m.y * 0.25))) * smoothstep(0.35, 1.0, height);
 	plaster = mix(plaster, plaster * vec3(0.72, 0.68, 0.62), streak * 0.5);
-	vec3 brick = brick_color * (0.8 + 0.4 * hash21(id)) * mix(0.45, 1.0, mix(1.0, bm, fade));
+	vec3 brick = web_lin(brick_color) * (0.8 + 0.4 * hash21(id)) * mix(0.45, 1.0, mix(1.0, bm, fade));
 	if (use_photo) {
 		// Photographed mud plaster (Poly Haven, CC0) toned to the house's
 		// colour, its damp foot and wash-down as above; where the plaster has
 		// fallen away, the procedural bricks show, carrying the same mud.
 		Photo ph = photo(photo_albedo, photo_normal, photo_arm, uv_m, photo_size, true);
-		vec3 tone = plaster_color * COLOR.rgb * (0.88 + 0.24 * blotch);
+		vec3 tone = web_lin(plaster_color) * COLOR.rgb * (0.88 + 0.24 * blotch);
 		vec3 pl = photo_tone(ph.albedo, photo_mean, tone, photo_tone_amount);
 		pl = mix(pl, pl * vec3(0.60, 0.55, 0.48), damp * 0.75);
 		pl = mix(pl, pl * vec3(0.72, 0.68, 0.62), streak * 0.5);
 		vec3 detail = photo_ratio(ph.albedo, photo_mean);
 		vec3 br = brick * mix(vec3(1.0), detail, 0.5);
 		vec3 c = mix(pl, br, rv);
-		ALBEDO = mix(c, vec3(0.045, 0.04, 0.035), soot * smoothstep(0.25, 0.85, fbm(uv_m * 0.45 + 7.0) + height * 0.3));
+		ALBEDO = web_out(mix(c, vec3(0.045, 0.04, 0.035), soot * smoothstep(0.25, 0.85, fbm(uv_m * 0.45 + 7.0) + height * 0.3)));
 		ROUGHNESS = clamp(ph.rough, 0.7, 1.0);
 		SPECULAR = 0.15;
 		AO = mix(ph.ao, 1.0, 0.3);
@@ -91,7 +93,7 @@ void fragment() {
 	} else {
 		vec3 col = mix(plaster, brick, rv);
 		col = mix(col, vec3(0.045, 0.04, 0.035), soot * smoothstep(0.25, 0.85, fbm(uv_m * 0.45 + 7.0) + height * 0.3));
-		ALBEDO = col;
+		ALBEDO = web_out(col);
 		ROUGHNESS = 0.96;
 		SPECULAR = 0.15;
 		if (fade > 0.01 && detail_scale > 0.5) {
@@ -103,3 +105,7 @@ void fragment() {
 		}
 	}
 }
+
+#define WEB_LIGHT
+#define WEB_SPECULAR 0.15
+#include "res://assets/shaders/web_light.gdshaderinc"

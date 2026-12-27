@@ -138,3 +138,45 @@ def load_proxy(root, kind, name):
 def fit_proxy(p, v):
     """The proxy's vertices on body vertices [v] (as makehuman-js does)."""
     return (p["w"][:, :, None] * v[p["ref"]]).sum(axis=1) + p["off"]
+
+
+def load_mhclo(data, kind, name):
+    """A proxy as MakeHuman 1.1's own data has it (<data>/<kind>/<name>/):
+    three reference vertices, weights and an offset for each of its vertices,
+    what the offsets are measured by, its faces and their texture places."""
+    base = os.path.join(data, *kind.split("/"), name, name)
+    refs, w, off, scale, on = [], [], [], {}, False
+    for line in open(base + ".mhclo"):
+        t = line.split()
+        if not t or t[0].startswith("#"):
+            continue
+        if t[0] in ("x_scale", "y_scale", "z_scale"):
+            scale["xyz".index(t[0][0])] = (int(t[1]), int(t[2]), float(t[3]))
+        elif t[0] == "verts":
+            on = True
+        elif on and t[0][0].isdigit():
+            if len(t) >= 9:
+                refs.append([int(x) for x in t[:3]])
+                w.append([float(x) for x in t[3:6]])
+                off.append([float(x) for x in t[6:9]])
+            elif len(t) == 1:
+                refs.append([int(t[0])] * 3)
+                w.append([1.0, 0.0, 0.0])
+                off.append([0.0, 0.0, 0.0])
+        elif t[0] in ("weights", "delete_verts"):
+            on = False
+    z = np.load(base + ".npz", allow_pickle=False)
+    return {"ref": np.array(refs), "w": np.array(w), "off": np.array(off), "scale": scale,
+            "quads": z["fvert"].astype(np.int64), "uvq": z["fuvs"].astype(np.int64), "uvs": z["texco"].astype(np.float64)}
+
+
+def fit_mhclo(p, v):
+    """The vertices of proxy [p] on body vertices [v]."""
+    k = np.array([abs(v[p["scale"][a][0], a] - v[p["scale"][a][1], a]) / p["scale"][a][2] if a in p["scale"] else 1.0
+                  for a in range(3)])
+    return (p["w"][:, :, None] * v[p["ref"]]).sum(axis=1) + p["off"] * k
+
+
+def moved_mhclo(p, d):
+    """How far the vertices of proxy [p] go when the body's go [d]."""
+    return (p["w"][:, :, None] * d[p["ref"]]).sum(axis=1)

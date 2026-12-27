@@ -185,12 +185,7 @@ func _furniture(gb: GeoBuilder) -> void:
 			# A board on trestles, its cloth hanging to the floor; room behind
 			# it for a man to get up from the bench and out.
 			gb.box(&"wood_pale", Transform3D(Basis.IDENTITY, at + Vector3(0, 0.78, 0)), Vector3(0.76, 0.05, 2.2), Color.WHITE, true, 0)
-			gb.box(&"cloth", Transform3D(Basis.IDENTITY, at + Vector3(0, 0.4, 0)), Vector3(0.72, 0.72, 2.16),
-				cloths[(i + (1 if side > 0 else 0)) % cloths.size()], true, 8 | 4)
-			# Bread, and a cup or two, on each table.
-			for k in 3:
-				gb.cylinder(&"tint", at + Vector3(0.1 - k * 0.08, 0.805, -0.7 + k * 0.7), 0.05, 0.065, 0.08, 8,
-					Color(0.72, 0.52, 0.26) if k == 1 else Color(0.5, 0.36, 0.22), false)
+			_table(gb, at, cloths[(i + (1 if side > 0 else 0)) % cloths.size()], i + side * 4.0)
 			# The suitors sat with their backs to the wall, facing the hall.
 			for k in 2:
 				seats.append([Vector3(side * 5.45, 0.0, z - 0.55 + k * 1.1), PI * 0.5 * side])
@@ -216,6 +211,59 @@ func _furniture(gb: GeoBuilder) -> void:
 		gb.cylinder(&"bronze", p, 0.1, 0.06, 0.9, 8, Color.WHITE, true)
 		gb.lathe(&"bronze", Transform3D(Basis.IDENTITY, p + Vector3(0, 0.88, 0)), PackedVector2Array([Vector2(0.05, 0.0),
 			Vector2(0.28, 0.12), Vector2(0.32, 0.2)]), 12, Color.WHITE, false)
+
+
+## What is under and on a table at [param at]: trestles, a cloth in the dye
+## [param col], and what the suitors are eating.
+func _table(gb: GeoBuilder, at: Vector3, col: Color, salt: float) -> void:
+	# (Nobody walks through it, and no arrow.)
+	gb.solid(Transform3D(Basis.IDENTITY, at + Vector3(0, 0.4, 0)), Vector3(0.72, 0.8, 2.16))
+	for z: float in [-0.82, 0.82]:
+		for sx: float in [-1.0, 1.0]:
+			var lean := Basis(Vector3.BACK, sx * 0.24)
+			gb.box(&"wood_dark", Transform3D(lean, at + Vector3(sx * 0.2, 0.375, z)), Vector3(0.07, 0.79, 0.07), Color.WHITE, false, 0)
+		gb.box(&"wood_dark", Transform3D(Basis.IDENTITY, at + Vector3(0, 0.73, z)), Vector3(0.6, 0.06, 0.09), Color.WHITE, false, 0)
+	gb.box(&"wood_dark", Transform3D(Basis.IDENTITY, at + Vector3(0, 0.3, 0)), Vector3(0.05, 0.08, 1.7), Color.WHITE, false, 0)
+	Draped.table_cloth(gb, &"wool_2s", Transform3D(Basis.IDENTITY, at + Vector3(0, 0.806, 0)), Vector2(0.8, 2.24), 0.42, col, salt)
+	var top := at + Vector3(0, 0.815, 0)
+	for k in 7:
+		var r := Sculpt.noise(k, salt + 20.0)
+		var p := top + Vector3((Sculpt.noise(k, salt + 21.0) - 0.5) * 0.44, 0.0, -0.92 + k * 0.3)
+		match k % 4:
+			0:
+				# A drinking bowl on its foot, red-brown within.
+				Sculpt.lathe_hard(gb, &"bronze", Transform3D(Basis.IDENTITY, p), PackedVector2Array([Vector2(0.034, 0.0), Vector2(0.03, 0.008), Vector2(0.012, 0.018),
+					Vector2(0.014, 0.036), Vector2(0.06, 0.052), Vector2(0.078, 0.08)]), 18)
+				gb.cylinder(&"tint", p + Vector3(0, 0.066, 0), 0.066, 0.066, 0.001, 14, Color(0.2, 0.02, 0.04), false, true)
+			1:
+				# A round loaf, scored across, dusty with flour.
+				var loaf := func(u: float, v: float) -> Vector3:
+					var t := u * TAU
+					var rise := sin(v * PI * 0.5)
+					var cut := 0.006 * smoothstep(0.02, 0.0, minf(absf(cos(t)), absf(sin(t))) * rise) * (1.0 - v * 0.4)
+					return p + Vector3(cos(t) * 0.105 * rise, 0.062 * pow(cos(v * PI * 0.5), 0.6) - cut, sin(t) * 0.098 * rise)
+				var crust := func(u: float, v: float) -> Color:
+					return Color(0.66, 0.42, 0.2).lerp(Color(0.86, 0.74, 0.54), 0.6 * Sculpt.noise(floorf(u * 24.0), floorf(v * 8.0) + salt))
+				Sculpt.grid(gb, &"tint", 26, 8, loaf, crust, true, p - Vector3(0, 0.1, 0))
+			2:
+				# A platter with a joint of meat on it, its bone at one end.
+				Sculpt.lathe_hard(gb, &"wood_pale", Transform3D(Basis.IDENTITY, p), PackedVector2Array([Vector2(0.0, 0.006), Vector2(0.12, 0.006), Vector2(0.15, 0.022), Vector2(0.155, 0.018)]), 22)
+				var turn := Basis(Vector3.UP, r * TAU)
+				Sculpt.lathe(gb, &"tint", Transform3D(turn * Basis(Vector3.BACK, PI * 0.5), p + Vector3(0, 0.045, 0) + turn * Vector3(0.09, 0, 0)), PackedVector2Array([Vector2(0.0, 0.0),
+					Vector2(0.04, 0.02), Vector2(0.052, 0.07), Vector2(0.03, 0.14), Vector2(0.012, 0.165), Vector2(0.01, 0.21), Vector2(0.0, 0.215)]), 12,
+					func(u: float, v: float) -> Color:
+						return Color(0.82, 0.76, 0.62) if v > 0.72 else Color(0.36, 0.16, 0.08).lerp(Color(0.62, 0.34, 0.16), Sculpt.noise(floorf(u * 9.0), floorf(v * 9.0))), 1.0, 3)
+			3:
+				# A wine jug with its handle.
+				Sculpt.lathe(gb, &"tint", Transform3D(Basis.IDENTITY, p), PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.05, 0.0), Vector2(0.085, 0.07), Vector2(0.078, 0.14),
+					Vector2(0.036, 0.19), Vector2(0.034, 0.22), Vector2(0.05, 0.245)]), 18, Color(0.6, 0.3, 0.17), 1.0, 3)
+				var grip := func(u: float, v: float) -> Vector3:
+					var a := lerpf(-1.25, 1.35, v)
+					var t := u * TAU
+					return p + Vector3(0.05 + (0.05 + cos(t) * 0.008) * cos(a), 0.165 + (0.055 + cos(t) * 0.008) * sin(a), sin(t) * 0.011)
+				Sculpt.grid(gb, &"tint", 6, 9, grip, Color(0.52, 0.25, 0.14), true, func(_u: float, v: float) -> Vector3:
+					var a := lerpf(-1.25, 1.35, v)
+					return p + Vector3(0.05 + 0.05 * cos(a), 0.165 + 0.055 * sin(a), 0.0))
 
 
 ## Benches behind the tables, for the suitors' seats.

@@ -29,13 +29,17 @@ static func manifest() -> Dictionary:
 
 
 ## The garment [param look] is dressed in on [param body], as its key in the
-## manifest ("man_a:tunic"), or "" when his clothes are not of this kind: he
-## wears a corslet, or nothing was baked for him.
+## manifest ("man_a:tunic"), with [constant Corslet.WORN] after it when a
+## corslet presses on it; or "" when his clothes are not of this kind: he
+## wears plate, or nothing was baked for him.
 static func of(body: String, look: Dictionary) -> String:
-	if not enabled or str(look.get("armor", "none")) != "none":
+	var armor := str(look.get("armor", "none"))
+	if not enabled or (armor != "none" and armor not in Corslet.KINDS):
 		return ""
-	var key := "%s:%s" % [body, "robe" if look.get("robe", false) else "tunic"]
-	return key if (manifest().get("garments", {}) as Dictionary).has(key) else ""
+	var key := "%s:%s" % [body, "smock" if body == MHBody.INFANT else ("robe" if look.get("robe", false) else "tunic")]
+	if not (manifest().get("garments", {}) as Dictionary).has(key):
+		return ""
+	return key if armor == "none" else key + Corslet.WORN
 
 
 ## The veil for [param look] on [param body], or "" when she wears none or none
@@ -55,7 +59,7 @@ static func veil_material(look: Dictionary) -> ShaderMaterial:
 
 ## What the bake says of garment [param key].
 static func info(key: String) -> Dictionary:
-	return (manifest().get("garments", {}) as Dictionary).get(key, {})
+	return (manifest().get("garments", {}) as Dictionary).get(key.trim_suffix(Corslet.WORN), {})
 
 
 static func _slice(key: String, name: String, width: int) -> PackedByteArray:
@@ -128,6 +132,9 @@ static func mesh(key: String, without: Array[StringName] = []) -> ArrayMesh:
 	var fold := _slice(key, "fold", 1)
 	var bone := _slice(key, "bones", 1)
 	var weight := _slice(key, "weights", 1)
+	var pressed := key.ends_with(Corslet.WORN)
+	var trunk := Corslet.rings(body, Corslet.PRESSED) if pressed else []
+	var arms: Array[int] = [(MHBody.manifest()["bones"] as Array).find("arm_l"), (MHBody.manifest()["bones"] as Array).find("arm_r")]
 	var n := fold.size()
 	var spine := MHBody.joint(body, "spine")
 	var names: Array = MHBody.manifest()["bones"]
@@ -170,6 +177,17 @@ static func mesh(key: String, without: Array[StringName] = []) -> ArrayMesh:
 				b = chest
 			bones[i * 4 + k] = b
 			weights[i * 4 + k] = w
+		if pressed:
+			var arm := 0.0
+			for k in 4:
+				arm += weights[i * 4 + k] if bones[i * 4 + k] in arms else 0.0
+			var held := Corslet.hold(body, here, arm)
+			p[i] = spine + Corslet.press(trunk, here, held)
+			# (What it holds stays with the breast when an arm is raised.)
+			if held > 0.5:
+				for k in 4:
+					if bones[i * 4 + k] in arms:
+						bones[i * 4 + k] = chest
 	var raw := _slice(key, "index", 2)
 	var index := PackedInt32Array()
 	for t in range(0, raw.size() / 2, 3):
@@ -275,8 +293,11 @@ static func _clear_of(key: String, p: Vector3, off: float, side: float) -> Vecto
 
 ## The cloth in the dye of [param look]: its tunic's colour, bordered in its
 ## kilt's. One for each pair of colours, shared.
+## A "fleece" it is no cloth but a shaggy hide, the wool outward.
 static func material(look: Dictionary) -> ShaderMaterial:
 	var cloth: Color = look["tunic"]
+	if look.get("fleece", false):
+		return Fur.material(cloth, 0.03, 0.02, false, look["kilt"])
 	var trim: Color = look["kilt"]
 	var border := int(look.get("border", 1))
 	var key := "%s:%s:%d" % [cloth.to_html(false), trim.to_html(false), border]

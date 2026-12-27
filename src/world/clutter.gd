@@ -30,62 +30,153 @@ static func _rand(a: float, b: float) -> float:
 	return Sculpt.noise(a, b)
 
 
-## A tuft of dry grass: a dozen blades leaning out from a point.
+## A tuft of grass, [param height] m tall: blades standing up from a hand's
+## breadth of ground and bowing over, each its own length, lean and tone, some
+## of them dead and pale; now and then one in ear. Beyond a stone's throw each
+## blade is a single face ([constant GRASS_FAR]).
+const GRASS_BLADES := 34
+const LITE_BLADES := 18
+## The longest edge (m) the far grass may miss: at 1080 lines it is drawn from
+## about 900 times as far away.
+const GRASS_FAR := 0.018
+
+
 static func grass_mesh(col: Color, height: float) -> ArrayMesh:
-	var gb := _gb()
-	for i in 18:
-		var a := TAU * i / 18.0 + _rand(i, 1.0)
-		var lean := 0.25 + 0.5 * _rand(i, 2.0)
-		var h := height * (0.6 + 0.5 * _rand(i, 3.0))
-		var root := Vector3(cos(a), 0.0, sin(a)) * 0.05
-		var side := Vector3(-sin(a), 0.0, cos(a)) * 0.016
-		var tip := root + Vector3(cos(a) * lean * h, h, sin(a) * lean * h)
-		var tone := col.darkened(0.3 * _rand(i, 4.0))
-		gb.tri_smooth(&"tint_2s", root - side, root + side, tip, Vector3.UP, Vector3.UP, Vector3.UP,
-			tone.darkened(0.35), tone.darkened(0.35), tone.lightened(0.15))
-	return gb.build_mesh(Mats.all())
+	var s := Sward.new()
+	s.blades(col, height, LITE_BLADES if Game.lite else GRASS_BLADES, 0.86)
+	return s.mesh()
+
+
+## Blades and flowers gathered into one mesh, with a coarse one for far away.
+class Sward:
+	var at := PackedVector3Array()
+	var normal := PackedVector3Array()
+	var tint := PackedColorArray()
+	var near := PackedInt32Array()
+	var far := PackedInt32Array()
+
+	func _put(p: Vector3, n: Vector3, c: Color) -> int:
+		at.append(p)
+		normal.append(n)
+		tint.append(c)
+		return at.size() - 1
+
+	## [param count] blades of [param col], [param height] m tall; the share
+	## above [param ears] of them bear seed.
+	func blades(col: Color, height: float, count: int, ears: float) -> void:
+		for i in count:
+			var a := TAU * i / count + Clutter._rand(i, 1.0) * 2.0
+			var out := Vector3(cos(a), 0.0, sin(a))
+			var lean := 0.12 + 0.6 * Clutter._rand(i, 2.0) * Clutter._rand(i, 2.5)
+			var h := height * (0.5 + 0.75 * Clutter._rand(i, 3.0))
+			var root := out * (0.02 + 0.09 * Clutter._rand(i, 5.0))
+			var across := Vector3(-out.z, 0.0, out.x).rotated(Vector3.UP, (Clutter._rand(i, 6.0) - 0.5) * 1.6)
+			var wide := (0.0055 if not Game.lite else 0.010) * (0.7 + 0.6 * Clutter._rand(i, 7.0)) * (1.0 + height)
+			var ear := Clutter._rand(i, 8.0) > ears
+			var tone := col.darkened(0.3 * Clutter._rand(i, 4.0))
+			if Clutter._rand(i, 9.0) > 0.72:
+				tone = tone.lerp(STRAW.lightened(0.12), 0.6)
+			if ear:
+				h *= 1.35
+				tone = tone.lerp(STRAW.lightened(0.2), 0.75)
+			var first := at.size()
+			for k in 3:
+				var t: float = [0.0, 0.42, 0.76][k]
+				var w := wide * [0.9, 1.0, 0.62][k] as float
+				if ear and k == 2:
+					w = wide * 1.7
+				# Up, then over: the bend gathers toward the tip.
+				var c := root + Vector3.UP * h * (t - 0.28 * lean * t * t) + out * h * lean * (0.35 * t + 0.95 * t * t)
+				var up := (Vector3.UP + out * 0.25 * t).normalized()
+				for sgn: float in [-1.0, 1.0]:
+					_put(c + across * w * sgn, up, tone.darkened(0.45 - 0.6 * t) if t < 0.75 else tone)
+			_put(root + Vector3.UP * h * (1.0 - 0.28 * lean) + out * h * lean * 1.3, Vector3.UP, tone.lightened(0.16))
+			for q in [0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4, 4, 5, 6]:
+				near.append(first + q)
+			far.append_array([first, first + 1, first + 6])
+
+	## A stalk from [param foot] to [param top].
+	func stalk(foot: Vector3, top: Vector3, col: Color, wide: float) -> void:
+		var first := at.size()
+		for side: Vector3 in [Vector3(wide, 0.0, 0.0), Vector3(-wide * 0.5, 0.0, wide * 0.87), Vector3(-wide * 0.5, 0.0, -wide * 0.87)]:
+			_put(foot + side, Vector3.UP, col.darkened(0.25))
+			_put(top + side * 0.7, Vector3.UP, col)
+		for k in 3:
+			var n := (k + 1) % 3
+			near.append_array([first + k * 2, first + n * 2, first + k * 2 + 1, first + n * 2, first + n * 2 + 1, first + k * 2 + 1])
+		far.append_array([first, first + 2, first + 1])
+
+	## A flower open toward [param face] at [param c]: [param petals] petals
+	## [param length] m long and [param wide] m across, cupped by [param cup]
+	## (0 flat, 1 a goblet), from [param deep] at the heart to [param col].
+	func flower(c: Vector3, face: Vector3, petals: int, length: float, wide: float, cup: float, deep: Color, col: Color, turn: float) -> void:
+		var side := face.cross(Vector3.RIGHT if absf(face.x) < 0.8 else Vector3.BACK).normalized()
+		var over := face.cross(side)
+		for i in petals:
+			var a := TAU * i / petals + turn
+			var out := side * cos(a) + over * sin(a)
+			var across := face.cross(out)
+			var tone := col.darkened(0.12 * Clutter._rand(i, turn))
+			var first := at.size()
+			var up := (Vector3.UP + face * 0.5 - out * cup * 0.4).normalized()
+			_put(c, up, deep)
+			var mid := c + out * length * 0.55 + face * length * cup * 0.5
+			_put(mid + across * wide * 0.5, up, deep.lerp(tone, 0.75))
+			_put(mid - across * wide * 0.5, up, deep.lerp(tone, 0.75))
+			# The rim, frilled: its middle a little back of its corners.
+			var rim := c + out * length * (0.95 - 0.1 * cup) + face * length * cup
+			_put(rim + across * wide * 0.32, up, tone)
+			_put(rim - across * wide * 0.32, up, tone.lightened(0.08))
+			near.append_array([first, first + 1, first + 2, first + 1, first + 3, first + 2, first + 3, first + 4, first + 2])
+			far.append_array([first, first + 3, first + 4])
+
+	func mesh() -> ArrayMesh:
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = at
+		arrays[Mesh.ARRAY_NORMAL] = normal
+		arrays[Mesh.ARRAY_COLOR] = tint
+		arrays[Mesh.ARRAY_INDEX] = near
+		var made := ArrayMesh.new()
+		made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {GRASS_FAR: far})
+		made.surface_set_material(0, Mats.get_mat(&"tint_2s"))
+		return made
 
 
 ## A clump of meadow: green blades with flowers standing above them, red
-## poppies or (with [param white]) white asphodel spikes and yellow-eyed
-## chamomile.
+## poppies or (with [param white]) spikes of white asphodel among chamomile.
 static func meadow_mesh(white: bool) -> ArrayMesh:
-	var gb := _gb()
-	var leaf := OLIVE.lerp(STRAW, 0.35)
-	for i in 12:
-		var a := TAU * i / 12.0 + _rand(i, 51.0)
-		var lean := 0.2 + 0.45 * _rand(i, 52.0)
-		var h := 0.32 * (0.6 + 0.5 * _rand(i, 53.0))
-		var root := Vector3(cos(a), 0.0, sin(a)) * 0.06
-		var side := Vector3(-sin(a), 0.0, cos(a)) * 0.016
-		var tip := root + Vector3(cos(a) * lean * h, h, sin(a) * lean * h)
-		gb.tri_smooth(&"tint_2s", root - side, root + side, tip, Vector3.UP, Vector3.UP, Vector3.UP,
-			leaf.darkened(0.4), leaf.darkened(0.4), leaf.lightened(0.1))
-	var stem := OLIVE.darkened(0.2)
+	var s := Sward.new()
+	s.blades(OLIVE.lerp(STRAW, 0.2), 0.24, 10 if Game.lite else 18, 1.0)
+	var stem := OLIVE.darkened(0.15)
 	for i in 6:
 		var a := TAU * i / 6.0 + _rand(i, 54.0) * 1.3
-		var base := Vector3(cos(a), 0.0, sin(a)) * (0.05 + 0.14 * _rand(i, 55.0))
-		var top := base + Vector3((_rand(i, 56.0) - 0.5) * 0.1, 0.34 + 0.24 * _rand(i, 57.0), (_rand(i, 58.0) - 0.5) * 0.1)
-		var side := Vector3(0.006, 0.0, 0.006)
-		gb.tri_smooth(&"tint_2s", base - side, base + side, top, Vector3.UP, Vector3.UP, Vector3.UP, stem, stem, stem)
+		var foot := Vector3(cos(a), 0.0, sin(a)) * (0.05 + 0.15 * _rand(i, 55.0))
 		var spike := white and i % 2 == 0
-		var petal: Color = Color(0.93, 0.91, 0.85) if white else Color(0.75, 0.08, 0.05)
-		# A head of crossed petals, or a spike of small white blooms.
-		for k in (3 if spike else 1):
-			var c := top - Vector3(0.0, 0.05 * k, 0.0)
-			var r := 0.022 if spike else (0.03 if white else 0.045)
-			for turn in 2:
-				var d := Vector3(cos(turn * PI * 0.5 + a), 0.0, sin(turn * PI * 0.5 + a)) * r
-				gb.tri_smooth(&"tint_2s", c - d, c + d + Vector3(0, r * 0.3, 0), c + Vector3(0, r, 0) + d.rotated(Vector3.UP, 1.2),
-					Vector3.UP, Vector3.UP, Vector3.UP, petal, petal, petal.lightened(0.1))
-				gb.tri_smooth(&"tint_2s", c - d, c + d + Vector3(0, r * 0.3, 0), c - Vector3(0, r * 0.4, 0) - d.rotated(Vector3.UP, 1.2),
-					Vector3.UP, Vector3.UP, Vector3.UP, petal.darkened(0.15), petal, petal)
-			if white and not spike:
-				# Chamomile's yellow eye.
-				var eye := Color(0.95, 0.75, 0.15)
-				gb.tri_smooth(&"tint_2s", c + Vector3(-0.01, 0.004, 0.0), c + Vector3(0.01, 0.004, 0.0), c + Vector3(0.0, 0.004, 0.012),
-					Vector3.UP, Vector3.UP, Vector3.UP, eye, eye, eye)
-	return gb.build_mesh(Mats.all())
+		var tall := (0.42 + 0.26 * _rand(i, 57.0)) if spike else (0.2 + 0.2 * _rand(i, 57.0))
+		var top := foot + Vector3((_rand(i, 56.0) - 0.5) * 0.12, tall, (_rand(i, 58.0) - 0.5) * 0.12)
+		s.stalk(foot, top, stem, 0.0035 if spike else 0.0022)
+		if spike:
+			# Asphodel: open stars round the stalk below, buds at its tip.
+			for k in 9:
+				var t := k / 8.0
+				var b := a + k * 2.4
+				var face := (Vector3(cos(b), 0.35 + t, sin(b))).normalized()
+				var c := top.lerp(foot, 0.36 * (1.0 - t)) + Vector3(cos(b), 0.0, sin(b)) * 0.012
+				var open := 1.0 - 0.7 * t
+				s.flower(c, face, 6 if t < 0.7 else 3, 0.026 * open + 0.004, 0.011 * open + 0.003, 0.15 + 0.8 * t, Color(0.62, 0.5, 0.4), Color(0.95, 0.92, 0.88), b)
+		elif white:
+			# Chamomile: a yellow button in a ruff of white.
+			var face := Vector3((_rand(i, 59.0) - 0.5) * 0.7, 1.0, (_rand(i, 60.0) - 0.5) * 0.7).normalized()
+			s.flower(top, face, 9, 0.021, 0.009, -0.05, Color(0.9, 0.86, 0.7), Color(0.96, 0.95, 0.9), a)
+			s.flower(top + face * 0.002, face, 6, 0.0075, 0.008, 0.3, Color(0.9, 0.66, 0.08), Color(0.95, 0.72, 0.12), a)
+		else:
+			# A poppy: four broad petals round a black heart, some still half shut.
+			var face := Vector3((_rand(i, 59.0) - 0.5) * 1.1, 1.0, (_rand(i, 60.0) - 0.5) * 1.1).normalized()
+			var cup := 0.45 + 0.5 * _rand(i, 61.0)
+			s.flower(top, face, 4, 0.046, 0.058, cup, Color(0.07, 0.02, 0.03), Color(0.78, 0.075, 0.035), a)
+			s.flower(top + face * 0.004, face, 4, 0.038, 0.05, cup, Color(0.05, 0.02, 0.03), Color(0.68, 0.05, 0.03), a + 0.78)
+	return s.mesh()
 
 
 ## What nine years of fighting left in the ground before the gate: a broken
@@ -164,22 +255,6 @@ static func vine_mesh() -> ArrayMesh:
 	return gb.build_mesh(Mats.all())
 
 
-## A low thorny bush.
-static func scrub_mesh() -> ArrayMesh:
-	var gb := _gb()
-	for i in 5:
-		var at := Vector3(_rand(i, 5.0) - 0.5, 0.18 + 0.2 * _rand(i, 6.0), _rand(i, 7.0) - 0.5) * Vector3(0.7, 1.0, 0.7)
-		var r := 0.22 + 0.16 * _rand(i, 8.0)
-		var blob := func(u: float, v: float) -> Vector3:
-			var th := PI * v
-			var bumpy := 1.0 + 0.25 * sin(u * TAU * 5.0 + i) * sin(th * 4.0)
-			return at + Vector3(sin(th) * cos(u * TAU), -cos(th) * 0.75, sin(th) * sin(u * TAU)) * r * bumpy
-		var leaf := func(u: float, v: float) -> Color:
-			return OLIVE.darkened(0.5 - 0.5 * v).lerp(STRAW, 0.25 * _rand(floorf(u * 8.0), i))
-		Sculpt.grid(gb, &"tint", 8, 5, blob, leaf, true, null)
-	return gb.build_mesh(Mats.all())
-
-
 ## A field stone.
 static func stone_mesh() -> ArrayMesh:
 	var gb := _gb()
@@ -205,20 +280,6 @@ static func basket_mesh(full: bool) -> ArrayMesh:
 		var heap := func(u: float, _v: float) -> Color:
 			return Color(0.5, 0.42, 0.16).darkened(0.3 * _rand(floorf(u * 12.0), 9.0))
 		Sculpt.lathe(gb, &"tint", Transform3D.IDENTITY, PackedVector2Array([Vector2(0.215, 0.3), Vector2(0.14, 0.37), Vector2(0.0, 0.4)]), 10, heap)
-	return gb.build_mesh(Mats.all())
-
-
-## Two-handled jars, a group of three.
-static func amphorae_mesh() -> ArrayMesh:
-	var gb := _gb()
-	var jar := PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.05, 0.01), Vector2(0.15, 0.2), Vector2(0.17, 0.36), Vector2(0.11, 0.5),
-		Vector2(0.055, 0.56), Vector2(0.06, 0.66), Vector2(0.075, 0.68)])
-	for i in 3:
-		var at := Vector3([0.0, 0.34, 0.15][i], 0.0, [0.0, 0.04, 0.3][i])
-		var lean := Basis(Vector3(1, 0, 0.3).normalized(), [0.0, 0.06, -0.3][i])
-		var paint := func(_u: float, v: float) -> Color:
-			return Color(0.2, 0.1, 0.07) if absf(v - 0.55) < 0.03 or absf(v - 0.75) < 0.02 else CLAY.lightened(0.1 * i)
-		Sculpt.lathe(gb, &"tint", Transform3D(lean, at), jar, 10, paint, 1.0, 2)
 	return gb.build_mesh(Mats.all())
 
 
@@ -358,7 +419,7 @@ static func place(world: Node3D, info: Dictionary, density: float) -> void:
 		batch.add_to_group(&"shaft_batches")
 	_scatter(world, grass_mesh(STRAW, 0.45), grass, "GrassDry", 110.0, false, 64.0, Mats.get_mat(&"grass"))
 	_scatter(world, grass_mesh(OLIVE.lerp(STRAW, 0.3), 0.32), green, "GrassGreen", 110.0, false, 64.0, Mats.get_mat(&"grass"))
-	_scatter(world, scrub_mesh(), scrub, "Scrub", 260.0, true, 64.0, Mats.get_mat(&"scrub"))
+	Arbor.plant(world, scrub, "Scrub", 260.0, true, 64.0)
 	# Photoscanned stones (Scans) where the photographed materials are drawn.
 	if not (Scans.wanted() and Scans.scatter(world, "field", stones, "Stones", 160.0, false, 64.0, Scans.PLAIN)):
 		_scatter(world, stone_mesh(), stones, "Stones", 160.0, false)
@@ -366,12 +427,15 @@ static func place(world: Node3D, info: Dictionary, density: float) -> void:
 	# Before the houses: a thing or two against each street front, clear of
 	# the door; washing hung out on the flat roofs.
 	var kinds := house_spots(info["houses"], density)
-	var meshes := {"basket": basket_mesh(false), "basket_full": basket_mesh(true), "amphorae": amphorae_mesh(), "bench": bench_mesh(),
+	var meshes := {"basket": basket_mesh(false), "basket_full": basket_mesh(true), "bench": bench_mesh(),
 		"woodpile": woodpile_mesh(), "ladder": ladder_mesh(), "washing": washing_mesh(), "weeds": grass_mesh(OLIVE, 0.3),
 		"planter": planter_mesh(), "vine": vine_mesh()}
 	for kind: String in kinds:
 		var xfs: Array[Transform3D] = []
 		xfs.assign(kinds[kind])
+		if kind == "amphorae":
+			Pottery.group(world, xfs, "Clutter_" + kind)
+			continue
 		var reach := 70.0 if kind == "weeds" else 140.0
 		if Game.lite and kind in ["planter", "vine"]:
 			reach = LITE_NEAR
@@ -514,8 +578,9 @@ static func part_grass(feet: Array[Vector4]) -> void:
 	if at == _parted:
 		return
 	_parted = at
-	for key: StringName in [&"grass", &"scrub", &"meadow"]:
+	for key: StringName in [&"grass", &"meadow"]:
 		(Mats.get_mat(key) as ShaderMaterial).set_shader_parameter("walkers", at)
+	Arbor.bush_material().set_shader_parameter("walkers", at)
 
 
 static var _parted := PackedVector4Array()

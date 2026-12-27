@@ -1172,6 +1172,8 @@ func _behind_the_chariot(at: Vector3) -> void:
 		double.enabled = false
 	var up := Vector3.UP
 	var car := Chariot.new()
+	# "Yellow" Xanthus and "dappled" Balius (Iliad 16.149).
+	car.coats = ["chestnut", "dapple"]
 	add_child(car)
 	car.build()
 	var driver := _extra("achilles", Vector3.ZERO, Vector3.FORWARD, "", "", 1.07)
@@ -1406,7 +1408,14 @@ func _the_old_man() -> void:
 	scene_end()
 	player.look_toward(ph - up * 0.1)
 	objective("priam", ph)
-	var hand := add_interactable(kneel + up * 0.8, text("raise_prompt"), 0.0, 3.0, 0.25)
+	var hand := add_interactable(kneel + up * 0.8, text("raise_prompt"), 0.0, 3.0, 0.25, &"raise", priam.handhold(&"hands"))
+	hand.begun.connect(func(_p: Node3D) -> void:
+		# The old man lets his hands be taken.
+		var to := priam.handhold(&"hands").global_position
+		var across := priam.global_basis.x.normalized()
+		priam.reach_l = to - across * 0.08
+		priam.reach_r = to + across * 0.08
+		create_tween().tween_property(priam, "reach_weight", 1.0, 0.6))
 	await used(hand)
 	hand.queue_free()
 	hud.set_objective("")
@@ -1429,19 +1438,32 @@ func _raised(old: Node3D) -> void:
 		double.stance = &"idle"
 	place_player(seat + ahead * 0.12, yaw_to(seat, kneel))
 	var me := hero_figure()
-	var clasp := kneel - ahead * 0.35 + up * 1.02
-	if me != null:
-		me.reach_r = clasp
+	# By both hands, and the hands go up with him.
+	var clasp := Marker3D.new()
+	add_child(clasp)
+	clasp.global_position = kneel - ahead * 0.42 + up * 0.92
+	if me != null and not autoplay:
+		me.perform(&"raise", clasp)
+		me.deed_t = Handwork.contact(&"raise")
+		me.deed_waits = true
 		me.reach_weight = 1.0
-	priam.reach_r = clasp
-	priam.reach_weight = 1.0
+	var hold := func(_k: float) -> void:
+		priam.reach_l = clasp.global_position + aside * 0.08
+		priam.reach_r = clasp.global_position - aside * 0.08
+		priam.reach_weight = 1.0
+	hold.call(0.0)
 	film([pic(kneel + aside * 2.5 + ahead * 0.4 + up * 1.2, kneel - ahead * 0.4 + up * 1.1, kneel + aside * 2.2 + ahead * 0.3 + up * 1.35, kneel - ahead * 0.4 + up * 1.35, 3.0, 42.0)])
 	await wait(0.5)
 	priam.stance = &"idle"
+	if not autoplay and not _skipping:
+		var rise := create_tween().set_parallel()
+		rise.tween_property(clasp, "global_position", kneel - ahead * 0.42 + up * 1.1, 1.3).set_trans(Tween.TRANS_SINE)
+		rise.tween_method(hold, 0.0, 1.0, 1.9)
 	await wait(2.2)
 	if me != null:
-		me.reach_r = null
-		me.reach_weight = 0.0
+		me.end_deed()
+	clasp.queue_free()
+	priam.reach_l = null
 	priam.reach_r = null
 	priam.reach_weight = 0.0
 	# To the stool, and down on it.
@@ -1472,6 +1494,8 @@ func _his_son() -> void:
 	body.sleeping = true
 	body.settle()
 	var rest := body.get_parent() as Node3D
+	# A good cloak thrown over him, dyed (24.588).
+	var cloak := Draped.cloak_over(body, Color(0.36, 0.1, 0.14), Color(0.74, 0.58, 0.28))
 	# Up from his chair, with the door before him.
 	var chair := hut.at("seat")
 	var out := (hut.at("door") - chair).normalized()
@@ -1484,32 +1508,46 @@ func _his_son() -> void:
 	objective("body", step + up * 0.4)
 	await reach(step, 1.7)
 	objective("body", bier + up * 0.8)
-	var lift := add_interactable(bier + up * 0.7, text("body_prompt"), 1.6, 2.6, 0.2)
+	var lift := add_interactable(bier + up * 0.7, text("body_prompt"), 0.0, 2.6, 0.2, &"lift")
 	await used(lift)
 	lift.queue_free()
-	Sfx.play(&"effort", -6.0)
-	# In his arms, and heavy: eight paces to the wagon.
+	# Up into his arms, and heavy: eight paces to the wagon.
 	body.stance = &"borne"
 	body.settle()
-	rest.reparent(player, false)
-	rest.transform = Transform3D(Basis(up, PI * 0.5), Vector3(0.12, -0.02, -0.52))
+	cloak.queue_free()
+	cloak = Draped.cloak_over(body, Color(0.36, 0.1, 0.14), Color(0.74, 0.58, 0.28))
+	rest.reparent(player)
 	player.pace = _tune("burden", 0.42)
 	player.set_action(&"bear")
+	var borne := Transform3D(Basis(up, PI * 0.5), Vector3(0.12, -0.02, -0.52))
+	if autoplay:
+		rest.transform = borne
+	else:
+		var rise := create_tween()
+		rise.tween_property(rest, "transform", borne, Handwork.seconds(&"lift") - Handwork.contact(&"lift")).set_trans(Tween.TRANS_SINE)
 	_trace("bearing the body")
 	var wagon := hut.at("wagon")
 	objective("body", wagon + up * 0.9)
-	var down := add_interactable(wagon + up * 0.9, text("wagon_prompt"), 0.0, 3.2, 0.2)
+	var bed := hut.at("bed")
+	var on_bed := Transform3D(Basis(up, hut.global_rotation.y), bed - up * 0.12)
+	var down := add_interactable(wagon + up * 0.9, text("wagon_prompt"), 0.0, 3.2, 0.2, &"lay")
+	down.begun.connect(func(_p: Node3D) -> void:
+		# He goes down with the arms that hold him.
+		rest.reparent(self)
+		body.stance = &"laid"
+		body.settle()
+		cloak.queue_free()
+		cloak = Draped.cloak_over(body, Color(0.36, 0.1, 0.14), Color(0.74, 0.58, 0.28))
+		create_tween().tween_property(rest, "global_transform", on_bed, HANDS_UP + Handwork.contact(&"lay")).set_trans(Tween.TRANS_SINE))
 	await used(down)
 	down.queue_free()
 	hud.set_objective("")
 	mark("wagon")
 	player.pace = 1.0
 	player.set_action(&"")
-	rest.reparent(self, false)
-	var bed := hut.at("bed")
-	rest.global_transform = Transform3D(Basis(up, hut.global_rotation.y), bed - up * 0.12)
-	body.stance = &"laid"
+	rest.global_transform = on_bed
 	body.settle()
+	await wait(Handwork.seconds(&"lay") - Handwork.contact(&"lay"))
 	await _the_truce(body, bed)
 
 

@@ -498,7 +498,7 @@ static func _ring(gb: GeoBuilder, mat: StringName, r: float, y: float, h: float,
 static func _hair_band(gb: GeoBuilder, look: Dictionary, mat: StringName, y: float, h: float, thick: float, col: Color = Color.WHITE) -> void:
 	var rows: Array[PackedFloat32Array] = []
 	for k in 3:
-		rows.append(MHBody.bound(look["body"], look, y + h * 0.5 * k))
+		rows.append(MHBody.bound(look["body"], y + h * 0.5 * k))
 	# Its section: from under its lower edge, up the outside, and in again.
 	var section := [Vector3(0.0, -0.002, 0.0), Vector3(0.0, thick, 0.04), Vector3(1.0, thick * 1.25, 0.5), Vector3(2.0, thick, 0.96), Vector3(2.0, -0.002, 1.0)]
 	var n := rows[0].size()
@@ -675,7 +675,13 @@ static func head(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 		"diadem":
 			_ring(gb, &"gold", 0.086, 0.176, 0.024)
 		_ when mh:
-			_hair_band(gb, look, &"wool", 0.172, 0.018, 0.003, Color(0.5, 0.2, 0.14))
+			match str(look.get("band", "none")):
+				"wool":
+					_hair_band(gb, look, &"wool", 0.197, 0.011, 0.002, Color(0.42, 0.14, 0.1))
+				"leather":
+					_hair_band(gb, look, &"hide", 0.198, 0.008, 0.0018, LEATHER)
+				"gold":
+					_hair_band(gb, look, &"gold", 0.198, 0.009, 0.0016)
 		_:
 			_ring(gb, &"wool", 0.088, 0.172, 0.016, Color(0.5, 0.2, 0.14), 1.2, 16)
 	return Sculpt.mesh_with_lods(gb, mats)
@@ -794,11 +800,28 @@ static func _stud(gb: GeoBuilder, mat: StringName, at: Vector3, out: Vector3, r:
 	var up := Vector3.UP if absf(out.y) < 0.9 else Vector3.RIGHT
 	var x := up.cross(out).normalized()
 	var basis := Basis(x, out, x.cross(out))
-	# A small domed head: too small to be worth rounding finer on any machine.
+	# A domed head, rounder the larger it is: a rivet is never seen near.
+	var fine := r > 0.01 and Sculpt.trimmings()
 	var dome := func(u: float, v: float) -> Vector3:
 		var rr := r * cos(v * PI * 0.5)
 		return at + basis * Vector3(cos(u * TAU) * rr, r * 0.6 * sin(v * PI * 0.5), sin(u * TAU) * rr)
-	Sculpt.grid(gb, mat, 6, 2, dome, Color.WHITE, true, at - out * r)
+	Sculpt.grid(gb, mat, 14 if fine else 6, 4 if fine else 2, dome, Color.WHITE, true, at - out * r)
+
+
+## A round brooch of radius [param r] at [param at], facing [param out]: a
+## domed middle in a beaded rim. (It is seen as near as a face is.)
+static func _brooch(gb: GeoBuilder, at: Vector3, out: Vector3, r: float) -> void:
+	var up := Vector3.UP if absf(out.y) < 0.9 else Vector3.RIGHT
+	var x := up.cross(out).normalized()
+	var basis := Basis(x, out, x.cross(out))
+	# Its outline from the edge in, as [share of the radius, height].
+	var rise: Array[Vector2] = [Vector2(0.94, -0.12), Vector2(1.0, 0.06), Vector2(0.93, 0.2), Vector2(0.8, 0.2), Vector2(0.72, 0.09),
+		Vector2(0.6, 0.12), Vector2(0.5, 0.34), Vector2(0.28, 0.48), Vector2(0.0, 0.53)]
+	var face := func(u: float, v: float) -> Vector3:
+		var k := rise[clampi(roundi(v * (rise.size() - 1)), 0, rise.size() - 1)]
+		var bead := 0.05 * cos(u * TAU * 9.0) if absf(k.x - 0.86) < 0.08 else 0.0
+		return at + basis * Vector3(cos(u * TAU) * r * k.x, r * (k.y + bead), sin(u * TAU) * r * k.x)
+	Sculpt.grid(gb, &"gold", 18, rise.size() - 1, face, Color.WHITE, true, at - out * r)
 
 
 ## Trunk, neck and body armour.
@@ -843,7 +866,9 @@ static func torso(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 	if fitted:
 		var sh: Array = look["fit"].get("shoulder", [0.205, 0.43, 0.0])
 		shoulder = Vector3(absf(float(sh[0])), float(sh[1]), float(sh[2]))
-	match armor:
+	if not draped.is_empty() and armor in Corslet.KINDS:
+		Corslet.build(gb, str(look["body"]), str(look["draped"]), look)
+	match armor if draped.is_empty() or plated else "worn" if armor != "none" else "none":
 		"bronze", "bronze_gold":
 			# A bronze corslet of front and back plates, with wide shoulder
 			# pieces and a collar, after the panoply found at Dendra.
@@ -869,7 +894,7 @@ static func torso(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 			else:
 				Sculpt.lathe_hard(gb, &"bronze", Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.008)), PackedVector2Array([Vector2(0.066, 0.515),
 					Vector2(0.074, 0.55), Vector2(0.08, 0.575)]), 14, Color.WHITE, 1.05)
-			# (A fitted body's shoulder guards hang on its arms: see _sleeve_fit.)
+			# (A fitted body's shoulder guards hang on its arms: see sleeve_fit.)
 			for sx: float in ([] if fitted else [-1.0, 1.0]):
 				var tilt := Transform3D(Basis(Vector3(0, 0, 1), -sx * 0.42), Vector3(sx * (shoulder.x - 0.005), shoulder.y + 0.015, shoulder.z + 0.004))
 				Sculpt.lathe(gb, &"bronze", tilt, PackedVector2Array([Vector2(0.098, -0.07), Vector2(0.094, -0.01), Vector2(0.066, 0.04),
@@ -898,6 +923,8 @@ static func torso(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 			for i in 8:
 				var at := Sculpt.loft_point(shell, (i + 0.5) / 8.0, 0.5)
 				_stud(gb, &"bronze", at, Vector3(at.x, 0.0, at.z).normalized(), 0.016)
+		"worn":
+			pass
 		"scale":
 			Sculpt.loft(gb, &"bronze_scale", Transform3D.IDENTITY, shell, 22, Color.WHITE)
 			_band(gb, &"hide", 0.004, waist.x, waist.y, waist.z, LEATHER_DARK, square)
@@ -906,7 +933,7 @@ static func torso(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 			if draped.is_empty():
 				_band(gb, &"hide", 0.004, plain.x, plain.y, plain.z, LEATHER, square)
 				_stud(gb, &"bronze_dull", Vector3(0.0, 0.004, -plain.y), Vector3(0, 0, -1), 0.016)
-			else:
+			elif draped.get("kind", "") != "smock":
 				_girdle(gb, draped["belt"])
 	var cloak: Variant = look["cloak"]
 	if cloak is Array:
@@ -934,7 +961,7 @@ static func torso(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 		var fold := func(u: float, v: float) -> Color:
 			return cc.darkened(0.1 + 0.16 * v + 0.1 * absf(sin((u - 0.5) * 16.0)))
 		if not draped.is_empty():
-			_mantle(gb, cc, str(look["draped"]), shoulder, neckline)
+			_mantle(gb, cc, str(look["draped"]), shoulder, neckline, 0.014 if armor in Corslet.KINDS else 0.0)
 		else:
 			Sculpt.grid(gb, &"cloak", Sculpt._nb(14), Sculpt._nb(14 if from_collar else 10), fall, fold, false, Vector3(0, 0.1, 0))
 			var y0 := 0.66 if not fitted else 0.76
@@ -951,7 +978,8 @@ static func torso(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 ## A cloak worn over a draped garment [param key]: laid over both shoulders,
 ## pinned to the cloth before each, and falling behind in folds that start at
 ## the pins.
-static func _mantle(gb: GeoBuilder, dye: Color, key: String, shoulder: Vector3, neckline: float) -> void:
+## ([param over] is how much further out than the cloth it lies, over straps.)
+static func _mantle(gb: GeoBuilder, dye: Color, key: String, shoulder: Vector3, neckline: float, over: float = 0.0) -> void:
 	var nu := Sculpt._nb(30)
 	var nv := Sculpt._nb(20)
 	var cols := nu + 1
@@ -962,7 +990,7 @@ static func _mantle(gb: GeoBuilder, dye: Color, key: String, shoulder: Vector3, 
 			var s := (float(i) / nu - 0.5) * 2.0
 			var v := float(j) / nv
 			# Along the top it goes from pin to pin round the back of the neck.
-			var top := Vector3(s * (shoulder.x - 0.035), neckline + 0.012 - 0.04 * s * s, 0.08 - 0.115 * absf(s * s * s))
+			var top := Vector3(s * (shoulder.x - 0.062), neckline + 0.012 - 0.035 * s * s, 0.08 - 0.155 * absf(s * s * s))
 			var back := Vector3(s * (shoulder.x - 0.012), neckline - 0.13 - 0.03 * (1.0 - s * s), 0.1 - 0.035 * s * s)
 			var a := s * lerpf(1.15, 1.35, v)
 			var r := lerpf(0.2, 0.33, v)
@@ -970,15 +998,43 @@ static func _mantle(gb: GeoBuilder, dye: Color, key: String, shoulder: Vector3, 
 			var hang := Vector3(sin(a) * (r + gather), lerpf(neckline, -0.5, v) + 0.012 * sin(s * 6.0) * v,
 				0.045 + cos(a) * (r * lerpf(0.5, 0.72, v) + gather))
 			points[j * cols + i] = top.lerp(back, smoothstep(0.0, 0.15, v)).lerp(hang, smoothstep(0.12, 0.4, v))
+	# Let down upon the shoulders, which slope: no more than 9 cm.
+	for i in cols:
+		var fell := 0.0
+		while fell < 0.09:
+			var p := points[i] - Vector3(0.0, fell + 0.006, 0.0)
+			if Garment.over(key, p, 0.011 + over).distance_to(p) > 0.001:
+				break
+			fell += 0.006
+		for j in nv + 1:
+			points[j * cols + i].y -= fell * smoothstep(0.3, 0.0, float(j) / nv)
 	# Laid on the cloth beneath, and evened, till it does both.
 	for round_ in 3:
 		for i in points.size():
-			points[i] = Garment.over(key, points[i], 0.013)
+			points[i] = Garment.over(key, points[i], 0.013 + over)
 		var was := points.duplicate()
 		for j in range(1, nv):
 			for i in range(1, nu):
 				var k := j * cols + i
 				points[k] = was[k] * 0.4 + (was[k - 1] + was[k + 1] + was[k - cols] + was[k + cols]) * 0.15
+		# (Its edges are evened along themselves: a hem runs smooth.)
+		for i in range(1, nu):
+			points[i] = was[i] * 0.4 + (was[i - 1] + was[i + 1]) * 0.3
+		for j in range(1, nv):
+			for k: int in [j * cols, j * cols + nu]:
+				points[k] = was[k] * 0.4 + (was[k - cols] + was[k + cols]) * 0.3
+	# Gathered into its pins: the corners are drawn together under them, and
+	# pleats run out from there.
+	var pins := PackedVector3Array([points[1], points[nu - 1]])
+	for j in nv + 1:
+		for i in cols:
+			var s := (float(i) / nu - 0.5) * 2.0
+			var pin := pins[0] if s < 0.0 else pins[1]
+			var off := Vector2((1.0 - absf(s)) * 1.1, float(j) / nv * 2.6)
+			var held := smoothstep(0.55, 0.05, off.length())
+			var p := points[j * cols + i]
+			var pleat := 0.006 * sin(atan2(off.y, off.x) * 9.0) * smoothstep(0.0, 0.25, off.length()) * held
+			points[j * cols + i] = pin + (p - pin) * lerpf(1.0, 0.2, held) + (p - Vector3(0.0, p.y, 0.02)).normalized() * pleat
 	var fall := func(u: float, v: float) -> Vector3:
 		return points[clampi(roundi(v * nv), 0, nv) * cols + clampi(roundi(u * nu), 0, nu)]
 	var fold := func(u: float, v: float) -> Color:
@@ -987,9 +1043,8 @@ static func _mantle(gb: GeoBuilder, dye: Color, key: String, shoulder: Vector3, 
 			return dye.lightened(0.18)
 		return dye.darkened(0.06 + 0.2 * maxf(-sin(s * 13.0 + 0.7 * sin(s * 5.0)), 0.0) * smoothstep(0.05, 0.4, v))
 	Sculpt.grid(gb, &"cloak", nu, nv, fall, fold, false, Vector3(0, 0.1, 0))
-	for u: float in [0.02, 0.98]:
-		var at: Vector3 = fall.call(u, 0.0)
-		_stud(gb, &"gold", at + Vector3(0, 0.003, -0.006), Vector3(0, 0.6, -1).normalized(), 0.016)
+	for pin in pins:
+		_brooch(gb, pin + Vector3(0, 0.002, -0.004), Vector3(signf(pin.x) * 0.25, 0.75, -0.8).normalized(), 0.0165)
 
 
 ## The belt that gathers a draped garment: [param ring] is [y, w, df, db, z, e]
@@ -1089,10 +1144,13 @@ static func arm(look: Dictionary, upper: bool, mats: Dictionary, relaxed: bool =
 	if fit is Dictionary:
 		# A MakeHuman body's arm is its own skin (see MHBody): only the
 		# sleeve or the bracer, cut to it.
-		if upper:
-			_sleeve_fit(gb, look, fit)
+		if look.get("body", "") == MHBody.INFANT:
+			# (A small child goes with his arms and feet bare.)
+			pass
+		elif upper:
+			sleeve_fit(gb, look, fit)
 		else:
-			_bracer_fit(gb, look, fit)
+			bracer_fit(gb, look, fit)
 		return Sculpt.mesh_with_lods(gb, mats)
 	if upper:
 		# The elbow, the biceps swelling in front and the triceps behind, the
@@ -1131,7 +1189,7 @@ static func _fit_ring_at(rings: Array, y: float, grow: float) -> Array:
 
 ## The sleeve on a MakeHuman body's upper arm: from the cuff to over the
 ## shoulder, a little loose about the arm.
-static func _sleeve_fit(gb: GeoBuilder, look: Dictionary, fit: Dictionary) -> void:
+static func sleeve_fit(gb: GeoBuilder, look: Dictionary, fit: Dictionary) -> void:
 	var arm := _fit_rings(fit["sleeve_l"], 0.0)
 	var cuff := -0.25 if look["robe"] else -0.13
 	var rings := [_fit_ring_at(arm, cuff, 0.008), _fit_ring_at(arm, cuff + 0.02, 0.004)]
@@ -1149,17 +1207,19 @@ static func _sleeve_fit(gb: GeoBuilder, look: Dictionary, fit: Dictionary) -> vo
 
 ## The bracer on a MakeHuman body's forearm: bronze from wrist to near the
 ## elbow with the bronze corslet, else a leather band at the wrist.
-static func _bracer_fit(gb: GeoBuilder, look: Dictionary, fit: Dictionary) -> void:
+static func bracer_fit(gb: GeoBuilder, look: Dictionary, fit: Dictionary) -> void:
 	var fore := _fit_rings(fit["bracer_l"], 0.0)
 	var bronze: bool = look.get("armor", "none") in ["bronze", "bronze_gold"]
 	var lo: float = fore[1][0] if bronze else fore[1][0]
 	var hi: float = fore[fore.size() - 2][0] if bronze else fore[3][0]
-	var rings := [_fit_ring_at(fore, lo - 0.008, 0.0), _fit_ring_at(fore, lo, 0.005)]
+	# (Its edges turn in under the skin, so that no one looks into it.)
+	var rings := [_fit_ring_at(fore, lo - 0.004, -0.009), _fit_ring_at(fore, lo - 0.004, 0.003), _fit_ring_at(fore, lo, 0.005)]
 	for r: Array in fore:
 		if float(r[0]) > lo + 0.01 and float(r[0]) < hi - 0.01:
 			rings.append([r[0], float(r[1]) + 0.005, float(r[2]) + 0.005, float(r[3]) + 0.005, 0.0, 0.0, 2.0])
 	rings.append(_fit_ring_at(fore, hi, 0.005))
-	rings.append(_fit_ring_at(fore, hi + 0.008, 0.001))
+	rings.append(_fit_ring_at(fore, hi + 0.004, 0.003))
+	rings.append(_fit_ring_at(fore, hi + 0.004, -0.012))
 	if bronze:
 		Sculpt.loft(gb, &"bronze", Transform3D.IDENTITY, rings, 10, Color.WHITE, 1)
 	else:
@@ -1168,7 +1228,7 @@ static func _bracer_fit(gb: GeoBuilder, look: Dictionary, fit: Dictionary) -> vo
 
 ## Sandals and greaves on a MakeHuman body's shin and foot, which are its
 ## own skin (see MHBody).
-static func _leg_fit(gb: GeoBuilder, look: Dictionary, fit: Dictionary) -> void:
+static func leg_fit(gb: GeoBuilder, look: Dictionary, fit: Dictionary) -> void:
 	var sole: Dictionary = fit["sole_l"]
 	var heel: float = sole["heel"]
 	var toe: float = sole["toe"]
@@ -1371,7 +1431,8 @@ static func leg(look: Dictionary, upper: bool, mats: Dictionary) -> ArrayMesh:
 	var skin: Color = look["skin"]
 	var fit: Variant = look.get("fit")
 	if fit is Dictionary and not upper:
-		_leg_fit(gb, look, fit)
+		if look.get("body", "") != MHBody.INFANT:
+			leg_fit(gb, look, fit)
 		return Sculpt.mesh_with_lods(gb, mats)
 	if upper:
 		# The knee, the long muscles of the thigh swelling in front and behind.

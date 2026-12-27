@@ -204,7 +204,7 @@ func _offer_decoy(gp: Vector3) -> Interactable:
 	# At the doorway, the side of the house the street is on.
 	var xf := Transform3D(Basis(Vector3.UP, float(_decoy["yaw"])), _decoy["pos"])
 	var at := xf * Vector3(float(_decoy["door"]), 0.0, float(_decoy["d"]) * 0.5 + 0.6)
-	var it := add_interactable(_g(at.x, at.z) + Vector3(0, 0.4, 0), text("decoy_prompt"), 1.6, 3.2, 0.6)
+	var it := add_interactable(_g(at.x, at.z) + Vector3(0, 0.4, 0), text("decoy_prompt"), 0.0, 3.2, 0.6, &"brand")
 	hud.toast(text("hint_decoy"), 9.0)
 	it.used.connect(func(_p: Node3D) -> void: _light_decoy(it))
 	return it
@@ -315,11 +315,11 @@ func run() -> void:
 		Sfx.speak(id, "anticlus")
 	objective("anticlus", anticlus)
 	var held := {"done": false}
-	var it := add_interactable(anticlus.global_position, "Stop his mouth", 0.0, 4.5, 1.0)
+	var it := add_interactable(anticlus.global_position, "Stop his mouth", 0.0, 4.5, 1.0, &"hush", anticlus.figure.mouth_anchor())
 	it.aim_cone = 1.2
 	it.used.connect(func(_p: Node3D) -> void: held["done"] = true)
 	if autoplay:
-		it.interact(player)
+		player.use(it)
 	var t := 0.0
 	while not held["done"] and t < 9.0:
 		await wait(0.1)
@@ -357,11 +357,14 @@ func run() -> void:
 	scene_end()
 
 	# Out through the belly.
-	var hatch := add_interactable(horse.hatch(), "Open the hatch", 1.2, 4.0, 0.0)
+	var hatch := add_interactable(horse.hatch(), "Open the hatch", 0.0, 4.0, 0.0, &"unbolt", horse.hatch_bolt())
 	objective("hatch", horse.hatch())
+	hatch.begun.connect(func(_p: Node3D) -> void:
+		var works := create_tween()
+		works.tween_callback(horse.draw_bolt.bind(0.35)).set_delay(HANDS_UP + 0.6)
+		works.tween_callback(horse.drop_hatch).set_delay(0.85))
 	await used(hatch)
 	hatch.queue_free()
-	Sfx.play(&"hatch")
 	await hud.fade(1.0, 1.0)
 	for s in _inside:
 		s.queue_free()
@@ -410,14 +413,19 @@ func run() -> void:
 
 	# The bar.
 	var doors: GateDoors = gates["scaean_gate"]
-	var bar := add_interactable(doors.bar_position() + inward * 0.6, text("hint_bar", "Lift the bar"), 0.0, 3.4, 0.0)
+	var bar := add_interactable(doors.bar_position() + inward * 0.6, text("hint_bar", "Lift the bar"), 0.0, 3.4, 0.0,
+		&"bar", doors.bar_node())
 	bar.prompt = "Lift the bar"
 	objective("bar", doors.bar_position())
 	hud.toast(text("hint_bar"), 6.0)
 	await used(bar)
 	bar.queue_free()
-	# The bar is a beam of oak: it comes up a heave at a time.
-	await rhythm(text("heave"), 3, doors.bar_position())
+	# The bar is a beam of oak: it comes up a heave at a time, his hands under it.
+	player.set_action(&"bar", doors.bar_node())
+	player.move_enabled = false
+	await rhythm(text("heave"), 3, doors.bar_position(), 0.9, 0.7, func(n: int) -> void: doors.heave(n / 3.0))
+	player.set_action(&"")
+	player.move_enabled = true
 	_stealth = false
 	_alarms.clear()
 	hud.set_stealth(false)

@@ -162,7 +162,7 @@ static func blink(t: float) -> float:
 
 
 ## How deep the face [param f] (see [FaceExpression]) cuts its folds, for
-## figure.gdshader: across the forehead, between the brows, beside the
+## skin.gdshader: across the forehead, between the brows, beside the
 ## mouth, over the bridge of the nose (0 to 1 each).
 static func creases(f: PackedFloat32Array) -> Vector4:
 	var raised := maxf(f[FaceExpression.BROW_RAISE], 0.0)
@@ -173,3 +173,15 @@ static func creases(f: PackedFloat32Array) -> Vector4:
 		clampf(0.75 * maxf(f[FaceExpression.SMILE], 0.0) + 0.6 * f[FaceExpression.SNEER] + 0.7 * f[FaceExpression.GRIMACE]
 			+ 0.3 * maxf(-f[FaceExpression.SMILE], 0.0), 0.0, 1.0),
 		clampf(0.9 * f[FaceExpression.SNEER], 0.0, 1.0))
+
+
+## The lesser folds of the same face: beside the eyes, on the chin, beside
+## the chin and under the eyes (0 to 1 each).
+static func creases_low(f: PackedFloat32Array) -> Vector4:
+	var smiling := maxf(f[FaceExpression.SMILE], 0.0)
+	var narrowed := maxf(-f[FaceExpression.LID], 0.0)
+	return Vector4(
+		clampf(0.8 * smiling + 0.6 * narrowed + 0.4 * f[FaceExpression.GRIMACE], 0.0, 1.0),
+		clampf(0.9 * f[FaceExpression.CHIN], 0.0, 1.0),
+		clampf(0.8 * maxf(-f[FaceExpression.SMILE], 0.0) + 0.5 * f[FaceExpression.GRIMACE], 0.0, 1.0),
+		clampf(0.5 * smiling + 0.7 * narrowed + 0.4 * f[FaceExpression.SNEER], 0.0, 1.0))

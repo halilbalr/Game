@@ -2,6 +2,8 @@
 shader_type spatial;
 render_mode cull_disabled, depth_draw_opaque;
 
+#include "res://assets/shaders/coding.gdshaderinc"
+
 #include "world_common.gdshaderinc"
 
 uniform float weave = 520.0;
@@ -25,13 +27,17 @@ void fragment() {
 	vec3 col = COLOR.rgb * (0.86 + 0.22 * fbm(uv_m * 3.0));
 	if (stripe > 0.0) {
 		float s = smoothstep(0.42, 0.45, abs(fract(uv_m.x * stripe) - 0.5));
-		col = mix(col, stripe_color, s * 0.85);
+		col = mix(col, web_lin(stripe_color), s * 0.85);
 	}
 	col *= 1.0 + 0.10 * wv * fade;
-	ALBEDO = col;
+	ALBEDO = web_out(col);
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.1;
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;
 	}
 }
+
+#define WEB_LIGHT
+#define WEB_SPECULAR 0.1
+#include "res://assets/shaders/web_light.gdshaderinc"

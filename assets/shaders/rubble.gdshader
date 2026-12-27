@@ -2,6 +2,8 @@
 shader_type spatial;
 render_mode cull_back, depth_draw_opaque;
 
+#include "res://assets/shaders/coding.gdshaderinc"
+
 #include "world_common.gdshaderinc"
 #include "photo_set.gdshaderinc"
 
@@ -33,7 +35,7 @@ void fragment() {
 	vec2 id;
 	float e = voronoi_edge(uv_m * stone_scale, id) / stone_scale;
 	float m = smoothstep(0.0, joint_width, e);
-	vec3 stone = base_color * (1.0 + (hash21(id) - 0.5) * 2.0 * variation);
+	vec3 stone = web_lin(base_color) * (1.0 + (hash21(id) - 0.5) * 2.0 * variation);
 	stone = mix(stone, stone * vec3(0.9, 0.86, 0.95), hash21(id + 5.5) * 0.4);
 	// Some stones warmer, some cooler: no two quite alike.
 	stone = mix(stone, stone * vec3(1.06, 0.97, 0.86), step(0.7, hash21(id + 9.1)) * 0.6);
@@ -43,7 +45,7 @@ void fragment() {
 	stone *= mix(1.0, 0.86 + 0.2 * worn, grime);
 	// Stains and damp patches across many stones.
 	stone *= 1.0 - grime * 0.22 * smoothstep(0.5, 0.78, fbm(uv_m * 0.16 + 13.0));
-	vec3 joints = joint_color;
+	vec3 joints = web_lin(joint_color);
 	// Green in the joints where the stones are least walked.
 	float green = moss * smoothstep(0.45, 0.7, fbm(uv_m * 0.5 + 41.0));
 	// Not a line of colour: the moss comes and goes along each joint.
@@ -54,12 +56,12 @@ void fragment() {
 		// same grime and moss laid over them, the moss in the picture's
 		// hollows rather than along procedural joints.
 		Photo ph = photo(photo_albedo, photo_normal, photo_arm, uv_m, photo_size, false);
-		vec3 tone = base_color * (1.0 + (fbm(uv_m * 0.3 + 2.0) - 0.5) * 2.0 * variation);
+		vec3 tone = web_lin(base_color) * (1.0 + (fbm(uv_m * 0.3 + 2.0) - 0.5) * 2.0 * variation);
 		tone *= 1.0 - grime * 0.22 * smoothstep(0.5, 0.78, fbm(uv_m * 0.16 + 13.0));
 		vec3 s = photo_tone(ph.albedo, photo_mean, tone, photo_tone_amount);
 		float hollow = 1.0 - smoothstep(0.35, 0.8, ph.ao);
 		s = mix(s, vec3(0.17, 0.22, 0.09), green * hollow);
-		ALBEDO = s * COLOR.rgb;
+		ALBEDO = web_out(s * COLOR.rgb);
 		ROUGHNESS = clamp(mix(ph.rough, ph.rough * 0.7, polish), 0.45, 1.0);
 		SPECULAR = 0.25;
 		AO = ph.ao;
@@ -69,7 +71,7 @@ void fragment() {
 		vec3 col = mix(joints, stone, mix(1.0, m, fade)) * COLOR.rgb;
 		// Moss creeping a little onto the stones' edges.
 		col = mix(col, vec3(0.24, 0.3, 0.13) * COLOR.rgb, green * (1.0 - smoothstep(0.0, joint_width * 2.5, e)) * 0.6 * fade);
-		ALBEDO = col;
+		ALBEDO = web_out(col);
 		ROUGHNESS = mix(0.94, 0.62, polish * m);
 		SPECULAR = 0.25;
 		AO = mix(1.0, 0.6 + 0.4 * m, fade);
@@ -81,3 +83,7 @@ void fragment() {
 		}
 	}
 }
+
+#define WEB_LIGHT
+#define WEB_SPECULAR 0.25
+#include "res://assets/shaders/web_light.gdshaderinc"

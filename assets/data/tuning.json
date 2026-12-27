@@ -301,7 +301,18 @@
   },
   "bodies": {
     "ao_strength": 0.85,
-    "ao_light": 0.35
+    "ao_light": 0.35,
+    "scatter": 1.0,
+    "relief": 1.0,
+    "pores": 1.0,
+    "folds": 1.0,
+    "shaven": 0.12,
+    "faces": 6,
+    "faces_phone": 2
+  },
+  "hair": {
+    "reach": 16.0,
+    "reach_phone": 6.0
   },
   "ocean": {
     "enabled": true,

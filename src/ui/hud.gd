@@ -508,7 +508,8 @@ func _process(delta: float) -> void:
 			else:
 				_prompt.text = ("Hold [E]  %s" if focus.hold_seconds > 0.0 else "[E]  %s") % focus.prompt
 		elif Game.web and not Game.mobile and not Game.free_look and player.control_enabled \
-				and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not get_tree().paused:
+				and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not get_tree().paused \
+				and get_viewport().get_camera_3d() == player.camera and bar <= 0.0:
 			_prompt.text = "Click to take control"
 		else:
 			_prompt.text = ""

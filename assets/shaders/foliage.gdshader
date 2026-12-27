@@ -6,6 +6,8 @@
 shader_type spatial;
 render_mode cull_disabled, world_vertex_coords;
 
+#include "res://assets/shaders/coding.gdshaderinc"
+
 #include "foliage_sway.gdshaderinc"
 
 group_uniforms surface;
@@ -20,9 +22,8 @@ void vertex() {
 }
 
 void fragment() {
-	// The Compatibility renderer takes its colours in sRGB, the others linear.
-	vec3 col = OUTPUT_IS_SRGB ? COLOR.rgb : pow(COLOR.rgb, vec3(2.2));
-	ALBEDO = col;
+	vec3 col = pow(COLOR.rgb, vec3(2.2));
+	ALBEDO = web_out(col);
 	ROUGHNESS = rough;
 	SPECULAR = 0.2;
 	BACKLIGHT = col * shine_through;
@@ -31,3 +32,7 @@ void fragment() {
 		NORMAL = -NORMAL;
 	}
 }
+
+#define WEB_LIGHT
+#define WEB_SPECULAR 0.2
+#include "res://assets/shaders/web_light.gdshaderinc"

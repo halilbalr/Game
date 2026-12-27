@@ -79,6 +79,13 @@ func _viewmodel() -> Viewmodel:
 	return vm
 
 
+## The hero's right hand as it is drawn, in the world: the bone its skin hangs on.
+func _hand(vm: Viewmodel) -> Transform3D:
+	var arm := vm.get("_arm_r") as HeroArm
+	var sk := arm.get("_skel") as Skeleton3D
+	return sk.global_transform * sk.get_bone_global_pose(sk.find_bone("hand_r"))
+
+
 func test_the_heros_fist_holds_his_sword_at_rest_and_in_every_blow() -> void:
 	# Arrange
 	var vm := _viewmodel()
@@ -90,8 +97,7 @@ func test_the_heros_fist_holds_his_sword_at_rest_and_in_every_blow() -> void:
 			vm.attack(kind, 0.3, 0.15, 0.4)
 		for i in 60:
 			vm.update(1.0 / 60.0, 0.0, Vector2.ZERO, false)
-			var fist := _drawn_fist(vm, ["_fist_r", "_arm_r"])
-			worst = maxf(worst, _angle(fist.global_basis.z, weapon.global_basis.z))
+			worst = maxf(worst, _angle(_hand(vm).basis.z, weapon.global_basis.z))
 	# Assert
 	check(worst < STRAY, "the grip lies in the hero's fist (worst %.0f degrees off)" % rad_to_deg(worst))
 	vm.get_parent().queue_free()
@@ -101,7 +107,7 @@ func test_the_heros_forearm_stays_on_his_wrist_and_his_arm_within_its_length() -
 	# Arrange
 	var vm := _viewmodel()
 	var right := vm.get("_right") as Node3D
-	var arm := vm.get("_arm_r") as Node3D
+	var arm := vm.get("_arm_r") as HeroArm
 	var gap := 0.0
 	var bend := 0.0
 	var reach := 0.0
@@ -110,7 +116,7 @@ func test_the_heros_forearm_stays_on_his_wrist_and_his_arm_within_its_length() -
 		vm.attack(kind, 0.3, 0.15, 0.4)
 		for i in 60:
 			vm.update(1.0 / 60.0, 0.0, Vector2.ZERO, false)
-			gap = maxf(gap, (arm.transform * Vector3(0.0, -0.245, -0.01)).distance_to(Viewmodel.WRIST))
+			gap = maxf(gap, (right.global_transform * (arm.transform * arm.wrist)).distance_to(_hand(vm).origin))
 			bend = maxf(bend, vm.wrist_bend())
 			reach = maxf(reach, right.position.distance_to(Viewmodel.WEAPON_SHOULDER))
 	# Assert: the forearm ends at the wrist, the wrist bends as a wrist can,

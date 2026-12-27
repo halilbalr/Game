@@ -24,6 +24,8 @@
               "targets": {"nose/nose-hump-morehump": 0.4, "head/head-rectangular": 0.3}},
   "old_woman": {"gender": 0.0, "age": 0.88, "muscle": 0.35, "weight": 0.5, "height": 0.35, "proportions": 0.5,
                 "ethnic": {"caucasian": 0.7, "african": 0.15, "asian": 0.15},
-                "targets": {"nose/nose-volume-point": 0.3}}
+                "targets": {"nose/nose-volume-point": 0.3}},
+    "infant": {"gender": 1.0, "age": 0.025, "muscle": 0.45, "weight": 0.6, "height": 0.5, "proportions": 0.5,
+      "ethnic": {"caucasian": 0.65, "african": 0.2, "asian": 0.15}, "targets": {}}
  }
 }

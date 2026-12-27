@@ -94,7 +94,7 @@ func _ready() -> void:
 	_hull.add_child(_sail)
 	_oars = MultiMesh.new()
 	_oars.transform_format = MultiMesh.TRANSFORM_3D
-	_oars.mesh = oar_mesh()
+	_oars.mesh = Shipwright.oar()
 	_oars.instance_count = OARS_A_SIDE * 2
 	var mm := MultiMeshInstance3D.new()
 	mm.multimesh = _oars
@@ -116,7 +116,7 @@ func _ready() -> void:
 	tiller.rotation.y = TILLER_YAW
 	_hull.add_child(tiller)
 	var bar := MeshInstance3D.new()
-	bar.mesh = tiller_mesh()
+	bar.mesh = Shipwright.tiller()
 	tiller.add_child(bar)
 	for g: Array in [["GripL", Vector3(-1.42, -0.09, 0.06)], ["GripR", Vector3(-1.12, -0.08, 0.06)]]:
 		var grip := Node3D.new()
@@ -382,89 +382,14 @@ static func _hull_point(u: float, v: float, inset: float) -> Vector3:
 	var th := (u - 0.5) * PI
 	var b := maxf(_half_beam(v) - inset, 0.02)
 	var g := _sheer(v)
-	var d := 1.0 - inset
+	# The keel's line rises toward stem and stern, but never out of the water.
+	var d := 1.0 - inset - 0.62 * pow(smoothstep(0.17, 0.0, v), 1.5) - 0.66 * pow(smoothstep(0.82, 1.0, v), 1.5)
 	return Vector3(b * sin(th), g - (g + d) * pow(cos(th), 1.4), lerpf(-LENGTH * 0.5, LENGTH * 0.5, v))
 
 
 ## The hull, deck, benches, mast, stern post, steering oar and rigging.
 static func hull_mesh() -> ArrayMesh:
-	var gb := GeoBuilder.new()
-	gb.chunk_size = 0.0
-	var pitch := Color(0.07, 0.06, 0.05)
-	var red := Color(0.55, 0.12, 0.08)
-	var outer := func(u: float, v: float) -> Vector3:
-		return _hull_point(u, v, 0.0)
-	# Black with pitch, the bows painted red ("red-cheeked ships"), with an eye.
-	var paint := func(u: float, v: float) -> Color:
-		var plank := absf(fposmod(u * 14.0, 1.0) - 0.5) > 0.44
-		var c := red if v < 0.12 and absf(u - 0.5) > 0.12 else pitch
-		if v > 0.05 and v < 0.09 and absf(absf(u - 0.5) - 0.38) < 0.04:
-			c = Color(0.9, 0.86, 0.75)
-		return c.lightened(0.06) if plank else c
-	Sculpt.grid(gb, &"hide", 14, 40, outer, paint, false)
-	var inner := func(u: float, v: float) -> Vector3:
-		return _hull_point(u, v, 0.09)
-	var wood := func(u: float, _v: float) -> Color:
-		return Color(0.42, 0.29, 0.17).darkened(0.18 * float(int(u * 14.0) % 2))
-	Sculpt.grid(gb, &"hide", 14, 40, inner, wood, false, Vector3(0, -30, 0))
-	# Gunwale cap.
-	for side: float in [0.0, 1.0]:
-		var cap := func(u: float, v: float) -> Vector3:
-			var a := _hull_point(side, v, 0.0)
-			var b := _hull_point(side, v, 0.09)
-			# Crowned, but meeting the planking on both edges: no gap to see the sea through.
-			return a.lerp(b, u) + Vector3(0, 0.035 * sin(PI * u), 0)
-		Sculpt.grid(gb, &"hide", 3, 40, cap, Color(0.3, 0.2, 0.12), false, Vector3(0, -30, 0))
-	# Deck planks, benches.
-	gb.box(&"deck", Transform3D(Basis.IDENTITY, Vector3(0, 0.12, 0)), Vector3(BEAM * 0.6, 0.05, LENGTH * 0.72), Color.WHITE, false, 0)
-	# A thwart for each pair of oars, just forward of the oarlocks.
-	for k in range(1, OARS_A_SIDE - 1):
-		var z := station_z(k) - 0.55
-		gb.box(&"wood", Transform3D(Basis.IDENTITY, Vector3(0, 0.45, z)), Vector3(_half_beam(z / LENGTH + 0.5) * 2.0 - 0.15, 0.07, 0.3), Color.WHITE, false, 0)
-	# Oarlocks: a thole pin and its leather loop at each station.
-	for k in OARS_A_SIDE:
-		for side: float in [-1.0, 1.0]:
-			gb.box(&"hide", Transform3D(Basis.IDENTITY, Vector3(side * (BEAM * 0.5 - 0.1), 0.95, station_z(k) - 0.06)), Vector3(0.05, 0.22, 0.05),
-				Color(0.3, 0.2, 0.12), false, 0)
-	# Stern deck where the helmsman stands, bow deck.
-	gb.box(&"deck", Transform3D(Basis.IDENTITY, Vector3(0, 0.3, LENGTH * 0.5 - 3.2)), Vector3(2.2, 0.06, 2.6), Color.WHITE, false, 0)
-	gb.box(&"deck", Transform3D(Basis.IDENTITY, Vector3(0, 0.55, -LENGTH * 0.5 + 2.6)), Vector3(1.6, 0.06, 2.4), Color.WHITE, false, 0)
-	# The stern post curling up and forward.
-	var post := func(u: float, v: float) -> Vector3:
-		var a := lerpf(0.0, 2.4, v)
-		var r := 0.12 * (1.0 - v * 0.6)
-		var c := Vector3(0.0, _sheer(1.0) - 0.4 + sin(a) * 1.4, LENGTH * 0.5 - 0.3 - (1.0 - cos(a)) * 1.0 + v * 0.4)
-		return c + Vector3(cos(u * TAU) * r, sin(u * TAU) * r * 0.5, 0.0)
-	Sculpt.grid(gb, &"hide", 8, 12, post, pitch, true)
-	# Mast, yard and stays.
-	Sculpt.lathe(gb, &"hide", Transform3D(Basis.IDENTITY, Vector3(0, 0.1, -1.0)), PackedVector2Array([Vector2(0.13, 0.0), Vector2(0.11, 4.0),
-		Vector2(0.08, 9.0), Vector2(0.0, 9.2)]), 8, Color(0.45, 0.32, 0.19), 1.0, 2)
-	gb.box(&"hide", Transform3D(Basis(Vector3(0, 0, 1), PI * 0.5), Vector3(0, 8.4, -1.0)), Vector3(0.12, 7.6, 0.12), Color(0.4, 0.28, 0.16), false, 0)
-	for end: Vector3 in [Vector3(0, 1.4, -LENGTH * 0.5 + 0.4), Vector3(0, 2.2, LENGTH * 0.5 - 2.0)]:
-		var top := Vector3(0, 8.9, -1.0)
-		var mid := (top + end) * 0.5
-		gb.box(&"hide", Transform3D(Basis.looking_at((top - end).normalized(), Vector3.RIGHT), mid),
-			Vector3(0.03, 0.03, top.distance_to(end)), Color(0.5, 0.42, 0.3), false, 0)
-	# Steering oar on the starboard quarter.
-	gb.box(&"hide", Transform3D(Basis(Vector3.RIGHT, 0.55), Vector3(BEAM * 0.5 + 0.12, 0.2, LENGTH * 0.5 - 2.6)), Vector3(0.1, 0.1, 4.2),
-		Color(0.4, 0.28, 0.16), false, 0)
-	gb.box(&"hide", Transform3D(Basis(Vector3.RIGHT, 0.55), Vector3(BEAM * 0.5 + 0.12, -0.85, LENGTH * 0.5 - 1.0)), Vector3(0.05, 0.6, 1.1),
-		Color(0.35, 0.24, 0.14), false, 0)
-	return Sculpt.mesh_with_lods(gb, _materials())
-
-
-## The materials the ship is built of: patterned in the hull's own space, so
-## the grain sails with her instead of sliding over her as she moves, and
-## the deck laid in planks running fore and aft.
-static func _materials() -> Dictionary:
-	var mats := Mats.all_local().duplicate()
-	var deck := (mats[&"wood"] as ShaderMaterial).duplicate() as ShaderMaterial
-	deck.set_shader_parameter("grain_vertical", true)
-	deck.set_shader_parameter("plank_width", 0.19)
-	deck.set_shader_parameter("base_color", Color(0.4, 0.27, 0.15))
-	deck.set_shader_parameter("weathered", 0.45)
-	mats[&"deck"] = deck
-	return mats
+	return Shipwright.hull(true, true)
 
 
 ## Spray thrown off the stem: fine drops flung up and aft that spread as
@@ -521,18 +446,6 @@ static func _bow_spray() -> CPUParticles3D:
 	return p
 
 
-## The tiller: a bar from the head of the steering oar in toward the helmsman (-X).
-static func tiller_mesh() -> ArrayMesh:
-	var gb := GeoBuilder.new()
-	gb.chunk_size = 0.0
-	var wood := Color(0.42, 0.29, 0.17)
-	gb.box(&"hide", Transform3D(Basis(Vector3(0, 0, 1), 0.04), Vector3(-0.72, -0.03, 0.06)), Vector3(1.5, 0.06, 0.07), wood, false, 0)
-	# The head of the loom, with a lashing where the tiller is socketed.
-	gb.box(&"hide", Transform3D(Basis.IDENTITY, Vector3(0.0, -0.1, 0.0)), Vector3(0.14, 0.34, 0.14), wood.darkened(0.2), false, 0)
-	gb.box(&"hide", Transform3D(Basis.IDENTITY, Vector3(-0.08, -0.02, 0.03)), Vector3(0.12, 0.08, 0.1), Color(0.6, 0.5, 0.32), false, 0)
-	return gb.build_mesh(Mats.all_local())
-
-
 ## Turn [param i] of the rope binding a man to the mast: a loop round the
 ## mast and his body, from the shins up to the chest.
 static func bond_mesh(i: int) -> ArrayMesh:
@@ -549,29 +462,30 @@ static func bond_mesh(i: int) -> ArrayMesh:
 	return gb.build_mesh(Mats.all_local())
 
 
-## The square sail of linen on its yard, bellied by the wind.
+## Where the sail lies at [param u] across and [param v] down it: bellied by
+## the wind, drawn into folds from its corners and between the brails.
+static func _sail_point(u: float, v: float) -> Vector3:
+	var x := lerpf(-3.6, 3.6, u)
+	var belly := sin(PI * u) * sin(PI * clampf(v * 0.9 + 0.1, 0.0, 1.0))
+	var gores := absf(sin(PI * u * 8.0)) * (0.05 + 0.07 * v)
+	var pull := 0.05 * sin((x * x * 0.7 + v * 9.0) * 1.7) * smoothstep(0.0, 0.3, v) * (1.0 - 0.5 * v)
+	# (The foot, cut to a shallow arc, lifts between its two sheets.)
+	return Vector3(x * (1.0 - 0.035 * sin(PI * v)), lerpf(8.3, 2.6 + 0.45 * sin(PI * u), v), -0.95 * belly - gores - pull * belly)
+
+
+## The square sail of linen on its yard, bellied by the wind, with its ropes.
 static func sail_mesh() -> ArrayMesh:
 	var gb := GeoBuilder.new()
 	gb.chunk_size = 0.0
-	var cloth := func(u: float, v: float) -> Vector3:
-		var x := lerpf(-3.6, 3.6, u)
-		var y := lerpf(8.3, 2.6, v)
-		return Vector3(x, y, -0.9 * sin(PI * u) * sin(PI * clampf(v * 0.9 + 0.1, 0.0, 1.0)))
 	var weave := func(u: float, v: float) -> Color:
-		var seam := absf(fposmod(u * 8.0, 1.0) - 0.5) > 0.46 or absf(fposmod(v * 6.0, 1.0) - 0.5) > 0.47
+		var seam := absf(fposmod(u * 8.0, 1.0) - 0.5) > 0.47 or absf(fposmod(v * 6.0, 1.0) - 0.5) > 0.48
 		# White linen, as Homer's sails are, a little weathered toward the foot.
-		return Color(0.9, 0.86, 0.76).darkened(0.16 if seam else 0.08 * v)
-	Sculpt.grid(gb, &"wool_2s", 12, 10, cloth, weave, false, Vector3(0, 5, 3))
-	return gb.build_mesh(Mats.all_local())
-
-
-## One oar, pivoting at the gunwale, its blade out over the water (+X) and
-## its handle reaching 1.3 m inboard (-X), with a grip worn dark by hands.
-static func oar_mesh() -> ArrayMesh:
-	var gb := GeoBuilder.new()
-	gb.chunk_size = 0.0
-	gb.box(&"hide", Transform3D(Basis.IDENTITY, Vector3(1.3, 0.0, 0.0)), Vector3(5.2, 0.06, 0.06), Color(0.5, 0.36, 0.22), false, 0)
-	gb.box(&"hide", Transform3D(Basis.IDENTITY, Vector3(-0.95, 0.0, 0.0)), Vector3(0.7, 0.07, 0.07), Color(0.32, 0.22, 0.14), false, 0)
-	gb.box(&"hide", Transform3D(Basis.IDENTITY, Vector3(3.6, 0.0, 0.0)), Vector3(0.9, 0.03, 0.2), Color(0.45, 0.32, 0.2), false, 0)
-	var m := gb.build_mesh(Mats.all_local())
-	return m
+		return Color(0.9, 0.86, 0.76).darkened((0.2 if seam else 0.0) + 0.08 * v + 0.05 * Sculpt.noise(u * 9.0, v * 7.0))
+	var fine := 2 if not Game.lite else 1
+	Sculpt.grid(gb, &"wool_2s", 40 * fine, 14 * fine, _sail_point, weave, false, Vector3(0, 5, 3))
+	var whole := gb.build_mesh(Mats.all_local())
+	var ropes := Shipwright.sail_ropes(_sail_point)
+	for i in ropes.get_surface_count():
+		whole.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ropes.surface_get_arrays(i))
+		whole.surface_set_material(whole.get_surface_count() - 1, Shipwright.material())
+	return whole

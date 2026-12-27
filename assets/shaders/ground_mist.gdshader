@@ -9,6 +9,8 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
 
+#include "res://assets/shaders/coding.gdshaderinc"
+
 uniform vec3 tone : source_color = vec3(0.30, 0.35, 0.37);
 uniform sampler2D cloud : hint_default_white, filter_linear_mipmap, repeat_enable;
 // 0 none, 1 nothing seen through its thickest parts.
@@ -39,10 +41,10 @@ void fragment() {
 	a *= mix(clear_to, 1.0, smoothstep(clearing.z, clearing.w, distance(lie.xz, clearing.xy)));
 	// The sheet's own edge is never seen.
 	a *= COLOR.a;
-	vec3 col = tone * (0.75 + 0.5 * n);
+	vec3 col = web_lin(tone) * (0.75 + 0.5 * n);
 	if (fire_reach > 0.0) {
 		float near = clamp(1.0 - distance(lie, fire_at) / fire_reach, 0.0, 1.0);
-		col += fire_color * near * near * (0.35 + 0.65 * n);
+		col += web_lin(fire_color) * near * near * (0.35 + 0.65 * n);
 	}
 	ALBEDO = OUTPUT_IS_SRGB ? pow(col, vec3(1.0 / 2.2)) : col;
 	ALPHA = a;

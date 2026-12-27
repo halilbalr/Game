@@ -12,6 +12,8 @@
 shader_type spatial;
 render_mode cull_back, depth_draw_opaque;
 
+#include "res://assets/shaders/coding.gdshaderinc"
+
 #include "world_common.gdshaderinc"
 
 group_uniforms scan;
@@ -50,9 +52,9 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 a = texture(scan_albedo, UV).rgb;
+	vec3 a = web_lin(texture(scan_albedo, UV).rgb);
 	vec3 arm = texture(scan_arm, UV).rgb;
-	vec3 t = tone * (1.0 + (stone_id - 0.5) * 2.0 * variation);
+	vec3 t = web_lin(tone) * (1.0 + (stone_id - 0.5) * 2.0 * variation);
 	// Some stones warmer, some greyer.
 	t = mix(t, t * vec3(1.07, 0.98, 0.88), step(0.68, fract(stone_id * 7.31)) * 0.7);
 	vec3 col = photo_tone(a, scan_mean, t, tone_amount);
@@ -62,7 +64,7 @@ void fragment() {
 	// At the foot: soil, ragged with the stone's own light and dark.
 	float foot = 1.0 - smoothstep(0.0, contact, over_ground + (lum - 1.0) * contact * 0.5);
 	float settle = max(dust * top, contact_amount * foot);
-	ALBEDO = mix(col, dust_color, settle);
+	ALBEDO = web_out(mix(col, web_lin(dust_color), settle));
 	ROUGHNESS = mix(clamp(arm.g, 0.45, 1.0), 1.0, settle);
 	METALLIC = 0.0;
 	SPECULAR = 0.35;
@@ -71,3 +73,7 @@ void fragment() {
 	NORMAL_MAP = texture(scan_normal, UV).rgb;
 	NORMAL_MAP_DEPTH = bump * (1.0 - settle * 0.6);
 }
+
+#define WEB_LIGHT
+#define WEB_SPECULAR 0.35
+#include "res://assets/shaders/web_light.gdshaderinc"

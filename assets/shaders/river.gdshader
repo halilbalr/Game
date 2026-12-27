@@ -11,6 +11,8 @@
 shader_type spatial;
 render_mode depth_draw_always, specular_schlick_ggx, cull_back;
 
+#include "res://assets/shaders/coding.gdshaderinc"
+
 group_uniforms surface;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D foam_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
@@ -190,17 +192,17 @@ void fragment() {
 		blood += stains[i].w * smoothstep(1.0, 0.1, r + (fbm - 0.4) * 0.5);
 	}
 	blood = clamp(blood, 0.0, 0.8);
-	vec3 mud = mix(mud_deep, mud_light, rage.y);
-	vec3 near_now = mix(near_color, mud, wild);
-	vec3 far_now = mix(far_color, mud, wild);
-	vec3 foam_now = mix(foam_color, froth_color, wild);
+	vec3 mud = mix(web_lin(mud_deep), web_lin(mud_light), rage.y);
+	vec3 near_now = mix(web_lin(near_color), mud, wild);
+	vec3 far_now = mix(web_lin(far_color), mud, wild);
+	vec3 foam_now = mix(web_lin(foam_color), web_lin(froth_color), wild);
 	near_now = mix(near_now, vec3(0.105, 0.02, 0.013), blood);
 	far_now = mix(far_now, vec3(0.05, 0.011, 0.008), blood);
 	SPECULAR = 0.25;
 	ROUGHNESS = mix(mix(roughness, TURBID, wild), 0.7, foam);
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	// No reading the scene behind: a deep, slightly see-through river.
-	ALBEDO = mix(mix(near_now, far_now, 0.7), foam_now, foam);
+	ALBEDO = web_out(mix(mix(near_now, far_now, 0.7), foam_now, foam));
 	ALPHA = 0.92;
 #else
 	float under = scene_distance(SCREEN_UV, INV_PROJECTION_MATRIX);
@@ -218,8 +220,12 @@ void fragment() {
 	foam = max(foam, wild * (1.0 - smoothstep(0.0, beat, depth)) * (0.45 + 0.55 * smoothstep(0.35, 0.6, fbm)));
 	float see = 1.0 - clamp(depth / mix(mix(clarity, 0.35, blood), murk, wild) + foam, 0.0, 1.0);
 	vec3 body = mix(near_now, far_now, shade);
-	ALBEDO = mix(body, foam_now, foam) * (1.0 - see);
+	ALBEDO = web_out(mix(body, foam_now, foam) * (1.0 - see));
 	EMISSION = textureLod(screen_tex, bent, roughness * 4.0).rgb * see;
 	ALPHA = clamp(depth / mix(edge_fade, murk, wild), 0.0, 1.0);
 #endif
 }
+
+#define WEB_LIGHT
+#define WEB_SPECULAR 0.25
+#include "res://assets/shaders/web_light.gdshaderinc"

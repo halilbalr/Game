@@ -47,7 +47,9 @@ func _ready() -> void:
 			weapon = ""
 		h.setup(ids[i], outfit, i, weapon)
 		var row := i / 10
-		h.position = Vector3((i % 10) * 1.5 - 6.75, 0, -row * 2.4)
+		# Harness: --gap=0.7 stands them that far apart, about the middle.
+		var gap := float(Game.args.get("gap", 1.5))
+		h.position = Vector3((i % 10) * gap - (6.75 if not Game.args.has("gap") else (mini(ids.size(), 10) - 1) * gap * 0.5), 0, -row * 2.4)
 		h.rotation.y = PI
 		if i == 6 and not Game.args.has("noblock"):
 			h.blocking = true

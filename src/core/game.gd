@@ -44,12 +44,14 @@ const SETTINGS_VERSION := 2
 ## is the share of the screen's own pixels the 3D view is drawn at (the
 ## interface is always drawn at full sharpness); `detail` 1 turns on the bump
 ## pass and full noise in the procedural shaders; `shadow` is how far the sun
-## casts, in metres; `lamps` how far a torch stays lit; `crowd` the share of
-## the desktop head-count.
+## casts, in metres; `glow` whether bright things bloom on a phone's own
+## renderer (in a browser they always do); `contact` whether things darken the
+## ground where they stand on it, in a computer's browser; `lamps` how far a
+## torch stays lit; `crowd` the share of the desktop head-count.
 const LITE_TIERS := [
-	{"scale": 0.5, "detail": 0.0, "shadow": 70.0, "splits": 2, "glow": false, "lamps": 60.0, "crowd": 0.6},
-	{"scale": 0.67, "detail": 1.0, "shadow": 120.0, "splits": 2, "glow": true, "lamps": 80.0, "crowd": 0.75},
-	{"scale": 0.85, "detail": 1.0, "shadow": 180.0, "splits": 4, "glow": true, "lamps": 110.0, "crowd": 0.9},
+	{"scale": 0.5, "detail": 0.0, "shadow": 70.0, "glow": false, "contact": false, "lamps": 60.0, "crowd": 0.6},
+	{"scale": 0.67, "detail": 1.0, "shadow": 100.0, "glow": false, "contact": true, "lamps": 80.0, "crowd": 0.75},
+	{"scale": 0.85, "detail": 1.0, "shadow": 140.0, "glow": true, "contact": true, "lamps": 110.0, "crowd": 0.9},
 ]
 ## True on phones and tablets (or with `--mobile` on a desktop, for testing):
 ## touch controls, lighter graphics, smaller crowds.
@@ -72,6 +74,8 @@ var world: TroyWorld
 var _loading: CanvasLayer
 ## Share of the chosen 3D resolution in use: lowered when frames run slow.
 var _res_scale: float = 1.0
+## The most it may rise to (see [method _sharpest]), less what has proved too much.
+var _res_top: float = 1.0
 var _fps_time: float = 0.0
 var _fps_frames: int = 0
 var _settle: float = 0.0
@@ -326,9 +330,10 @@ func apply_settings() -> void:
 			get_tree().root.content_scale_factor = ui_scale()
 		# On a phone or in a browser the option trades sharpness for frame
 		# rate. Full detail on a phone draws the same world as on a desk, but
-		# without the multisampling: its pixels are already fine, and in a
-		# phone's browser it costs a whole extra pass.
-		vp.msaa_3d = Viewport.MSAA_DISABLED if lite or q == 0 or mobile else Viewport.MSAA_2X
+		# without the multisampling.
+		_res_top = _sharpest()
+		_res_scale = minf(_res_scale, _res_top)
+		vp.msaa_3d = _multisampling()
 		vp.scaling_3d_scale = render_scale()
 	if world != null and world.atmosphere != null:
 		world.atmosphere.apply(world.preset, q, lite, lite_tier() if lite else {})
@@ -357,17 +362,49 @@ func _process(delta: float) -> void:
 	var fps := _fps_frames / _fps_time
 	_fps_time = 0.0
 	_fps_frames = 0
-	var next := _res_scale
-	if fps < 18.0:
-		# Far too slow: give a good deal at once rather than over seconds.
-		next = maxf(_res_scale * 0.75, 0.45)
-	elif fps < 26.0:
-		next = maxf(_res_scale * 0.86, 0.45)
-	elif fps > 52.0:
-		next = minf(_res_scale * 1.08, 1.0)
+	var next := sharper(_res_scale, fps, _res_top)
+	if next < _res_scale and _res_scale > 1.0:
+		# (That was more than this computer can: no further than here again.)
+		_res_top = maxf(next, 1.0)
 	if not is_equal_approx(next, _res_scale):
 		_res_scale = next
 		get_viewport().scaling_3d_scale = render_scale()
+		get_viewport().msaa_3d = _multisampling()
+
+
+## The share of the chosen sharpness to draw with next, when [param now] of it
+## gave [param fps] frames a second: less when that is too slow, more again when
+## there is time to spare, up to [param top]. What goes beyond the option's own
+## (more than 1) is kept only as long as the picture still runs smoothly.
+static func sharper(now: float, fps: float, top: float = 1.0) -> float:
+	if fps < 18.0:
+		# Far too slow: give a good deal at once rather than over seconds.
+		return maxf(now * 0.75, 0.45)
+	if fps < 26.0:
+		return maxf(now * 0.86, 0.45)
+	if fps < 48.0 and now > 1.0:
+		return maxf(now / 1.08, 1.0)
+	if fps > 52.0:
+		return maxf(minf(now * 1.08, top), minf(now, 1.0))
+	return now
+
+
+## How far the sharpness may rise over the graphics option's: a computer that
+## runs the game in a browser with time to spare draws every pixel of the
+## screen; a phone's own option is its limit.
+func _sharpest() -> float:
+	return 1.0 if mobile or not web else 1.0 / minf(_base_scale(), 1.0)
+
+
+## The edges are smoothed on a computer, in its browser as soon as it has shown
+## that it draws every pixel with ease. On a phone they never are: its pixels
+## are already fine, and in its browser it costs a whole extra pass.
+func _multisampling() -> Viewport.MSAA:
+	if mobile or int(settings["quality"]) == 0:
+		return Viewport.MSAA_DISABLED
+	if lite and render_scale() < 0.97:
+		return Viewport.MSAA_DISABLED
+	return Viewport.MSAA_2X
 
 
 ## How finely the 3D view is drawn (its scale on the screen's pixels): the
@@ -375,9 +412,11 @@ func _process(delta: float) -> void:
 ## [constant LITE_TIERS]) unless Full detail is on, times what the frame rate
 ## has allowed there so far (see [method _process]).
 func render_scale() -> float:
-	var q := clampi(int(settings["quality"]), 0, 2)
-	var base := float(lite_tier()["scale"]) if lite else (0.8 if q == 0 else 1.0)
-	return base * (_res_scale if mobile or web else 1.0)
+	return minf(_base_scale() * (_res_scale if mobile or web else 1.0), 1.0)
+
+
+func _base_scale() -> float:
+	return float(lite_tier()["scale"]) if lite else (0.8 if int(settings["quality"]) <= 0 else 1.0)
 
 
 ## Multiplier on damage the player takes, from the difficulty option.

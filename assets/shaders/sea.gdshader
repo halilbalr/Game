@@ -6,6 +6,8 @@
 shader_type spatial;
 render_mode cull_back, depth_draw_opaque, specular_schlick_ggx;
 
+#include "res://assets/shaders/coding.gdshaderinc"
+
 uniform vec3 deep_color : source_color = vec3(0.012, 0.06, 0.13);
 uniform vec3 shallow_color : source_color = vec3(0.04, 0.27, 0.30);
 uniform vec3 foam_color : source_color = vec3(0.86, 0.9, 0.9);
@@ -194,10 +196,10 @@ void fragment() {
 	vec3 wn = normalize(vec3(-grad.x, 1.0, -grad.y));
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	float fres = pow(1.0 - clamp(dot(normalize(VIEW), NORMAL), 0.0, 1.0), 4.0);
-	vec3 col = mix(shallow_color, deep_color, clamp(0.35 + fres, 0.0, 1.0));
+	vec3 col = mix(web_lin(shallow_color), web_lin(deep_color), clamp(0.35 + fres, 0.0, 1.0));
 	// Light through the thin top of a wave, green where it stands steepest,
 	// and foam breaking on the crests.
-	col += shallow_color * 0.6 * clamp(crest, 0.0, 1.0);
+	col += web_lin(shallow_color) * 0.6 * clamp(crest, 0.0, 1.0);
 	col += vec3(0.0, 0.05, 0.035) * smoothstep(0.08, 0.3, length(grad)) * (1.0 - fres);
 	// Whitecaps where a gust passes: wide patches of breaking crests drifting
 	// with the wind, calmer water between, never on every crest alike.
@@ -270,7 +272,7 @@ void fragment() {
 		if (uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0) {
 			float floor_h = texture(ground_tex, uv).r * 16.0 - 12.0;
 			float depth = w_pos.y - floor_h;
-			col = mix(col, sand_water * (0.85 + 0.3 * vnoise(p * 0.2)), smoothstep(9.0, 0.8, depth) * 0.85);
+			col = mix(col, web_lin(sand_water) * (0.85 + 0.3 * vnoise(p * 0.2)), smoothstep(9.0, 0.8, depth) * 0.85);
 			float roll = fract(floor_h * 0.55 + sea_time * 0.22 + vnoise(p * 0.12) * 0.9);
 			float band = smoothstep(0.0, 0.12, roll) * smoothstep(0.45, 0.12, roll) * smoothstep(3.2, 0.6, depth);
 			float wash = smoothstep(0.9, 0.05, depth);
@@ -278,7 +280,11 @@ void fragment() {
 			foam = max(foam, clamp(max(band, wash) * churn, 0.0, 1.0));
 		}
 	}
-	ALBEDO = mix(col, foam_color, foam * 0.8);
+	ALBEDO = web_out(mix(col, web_lin(foam_color), foam * 0.8));
 	ROUGHNESS = mix(0.06 + 0.12 * (1.0 - fade), 0.7, foam);
 	SPECULAR = 0.6;
 }
+
+#define WEB_LIGHT
+#define WEB_SPECULAR 0.6
+#include "res://assets/shaders/web_light.gdshaderinc"

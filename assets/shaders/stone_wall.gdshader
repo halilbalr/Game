@@ -8,6 +8,8 @@
 shader_type spatial;
 render_mode cull_back, depth_draw_opaque;
 
+#include "res://assets/shaders/coding.gdshaderinc"
+
 #include "world_common.gdshaderinc"
 #include "photo_set.gdshaderinc"
 
@@ -55,7 +57,7 @@ void fragment() {
 	float fade = detail_fade(uv_m, block_size.y);
 	float blk = block_height(uv_m, id, edge);
 	float tint = (hash21(id) - 0.5) * 2.0 * variation;
-	vec3 stone = base_color * (1.0 + tint);
+	vec3 stone = web_lin(base_color) * (1.0 + tint);
 	stone = mix(stone, stone * vec3(1.06, 0.98, 0.86), hash21(id + 9.1) * 0.5);
 	float grain = fbm(uv_m * 6.0);
 	stone *= 0.82 + 0.36 * grain;
@@ -73,16 +75,16 @@ void fragment() {
 		vec2 sdx = dFdx(st);
 		vec2 sdy = dFdy(st);
 		vec2 at = st + hash22(id + 2.3) * 9.0;
-		vec3 pa = textureGrad(photo_albedo, at, sdx, sdy).rgb;
+		vec3 pa = web_lin(textureGrad(photo_albedo, at, sdx, sdy).rgb);
 		vec2 pn = textureGrad(photo_normal, at, sdx, sdy).rg * 2.0 - 1.0;
 		vec3 parm = textureGrad(photo_arm, at, sdx, sdy).rgb;
-		vec3 tone = base_color * (1.0 + tint);
+		vec3 tone = web_lin(base_color) * (1.0 + tint);
 		tone = mix(tone, tone * vec3(1.06, 0.98, 0.86), hash21(id + 9.1) * 0.5);
 		vec3 s = photo_tone(pa, photo_mean, tone, photo_tone_amount);
 		s = mix(s, s * vec3(0.62, 0.60, 0.55), smoothstep(0.45, 0.8, streak) * weathering);
 		s = mix(s, vec3(0.42, 0.43, 0.30), lichen * 0.28 * weathering);
 		s = mix(s, vec3(0.05, 0.045, 0.04), soot * smoothstep(0.3, 0.9, fbm(uv_m * 0.5 + 3.0)));
-		ALBEDO = mix(joint_color, s, mix(1.0, blk, fade)) * COLOR.rgb;
+		ALBEDO = web_out(mix(web_lin(joint_color), s, mix(1.0, blk, fade)) * COLOR.rgb);
 		ROUGHNESS = clamp(parm.g, 0.6, 1.0);
 		SPECULAR = 0.3;
 		AO = parm.r * mix(1.0, 0.55 + 0.45 * blk, fade);
@@ -99,8 +101,8 @@ void fragment() {
 		}
 		NORMAL = to_view(n, VIEW_MATRIX);
 	} else {
-		vec3 col = mix(joint_color, stone, mix(1.0, blk, fade)) * COLOR.rgb;
-		ALBEDO = col;
+		vec3 col = mix(web_lin(joint_color), stone, mix(1.0, blk, fade)) * COLOR.rgb;
+		ALBEDO = web_out(col);
 		ROUGHNESS = 0.93 - 0.08 * grain;
 		SPECULAR = 0.25;
 		AO = mix(1.0, 0.55 + 0.45 * blk, fade);
@@ -113,3 +115,7 @@ void fragment() {
 		}
 	}
 }
+
+#define WEB_LIGHT
+#define WEB_SPECULAR 0.25
+#include "res://assets/shaders/web_light.gdshaderinc"

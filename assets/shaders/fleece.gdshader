@@ -4,6 +4,8 @@
 // phone.
 shader_type spatial;
 
+#include "res://assets/shaders/coding.gdshaderinc"
+
 // The colour of the wool and hair over what is painted (white: as painted).
 uniform vec3 dye : source_color = vec3(1.0);
 // 1 on desktops; 0 on phones, where the locks are only those of the mesh.
@@ -76,7 +78,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 col = pow(COLOR.rgb, vec3(2.2)) * mix(vec3(1.0), dye, v_dyed);
+	vec3 col = pow(COLOR.rgb, vec3(2.2)) * mix(vec3(1.0), web_lin(dye), v_dyed);
 	float hollow = UV2.y;
 	// The gloss of an eye or a horn.
 	float rough = mix(0.94, 0.1, UV2.x);

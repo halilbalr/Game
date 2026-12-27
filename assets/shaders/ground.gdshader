@@ -9,6 +9,8 @@
 shader_type spatial;
 render_mode cull_back, depth_draw_opaque;
 
+#include "res://assets/shaders/coding.gdshaderinc"
+
 #include "world_common.gdshaderinc"
 
 uniform vec3 dirt_color : source_color = vec3(0.50, 0.40, 0.28);
@@ -75,16 +77,16 @@ void fragment() {
 	w /= total;
 
 	float big = fbm(p * 0.045);
-	vec3 dirt = dirt_color * (0.82 + 0.36 * fbm(p * 1.9));
+	vec3 dirt = web_lin(dirt_color) * (0.82 + 0.36 * fbm(p * 1.9));
 	dirt = mix(dirt, dirt * vec3(0.72, 0.68, 0.62), smoothstep(0.55, 0.8, fbm(p * 0.6 + 4.0)));
 	vec3 dirt_tone = dirt;
 	float pebble = smoothstep(0.74, 0.9, vnoise(p * 9.0)) * fade;
-	dirt = mix(dirt, rock_color * 0.95, pebble * 0.6);
+	dirt = mix(dirt, web_lin(rock_color) * 0.95, pebble * 0.6);
 
 	float patch = smoothstep(0.35, 0.7, fbm(p * 0.12 + 9.0));
-	vec3 grass = mix(grass_color, grass_green, patch * 0.75);
+	vec3 grass = mix(web_lin(grass_color), web_lin(grass_green), patch * 0.75);
 	// Sun-bleached straw on the rises, a warmer, redder gold here and there.
-	grass = mix(grass, grass_color * vec3(1.12, 1.0, 0.78), smoothstep(0.55, 0.8, fbm(p * 0.03 + 21.0)) * 0.5);
+	grass = mix(grass, web_lin(grass_color) * vec3(1.12, 1.0, 0.78), smoothstep(0.55, 0.8, fbm(p * 0.03 + 21.0)) * 0.5);
 	float blades = vnoise(p * vec2(26.0, 31.0));
 	// The grass's tone before its fine noise, for the photographed path.
 	vec3 grass_tone = mix(grass * (0.9 + 0.2 * (big - 0.5)), dirt, smoothstep(0.7, 0.84, fbm(p * 0.21 + 31.0)) * 0.5);
@@ -103,7 +105,7 @@ void fragment() {
 	vec3 flower = mix(mix(vec3(0.72, 0.07, 0.04), vec3(0.93, 0.9, 0.84), step(0.45, kind)), vec3(0.94, 0.76, 0.18), step(0.82, kind));
 	grass = mix(grass, flower, petal);
 
-	vec3 rock = rock_color * (0.75 + 0.5 * fbm(p * 1.4));
+	vec3 rock = web_lin(rock_color) * (0.75 + 0.5 * fbm(p * 1.4));
 	rock = mix(rock, dirt, smoothstep(0.4, 0.75, fbm(p * 0.8 + 17.0)) * 0.5);
 
 	if (use_photo) {
@@ -125,7 +127,7 @@ void fragment() {
 		vec3 cs = photo_tone(ps.albedo, scree_mean, rock, photo_tone_amount);
 		vec3 pcol = ce * hw.r + cg * hw.g + cs * hw.b;
 		pcol *= 0.9 + 0.2 * mix(0.5, big, far_fade);
-		ALBEDO = mix(pcol, vec3(0.05, 0.045, 0.04), soot * smoothstep(0.3, 0.8, fbm(p * 0.3)));
+		ALBEDO = web_out(mix(pcol, vec3(0.05, 0.045, 0.04), soot * smoothstep(0.3, 0.8, fbm(p * 0.3))));
 		ROUGHNESS = clamp(pe.rough * hw.r + pg.rough * hw.g + ps.rough * hw.b, 0.5, 1.0);
 		SPECULAR = 0.2;
 		AO = pe.ao * hw.r + pg.ao * hw.g + ps.ao * hw.b;
@@ -137,7 +139,7 @@ void fragment() {
 		vec3 col = dirt * w.r + grass * w.g + rock * w.b;
 		col *= 0.9 + 0.2 * mix(0.5, big, far_fade);
 		col = mix(col, vec3(0.05, 0.045, 0.04), soot * smoothstep(0.3, 0.8, fbm(p * 0.3)));
-		ALBEDO = col;
+		ALBEDO = web_out(col);
 		ROUGHNESS = 0.97;
 		SPECULAR = 0.12;
 		if (fade > 0.01 && detail_scale > 0.5) {
@@ -150,3 +152,7 @@ void fragment() {
 		}
 	}
 }
+
+#define WEB_LIGHT
+#define WEB_SPECULAR 0.12
+#include "res://assets/shaders/web_light.gdshaderinc"

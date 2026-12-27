@@ -6,6 +6,10 @@ extends Node3D
 ## death are played with [method attack] and [method die].
 
 const HIP_HEIGHT := 0.92
+## Where a standing man's eyes are, and how much lower on one knee and bent
+## over it (m): how far a deed's "eye" has him down.
+const STANDING_EYE := 1.62
+const STOOP_EYE := 0.62
 
 ## Joint angles for one frame.
 class Pose:
@@ -169,6 +173,10 @@ var stance: StringName = &"idle":
 ## Seconds since [member stance] last changed (a struggle wears out).
 var _stance_t: float = 0.0
 var _mouth_anchor: Node3D
+var _handholds: Dictionary = {}
+var _small: Humanoid
+var _small_t: float = 0.0
+var _small_was: Transform3D = Transform3D.IDENTITY
 ## Each forearm twice: the hand closed round something, and the hand open at
 ## rest; the one that fits what he is doing is shown (see _set_hands).
 var _fist_l: MeshInstance3D
@@ -208,6 +216,10 @@ var _skel: Skeleton3D
 var _skin: MeshInstance3D
 var _gear: MeshInstance3D
 var _hair: MeshInstance3D
+## His hair and his beard lock by lock (see HairGroom), for those near enough
+## to see them; farther off [member _hair] is drawn in their place.
+var _locks: MeshInstance3D
+var _whiskers: MeshInstance3D
 var _wrist_l: Node3D
 var _hip_height: float = HIP_HEIGHT
 var _upper_arm: float = 0.28
@@ -399,6 +411,25 @@ var reach_r: Variant = null
 var reach_weight: float = 0.0
 ## Whether the right hand is closed round something that is not a weapon (a
 ## staff: see [method Shade.lean_on_staff]).
+## What his hands are doing (a deed of [Handwork], see [method perform]), how
+## far into it he is (seconds), what it is done to, and the thing he holds in it.
+var deed: StringName = &""
+var deed_t: float = 0.0
+## True while the deed is held where it is: he goes no further into it.
+var deed_waits: bool = false
+var _deed_at: Node3D
+var _deed_thing: Node3D
+var _deed_size: Vector3 = Vector3.ONE
+## Where the thing lay when he began (or null).
+var _deed_was: Variant = null
+## While he works: whether weapon and shield were seen before (3) or not (2).
+var _hand_free: Vector2i = Vector2i.ZERO
+## What he laid by: his weapon, and whether he bore a shield.
+var _laid_by: Array = []
+var _deed_hold: Transform3D = Transform3D.IDENTITY
+var _deed_now: Dictionary = {}
+var _palms: Array = []
+var _stoop: float = 0.0
 var grasping: bool = false:
 	set(v):
 		grasping = v
@@ -473,9 +504,17 @@ static func resolve_look(outfit_id: String, outfit: Dictionary, variant: int) ->
 		"robe": bool(outfit.get("robe", false)),
 		"female": bool(outfit.get("female", false)),
 		"long_hair": bool(outfit.get("long_hair", true)),
+		# How hair and beard are worn (see HairGroom), or "" for as his sex and
+		# years have it; and what is tied round his hair.
+		"hair_style": str(_pick(outfit.get("hair_style", [""]), variant)),
+		"beard_style": str(_pick(outfit.get("beard_style", [""]), variant)),
+		"band": str(_pick(outfit.get("band", ["none"]), variant)),
 		# Four faces to an outfit (see FigureMesh.face).
 		"face": variant % 4,
+		# What is his own in a MakeHuman body's face (see MHBody.trait_names).
+		"traits": traits_of(outfit, variant),
 		"cyclops": bool(outfit.get("cyclops", false)),
+		"fleece": bool(outfit.get("fleece", false)),
 		"blind": false,
 		# A named character, sculpted finer (see Sculpt.hero).
 		"named": bool(outfit.get("named", false)),
@@ -486,12 +525,25 @@ static func resolve_look(outfit_id: String, outfit: Dictionary, variant: int) ->
 	}
 
 
+## What the face of [param outfit]'s look number [param variant] has of its
+## own: what the outfit says ("traits"), or one of the faces of the crowd
+## ("faces" in characters.json; tune bodies.faces is how many are drawn).
+static func traits_of(outfit: Dictionary, variant: int) -> Dictionary:
+	if outfit.get("traits") is Dictionary:
+		return outfit["traits"]
+	var kind := ("old_" if bool(outfit.get("old", false)) else "") + ("women" if bool(outfit.get("female", false)) else "men")
+	var pool: Array = (Data.characters.get("faces", {}) as Dictionary).get(kind, [])
+	var many := mini(int(Data.tune("bodies.faces_phone" if Game.lite else "bodies.faces", 4)), pool.size())
+	# (By threes, so that a man's face does not go with the colour of his hair.)
+	return pool[(variant + variant / 3) % many] if many > 0 else {}
+
+
 # --- assembly ---------------------------------------------------------------------
 
 ## What each part's shape and paint depend on: two figures whose looks agree
 ## on these share that part's mesh, so a rank of men costs a few builds.
 const PART_INPUTS := {
-	"head": ["id", "face", "skin", "hair", "crest", "helmet", "beard", "female", "long_hair", "blind", "body", "veil"],
+	"head": ["id", "face", "skin", "hair", "crest", "helmet", "beard", "female", "long_hair", "blind", "body", "veil", "hair_style", "band"],
 	"lids": ["id", "face", "skin", "hair", "female"],
 	"mouth": [],
 	"torso": ["tunic", "skin", "kilt", "armor", "cloak", "female", "body", "draped"],
@@ -566,8 +618,8 @@ static func _joint(parent: Node3D, pos: Vector3) -> Node3D:
 func setup(outfit_id: String, outfit: Dictionary, variant: int, weapon: String = "") -> void:
 	look = resolve_look(outfit_id, outfit, variant)
 	_lod_slot = variant
-	# A MakeHuman body where there is one for the look (the Cyclops is no man).
-	var body := "" if look.get("cyclops", false) or not MHBody.use() else MHBody.pick(look)
+	# A MakeHuman body where there is one for the look.
+	var body := MHBody.pick(look) if MHBody.use() else ""
 	if body != "":
 		_setup_mh(body, weapon, variant)
 		return
@@ -663,8 +715,8 @@ func _setup_mh(body: String, weapon: String, variant: int) -> void:
 	_spine = _joint(_body, j.call("spine") - hips)
 	_torso = _part(_spine, _cached(look, "torso", FigureMesh.torso.bind(look, mats)), Vector3.ZERO)
 	_head = _joint(_spine, j.call("head") - j.call("spine"))
-	var mat := MHBody.material(body, look["skin"], look["hair"], look["eyes"])
-	_head_mesh = _part(_head, MHBody.head_mesh(body), Vector3.ZERO)
+	var mat := _skin_material()
+	_head_mesh = _part(_head, MHBody.head_mesh(body, look.get("traits", {}), look.get("cyclops", false)), Vector3.ZERO)
 	_head_mesh.material_override = mat
 	_hair = _part(_head, MHBody.hair_mesh(body, look), Vector3.ZERO)
 	_gear = _part(_head, _cached(look, "head", FigureMesh.head.bind(look, mats)), Vector3.ZERO)
@@ -701,7 +753,7 @@ func _setup_mh(body: String, weapon: String, variant: int) -> void:
 	# Where a closed hand holds a shaft: inside the curled fingers, below the
 	# knuckles and toward the palm; the shaft runs front to back (Z).
 	var knuckles: Vector3 = ((j.call("finger2-1_r") as Vector3) + (j.call("finger5-1_r") as Vector3)) * 0.5 - j.call("hand_r")
-	_hand_r = _joint(_wrist_r, knuckles + Vector3(-0.026, 0.002, 0.0))
+	_hand_r = _joint(_wrist_r, knuckles + IN_HAND)
 	_upper_arm = ((j.call("fore_r") as Vector3) - j.call("arm_r")).length()
 	# To where the hand holds (see _apply_reach).
 	_hand_at = _wrist_r.position + _hand_r.position
@@ -731,6 +783,7 @@ func _setup_mh(body: String, weapon: String, variant: int) -> void:
 	skin_mi.material_override = mat
 	_skel.add_child(skin_mi)
 	skin_mi.skeleton = skin_mi.get_path_to(_skel)
+	_wear_hair()
 	_bone_nodes = [_body, _spine, _head, _arm_l, _fore_l, _wrist_l, _arm_r, _fore_r, _wrist_r, _thigh_l, _shin_l,
 		_thigh_r, _shin_r]
 	if draped != "":
@@ -746,10 +799,59 @@ func _setup_mh(body: String, weapon: String, variant: int) -> void:
 	_shadows_on = true
 
 
+## Puts on his hair and beard, lock by lock where one is near enough.
+func _wear_hair() -> void:
+	for old: MeshInstance3D in [_locks, _whiskers]:
+		if old != null:
+			old.queue_free()
+	_locks = null
+	_whiskers = null
+	_hair.visibility_range_begin = 0.0
+	if HairGroom.manifest().is_empty():
+		return
+	var far := HairGroom.reach()
+	var mat := HairGroom.material(look["hair"])
+	var style := HairGroom.style_of(look)
+	var made := HairGroom.mesh(style, _mh) if style != "" else null
+	if made != null:
+		var falls := style in HairGroom.FALLING
+		_locks = _part(_skel if falls else _head, made, Vector3.ZERO)
+		if falls:
+			_locks.skin = MHBody.skin(_mh)
+			_locks.skeleton = _locks.get_path_to(_skel)
+	made = HairGroom.mesh(HairGroom.beard_of(look), _mh, look.get("traits", {})) if look.get("beard", false) else null
+	if made != null:
+		_whiskers = _part(_head, made, Vector3.ZERO)
+	for mi: MeshInstance3D in [_locks, _whiskers]:
+		if mi != null:
+			mi.material_override = mat
+			mi.visibility_range_end = far
+			if Game.mobile or Game.web:
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_hair.visibility_range_begin = far
+	_send_beard()
+
+
+## Gives the beard the face's movements (see [constant MHBody.BEARD_MOVES]).
+func _send_beard() -> void:
+	if _whiskers == null:
+		return
+	for k in MHBody.BEARD_MOVES.size():
+		_whiskers.set_blend_shape_value(k, _mh_sent[MHBody.shapes().find(MHBody.BEARD_MOVES[k])])
+
+
+## The skin he is drawn with, in his own colours.
+func _skin_material() -> ShaderMaterial:
+	var shadow := 0.0 if look.get("female", false) else float(Data.tune("bodies.shaven", 0.12))
+	return MHBody.material(_mh, look["skin"], look["hair"], look["eyes"], 0.9 if look.get("beard", false) else shadow, look.get("cyclops", false))
+
+
 ## His tunic or robe, when it is draped cloth (see Garment), its skirts, and
 ## the first of their bones.
 var _cloth: MeshInstance3D
 var _veil: MeshInstance3D
+## The flaps of his corslet, when it has any (see Corslet).
+var _flaps: MeshInstance3D
 var _skirts: Skirts
 var _skirt_bone: int = 0
 ## How far off the skirts still swing (m).
@@ -767,6 +869,15 @@ func _dress(key: String) -> void:
 	_cloth.material_override = Garment.material(look)
 	_skel.add_child(_cloth)
 	_cloth.skeleton = _cloth.get_path_to(_skel)
+	if key.ends_with(Corslet.WORN):
+		_flaps = MeshInstance3D.new()
+		_flaps.name = "Flaps"
+		_flaps.mesh = Corslet.flaps(_mh, key, look)
+		_flaps.skin = _cloth.skin
+		if Game.mobile or Game.web:
+			_flaps.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_skel.add_child(_flaps)
+		_flaps.skeleton = _flaps.get_path_to(_skel)
 	if look["veil"] != "":
 		_veil = MeshInstance3D.new()
 		_veil.name = "Veil"
@@ -777,7 +888,8 @@ func _dress(key: String) -> void:
 			_veil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_skel.add_child(_veil)
 		_veil.skeleton = _veil.get_path_to(_skel)
-	_skirts = Skirts.new(bool(look.get("robe", false)))
+	var infant := str(look.get("body", "")) == MHBody.INFANT
+	_skirts = Skirts.new(infant or bool(look.get("robe", false)), MHBody.size_of(str(look.get("body", ""))))
 	_swing(1.0)
 
 
@@ -797,7 +909,7 @@ func _swing(delta: float) -> void:
 		down = Vector3.DOWN * here
 		var blows: Array = Data.tune("wind.on_cloaks", [1.2, 0.5])
 		air = (Vector3(float(blows[0]), 0.0, float(blows[1])) * (0.4 + 0.5 * sin(Game.clock * 0.9 + _seed)) - _gv) * here
-		knees = minf(_shin_l.global_position.y, _shin_r.global_position.y) - global_position.y
+		knees = minf(_shin_l.global_position.y, _shin_r.global_position.y) - global_position.y if stance != &"in_arms" else INF
 	_skirts.step(delta, _thigh_l.basis.get_euler(), _thigh_r.basis.get_euler(), _shin_l.basis.get_euler().x, _shin_r.basis.get_euler().x,
 		down, air, knees, at_once)
 	_skirts.pose(_skel, _skirt_bone)
@@ -938,26 +1050,36 @@ func show_in_hand(on: bool) -> void:
 		_weapon.layers = 1 if on else 0
 
 
+## How the joints of a right hand turn, from the hand out, when it is closed
+## round a shaft at [constant IN_HAND]: the four fingers about the length of
+## the shaft (radians), each lying close on it; the thumb over the tip of the first
+## finger (axis times angle).
+const FINGERS_SHUT: Array[Vector3] = [Vector3(0.82, 0.46, 1.05), Vector3(0.75, 1.05, 0.55), Vector3(0.65, 0.98, 0.48), Vector3(0.3, 0.75, 0.55)]
+const THUMB_SHUT: Array[Vector3] = [Vector3(-0.288, 0.28, 0.165), Vector3(-0.112, 0.528, -0.41), Vector3(-0.718, -0.488, 0.367)]
+## From the middle of the knuckles to the shaft a closed right hand holds:
+## against the palm, in the crook of the fingers.
+const IN_HAND := Vector3(-0.0265, 0.015, 0.0)
+
+
+## How joint [param k] (1 to 3, from the hand out) of finger [param f] (1 the
+## thumb) turns when a hand is closed by [param amount]: 0 straight, 1 a fist
+## round a shaft.
+static func finger_turn(f: int, k: int, amount: float, left: bool) -> Quaternion:
+	# The palm faces the thigh: fingers close toward the body's middle.
+	var by := THUMB_SHUT[k - 1] if f == 1 else Vector3(0.0, 0.0, -FINGERS_SHUT[f - 2][k - 1])
+	if left:
+		by = Vector3(by.x, -by.y, -by.z)
+	return Quaternion(by.normalized(), by.length() * amount)
+
+
 ## Closes the fingers of one hand ([param left] or the right) by
 ## [param amount]: 0 straight, 1 a fist round a shaft. A MakeHuman body's.
 func _curl_hand(left: bool, amount: float) -> void:
-	var side := "l" if left else "r"
-	# The palm faces the thigh: fingers close toward the body's middle.
-	var sgn := 1.0 if left else -1.0
 	for f in range(1, 6):
 		for k in range(1, 4):
-			var bone := _skel.find_bone("finger%d-%d_%s" % [f, k, side])
-			if bone < 0:
-				continue
-			var q: Quaternion
-			if f == 1:
-				# The thumb folds in across the palm and forward over the fingers.
-				var a: float = [0.5, 0.5, 0.45][k - 1] * amount
-				q = Quaternion(Vector3(0.0, 0.0, 1.0), sgn * a * 1.5) * Quaternion(Vector3(1.0, 0.0, 0.0), -a * 0.4)
-			else:
-				var a: float = [1.25, 1.45, 1.05][k - 1] * amount
-				q = Quaternion(Vector3(0.0, 0.0, 1.0), sgn * a)
-			_skel.set_bone_pose_rotation(bone, q)
+			var bone := _skel.find_bone("finger%d-%d_%s" % [f, k, "l" if left else "r"])
+			if bone >= 0:
+				_skel.set_bone_pose_rotation(bone, finger_turn(f, k, amount, left))
 
 
 ## Draws him in other stuff than his own: every material on him is handed to
@@ -1067,8 +1189,7 @@ func remove_helmet() -> void:
 	if _mh != "":
 		_gear.mesh = _cached(look, "head", FigureMesh.head.bind(look, Mats.all()))
 		_hair.mesh = MHBody.hair_mesh(_mh, look)
-		for i in _hair.get_blend_shape_count():
-			_hair.set_blend_shape_value(i, _mh_sent[i] if MHBody.shapes()[i] in MHBody.BEARD_MOVES else 0.0)
+		_wear_hair()
 		return
 	_head_mesh.mesh = _cached(look, "head", FigureMesh.head.bind(look, Mats.all()))
 
@@ -1094,6 +1215,20 @@ func take_helmet(parent: Node) -> MeshInstance3D:
 	mi.global_transform = _head.global_transform * fit
 	remove_helmet()
 	return mi
+
+
+## Puts helmet [param kind] on his head again, [param was] being the one he
+## held (see [method take_helmet]), which is freed.
+func wear_helmet(kind: String, was: Node3D = null) -> void:
+	if is_instance_valid(was):
+		was.queue_free()
+	look["helmet"] = kind
+	if _mh != "":
+		_gear.mesh = _cached(look, "head", FigureMesh.head.bind(look, Mats.all()))
+		_hair.mesh = MHBody.hair_mesh(_mh, look)
+		_wear_hair()
+		return
+	_head_mesh.mesh = _cached(look, "head", FigureMesh.head.bind(look, Mats.all()))
 
 
 ## True when he is on his feet and free to turn to someone: not sitting,
@@ -1126,8 +1261,69 @@ func shield_disc() -> Array:
 
 ## Shows the shield on his arm, or puts it out of the picture.
 func carry_shield(on: bool) -> void:
-	if _shield != null:
+	if not _laid_by.is_empty():
+		_laid_by[1] = on
+	elif _hand_free != Vector2i.ZERO:
+		_hand_free.y = 3 if on else 2
+	elif _shield != null:
 		_shield.visible = on
+
+
+## Sets his spear upright in the earth at [param at] (feet of the frame, its
+## -Z the way he faces) with his shield leaning on it, and leaves his hands
+## free. [method take_up_arms] gives them back. The node belongs to
+## [param into].
+## With [param flat] they lie on the ground, as beside a man asleep.
+func lay_by_arms(into: Node3D, at: Transform3D, flat: bool = false) -> Node3D:
+	var stand := Node3D.new()
+	into.add_child(stand)
+	stand.global_transform = at
+	if _weapon.mesh != null:
+		var spear := MeshInstance3D.new()
+		spear.mesh = _weapon.mesh
+		stand.add_child(spear)
+		# Its butt-spike a hand's breadth down in the ground.
+		spear.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, 0.4), Vector3.ZERO)
+		var box := spear.transform * spear.mesh.get_aabb()
+		spear.position.y = -box.position.y - 0.12
+		spear.rotation.x += 0.045
+		if flat:
+			spear.transform = Transform3D(Basis(Vector3.BACK, 0.3), Vector3(0.0, 0.03, 0.0))
+	if _shield != null and _shield.visible and _shield_mesh() != null:
+		var shield := MeshInstance3D.new()
+		shield.mesh = _shield_mesh()
+		stand.add_child(shield)
+		var lean := Basis(Vector3.RIGHT, 0.26)
+		var box := Transform3D(lean, Vector3.ZERO) * shield.mesh.get_aabb()
+		shield.transform = Transform3D(lean, Vector3(0.0, -box.position.y - 0.01, -0.2))
+		if flat:
+			# Face up, on its rim.
+			var over := Basis(Vector3.RIGHT, PI * 0.5 - 0.06)
+			var laid := Transform3D(over, Vector3.ZERO) * shield.mesh.get_aabb()
+			shield.transform = Transform3D(over, Vector3(-0.62, -laid.position.y + 0.005, 0.25))
+	var bore: bool = _shield != null and _shield.visible
+	_weapon.visible = false
+	carry_shield(false)
+	_laid_by = [true, bore]
+	return stand
+
+
+## Takes up again what he laid by.
+func take_up_arms(stand: Node3D) -> void:
+	if not _laid_by.is_empty():
+		var bore: bool = _laid_by[1]
+		_laid_by = []
+		_weapon.visible = true
+		carry_shield(bore)
+	if is_instance_valid(stand):
+		stand.queue_free()
+
+
+func _shield_mesh() -> Mesh:
+	for c in _shield.get_children():
+		if c is MeshInstance3D:
+			return (c as MeshInstance3D).mesh
+	return (_shield as Node3D as MeshInstance3D).mesh if _shield is MeshInstance3D else null
 
 
 ## Changes the weapon in the right hand ("" for empty-handed).
@@ -1491,6 +1687,24 @@ func _stance_pose() -> Pose:
 			p.arm_r = Vector3(0.6, 0.0, -0.3)
 			p.fore_r = 1.35
 			p.head = Vector3(-0.2, 0.25, 0.0)
+		&"in_arms":
+			# A small child on someone's arm: seated on it, the knees apart. Shy
+			# ([member drive] 0) he has his arms up and his face hidden against
+			# whoever holds him; at his ease (1) he sits up and beats the air.
+			var t := _stance_t
+			var k := clampf(drive, 0.0, 1.0)
+			var beat := k * (0.5 + 0.5 * sin(t * 6.1)) * (0.5 + 0.5 * sin(t * 1.3))
+			p.body_rot = Vector3(lerpf(-0.2, 0.06, k), 0.0, 0.05 * sin(t * 1.1))
+			p.spine = Vector3(lerpf(-0.22, 0.05, k), lerpf(-0.35, 0.0, k), 0.0)
+			p.head = Vector3(lerpf(-0.4, 0.08, k) + 0.03 * sin(t * 1.7), lerpf(-0.95, 0.0, k) + 0.12 * k * sin(t * 0.8), lerpf(-0.25, 0.0, k))
+			p.arm_l = Vector3(lerpf(1.5, 0.75, k) + 0.7 * beat, 0.0, lerpf(0.1, -0.45, k))
+			p.fore_l = lerpf(1.1, 0.7, k)
+			p.arm_r = Vector3(lerpf(1.35, 0.85, k) + 0.7 * beat, 0.0, lerpf(-0.1, 0.45, k))
+			p.fore_r = lerpf(1.3, 0.6, k)
+			p.thigh_l = Vector3(1.15 + 0.1 * sin(t * 2.3) * k, 0.0, -0.5)
+			p.thigh_r = Vector3(1.15 + 0.1 * sin(t * 2.3 + 2.0) * k, 0.0, 0.5)
+			p.shin_l = -1.0 - 0.15 * sin(t * 2.3) * k
+			p.shin_r = -1.0 - 0.15 * sin(t * 2.3 + 2.0) * k
 		&"cheer":
 			p.arm_r = Vector3(2.7, 0.0, 0.3)
 			p.fore_r = 0.3
@@ -2018,11 +2232,14 @@ func _fall_pose(p: Pose) -> void:
 func settle() -> void:
 	if _dying or _taken_t >= 0.0 or _down_t >= 0.0:
 		return
+	var waited := deed_waits
+	deed_waits = true
 	for i in 24:
 		var was := _head.global_position
 		_process(0.1)
 		if i > 4 and _head.global_position.distance_squared_to(was) < 1e-6:
-			return
+			break
+	deed_waits = waited
 
 
 func _process(delta: float) -> void:
@@ -2123,6 +2340,7 @@ func _animate(delta: float) -> void:
 			_last_gp = Vector3.INF
 			_face_life(delta)
 			return
+	_run_deed(target, delta)
 	if reach_l == null and reach_r == null:
 		# Nothing to hold any more: his own pose takes the arms back.
 		reach_weight = move_toward(reach_weight, 0.0, delta * 3.0)
@@ -2167,6 +2385,10 @@ func _animate(delta: float) -> void:
 	if _attack_t >= 0.0:
 		_apply_attack(target, delta)
 	_apply(_cur)
+	if deed != &"":
+		_place_hands()
+	elif _small != null:
+		_carry_small(delta)
 	_apply_reach()
 	if profiling:
 		var t1 := Time.get_ticks_usec()
@@ -2624,6 +2846,7 @@ func _shape_mh_face() -> void:
 		if (folds - _folds_sent).length_squared() > 0.0004:
 			_folds_sent = folds
 			_jaw_mats[0].set_shader_parameter("creases", folds)
+			_jaw_mats[0].set_shader_parameter("creases_low", FaceActing.creases_low(f))
 
 
 var _scratch_shapes := PackedFloat32Array()
@@ -2635,8 +2858,10 @@ func _send_shapes(w: PackedFloat32Array) -> void:
 	for i in w.size():
 		if absf(w[i] - _mh_sent[i]) > 0.008 or (w[i] == 0.0 and _mh_sent[i] != 0.0):
 			_head_mesh.set_blend_shape_value(i, w[i])
-			if _hair.get_blend_shape_count() > 0 and MHBody.shapes()[i] in MHBody.BEARD_MOVES:
-				_hair.set_blend_shape_value(i, w[i])
+			if _whiskers != null:
+				var k := MHBody.BEARD_MOVES.find(MHBody.shapes()[i])
+				if k >= 0:
+					_whiskers.set_blend_shape_value(k, w[i])
 			if i == MHBody.S_JAW:
 				# The throat goes with the chin.
 				_skin.set_blend_shape_value(0, w[i])
@@ -2676,7 +2901,7 @@ func _shut_mouth() -> void:
 			_send_shapes(w)
 			if not _jaw_mats.is_empty():
 				_head_mesh.material_override = _head_dress if _head_dress != null \
-					else MHBody.material(_mh, look["skin"], look["hair"], look["eyes"])
+					else _skin_material()
 				_jaw_mats.clear()
 			_sent[7] = -9.0
 			_sent[8] = 0.0
@@ -3001,6 +3226,13 @@ func sever(part: StringName, push: Vector3) -> void:
 	host.add_child(rb)
 	rb.global_transform = Transform3D(node.global_basis.orthonormalized(), node.global_position)
 	node.reparent(rb, true)
+	if part == &"head" and _locks != null and _locks.skin != null:
+		# Hair that falls on the shoulders is drawn from the skeleton, which
+		# stays with the trunk: it goes with the head, as it lay at rest.
+		_locks.skin = null
+		_locks.skeleton = NodePath()
+		_locks.reparent(node, false)
+		_locks.transform = Transform3D(Basis.IDENTITY, -MHBody.joint(_mh, "head"))
 	if _mh != "" and part != &"head":
 		# An arm's bones go with it, and its skin with them. (The neck's
 		# bone stays on the trunk; the head, drawn on its joint, goes.)
@@ -3155,6 +3387,50 @@ func mouth_anchor() -> Node3D:
 	return _mouth_anchor
 
 
+## The line of him as he lies, in the world: breast, waist, hips, knees,
+## ankles and toes.
+func lying_line() -> PackedVector3Array:
+	var chest := _spine.to_global(Vector3(0.0, 0.36, 0.0))
+	var hips := _body.global_position
+	var knees := (_shin_l.global_position + _shin_r.global_position) * 0.5
+	var low := Vector3(0.0, -0.40, 0.0)
+	var ankles := (_shin_l.to_global(low) + _shin_r.to_global(low)) * 0.5
+	var on := (ankles - knees).normalized()
+	return PackedVector3Array([chest, chest.lerp(hips, 0.55), hips, knees, ankles, ankles + on * 0.13])
+
+
+## Something of his that another's hand takes hold of, as a node that moves
+## with it: &"mouth", &"crest" (over his brow), &"shoulder" (his right),
+## &"breast", &"foot" (his right ankle), or &"hands" (between them, where he
+## holds them out).
+func handhold(part: StringName) -> Node3D:
+	if part == &"foot" and not _handholds.has(part):
+		# Where another man holds his right foot, at the ankle.
+		var ankle := Marker3D.new()
+		_shin_r.add_child(ankle)
+		ankle.position = Vector3(0.0, -0.36, -0.03)
+		_handholds[part] = ankle
+	if part == &"mouth":
+		return mouth_anchor()
+	if not _handholds.has(part):
+		var at := Marker3D.new()
+		match part:
+			&"crest":
+				_head.add_child(at)
+				at.position = Vector3(0.0, 0.33, -0.04)
+			&"shoulder":
+				_spine.add_child(at)
+				at.position = _arm_r.position + Vector3(-0.01, 0.06, 0.0)
+			&"hands":
+				_spine.add_child(at)
+				at.position = Vector3(0.0, 0.1, -0.42)
+			_:
+				_spine.add_child(at)
+				at.position = Vector3(0.0, 0.25, -0.13)
+		_handholds[part] = at
+	return _handholds[part]
+
+
 ## Hands that take hold of something (the arm across his mouth): each arm
 ## is bent so the hand lands on its target, by the law of cosines for the
 ## elbow and the elbow swung out and down like a man's, blended over the
@@ -3192,7 +3468,7 @@ func _apply_reach() -> void:
 		var w := clampf(reach_weight, 0.0, 1.0)
 		var q := Quaternion(arm.basis.orthonormalized()).slerp(Quaternion(swing.orthonormalized()), w)
 		arm.basis = Basis(q)
-		fore.rotation.x = lerpf(fore.rotation.x, bend, w)
+		fore.rotation = Vector3(lerpf(fore.rotation.x, bend, w), 0.0, 0.0)
 		if left:
 			_cur.arm_l = arm.rotation
 			_cur.fore_l = fore.rotation.x
@@ -3202,6 +3478,183 @@ func _apply_reach() -> void:
 			# Reaching, the wrist straightens: the hand goes where the arm
 			# puts it, and whatever it holds goes with it.
 			_wrist_r.rotation = _wrist_r.rotation.lerp(Vector3.ZERO, w)
+		if _palms.size() == 2:
+			_turn_palm(left, _palms[0 if left else 1], w)
+
+
+## Turns a hand so that its back faces [param back] (in the world): most of the
+## turn in the forearm, as a man's bones have it, and the rest at the wrist.
+func _turn_palm(left: bool, back: Vector3, w: float) -> void:
+	var fore := _fore_l if left else _fore_r
+	var wrist := _wrist_l if left else _wrist_r
+	if wrist == null:
+		return
+	var local := (fore.global_basis.orthonormalized().inverse() * back) * (-1.0 if left else 1.0)
+	var turn := atan2(-local.z, local.x) if Vector2(local.x, local.z).length() > 0.05 else 0.0
+	turn = clampf(turn, -2.4, 2.4) * w
+	fore.basis = fore.basis * Basis(Vector3.UP, turn * 0.6)
+	wrist.basis = Basis(Vector3.UP, turn * 0.4)
+
+
+## Does the deed [param kind] (see [Handwork]) before others' eyes, just as the
+## hero's own hands do it before his: to [param at], or to nothing, with
+## [param thing] in his hands where the deed has one (the caller owns it, and
+## has it back when the deed is over). Returns how long it takes.
+## [codeblock]
+## hector.perform(&"doff", null, hector.take_helmet(self))
+## [/codeblock]
+func perform(kind: StringName, at: Node3D = null, thing: Node3D = null) -> float:
+	deed = kind
+	deed_t = 0.0
+	deed_waits = false
+	_deed_at = at
+	_deed_hold = Transform3D.IDENTITY
+	_deed_thing = thing
+	_deed_size = thing.global_basis.get_scale() if thing != null and thing.is_inside_tree() else Vector3.ONE
+	_deed_was = thing.global_transform if thing != null and thing.is_inside_tree() else null
+	# The hands that work hold nothing else.
+	if _hand_free == Vector2i.ZERO:
+		_hand_free = Vector2i(1 if _weapon.visible else 0, 1 if _shield != null and _shield.visible else 0) + Vector2i(2, 2)
+	_weapon.visible = false
+	if _shield != null and not Handwork.says(kind, "one"):
+		_shield.visible = false
+	_run_deed(_scratch, 0.0)
+	return Handwork.seconds(kind)
+
+
+## Lets go of what he was doing; his own pose takes his arms back.
+func end_deed() -> void:
+	deed = &""
+	if _hand_free != Vector2i.ZERO:
+		_weapon.visible = _hand_free.x == 3
+		if _shield != null:
+			_shield.visible = _hand_free.y == 3
+		_hand_free = Vector2i.ZERO
+	_deed_at = null
+	_deed_thing = null
+	_palms.clear()
+	for joint: Node3D in [_fore_l, _fore_r]:
+		joint.rotation = Vector3(joint.rotation.x, 0.0, 0.0)
+	if _wrist_l != null:
+		_wrist_l.rotation = Vector3.ZERO
+	reach_l = null
+	reach_r = null
+	_curl = Vector2(-1.0, -1.0)
+	_set_hands()
+
+
+## Where his eyes are and which way he is turned, level: what the keys of a
+## deed are given from, and to his own size (a giant's arms go farther).
+func eye_frame() -> Transform3D:
+	var yaw := global_basis.get_euler().y
+	var size := global_basis.get_scale().y
+	return Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * size), _head.global_position + Vector3(0.0, EYE_UP * size, 0.0))
+
+
+## Carries the deed on, and bends his body to it.
+func _run_deed(p: Pose, delta: float) -> void:
+	var low := 0.0
+	if deed != &"":
+		if not deed_waits:
+			deed_t += delta
+		if deed_t >= Handwork.seconds(deed) and not deed_waits:
+			end_deed()
+		else:
+			var eye := Handwork.number(deed, "eye", 0.0)
+			if eye > 0.0 and deed_t < Handwork.contact(deed) + 0.3:
+				low = clampf((STANDING_EYE - eye) / STOOP_EYE, 0.0, 1.3)
+			var felt: Vector3 = Handwork.at(deed, deed_t, Transform3D.IDENTITY)["body"]
+			p.head.x += felt.x
+			p.spine.x -= felt.z * 2.0
+			reach_weight = move_toward(reach_weight, 1.0, delta * 5.0) if deed_t < Handwork.seconds(deed) - 0.3 or Handwork.says(deed, "keeps") \
+				else move_toward(reach_weight, 0.0, delta * 3.3)
+	_stoop = lerpf(_stoop, low, 1.0 - exp(-5.0 * delta))
+	if _stoop > 0.005:
+		# Down on one knee, the back bent the rest of the way.
+		var k := minf(_stoop, 1.0)
+		p.body_y -= 0.42 * k
+		p.thigh_l = p.thigh_l.lerp(Vector3(1.45, 0.0, -0.12), k)
+		p.shin_l = lerpf(p.shin_l, -1.5, k)
+		p.thigh_r = p.thigh_r.lerp(Vector3(0.12, 0.0, 0.08), k)
+		p.shin_r = lerpf(p.shin_r, -1.62, k)
+		p.spine.x -= 0.5 * _stoop
+		p.head.x += 0.1 * _stoop
+
+
+## Puts what he holds, and his hands, where the deed has them now.
+func _place_hands() -> void:
+	var eye := eye_frame()
+	if is_instance_valid(_deed_at) and _deed_at.is_inside_tree():
+		_deed_hold = _deed_at.global_transform
+	var hold := _deed_hold if _deed_hold != Transform3D.IDENTITY else eye
+	var now := Handwork.at(deed, deed_t, eye.affine_inverse() * Handwork.anchor_frame(deed, eye.origin, hold),
+		eye.affine_inverse() * (_deed_was as Transform3D) if _deed_was is Transform3D else null)
+	if is_instance_valid(_deed_thing) and _deed_thing.is_inside_tree() and now["shown"]:
+		var there := eye * (now["thing"] as Transform3D)
+		_deed_thing.global_transform = Transform3D(there.basis.orthonormalized().scaled_local(_deed_size), there.origin)
+	_palms = [Vector3.ZERO, Vector3.ZERO]
+	for i in 2:
+		var side: String = ["l", "r"][i]
+		var hand: Dictionary = now.get(side, {})
+		var at: Variant = eye * (hand["at"] as Vector3) if not hand.is_empty() else null
+		if i == 0:
+			reach_l = at
+		else:
+			reach_r = at
+		if not hand.is_empty():
+			_palms[i] = eye.basis * (hand["back"] as Vector3)
+			if _mh != "" and _skel != null:
+				_curl_hand(i == 0, hand["close"])
+
+
+## Where a small child sits on his left arm, from his eyes (m): the child's
+## feet, so that his head comes to the shoulder.
+const ON_ARM := Vector3(-0.085, -0.8, -0.185)
+## How long a child handed to him takes to settle there (s).
+const SETTLES := 0.45
+
+
+## Takes [param child] (a figure with the small child's body) on to his arm, from
+## wherever he is, or with null lets go of the one he has. The child goes with
+## his breast from then on: shy ([member drive] 0) with his face hidden against
+## him, at ease (1) turned to look out.
+func hold_small(child: Humanoid) -> void:
+	if child == null:
+		_small = null
+		_palms.clear()
+		reach_l = null
+		reach_r = null
+		return
+	_small = child
+	_small_t = 0.0
+	_small_was = eye_frame().affine_inverse() * child.global_transform.orthonormalized()
+	child.stance = &"in_arms"
+	reach_weight = maxf(reach_weight, 0.6)
+
+
+## The child on his arm, or null.
+func small_child() -> Humanoid:
+	return _small if is_instance_valid(_small) else null
+
+
+func _carry_small(delta: float) -> void:
+	if not is_instance_valid(_small) or not _small.is_inside_tree():
+		hold_small(null)
+		return
+	_small_t += delta
+	var eye := eye_frame()
+	var sits := Transform3D(Basis(Vector3.UP, lerpf(2.6, 0.55, clampf(_small.drive, 0.0, 1.0))), ON_ARM)
+	var now := _small_was.interpolate_with(sits, smoothstep(0.0, SETTLES, _small_t))
+	var there := eye * now
+	_small.global_transform = Transform3D(there.basis.orthonormalized().scaled_local(_small.global_basis.get_scale()), there.origin)
+	# The left forearm under him, the right hand at his side.
+	reach_l = eye * (now.origin + Vector3(0.085, 0.235, -0.03))
+	reach_r = eye * (now.origin + Vector3(0.125, 0.42, 0.0))
+	reach_weight = move_toward(reach_weight, 1.0, delta * 4.0)
+	_palms = [eye.basis * Vector3(-0.2, -1.0, 0.0).normalized(), eye.basis * Vector3(1.0, 0.0, -0.35).normalized()]
+	if _mh != "" and _skel != null:
+		_curl_hand(true, 0.3)
+		_curl_hand(false, 0.35)
 
 
 ## A point on the trunk, given in the spine's own space (front is -Z), in the world.

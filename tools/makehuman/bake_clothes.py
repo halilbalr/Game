@@ -34,9 +34,12 @@ import mh_data  # noqa: E402
 CUTS = {
     "tunic": {"half": 0.32, "hem_half": 0.365, "sleeve": 0.335, "deep": 0.138, "hem": 0.6, "blouse": 0.045},
     "robe": {"half": 0.365, "hem_half": 0.45, "sleeve": 0.40, "deep": 0.165, "hem": 0.05, "blouse": 0.06},
+    # A small child's: finer woven, for so small a body.
+    "smock": {"half": 0.165, "hem_half": 0.235, "sleeve": 0.29, "deep": 0.062, "hem": 0.16, "blouse": 0.012, "step": 0.0085, "cuff_even": 0.025},
 }
 GARMENTS = [("man_a", "tunic"), ("man_b", "tunic"), ("man_c", "tunic"), ("man_d", "tunic"), ("old_man", "tunic"),
-            ("old_man", "robe"), ("woman_a", "robe"), ("woman_b", "robe"), ("old_woman", "robe")]
+            ("old_man", "robe"), ("woman_a", "robe"), ("woman_b", "robe"), ("old_woman", "robe"),
+            ("infant", "smock")]
 # The veil, laid on every robe these wear: half its width and its length, how
 # far off the skull it lies for the hair under it, how far down each side of
 # the head it is pinned (radians from the crown), and how far forward of the
@@ -363,7 +366,7 @@ def spread(w, pairs, times, k=0.5):
     return w
 
 
-def weights(cloth, x, pairs, base, skin, skin_v, j):
+def weights(cloth, x, pairs, base, skin, skin_v, j, sleeves=None):
     """The bones each point goes with: the breast, the arms, the hips, and
     below them the skirts' own."""
     B = bb.B
@@ -374,7 +377,16 @@ def weights(cloth, x, pairs, base, skin, skin_v, j):
     shares = arm_shares(base)[skin_v]
     _, at = cKDTree(skin.g_sel).query(x)
     arms = shares[at]
-    hip = np.clip((j["spine"][1] + 0.05 - x[:, 1]) / 0.1, 0.0, 1.0)
+    if sleeves is not None:
+        # A small child's arms hang close: what lies by them is not all theirs,
+        # only the sleeves are (how far out and how far down on the cloth).
+        out, deep = sleeves
+        px, py = np.abs(cloth.pat[:, 0]), cloth.pat[:, 1]
+        own = np.clip((px - out * 0.62) / (out * 0.5), 0.0, 1.0) * np.clip((deep * 1.35 - py) / (deep * 0.45), 0.0, 1.0)
+        arms = arms * own[:, None]
+    # (A small child is measured by its own size.)
+    size = 1.0 if j["hips"][1] > 0.6 else j["hips"][1] / 0.93
+    hip = np.clip((j["spine"][1] + 0.05 * size - x[:, 1]) / (0.1 * size), 0.0, 1.0)
     w[:, 2], w[:, 3] = arms[:, 0], arms[:, 1]
     rest = 1.0 - arms.sum(axis=1)
     w[:, 0] = rest * hip
@@ -383,9 +395,9 @@ def weights(cloth, x, pairs, base, skin, skin_v, j):
     # The skirt: off the hips and on to the bones round them, then the knees'.
     thigh = j["thigh_l"][1]
     knee = j["shin_l"][1]
-    t = np.clip((thigh + 0.03 - x[:, 1]) / 0.2, 0.0, 1.0)
+    t = np.clip((thigh + 0.03 * size - x[:, 1]) / (0.2 * size), 0.0, 1.0)
     t = t * t * (3 - 2 * t)
-    low = np.clip((knee + 0.09 - x[:, 1]) / 0.18, 0.0, 1.0)
+    low = np.clip((knee + 0.09 * size - x[:, 1]) / (0.18 * size), 0.0, 1.0)
     low = low * low * (3 - 2 * low)
     az = np.arctan2(-x[:, 0], -(x[:, 2] - j["hips"][2])) % (2 * np.pi)
     f = az / (2 * np.pi) * AROUND
@@ -582,13 +594,15 @@ def one(job):
     """One garment, in a process of its own."""
     root, name, kind = job
     base = mh_data.Base(root)
-    bake.topo = bb.Topology(base)
+    bake.topo = bb.Topology(base, root)
     cfg = json.load(open(os.path.join(bb.HERE, "bodies.json")))
     return bake(base, mh_data.Targets(root, len(base.v)), cfg["bodies"][name], kind, name)
 
 
 def bake(base, targets, body_cfg, kind, name):
+    global STEP
     cut = dict(CUTS[kind])
+    STEP = cut.get("step", 0.0145)
     female = body_cfg.get("gender", 1.0) < 0.5
     v, _ = bb.shaped(base, targets, body_cfg)
     v2, xf = bb.repose(base, v)
@@ -624,7 +638,7 @@ def bake(base, targets, body_cfg, kind, name):
     pairs = around(len(x), quads)
     # The jitter of the threads taken out, the folds left.
     x = spread(x, pairs, 1, 0.5)
-    bones, w = weights(cloth, x, pairs, base, skin, body_v, j)
+    bones, w = weights(cloth, x, pairs, base, skin, body_v, j, (cut["half"], cut["deep"]) if kind == "smock" else None)
     # Back from the arms held off to the arms hanging, by the cloth's own weights.
     B = bb.B
     arms = np.stack([np.where(bones == B["arm_" + s], w, 0.0).sum(axis=1) for s in ("l", "r")], axis=1)
@@ -632,7 +646,7 @@ def bake(base, targets, body_cfg, kind, name):
     tris = np.concatenate([quads[:, [0, 1, 2]], quads[:, [0, 2, 3]]])
     lim = max(abs(p[2]) for p in cloth.pts) * STEP
     cuff = np.where(cloth.pat[:, 1] <= cut["deep"] + 1e-6, lim - np.abs(cloth.pat[:, 0]), 9.0)
-    x = even_cuffs(x, tris, cuff)
+    x = even_cuffs(x, tris, cuff, within=cut.get("cuff_even", 0.055))
     n = bb.normals_of(x, tris)
     centre = np.array([0.0, x[:, 1].mean(), j["spine"][2]])
     if ((x - centre) * n)[:, [0, 2]].sum() < 0:
