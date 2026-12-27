@@ -113,6 +113,7 @@ LATER_LINES = {
     "duel": ["paris_cast", "paris_cast_hit", "paris_cast_miss", "menelaus_cast", "menelaus_miss",
              "menelaus_4", "paris_4", "sword_breaks", "menelaus_5", "drag", "helmet_flung", "mist",
              "seeks", "agamemnon_1"],
+    "diomedes": ["pandarus_2", "sthenelus", "stone"],
 }
 # Missions made later still: all their jobs come after everything above, in
 # this order. Add a new mission at the end.

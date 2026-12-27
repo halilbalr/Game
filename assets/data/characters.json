@@ -1086,6 +1086,159 @@
         ]
       ]
     },
+    "aeneas": {
+      "body": "man_a",
+      "traits": {
+        "nose_greek": 0.35,
+        "cheekbones": 0.35,
+        "chin_long": 0.2,
+        "brow_out": 0.35,
+        "eye_slant": -0.15,
+        "lip_lower": 0.2,
+        "jaw_wide": 0.15,
+        "cheeks": -0.2
+      },
+      "named": true,
+      "skin": [
+        [
+          0.72,
+          0.52,
+          0.38
+        ]
+      ],
+      "hair": [
+        [
+          0.19,
+          0.11,
+          0.06
+        ]
+      ],
+      "tunic": [
+        [
+          0.82,
+          0.78,
+          0.66
+        ]
+      ],
+      "kilt": [
+        [
+          0.24,
+          0.36,
+          0.24
+        ]
+      ],
+      "armor": [
+        "bronze"
+      ],
+      "helmet": [
+        "bronze_crest"
+      ],
+      "crest": [
+        [
+          0.26,
+          0.4,
+          0.26
+        ]
+      ],
+      "greaves": [
+        true
+      ],
+      "shield": [
+        "round"
+      ],
+      "shield_hide": [
+        [
+          0.3,
+          0.2,
+          0.13
+        ]
+      ],
+      "beard": [
+        true
+      ],
+      "beard_style": [
+        "beard_short"
+      ],
+      "cloak": [
+        null
+      ]
+    },
+    "pandarus": {
+      "body": "man_b",
+      "traits": {
+        "nose_long": 0.4,
+        "nose_wide": -0.3,
+        "cheekbones": 0.5,
+        "gaunt": 0.4,
+        "brow_slant": 0.3,
+        "chin_out": 0.2,
+        "mouth_up": -0.2
+      },
+      "named": true,
+      "skin": [
+        [
+          0.64,
+          0.45,
+          0.32
+        ]
+      ],
+      "hair": [
+        [
+          0.09,
+          0.06,
+          0.05
+        ]
+      ],
+      "tunic": [
+        [
+          0.76,
+          0.5,
+          0.24
+        ]
+      ],
+      "kilt": [
+        [
+          0.2,
+          0.32,
+          0.36
+        ]
+      ],
+      "armor": [
+        "scale"
+      ],
+      "helmet": [
+        "none"
+      ],
+      "band": [
+        "gold"
+      ],
+      "crest": [
+        [
+          0.7,
+          0.52,
+          0.16
+        ]
+      ],
+      "greaves": [
+        true
+      ],
+      "shield": [
+        "none"
+      ],
+      "shield_hide": [
+        [
+          0.86,
+          0.82,
+          0.74
+        ]
+      ],
+      "beard": [
+        true
+      ],
+      "cloak": [
+        null
+      ]
+    },
     "paris": {
       "body": "man_c",
       "traits": {
@@ -5009,6 +5162,86 @@
         "loose"
       ]
     },
+    "aphrodite": {
+      "body": "woman_a",
+      "traits": {
+        "nose_greek": 0.5,
+        "cheekbones": 0.45,
+        "lip_upper": 0.6,
+        "lip_lower": 0.55,
+        "eye_slant": 0.3,
+        "brow_slant": -0.15,
+        "jaw_wide": -0.4,
+        "chin_wide": -0.35,
+        "cheeks": 0.2
+      },
+      "named": true,
+      "skin": [
+        [
+          0.86,
+          0.7,
+          0.6
+        ]
+      ],
+      "hair": [
+        [
+          0.55,
+          0.35,
+          0.13
+        ]
+      ],
+      "tunic": [
+        [
+          0.95,
+          0.88,
+          0.82
+        ]
+      ],
+      "kilt": [
+        [
+          0.72,
+          0.36,
+          0.38
+        ]
+      ],
+      "armor": [
+        "none"
+      ],
+      "helmet": [
+        "diadem"
+      ],
+      "crest": [
+        [
+          0.9,
+          0.8,
+          0.7
+        ]
+      ],
+      "greaves": [
+        false
+      ],
+      "shield": [
+        "none"
+      ],
+      "shield_hide": [
+        [
+          0.5,
+          0.4,
+          0.3
+        ]
+      ],
+      "beard": [
+        false
+      ],
+      "cloak": [
+        null
+      ],
+      "robe": true,
+      "female": true,
+      "hair_style": [
+        "loose"
+      ]
+    },
     "ino": {
       "body": "woman_b",
       "traits": {
@@ -5395,7 +5628,7 @@
       "name": "Aeneas",
       "epithet": "son of Anchises",
       "side": "trojan",
-      "outfit": "deiphobus",
+      "outfit": "aeneas",
       "health": 300,
       "skill": 0.85,
       "weapons": [
@@ -5410,13 +5643,16 @@
       "name": "Pandarus",
       "epithet": "son of Lycaon",
       "side": "trojan",
-      "outfit": "trojan",
+      "outfit": "pandarus",
       "health": 110,
       "skill": 0.5,
       "weapons": [
-        "spear"
+        "bow",
+        "sword"
       ],
-      "scale": 1.0
+      "scale": 1.0,
+      "arrow_damage": 32.0,
+      "farthest": 60.0
     },
     "odysseus": {
       "name": "Odysseus",

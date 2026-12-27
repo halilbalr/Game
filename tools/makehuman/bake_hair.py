@@ -280,10 +280,25 @@ class Groom:
         self.idx.append(quad.reshape(-1) + self.count)
         self.count += m * (segs + 1) * (across + 1)
 
+    def in_mouth(self, p, bearded):
+        """Whether each point [p] of the skin is inside the mouth or throat,
+        whose walls are skin to the body's mesh and lie among the points that
+        hair is grown from."""
+        x, y, z = (p - [0.0, self.head.mouth[1], self.head.mouth[2]]).T
+        if bearded:
+            return (np.abs(x) < 0.028) & (y > -0.02) & (y < 0.025) & (z > 0.015) & (z < 0.1)
+        return (np.abs(x) < 0.045) & (y > -0.06) & (y < 0.035) & (z > 0.012) & (z < 0.115)
+
     def done(self, bearded=False):
-        v = np.concatenate(self.v)
-        n = np.concatenate(self.n)
-        col = np.concatenate(self.col)
+        root = np.concatenate(self.root)
+        # (Taken away when all is grown: the rest stays as it was.)
+        keep = ~self.in_mouth(root, bearded)
+        root = root[keep]
+        v = np.concatenate(self.v)[keep]
+        n = np.concatenate(self.n)[keep]
+        col = np.concatenate(self.col)[keep]
+        idx = np.concatenate(self.idx).reshape(-1, 3)
+        idx = (np.cumsum(keep) - 1)[idx[keep[idx].all(1)]].reshape(-1)
         # How much of the sky each point sees: the hair that lies outside it.
         tree = cKDTree(v)
         d, i = tree.query(v, k=60, distance_upper_bound=0.02)
@@ -292,9 +307,9 @@ class Groom:
         over = np.where(ok, np.clip(((nb * n[:, None]).sum(2) - 0.0015) / 0.006, 0.0, 1.0), 0.0)
         shut = np.clip(over.sum(1) / 16.0, 0.0, 1.0)
         col[:, 0] *= mix(1.0, 0.25, shut) * mix(0.8 if bearded else 0.6, 1.0, step01(0.0, 0.3, col[:, 2]))
-        bind = self.head.verts.query(np.concatenate(self.root) if bearded else v)[1]
-        return {"pos": v, "nrm": n, "tan": np.concatenate(self.t), "uv": np.concatenate(self.uv), "col": col,
-                "bind": bind, "index": np.concatenate(self.idx)}
+        bind = self.head.verts.query(root if bearded else v)[1]
+        return {"pos": v, "nrm": n, "tan": np.concatenate(self.t)[keep], "uv": np.concatenate(self.uv)[keep], "col": col,
+                "bind": bind, "index": idx}
 
 
 def waved(head, pts, length, size, wave, curl=0.0, phase=None, start=0.12, pad=0.0, least=0.0015, tight=None):

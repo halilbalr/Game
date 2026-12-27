@@ -547,7 +547,7 @@ func _process(delta: float) -> void:
 	_place_speech(bar)
 	_speaker.visible = _speech_left > 0.0
 	_speech.visible = _speech_left > 0.0
-	_toast.visible = _toast_left > 0.0 and bar <= 0.0
+	_toast.visible = _toast_left > 0.0 and not (mission != null and mission.cinema != null and mission.cinema.barred())
 	_skip.visible = not Game.mobile and mission != null and mission.can_skip()
 	# No weapon name over a scene: it is gear, not the story.
 	_weapon.visible = bar <= 0.0 and not (mission != null and mission.can_skip())

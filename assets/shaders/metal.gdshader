@@ -95,9 +95,11 @@ void fragment() {
 	if (stain.w > 0.0) {
 		float blot = n3(lp * 42.0) * 0.6 + n3(lp * 130.0) * 0.4;
 		float b = smoothstep(0.0, 0.16, blot - 0.15 - 0.6 * distance(lp, stain.xyz) / max(stain.w, 0.001));
-		col = mix(col, mix(vec3(0.16, 0.008, 0.006), vec3(0.035, 0.002, 0.002), b), min(b * 1.8, 0.95));
-		r = mix(r, 0.3, b);
-		metal = MIRROR * (1.0 - b);
+		col = mix(col, mix(vec3(0.24, 0.010, 0.006), vec3(0.085, 0.004, 0.003), b), min(b * 2.6, 0.97));
+		r = mix(r, 0.42, b);
+		metal = MIRROR * (1.0 - min(b * 2.6, 1.0));
+		// (Little of the sky in it: blue on so dark a red is purple.)
+		SPECULAR = mix(0.5, 0.18, b);
 	}
 	ALBEDO = OUTPUT_IS_SRGB ? pow(max(col, vec3(0.0)), vec3(1.0 / 2.2)) : col;
 	METALLIC = metal;

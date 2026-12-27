@@ -7,7 +7,8 @@
     "death_title": "DIOMEDES HAS FALLEN",
     "death_text": "He held the plain while his spear would hold, and the Trojans took the ground he had won.",
     "end_title": "THE GODS ARE NOT FOR MEN",
-    "end_text": "Diomedes went back to his lines with Athena's warning in his ears. She had shown him the difference between gods and men, and he had spent his day on men."
+    "end_text": "Diomedes went back to his lines with Athena's warning in his ears. She had shown him the difference between gods and men, and he had spent his day on men.",
+    "stone_prompt": "Take up the stone"
   },
   "objectives": {
     "fight": "Hold the plain against the Trojans",
@@ -17,10 +18,11 @@
     "aeneas": "Take on Aeneas",
     "aeneas_sub": "He stands over Pandarus's body",
     "withdraw": "Go back to our lines",
-    "withdraw_sub": "Do not fight the gods"
+    "withdraw_sub": "Do not fight the gods",
+    "stone": "Take up the stone",
+    "stone_sub": "No two men now could lift it"
   },
   "shots": {
-    "aphrodite_1": "eyes",
     "athena_2": "hero"
   },
   "lines": {
@@ -36,6 +38,14 @@
       "Pandarus",
       "Men of Troy, a bold fellow stands before our line! I have an arrow for him. Watch me send him down."
     ],
+    "pandarus_2": [
+      "Pandarus",
+      "On, men of Troy, drivers of horses! The best of the Achaeans is hit. I do not think he will bear that strong arrow long."
+    ],
+    "sthenelus": [
+      "Diomedes",
+      "Sthenelus! Down from the chariot, and draw this bitter arrow out of my shoulder."
+    ],
     "diomedes_2": [
       "Diomedes",
       "Pandarus, you boasted of your bow. Your bow has not saved you."
@@ -44,9 +54,13 @@
       "Aeneas",
       "Diomedes, son of Tydeus, come no further. I will stand over my man, and you will answer for him."
     ],
+    "stone": [
+      "",
+      "Then the son of Tydeus took up a stone, a great deed. No two men could carry it, such as men are now. He swung it easily, and alone."
+    ],
     "aphrodite_1": [
       "",
-      "Aphrodite wrapped her son in her robe and carried him out of the fight in a cloud of mist. Diomedes had cut her hand, and she could not hold him."
+      "But Aphrodite threw her white arms about her dear son, and spread a fold of her shining robe before him, and carried him out of the fight in a cloud of mist."
     ],
     "athena_2": [
       "Athena",
@@ -62,7 +76,9 @@
     "pandarus_1": "scornful",
     "diomedes_2": "stern",
     "aeneas_1": "fierce",
-    "diomedes_3": "stern"
+    "diomedes_3": "stern",
+    "pandarus_2": "scornful",
+    "sthenelus": "pain"
   },
   "feats": {
     "steady": "Never below half your strength"

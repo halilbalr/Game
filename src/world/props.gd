@@ -8,6 +8,10 @@ static func leaf_material() -> ShaderMaterial:
 	return Arbor.leaf_material()
 
 
+## How wide the patches are that trees are drawn in (m).
+const TREE_PATCH := 60.0
+
+
 ## One tree, its foot at the origin ([method Arbor.tree]).
 static func tree_mesh(kind: String, seed_value: int) -> ArrayMesh:
 	return Arbor.tree(kind, seed_value)
@@ -85,7 +89,8 @@ static func place(world: Node3D, info: Dictionary, quality: int) -> Array[Fire]:
 		var kind := variant.get_slice("_", 0)
 		var xfs: Array[Transform3D] = []
 		xfs.assign(by_kind[variant])
-		_multimesh(world, tree_mesh(kind, variant.hash()), xfs, "Trees_" + variant)
+		# (Patch by patch: a stand is drawn whole, at the detail its nearest tree asks for.)
+		Clutter._scatter(world, tree_mesh(kind, variant.hash()), xfs, "Trees_" + variant, 0.0, true, TREE_PATCH)
 
 	var jars: Array[Transform3D] = []
 	for i in (info["pithoi"] as Array).size():

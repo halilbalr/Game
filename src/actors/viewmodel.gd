@@ -438,7 +438,7 @@ func _prop(kind: StringName) -> Node3D:
 		&"great_bow":
 			node.free()
 			node = GreatBow.new(mats)
-		&"axe", &"mallet", &"veil", &"bough", &"leaves":
+		&"axe", &"mallet", &"veil", &"robe", &"stone", &"bough", &"leaves":
 			node.add_child(_drawn_near(Tools.mesh(kind)))
 		&"jar":
 			var jar := MeshInstance3D.new()

@@ -35,6 +35,10 @@ static func mesh(kind: StringName) -> ArrayMesh:
 				_made[key] = _bound_veil()
 			&"bough":
 				_made[key] = _bough()
+			&"robe":
+				_made[key] = _veil(1.5, 0.95, 0.35, Color(0.96, 0.84, 0.78), Color(0.78, 0.52, 0.2))
+			&"stone":
+				_made[key] = _stone()
 			&"leaves":
 				_made[key] = _armful(90, 0.19, 0.12)
 			&"heap":
@@ -100,10 +104,28 @@ static func _peg() -> ArrayMesh:
 	return w.mesh()
 
 
+## The stone Diomedes throws, two hands' width across.
+static func _stone() -> ArrayMesh:
+	var whole: Mesh = Boulder.mesh(3)
+	var skin: Material = Mats.all_local()[&"limestone"]
+	# A photoscanned one of the plain, where those are drawn.
+	var field := Scans.sets("field") if Scans.wanted() else ([] as Array[String])
+	if not field.is_empty():
+		whole = Scans.mesh(field[0])
+		skin = Scans.material(field[0], Scans.PLAIN)
+	var box := whole.get_aabb()
+	var k := Vector3(0.42, 0.33, 0.36) / box.size.max(Vector3.ONE * 0.001)
+	var st := SurfaceTool.new()
+	st.append_from(whole, 0, Transform3D(Basis.from_scale(k), -box.get_center() * k))
+	var out := st.commit()
+	out.surface_set_material(0, skin)
+	return out
+
+
 ## Ino's veil: a length of stuff as thin as spray, [param long] by [param
-## wide] metres. Held between two hands it is gathered along X and hangs in
+## wide] metres, dyed [param dye] with an edge of [param edge]. Held between two hands it is gathered along X and hangs in
 ## folds; let go ([param loose] 1) it flies out on the air.
-static func _veil(long: float, wide: float, loose: float) -> ArrayMesh:
+static func _veil(long: float, wide: float, loose: float, dye := Color(0.80, 0.90, 0.92), edge := Color(0.24, 0.50, 0.58)) -> ArrayMesh:
 	var gb := GeoBuilder.new()
 	gb.chunk_size = 0.0
 	var fall := func(u: float, v: float) -> Vector3:
@@ -117,7 +139,7 @@ static func _veil(long: float, wide: float, loose: float) -> ArrayMesh:
 		return Vector3(x * (1.0 - 0.16 * end), -sag - v * wide * (0.62 + 0.3 * end + 0.08 * sin(u * 9.0)), fold + 0.03 * v * sin(u * 4.0))
 	var tone := func(u: float, v: float) -> Color:
 		var hem := smoothstep(0.93, 0.97, v) + smoothstep(0.07, 0.03, v)
-		return Color(0.80, 0.90, 0.92).lerp(Color(0.24, 0.50, 0.58), 0.8 * clampf(hem, 0.0, 1.0)).darkened(0.08 * sin(u * TAU * 6.0) * v + 0.08)
+		return dye.lerp(edge, 0.8 * clampf(hem, 0.0, 1.0)).darkened(0.08 * sin(u * TAU * 6.0) * v + 0.08)
 	Sculpt.grid(gb, &"wool_2s", 60 if not Game.lite else 36, 12 if not Game.lite else 7, fall, tone, false, Vector3(0, 0, 2))
 	return gb.build_mesh(Mats.all_local())
 

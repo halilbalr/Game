@@ -692,91 +692,132 @@ func run() -> void:
 	hud.toast(text("hint_dodge"), 8.0)
 	mark("escape")
 	await sail_to(out, 30.0)
-	# Over the giant's shoulder on the headland: the ship small on the water below.
+	mark("taunt")
+	# He cannot leave it at that: he turns at the tiller and shouts to the giant,
+	# who hears him, and turns the blind face to where the voice is.
 	scene_begin()
 	var g := giant.global_position
-	var to_ship := (ship.global_position - g).normalized()
-	roll(g + Vector3(0, 9.0, 0) - to_ship * 6.0 + to_ship.cross(Vector3.UP) * 3.0, ship.global_position,
-		g + Vector3(0, 7.5, 0) - to_ship * 3.0 + to_ship.cross(Vector3.UP) * 4.0, ship.global_position, 7.0, 40.0)
-	await speak("taunt")
-	cut()
-	scene_end()
-	await _throw_rock(1.0)
+	var to_ship := (ship.global_position - g).slide(Vector3.UP).normalized()
+	giant.look_at(Vector3(GOAT_ISLAND.x, g.y, GOAT_ISLAND.y))
+	helm_view.calls_to = g + Vector3(0, 5.0, 0)
+	await wait(0.2)
+	await speak_over("taunt", [
+		portrait(&"medium", helm_view.figure, 3.4),
+		pic(_headland(9.0, 5.2, 1.7), g + Vector3(0, 3.6, 0), _headland(7.6, 4.0, 1.5), g + Vector3(0, 4.4, 0), 2.4, 46.0),
+		portrait(&"close", helm_view.figure, 4.0)])
+	helm_view.calls_to = null
+	giant.look_at(g + to_ship)
+	giant.mood = &"angry"
+	await _throw_rock(1.0, true)
+	await speak("missed")
 	await speak("crew_1")
 	var home := Vector3(GOAT_ISLAND.x + 60.0, 0.0, GOAT_ISLAND.y - 110.0)
 	objective("open", home)
 	await wait(3.0)
 	await _throw_rock(1.0)
-	await speak("boast")
+	scene_begin()
+	helm_view.calls_to = giant.global_position + Vector3(0, 5.0, 0)
+	await wait(0.2)
+	await speak_over("boast", [portrait(&"close", helm_view.figure, 5.0), portrait(&"medium", helm_view.figure, 5.0)])
+	helm_view.calls_to = null
 	mark("curse")
 	# The curse that costs him ten years: the giant against the sky with his
 	# hands up to his father, then the blind face that asks for it.
 	scene_begin()
 	g = giant.global_position
-	to_ship = (ship.global_position - g).normalized()
-	var beside := to_ship.cross(Vector3.UP)
-	giant.look_at(Vector3(ship.global_position.x, g.y, ship.global_position.z))
+	to_ship = (ship.global_position - g).slide(Vector3.UP).normalized()
+	giant.look_at(g + to_ship)
 	giant.stance = &"pray"
-	var spoken := _line_seconds("prayer", 9.0)
-	roll(g + to_ship * 8.0 + beside * 3.0 + Vector3(0, 1.8, 0), g + Vector3(0, 5.0, 0),
-		g + to_ship * 7.0 + beside * 1.6 + Vector3(0, 1.4, 0), g + Vector3(0, 5.4, 0), spoken * 0.4, 58.0)
-	var said := {"done": false}
-	_speak_flag("prayer", said)
-	await wait(spoken * 0.4)
 	var face := giant.head_position()
-	roll(face + to_ship * 3.4 - beside * 1.6 + Vector3(0, -0.9, 0), face,
-		face + to_ship * 2.5 - beside * 1.0 + Vector3(0, -0.6, 0), face + Vector3(0, 0.05, 0), spoken * 0.6, 40.0)
-	while not said["done"]:
-		await wait(0.1)
+	var beside := to_ship.cross(Vector3.UP)
+	await speak_over("prayer", [
+		pic(_headland(8.4, 3.4, 1.0), g + Vector3(0, 4.0, 0), _headland(7.4, 2.0, 0.9), g + Vector3(0, 4.5, 0), 6.0, 48.0),
+		pic(face + to_ship * 3.6 - beside * 1.7 + Vector3(0, -0.9, 0), face, face + to_ship * 2.6 - beside * 1.1 + Vector3(0, -0.6, 0), face + Vector3(0, 0.05, 0), 9.0, 38.0)])
 	giant.stance = &"idle"
-	cut()
-	scene_end()
-	await _throw_rock(1.6)
+	await _throw_rock(1.6, true)
 	await sail_to(home, 40.0)
 	Sfx.music(&"lament")
 	await hud.fade(1.0, 2.5)
 	complete(text("end_title"), text("end_text"))
 
 
-## The giant hurls a rock at the ship: a shadow shows where it will fall.
-## [param size] scales the rock and its wave.
-func _throw_rock(size: float) -> void:
+## A place on the giant's headland: [param out] metres before him toward the
+## ship, [param aside] to the side, [param up] over the ground there.
+func _headland(out: float, aside: float, up: float) -> Vector3:
+	var g := giant.global_position
+	var to_ship := (ship.global_position - g).slide(Vector3.UP).normalized()
+	var at := g + to_ship * out + to_ship.cross(Vector3.UP) * aside
+	return Vector3(at.x, ground_y(at.x, at.z) + up, at.z)
+
+
+## How wide the crag is that the giant gets his arms about (m), and how much of
+## its flight he is still seen for, when he is shown throwing it (s).
+const CRAG := 2.05
+const WATCHED := 0.8
+
+
+## The giant tears up a crag and hurls it at the ship (9.481-486, 9.537-542): a
+## shadow shows where it will fall. [param size] scales it as it falls, and its
+## wave; with [param shown] it is seen from the headland, and the helm is given
+## back while it is in the air.
+func _throw_rock(size: float, shown: bool = false) -> void:
 	if ended:
 		await _never
 	giant.look_at(Vector3(ship.global_position.x, giant.global_position.y, ship.global_position.z))
-	giant.stance = &"cheer"
-	Sfx.play_at(&"roar", giant.global_position + Vector3(0, 5, 0), 4.0)
-	var flight := 2.8
+	giant.stance = &"idle"
+	var g := giant.global_position
+	var to_ship := (ship.global_position - g).slide(Vector3.UP).normalized()
+	var beside := to_ship.cross(Vector3.UP)
+	var rock := _crag(g)
+	var at := g + to_ship * Handwork.number(&"hurl_crag", "near") * giant.scale.x
+	at.y = ground_y(at.x, at.z) + CRAG * 0.3
+	rock.global_transform = Transform3D(Basis(Vector3.UP, giant.rotation.y).scaled(rock.scale), at)
+	var in_hand := rock.scale.x
+	giant.perform(&"hurl_crag", rock, rock)
+	Sfx.play_at(&"roar", g + Vector3(0, 5, 0), 4.0)
+	var heaves := Handwork.contact(&"hurl_crag")
+	if shown:
+		scene_begin()
+		roll(_headland(8.6, 5.4, 1.5), g + Vector3(0, 2.2, 0), _headland(7.6, 4.0, 1.2), g + Vector3(0, 5.6, 0), heaves - 0.35, 54.0)
+		await wait(heaves - 0.35)
+		# From behind him, out over the water, with the crag.
+		var far := g + to_ship * 60.0
+		roll(g - to_ship * 8.0 - beside * 2.6 + Vector3(0, 6.4, 0), far + Vector3(0, -2.0, 0),
+			g - to_ship * 7.4 - beside * 2.4 + Vector3(0, 6.2, 0), far + Vector3(0, -6.0, 0), 0.35 + WATCHED, 50.0)
+		await wait(0.35)
+	else:
+		await wait(heaves)
+	if ended:
+		await _never
+	var flight := 2.8 + (WATCHED if shown else 0.0)
 	# Where the ship will be, give or take.
 	var lead := ship.global_position + ship.forward() * ship.speed * flight
 	var target := Vector3(lead.x + randf_range(-4.0, 4.0), 0.0, lead.z + randf_range(-4.0, 4.0))
 	var ring := _ring_mesh(6.0 * size)
 	add_child(ring)
 	ring.global_position = target + Vector3(0, 0.3, 0)
-	var rock := MeshInstance3D.new()
-	rock.mesh = Clutter.stone_mesh()
-	# A photoscanned boulder (Scans) where the photographed materials are drawn.
-	var boulders := Scans.sets("boulder") if Scans.wanted() else ([] as Array[String])
-	if not boulders.is_empty():
-		var pick := Scans.pick(boulders, target)
-		rock.mesh = Scans.mesh(pick)
-		rock.material_override = Scans.material(pick, Scans.ISLAND)
-	rock.scale = Vector3.ONE * 7.0 * size
-	add_child(rock)
-	var from := giant.head_position() + Vector3(0, 3, 0)
+	var from := rock.global_position
 	var t := 0.0
+	var seen := shown
 	while t < flight:
 		await get_tree().physics_frame
 		if ended:
 			await _never
-		t += get_physics_process_delta_time() * (20.0 if autoplay else 1.0)
+		var step := get_physics_process_delta_time()
+		t += step * (20.0 if autoplay else 1.0)
+		if seen and t > WATCHED:
+			seen = false
+			cut()
+			scene_end()
 		var k := minf(t / flight, 1.0)
 		rock.global_position = from.lerp(target, k) + Vector3(0, sin(k * PI) * 60.0, 0)
-		rock.rotation += Vector3(0.03, 0.05, 0.02)
+		# (He tore it from the headland; by the time it is over them it fills the sky.)
+		rock.scale = Vector3.ONE * in_hand * lerpf(1.0, 2.0 * size, k)
+		rock.rotate_x(1.8 * step)
+		rock.rotate_y(3.0 * step)
 		ring.scale = Vector3.ONE * (0.4 + 0.6 * k)
 	rock.queue_free()
 	ring.queue_free()
-	giant.stance = &"idle"
 	Sfx.play_at(&"splash", target, 6.0)
 	_splash(target, size)
 	_shake(0.6 * size)
@@ -789,6 +830,21 @@ func _throw_rock(size: float) -> void:
 		await _never
 	# The wave it raises throws the ship about.
 	ship.drift += Vector3(d.x, 0.0, d.y).normalized() * 4.0 * size / maxf(d.length() / 20.0, 1.0)
+
+
+## A piece of the headland, as wide as his arms go round.
+func _crag(near: Vector3) -> MeshInstance3D:
+	var rock := MeshInstance3D.new()
+	rock.mesh = Clutter.stone_mesh()
+	# A photoscanned boulder (Scans) where the photographed materials are drawn.
+	var boulders := Scans.sets("boulder") if Scans.wanted() else ([] as Array[String])
+	if not boulders.is_empty():
+		var pick := Scans.pick(boulders, near)
+		rock.mesh = Scans.mesh(pick)
+		rock.material_override = Scans.material(pick, Scans.ISLAND)
+	rock.scale = Vector3.ONE * CRAG / maxf(rock.mesh.get_aabb().size.x, 0.1)
+	add_child(rock)
+	return rock
 
 
 func _splash(at: Vector3, size: float) -> void:

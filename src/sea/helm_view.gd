@@ -32,6 +32,8 @@ const FOCUS := 30.0
 const STAND_BACK := 0.5
 const STAND_LEFT := 0.24
 const WALK := 0.7
+## How far he turns from the tiller to call to someone astern (radians).
+const TURNS := 0.95
 
 ## True while the view is behind him rather than his own eyes. Shared by
 ## every voyage of the session.
@@ -43,12 +45,16 @@ static var third: bool = true
 ## draws his eyes to something far away sets its distance here, as the
 ## Sirens' song does (src/missions/mission_sirens.gd).
 var focus: float = FOCUS
+## Someone ashore or on another ship he calls to (a Vector3), or null: he turns
+## to them with one hand on the tiller.
+var calls_to: Variant = null
 var figure: Humanoid
 var camera: Camera3D
 var _player: Player
 var _ship: Ship
 var _kind: StringName = &""
 var _was_combat: bool = true
+## Where the camera is, in the hull's frame.
 var _cam_at := Vector3.INF
 var _rest_grips := Vector3.ZERO
 
@@ -73,7 +79,10 @@ func setup(player: Player, ship: Ship, outfit: String = "odysseus") -> void:
 	figure.name = "Odysseus"
 	figure.watching = false
 	add_child(figure)
-	figure.setup(outfit, Data.characters.get("outfits", {}).get(outfit, {}), 0, "")
+	# (His shield hangs with the others: both hands are for the tiller.)
+	var dress: Dictionary = (Data.characters.get("outfits", {}).get(outfit, {}) as Dictionary).duplicate()
+	dress["shield"] = ["none"]
+	figure.setup(outfit, dress, 0, "")
 	figure.visible = false
 	_rest_grips = _grips_mid(true)
 	# In place at once: a shot that ends on this view (the opening crane)
@@ -109,7 +118,8 @@ func _process(delta: float) -> void:
 func _follow(delta: float) -> void:
 	if _player == null or not is_instance_valid(_player):
 		return
-	var kind := post() if third else &""
+	# (A film shows him at his post whichever way the player looks.)
+	var kind := post() if third or _player.staged else &""
 	if kind != _kind:
 		_switch(kind)
 	if _kind == &"":
@@ -132,6 +142,14 @@ func _follow(delta: float) -> void:
 		figure.reach_l = (_ship.tiller.get_node("GripL") as Node3D).global_position
 		figure.reach_r = (_ship.tiller.get_node("GripR") as Node3D).global_position
 		figure.drive = _player.action_drive
+		if calls_to is Vector3:
+			var way := spot.global_basis.inverse() * ((calls_to as Vector3) - figure.global_position)
+			figure.rotation.y = clampf(atan2(-way.x, -way.z), -TURNS, TURNS)
+			# (The hand on the side he turns to comes free.)
+			if figure.rotation.y > 0.3:
+				figure.reach_l = null
+			elif figure.rotation.y < -0.3:
+				figure.reach_r = null
 	else:
 		figure.position = Vector3.ZERO
 		figure.reach_l = null
@@ -139,7 +157,7 @@ func _follow(delta: float) -> void:
 		figure.drive = _player.action_drive
 	# The eyes go where the player looks.
 	var look := -_player.camera.global_basis.z
-	figure.look_point = figure.head_position() + look * 12.0
+	figure.look_point = calls_to if calls_to is Vector3 else figure.head_position() + look * 12.0
 	# The camera over his shoulder, along the player's look, kept above
 	# the deck and the water.
 	var head := figure.head_position()
@@ -157,13 +175,15 @@ func _follow(delta: float) -> void:
 	if at.z > clear and at.z > from.z + 0.01:
 		want = hull.to_global(from + (at - from) * ((clear - from.z) / (at.z - from.z)))
 	want.y = maxf(want.y, _ship.global_position.y + 1.6)
-	if _cam_at == Vector3.INF or _cam_at.distance_to(want) > 6.0:
-		_cam_at = want
+	# (In the ship's own frame: she does not sail out from under it.)
+	var aboard := hull.to_local(want)
+	if _cam_at == Vector3.INF or _cam_at.distance_to(aboard) > 6.0:
+		_cam_at = aboard
 	else:
-		_cam_at = _cam_at.lerp(want, 1.0 - exp(-FOLLOW * delta))
-	camera.global_position = _cam_at
+		_cam_at = _cam_at.lerp(aboard, 1.0 - exp(-FOLLOW * delta))
+	camera.global_position = hull.to_global(_cam_at)
 	var aim := head + look * focus + Vector3.UP * 0.4
-	if not aim.is_equal_approx(_cam_at):
+	if not aim.is_equal_approx(camera.global_position):
 		camera.look_at(aim, Vector3.UP)
 	if get_viewport().get_camera_3d() == _player.camera:
 		camera.make_current()

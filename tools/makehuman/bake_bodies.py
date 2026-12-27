@@ -532,8 +532,17 @@ class Teeth:
     # How far back along the arch they are kept, and where the arch's middle
     # is (decimetres, +z front).
     FRONT, MIDDLE = 1.22, 1.15
-    # The bands of the base mesh behind them are the gums: this far in (dm).
-    GUMS_IN = 0.035
+    # The bands of the base mesh are drawn as the gums: they lie on the roots,
+    # and go down behind the crowns, this far in (metres), to a little short of
+    # the teeth's edge.
+    GUMS_ON, GUMS_IN, GUMS_SHORT = 0.0003, 0.003, 0.002
+    # The arch's middle behind its foremost point (metres).
+    ARCH = 0.026
+    # They stand too high behind the lips: the edge of the upper row belongs a
+    # little below the line where the lips meet (metres).
+    LOWER = 0.0026
+    # From this part of a tooth's length up from its edge the gum covers it.
+    ROOT = 0.56
 
     def __init__(self, base, data):
         self.proxy = p = mh_data.load_mhclo(data, "teeth", self.NAME)
@@ -556,17 +565,54 @@ class Teeth:
         keep = (piece[q[:, 0]] != gums) & ((n * out).sum(axis=1) > 0.05) & (c[:, 2] > self.FRONT)
         self.at, back = np.unique(q[keep], return_inverse=True)
         self.tris = tris_of(back.reshape(-1, 4))
+        a_of = np.arctan2(x[self.at, 0], x[self.at, 2] - self.MIDDLE)
         # How light each point is: darker toward the root.
         img = read_png(os.path.join(data, "teeth", "materials", "teeth.png"))
         uv = np.zeros((len(x), 2))
         uv[q.ravel()] = p["uvs"][p["uvq"].ravel()]
         h, w = img.shape[:2]
         px = img[np.clip(((1.0 - uv[:, 1]) * h).astype(int), 0, h - 1), np.clip((uv[:, 0] * w).astype(int), 0, w - 1)]
-        self.light = np.clip(px[self.at, :3].mean(axis=1) / 190.0, 0.0, 1.0)
+        self.light = np.clip(px[self.at, :3].mean(axis=1) / 190.0, 0.3, 1.0)
+        # (0 where the gum is over it, in an arc round each.)
+        own, y = piece[self.at], x[self.at, 1]
+        half = np.median(y)
+        for k in np.unique(own):
+            one = own == k
+            way = 1.0 if y[one].mean() > half else -1.0
+            h = y[one] * way
+            f = (h - h.min()) / (h.max() - h.min() + 1e-9)
+            across = np.abs(a_of[one] - a_of[one].mean()) / (np.ptp(a_of[one]) * 0.5 + 1e-9)
+            self.light[one] *= step(self.ROOT + 0.05, self.ROOT - 0.05, f + 0.16 * across ** 2)
 
     def on(self, v):
         """Their vertices on body vertices [v]."""
         return mh_data.fit_mhclo(self.proxy, v)[self.at]
+
+    def lay_gums(self, g, tooth, lower, bands):
+        """Moves the gums ([bands]: the base mesh's upper and lower one, as
+        vertices of [g]) to where the teeth [tooth] stand in them. [lower]
+        says which teeth are the jaw's."""
+        for band, row, way in zip(bands, (~lower, lower), (1.0, -1.0)):
+            t, v = tooth[row], g[band]
+            mid = v[:, 2].min() + self.ARCH
+            a_t = np.arctan2(t[:, 0], mid - t[:, 2])
+            a_v = np.arctan2(v[:, 0], mid - v[:, 2])
+            r_t, r_v = np.hypot(t[:, 0], mid - t[:, 2]), np.hypot(v[:, 0], mid - v[:, 2])
+            near = np.clip(a_v, a_t.min(), a_t.max())
+            for i, vi in enumerate(band):
+                there = t[np.abs(a_t - near[i]) < 0.16, 1] * way
+                of_band = v[np.abs(a_v - a_v[i]) < 0.16, 1] * way
+                edge, root, rim = there.min() + self.GUMS_SHORT, there.max(), of_band.min()
+                y = v[i, 1] * way
+                k = min(max((root - y) / max(root - rim, 1e-6), 0.0), 1.0)
+                if k > 0.0:
+                    g[vi, 1] = way * (root - k * (root - edge))
+                # In from the teeth's own face there.
+                by = (np.abs(a_t - near[i]) < 0.11) & (np.abs(t[:, 1] - g[vi, 1]) < 0.002)
+                if k > 0.0 and by.any():
+                    r = min(r_v[i], r_t[by].max() + self.GUMS_ON - (self.GUMS_IN + self.GUMS_ON) * step(0.0, 0.35, k))
+                    g[vi, 0] = np.sin(a_v[i]) * r
+                    g[vi, 2] = mid - np.cos(a_v[i]) * r
 
     def moved(self, d):
         """How far they go when the body's vertices go [d]."""
@@ -1120,8 +1166,8 @@ def main():
     topo = Topology(base, root)
     teeth = Teeth(base, data)
     n_head = len(topo.head_src)
-    # The gums stand behind the teeth.
-    gums = np.unique(np.concatenate([base.faces_of("helper-%s-teeth" % k) for k in ("upper", "lower")]))
+    gums = [np.unique(base.faces_of("helper-%s-teeth" % k)) for k in ("upper", "lower")]
+    inside = np.unique(np.concatenate(gums + [base.faces_of("helper-tongue").ravel()]))
     body_v = np.unique(base.faces_of("body"))
     os.makedirs(out_dir, exist_ok=True)
     tw = Writer()
@@ -1165,9 +1211,12 @@ def main():
         r = bake_body(base, targets, topo, c)
         g, j = r["g"], r["joints"]
         tooth = teeth.on(g * [-10.0, 10.0, -10.0]) * [-0.1, 0.1, -0.1]
-        n = full_normals(g, topo, body_v)
         tooth_n = normals_of(tooth, teeth.tris)
-        g[gums] += (n[gums] * [1.0, 0.0, 1.0]) * -teeth.GUMS_IN * 0.1
+        drop = np.linalg.norm(teeth.moved(to_game(shape_offsets(base, targets, r["eth"], dict(SHAPES)["jaw"]))), axis=1)
+        tooth[:, 1] -= teeth.LOWER
+        g[inside, 1] -= teeth.LOWER
+        teeth.lay_gums(g, tooth, drop > 0.5 * drop.max(), gums)
+        n = full_normals(g, topo, body_v)
         w = Writer()
         w.put("body_pos", g[topo.body_src].reshape(-1), "<f4")
         w.put("body_nrm", n[topo.body_src].reshape(-1), "<f4")

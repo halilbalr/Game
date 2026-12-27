@@ -117,3 +117,34 @@ func test_view_gives_the_screen_back_to_his_own_eyes() -> void:
 	check(st.player.combat_enabled, "his hands are his own again")
 	HelmView.third = true
 	st.root.queue_free()
+
+
+func test_under_way_the_camera_keeps_clear_of_the_high_stern() -> void:
+	# Arrange
+	HelmView.third = true
+	var st := _stage()
+	await _settle()
+	# Act: she runs at eight metres a second.
+	for i in SETTLE * 2:
+		st.ship.global_position -= st.ship.global_basis.z * 8.0 / 60.0
+		st.view.call("_follow", 1.0 / 60.0)
+	# Assert
+	var at := st.ship.to_local(st.view.camera.global_position)
+	check(at.z <= st.ship.stern_clear + 0.05, "%.2f m aft of amidships, the stern rises at %.2f" % [at.z, st.ship.stern_clear])
+	st.root.queue_free()
+
+
+func test_he_turns_from_the_tiller_to_one_he_calls_to() -> void:
+	# Arrange: a voice astern on his left, and the player looking with his own eyes.
+	HelmView.third = false
+	var st := _stage()
+	st.player.staged = true
+	st.view.calls_to = Vector3(-30.0, 5.0, 60.0)
+	# Act
+	await _settle()
+	# Assert
+	check(st.view.showing(), "a film shows him at his post")
+	check(st.view.figure.rotation.y > 0.8, "turned to his left (%.2f)" % st.view.figure.rotation.y)
+	check(st.view.figure.reach_l == null and st.view.figure.reach_r != null, "one hand still on the tiller")
+	HelmView.third = true
+	st.root.queue_free()

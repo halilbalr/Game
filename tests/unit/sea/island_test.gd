@@ -45,3 +45,22 @@ func test_an_island_is_sown_without_working_its_shape_out_again() -> void:
 	# Assert: measured against the building itself, so on any machine.
 	check(read < laid, "20 000 places read in %d ms, the island built in %d ms" % [read / 1000, laid / 1000])
 	root.queue_free()
+
+
+func test_the_sea_closes_over_the_place_of_a_ship_that_is_gone() -> void:
+	# Arrange: room made in the water for a hull.
+	var sea := Sea.new()
+	tree.root.add_child(sea)
+	var hull := Node3D.new()
+	tree.root.add_child(hull)
+	sea.hull = hull
+	sea._process(0.05)
+	check((sea._mat.get_shader_parameter("hull_size") as Vector2).x > 0.0, "the water is kept off her")
+	# Act: she is broken up.
+	sea.hull = null
+	sea._process(0.05)
+	# Assert: no hole is left behind.
+	for m: ShaderMaterial in [sea._mat, sea._calm]:
+		eq(m.get_shader_parameter("hull_size"), Vector2.ZERO, "the sea is whole again")
+	hull.free()
+	sea.free()

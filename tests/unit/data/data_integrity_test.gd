@@ -2,6 +2,9 @@ extends TestCase
 ## The data files agree with each other and with the scripts that read them.
 
 const DIR := "res://assets/data/"
+## Every episode with a script and lines of its own.
+const EPISODES := ["duel", "diomedes", "rhesus", "ships", "gate", "achilles",
+	"horse", "ismarus", "cyclops", "hades", "sirens", "raft", "ithaca"]
 
 
 func _json(file: String) -> Dictionary:
@@ -74,7 +77,7 @@ func _referenced_keys(script_path: String, call_name: String) -> Array[String]:
 
 
 func test_mission_scripts_only_speak_lines_that_exist() -> void:
-	for id: String in ["horse", "gate", "duel", "diomedes", "rhesus", "achilles", "hades"]:
+	for id: String in EPISODES:
 		var data := _json("missions/%s.json" % id)
 		var path := "res://src/missions/mission_%s.gd" % id
 		for key in _referenced_keys(path, "speak"):
@@ -86,7 +89,7 @@ func test_mission_scripts_only_speak_lines_that_exist() -> void:
 
 
 func test_every_spoken_line_has_a_speaker_slot_and_text() -> void:
-	for id: String in ["horse", "gate", "duel", "diomedes", "rhesus", "achilles", "hades"]:
+	for id: String in EPISODES:
 		var lines: Dictionary = _json("missions/%s.json" % id)["lines"]
 		for key: String in lines:
 			var entry: Array = lines[key]
@@ -117,10 +120,19 @@ func test_the_duel_speaks_its_turns_of_the_fight_from_lines_that_exist() -> void
 	check(at > float(duel["tuning"]["shatter_at"]), "every beat comes before the sword breaks")
 
 
-func test_every_line_of_the_duel_has_its_voice() -> void:
-	var lines: Dictionary = _json("missions/duel.json")["lines"]
-	for key: String in lines:
-		check(FileAccess.file_exists("res://assets/audio/voice/duel/%s.wav" % key), "duel/%s.wav" % key)
+func test_every_line_has_its_voice_and_the_mouth_for_it() -> void:
+	for id: String in EPISODES:
+		var lines: Dictionary = _json("missions/%s.json" % id)["lines"]
+		var lips: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/audio/voice/%s/lips.json" % id))
+		for key: String in lines:
+			check(FileAccess.file_exists("res://assets/audio/voice/%s/%s.wav" % [id, key]), "%s/%s.wav" % [id, key])
+			check(lips.has(key), "%s: the lips of %s" % [id, key])
+
+
+func test_no_episode_is_left_out() -> void:
+	for poem: Dictionary in (_json("campaigns.json")["poems"] as Dictionary).values():
+		for told: Dictionary in poem["missions"]:
+			check(told["id"] in EPISODES, told["id"])
 
 
 func test_every_effect_the_scripts_play_has_its_files() -> void:
@@ -171,7 +183,7 @@ func _scripts(dir: String) -> Array[String]:
 
 
 func test_every_line_mood_names_a_spoken_line_and_a_known_mood() -> void:
-	for id: String in ["gate", "horse", "cyclops", "sirens", "duel", "diomedes", "rhesus", "achilles", "hades"]:
+	for id: String in EPISODES:
 		# Arrange
 		var data := _json("missions/%s.json" % id)
 		var lines: Dictionary = data["lines"]

@@ -13,6 +13,8 @@ const LAND := Vector2(0.0, -60.0)
 ## middles are; their sterns are to the land (-Z).
 const APART := 5.6
 const SHIP_Z := 108.0
+## How far aft of her middle a ship's sternpost stands at a man's height (m).
+const STERNPOST := Ship.LENGTH * 0.5 + 0.03
 ## The wall across the plain, and the breach in it.
 const WALL_Z := 40.0
 const BREACH := Vector2(-8.0, 8.0)
@@ -817,35 +819,41 @@ func _throw_brand(man: Soldier, which: int) -> void:
 func _hector_at_the_stern() -> void:
 	player.heal(80.0)
 	mark("hector")
-	var stern := _g(0.45, SHIP_Z - 12.3, 0.02)
-	_show_hector(stern)
-	hector.yield_fight(&"guard")
-	hector.figure.set_weapon("")
-	var hold := Node3D.new()
-	sea_world.add_child(hold)
-	hold.global_position = Vector3(0.12, stern.y + 1.62, SHIP_Z - 11.75)
-	hector.figure.reach_l = hold
-	hector.figure.reach_r = hold
+	# Her sternpost, at the ground; he stands close up to it.
+	var post := _g(0.0, SHIP_Z - STERNPOST, 0.0)
+	_show_hector(_g(0.02, post.z - 0.52, 0.02))
+	hector.rotation.y = PI - 0.4
+	# (His shield is on his back: he has both hands about the post.)
+	hector.yield_fight(&"idle")
+	var him := hector.figure
+	him.set_weapon("")
+	him.slung = true
+	him.reach_weight = 1.0
+	him.reach_l = _hold_at(post + Vector3(-0.2, 1.74, -0.03))
+	him.reach_r = _hold_at(post + Vector3(0.2, 1.46, -0.06))
+	him.look_point = post + Vector3(-5.0, 1.8, -2.2)
 	var followers := spawn_group(["trojan_spearman", "trojan_swordsman"], 6, _g(0.0, SHIP_Z - 20.5), 3.2, PI, {"hold": true, "civilian": true}, true)
-	_clear_the_stern()
+	var waiting := _clear_the_stern()
 	scene_begin()
-	var up := Vector3.UP
 	await speak_over("stern", [
-		pic(stern + Vector3(4.6, 0.8, -1.8), stern + up * 1.7, stern + Vector3(3.4, 1.1, -1.4), stern + up * 1.8, 5.0, 40.0),
-		pic(stern + Vector3(-1.5, 1.5, 0.3), stern + Vector3(0, 1.7, 0.3), stern + Vector3(-1.2, 1.6, 0.35), stern + Vector3(0, 1.75, 0.3), 4.0, 34.0)])
-	hector.rotation.y = 0.55
-	hector.figure.reach_r = null
-	Sfx.play_at(&"shout", stern + up * 1.6, 2.0)
+		pic(post + Vector3(-4.6, 0.9, -5.0), post + Vector3(0, 2.4, 0), post + Vector3(-3.3, 1.2, -3.4), post + Vector3(0, 1.9, -0.2), 4.6, 42.0),
+		pic(post + Vector3(-1.9, 1.75, 0.35), post + Vector3(0.05, 1.62, -0.35), post + Vector3(-1.5, 1.72, 0.2), post + Vector3(0.05, 1.68, -0.4), 4.4, 34.0)])
+	# He turns to his men, one hand on her still, and with the other calls them.
+	hector.rotation.y = PI * 0.5 - 0.45
+	him.reach_r = null
+	him.look_point = null
+	Sfx.play_at(&"shout", post + Vector3.UP * 1.6, 2.0)
 	await speak_over("bring_fire", [
-		pic(stern + Vector3(-1.5, 1.35, -2.5), stern + Vector3(0.1, 1.66, 0), stern + Vector3(-1.1, 1.5, -1.9), stern + Vector3(0.1, 1.72, 0), 4.2, 34.0),
-		pic(stern + Vector3(1.9, 0.6, -4.4), stern + Vector3(0, 2.1, 0), stern + Vector3(1.5, 0.75, -3.8), stern + Vector3(0, 2.3, 0), 4.0, 46.0)])
+		pic(post + Vector3(-1.8, 1.45, -2.0), post + Vector3(0.05, 1.66, -0.5), post + Vector3(-1.4, 1.56, -1.6), post + Vector3(0.05, 1.7, -0.5), 4.2, 34.0),
+		pic(post + Vector3(-1.6, 0.55, -4.8), post + Vector3(0, 2.3, 0), post + Vector3(-1.2, 0.7, -4.2), post + Vector3(0, 2.5, 0), 4.0, 46.0)])
 	place_player(deck(1, 0.0, 5.4), 0.0)
 	await speak("might")
 	# Up the planks with him, sword and spear, to where Ajax stands.
 	cut()
-	hector.figure.reach_l = null
-	hector.figure.set_weapon("spear")
-	hold.queue_free()
+	him.reach_l = null
+	him.reach_weight = 0.0
+	him.slung = false
+	him.set_weapon("spear")
 	var at := deck(0, -0.6, 2.4)
 	hector.global_position = at
 	place_player(deck(1, 0.0, 2.2), yaw_to(deck(1, 0.0, 2.2), at))
@@ -856,6 +864,9 @@ func _hector_at_the_stern() -> void:
 		if is_instance_valid(s):
 			battle.soldiers.erase(s)
 			s.queue_free()
+	for s in waiting:
+		if is_instance_valid(s) and s.is_alive():
+			s.resume_fight()
 	hector.arm("spear")
 	hector.invulnerable = false
 	hector.hold = false
@@ -873,19 +884,30 @@ func _hector_at_the_stern() -> void:
 	hud.set_boss(null)
 
 
+## A place for a hand to hold (it goes with the stage).
+func _hold_at(at: Vector3) -> Node3D:
+	var hold := Node3D.new()
+	sea_world.add_child(hold)
+	hold.global_position = at
+	return hold
+
+
 ## The Achaeans on the sand have drawn back from the middle ship (15.655): none
-## of them walks before the camera, or by Hector while he speaks.
-func _clear_the_stern() -> void:
-	var n := 0
-	for s: Soldier in battle.soldiers.duplicate():
-		if s == hector or not s.is_alive() or s.civilian or absf(s.global_position.x) > APART or s.global_position.y > fleet[1].global_position.y + 1.2:
+## of them walks before the camera, or at Hector while he speaks. Returns those
+## who stand and wait, to be sent on again.
+func _clear_the_stern() -> Array[Soldier]:
+	var waiting: Array[Soldier] = []
+	for s: Soldier in battle.soldiers:
+		if s == hector or not s.is_alive() or s.civilian or s.global_position.y > fleet[1].global_position.y + 1.2:
 			continue
-		if s.side == &"achaean":
+		if s.side == &"achaean" and absf(s.global_position.x) < APART + 4.0:
+			var n := waiting.size()
 			var x := (APART + 4.0 + 1.5 * (n % 3)) * (1.0 if n % 2 == 0 else -1.0)
 			s.global_position = _g(x, SHIP_Z - 9.0 + 1.6 * (n % 4))
 			s.rotation.y = 0.0
-			s.set_goal(s.global_position, 1.0)
-			n += 1
+		s.yield_fight(&"guard")
+		waiting.append(s)
+	return waiting
 
 
 ## The pike sheared (16.102-124), and the fire.

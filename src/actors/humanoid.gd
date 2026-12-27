@@ -409,7 +409,7 @@ var _mouth_rest := Vector3.ZERO
 ## since it began, or -1; and its kind (see [Takedown]).
 var _taken_t: float = -1.0
 ## Where his hands reach for in the world (null for none), set each frame by
-## whatever he is grabbing at, and how far that overrides his own pose (0-1).
+## whatever he is grabbing at, or the thing itself (a Node3D), and how far that overrides his own pose (0-1).
 ## See [method _apply_reach].
 var reach_l: Variant = null
 var reach_r: Variant = null
@@ -2036,9 +2036,10 @@ func _stance_pose() -> Pose:
 			p.shin_r = -0.8 * (1.0 - 0.6 * pull)
 			reach_weight = 1.0
 		&"pray":
-			var lifted := _in_sleeves(2.05, 0.55)
-			p.arm_l = Vector3(lifted.x, 0.0, -0.62)
-			p.arm_r = Vector3(lifted.x, 0.0, 0.62)
+			# (Wide apart: his face is open to the sky between them.)
+			var lifted := _in_sleeves(2.2, 0.35)
+			p.arm_l = Vector3(lifted.x, 0.0, -0.95)
+			p.arm_r = Vector3(lifted.x, 0.0, 0.95)
 			p.fore_l = lifted.y
 			p.fore_r = lifted.y
 			p.spine = Vector3(0.12, 0.0, 0.0)
@@ -3150,6 +3151,10 @@ func _move_mouth(to: PackedFloat32Array, delta: float) -> void:
 	_jaw_wide = 0.5 + 0.5 * (_said[Viseme.WIDE] - _said[Viseme.ROUND])
 
 
+## How far a head bows (radians) over a corslet of bronze.
+const CHIN_ON_BRONZE := -0.2
+
+
 ## Turns the head to whoever speaks near him, to whom he speaks to, or to
 ## the hero, and tells the eyes where to rest (see [member _eyes_to]).
 func _turn_head(delta: float, talking: bool) -> void:
@@ -3178,6 +3183,9 @@ func _turn_head(delta: float, talking: bool) -> void:
 	_look = _look.lerp(want, 1.0 - exp(-3.5 * delta))
 	_head.rotation.y += _look.x
 	_head.rotation.x += _look.y
+	# (The bronze stands up round his throat: his chin goes no lower.)
+	if str(look.get("armor", "")).begins_with("bronze"):
+		_head.rotation.x = maxf(_head.rotation.x, CHIN_ON_BRONZE)
 
 
 func _apply(p: Pose) -> void:
@@ -3660,6 +3668,9 @@ func _apply_reach() -> void:
 		if left and target == null and both:
 			target = _weapon.global_transform * Vector3(0.0, 0.0, -PIKE_LEAD)
 			held_k = _lead_k
+		if typeof(target) == TYPE_OBJECT:
+			# (A thing: the hand goes with it, till it is gone.)
+			target = (target as Node3D).global_position if is_instance_valid(target) and (target as Node3D).is_inside_tree() else null
 		if not (target is Vector3) or (_cut_arm_l if left else _cut_arm_r):
 			continue
 		var arm := _arm_l if left else _arm_r

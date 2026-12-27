@@ -329,8 +329,10 @@ void fragment() {
 		// Teeth, tongue and gums stand in the dark of the mouth.
 		float lit = smoothstep(mouth_at.z + 0.034, mouth_at.z + 0.004, lp.z);
 		if (kind == 2) {
-			col = vec3(0.78, 0.70, 0.57) * mix(vec3(0.55, 0.46, 0.37), vec3(1.0), COLOR.b);
-			dull = 0.36;
+			col = vec3(0.88, 0.775, 0.62) * mix(vec3(0.62, 0.52, 0.42), vec3(1.0), COLOR.b);
+			// Its root is in the gum.
+			col = mix(vec3(0.42, 0.15, 0.135), col, smoothstep(0.10, 0.22, COLOR.b));
+			dull = 0.3;
 		} else if (kind == 3) {
 			col = vec3(0.33, 0.115, 0.1) * (0.75 + 0.5 * n3(lp * 900.0));
 			dull = 0.32;

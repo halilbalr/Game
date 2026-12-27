@@ -136,3 +136,16 @@ func test_a_bald_man_keeps_only_the_wreath_and_an_old_one_all_of_it() -> void:
 	eq(over["bald"], 0, "nothing but skin there")
 	near(HairGroom.bare_crown(Vector3(0.0, 0.21, 0.0)), 1.0, 0.001, "and it is painted so")
 	near(HairGroom.bare_crown(Vector3(0.07, 0.10, 0.03)), 0.0, 0.001, "above the ear it still grows")
+
+
+func test_no_hair_grows_inside_the_mouth() -> void:
+	for style: String in ["curls", "long", "nape", "old", "bald", "loose", "knot"]:
+		var info: Dictionary = HairGroom.manifest()["styles"][style]
+		var body: String = info["bodies"][0]
+		var m: Array = MHBody.info(body)["head"]["mouth"]
+		var inside := AABB(Vector3(-0.028, float(m[1]) - 0.03, float(m[2]) + 0.015), Vector3(0.056, 0.05, 0.085))
+		var n := 0
+		for p in HairGroom._array(style, "pos", 4).to_vector3_array():
+			if inside.has_point(p):
+				n += 1
+		eq(n, 0, "%s: points of hair in the mouth" % style)

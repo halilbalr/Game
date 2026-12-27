@@ -503,3 +503,39 @@ func test_no_hair_grows_on_the_ears() -> void:
 			var met := shell.intersect_ray(tip + Vector3(side * 0.2, 0.0, 0.0), Vector3(-side, 0.0, 0.0))
 			# Assert
 			check(met.is_empty() or absf((met["position"] as Vector3).x) < absf(tip.x), "%s: hair lies over the ear" % body)
+
+
+## How far each vertex of [param body]'s head goes when the jaw drops.
+func _dropped(body: String, n: int) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var at := MHBody._own(body, "shape_jaw_index", 4).to_int32_array()
+	var by := MHBody._own(body, "shape_jaw_pos", 4).to_vector3_array()
+	for i in at.size():
+		out[at[i]] = by[i].length()
+	return out
+
+
+func test_the_gums_end_short_of_the_teeths_edge() -> void:
+	var tags := MHBody._topo("head_tag", 1)
+	for body: String in ["man_a", "man_c", "old_man", "woman_a"]:
+		var pos := MHBody._own(body, "head_pos", 4).to_vector3_array()
+		var drop := _dropped(body, tags.size())
+		var most := 0.0
+		for i in tags.size():
+			if int(tags[i]) == MHBody.TAG_TEETH:
+				most = maxf(most, drop[i])
+		# By the front teeth: the lowest of the upper row, the highest of the lower.
+		var tooth := Vector2(INF, -INF)
+		var gum := Vector2(INF, -INF)
+		for i in tags.size():
+			if absf(pos[i].x) > 0.008 or not int(tags[i]) in [MHBody.TAG_TEETH, MHBody.TAG_GUM]:
+				continue
+			var teeth := int(tags[i]) == MHBody.TAG_TEETH
+			if drop[i] < most * 0.5:
+				if teeth: tooth.x = minf(tooth.x, pos[i].y)
+				else: gum.x = minf(gum.x, pos[i].y)
+			elif teeth: tooth.y = maxf(tooth.y, pos[i].y)
+			else: gum.y = maxf(gum.y, pos[i].y)
+		check(gum.x > tooth.x + 0.001, "%s: the upper gum comes %.1f mm short of the edge" % [body, (gum.x - tooth.x) * 1000.0])
+		check(gum.y < tooth.y - 0.001, "%s: the lower gum comes %.1f mm short of the edge" % [body, (tooth.y - gum.y) * 1000.0])

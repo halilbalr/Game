@@ -55,6 +55,8 @@ const SURGE_BACK := 20.0
 const SURGE_WIDE := 120.0
 ## A ship whose hull the water is kept out of (see Ship).
 var hull: Node3D
+## True while the water makes room for a hull.
+var _parted: bool = false
 ## False for a raft: the water washes in between her timbers.
 var hull_dry: bool = true
 ## The fine chop on the swell: wind waves from GodotOceanWaves, computed by
@@ -230,6 +232,12 @@ func _process(delta: float) -> void:
 			m.set_shader_parameter("hull_size", hull.get("plan") if hull.get("plan") != null else Vector2(Ship.BEAM * 0.5, Ship.LENGTH * 0.5))
 			m.set_shader_parameter("hull_dry", hull_dry)
 		_mat.set_shader_parameter("hull_speed", float(hull.get("speed")) if hull.get("speed") != null else 0.0)
+		_parted = true
+	elif _parted:
+		# She is gone (broken up, or left astern): the sea closes over the place.
+		for m: ShaderMaterial in [_mat, _calm]:
+			m.set_shader_parameter("hull_size", Vector2.ZERO)
+		_parted = false
 	var cam := get_viewport().get_camera_3d()
 	if cam != null:
 		# Snapped to whole cells, so the grid does not swim under the waves.

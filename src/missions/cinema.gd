@@ -132,6 +132,11 @@ func bar_height() -> float:
 	return _bottom.size.y if _bars > 0.99 else 0.0
 
 
+## True as soon as the bars begin to close, and till they are gone.
+func barred() -> bool:
+	return _bars > 0.0
+
+
 ## True while a shot holds the screen.
 func is_rolling() -> bool:
 	return not _shot.is_empty()
@@ -153,7 +158,8 @@ func shot(from: Vector3, look_from: Vector3, to: Vector3, look_to: Vector3, seco
 ## Rolls [param pictures] one after another, cutting between them, and holds
 ## the last until the next speaker or the scene's end. Each is a shot of
 ## [method Coverage.frame] with "seconds", and may name the figure its look
-## follows ("follow"), the one the camera goes with ("carry"), and a
+## follows ("follow"), the one the camera goes with ("carry"; "tight" when it
+## must not lag, for an arrow in flight), and a
 ## "pivot" to swing round.
 func sequence(pictures: Array) -> void:
 	if pictures.is_empty():
@@ -511,7 +517,7 @@ func _process(delta: float) -> void:
 		if k >= 1.0 and not _queue.is_empty():
 			_start(_queue.pop_front(), auto)
 			return
-		var give := 1.0 - exp(-4.0 * delta)
+		var give := 1.0 if _shot.has("tight") else 1.0 - exp(-4.0 * delta)
 		_drift_cam = _drift_cam.lerp(_come("carry"), give)
 		_drift_look = _drift_look.lerp(_come("follow"), give)
 		_place(k)

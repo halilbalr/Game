@@ -136,6 +136,9 @@ var _move: Dictionary = {}
 ## physics step (see _step); the time owed, and which step this is.
 const FAR_STEP := 30.0
 var _owed: float = 0.0
+## The one man he means to have, whoever else is near: Pandarus shoots at
+## Diomedes. Set with the option "quarry".
+var quarry: Node3D
 ## Seconds since an archer began to draw on his man, or -1.
 var _draw_t: float = -1.0
 var _odd_step: bool = false
@@ -266,6 +269,7 @@ func apply_options(opts: Dictionary) -> void:
 	swoop_every = float(opts.get("swoop_every", role.get("swoop_every", 0.0)))
 	if opts.has("damage_scale"):
 		damage_scale = opts["damage_scale"]
+	quarry = opts.get("quarry")
 	if opts.has("engage_range"):
 		engage_range = opts["engage_range"]
 	if opts.has("throws"):
@@ -403,6 +407,10 @@ func _stop_rejoining() -> void:
 func _choose_target() -> void:
 	var cfg: Dictionary = Data.tuning.get("tactics", {})
 	var here := global_position
+	if _valid(quarry) and here.distance_to(quarry.global_position) < engage_range:
+		_ring_set = _ring_set and target == quarry
+		target = quarry
+		return
 	var keep := _valid(target) and here.distance_to(target.global_position) < engage_range * 1.4
 	var best: Node3D = target if keep else null
 	var best_score := INF
@@ -1259,7 +1267,7 @@ func _archer_velocity(delta: float, dir: Vector3, dist: float) -> Vector3:
 	var staged: bool = target is Player and battle.staging
 	var run := float(Data.tune("ai.run_speed", 4.4)) * _pace
 	var near := float(cfg.get("nearest", 6.0))
-	var far := minf(float(cfg.get("farthest", 34.0)), maxf(engage_range, 8.0))
+	var far := minf(float(role.get("farthest", cfg.get("farthest", 34.0))), maxf(engage_range, 8.0))
 	if bow == null or bow.broken or staged or _mood == &"rout":
 		_draw_t = -1.0
 		if bow != null:
