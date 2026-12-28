@@ -434,6 +434,9 @@ is worth nothing, and only an old man's hands bring him back.
    player's.
 5. **The hut** (24.468-676). Night, and a fire. Priam comes in alone, kneels
    and kisses the hands that killed his son. The scene belongs to the faces.
+   He takes the hand in both of his, bends to it and holds on to it while he
+   speaks; the shade in the hut is firelight, not the blue of the night
+   outside (`Atmosphere.shelter`).
    The player raises the old man, and lays the body on the wagon himself.
 
 What he does to the body (22.395-404) is seen once, from the wall, far off, and
@@ -1484,9 +1487,15 @@ plans for it:
   `"aboard"` stands on her without following anybody.
 - **Helmets:** in close pictures of a man in a helmet the frame opens until its
   bowl is in it, over a face as large as may be.
-- **The hero gets his own eyes back** (`Cinema.home`): whatever camera a scene
-  took over from, and even when that one is gone by its end, the view returns
-  to him.
+- **The player gets back the eyes that are his then** (`Cinema.view`, asked of
+  `Mission.view_camera`): the hero's own, the helmsman's view on a ship, or the
+  swimmer's, wherever the scene has left him, not the camera it took over from.
+- **The camera stays over the ground and the sea** (`Cinema.OVER_GROUND`,
+  `OVER_WATER`): a duel may end on a slope. A place with rock over it says its
+  own floor (`Mission.lens_floor`).
+- **The scripted player watches the picture**: it reports a black screen, a
+  letterbox or another's eyes while the player has the man, and a line of a
+  scene that is seen through the player's own.
 - A mission's `"shots"` entry for a line may ask for one kind of picture,
   whom to see while a voice is heard, or the hero's own eyes. The turns of
   the story are staged shot by shot in the mission scripts: the dragging of
@@ -1599,8 +1608,8 @@ than 9 m from the eye keeps its shared materials and costs nothing extra.
 
 | Check | How | State |
 |---|---|---|
-| Rules and formulas, deeds of the hands, fighting moves, touch controls and layout, figures, faces and clothes, film and light, sounds, sea and islands, walking along walls, walkable ground, horses | 578 tests, `tests/run_tests.gd` | Pass |
-| Whole missions with real walking, fighting and use: all eleven, on a computer, a phone and in web mode | `--mission=<id> --bot --god` (`--noalarm` for the horse), also with `--mobile --phone` and with `--web` | Pass: 33 of 33 reach their ending, no script errors |
+| Rules and formulas, deeds of the hands, fighting moves, touch controls and layout, figures, faces and clothes, film and light, sounds, sea and islands, walking along walls, walkable ground, horses | 753 tests, `tests/run_tests.gd` | Pass |
+| Whole missions with real walking, fighting and use: all thirteen, on a computer, a phone and in web mode | `--mission=<id> --bot --god` (`--noalarm` for the horse), also with `--mobile --phone` and with `--web` | Running on the last code; see `production/qa/evidence/ships-and-storm/` |
 | Android package is complete | Debug APK built and signed; a mission finished from its contents on the Linux engine | Pass |
 | The app builds on a real phone or tablet | — | Not verified |
 | Web build boots and takes input | Exported build and the packed Artifact page in headless Chromium | Pass |
@@ -1611,7 +1620,7 @@ than 9 m from the eye keeps its shared materials and costs nothing extra.
 | Mission scripts reach their end | `--mission=<id> --autoplay` | Pass |
 | Player combat through real input | `--scene=arena --autoplay --bot` | Pass |
 | Screen transitions | `--tour --autoplay` | Pass |
-| Layout, legibility, presence | Screenshots in `production/qa/evidence/` (latest: `river-and-shades/`) | Looked at |
+| Layout, legibility, presence | Screenshots in `production/qa/evidence/` (latest: `ships-and-storm/`) | Looked at |
 | Frame rate on real hardware | — | Not verified |
 | Volumetric clouds on a graphics card | — | Not verified; switched off |
 | Feel of combat, difficulty | Human play | Not verified |
