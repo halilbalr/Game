@@ -14,7 +14,7 @@
         {"id": "rhesus", "name": "THE NIGHT RAID", "book": "Iliad 10", "note": "Odysseus and Diomedes, after the white horses of Rhesus"},
         {"id": "ships", "name": "THE FIRE AT THE SHIPS", "book": "Iliad 15 and 16", "note": "Ajax against Hector, from deck to deck"},
         {"id": "gate", "name": "THE SCAEAN GATE", "book": "Iliad 6 and 16", "note": "Hector, on the day Patroclus came to the wall"},
-        {"id": "achilles", "name": "ACHILLES AND HECTOR", "book": "Iliad 21, 22 and 24", "note": "The river, the chase round the walls, and the old man in the night"}
+        {"id": "achilles", "name": "ACHILLES AND HECTOR", "book": "Iliad 21, 22 and 24", "note": "The river, the chase, and the old man in the night"}
       ]
     },
     "odyssey": {
@@ -30,7 +30,7 @@
         {"id": "cyclops", "name": "THE CYCLOPS", "book": "Odyssey 9", "note": "The cave of Polyphemus, and the name Nobody"},
         {"id": "hades", "name": "THE HOUSE OF THE DEAD", "book": "Odyssey 11", "note": "Beyond the sunset, to ask a dead man the way home"},
         {"id": "sirens", "name": "THE SIRENS", "book": "Odyssey 12", "note": "The song, and the strait of Scylla and Charybdis"},
-        {"id": "raft", "name": "THE RAFT", "book": "Odyssey 5 and 6", "note": "From Calypso's island, by Poseidon's leave or without it, to the land of Nausicaa"},
+        {"id": "raft", "name": "THE RAFT", "book": "Odyssey 5 and 6", "note": "From Calypso's island through the storm to Nausicaa's shore"},
         {"id": "ithaca", "name": "THE BOW", "book": "Odyssey 21 and 22", "note": "Ithaca, the twelve axes, and the suitors in the hall"}
       ]
     }

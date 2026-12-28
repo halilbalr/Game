@@ -1,5 +1,5 @@
 <title>The Odyssey</title>
-<meta name="claude:search" content="A first-person action game from Homer's two poems, played in the browser. In the Iliad you fight before the walls of Troy with sword, spear and shield; in the Odyssey you leave the wooden horse, speak with the dead and sail home to Ithaca. Eleven missions with filmed scenes, or a free walk through Bronze Age Troy. Also: Trojan War game, Greek myth 3D sword fighting game.">
+<meta name="claude:search" content="A first-person action game from Homer's two poems, played in the browser. In the Iliad you fight before the walls of Troy with sword, spear and shield; in the Odyssey you leave the wooden horse, speak with the dead and sail and swim home to Ithaca. Thirteen missions with filmed scenes, or a free walk through Bronze Age Troy. Also: Trojan War game, Greek myth 3D sword fighting game.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=GFS+Didot&family=Alegreya+Sans:wght@400;500;700&display=swap">
 <style>
@@ -151,9 +151,10 @@ button:disabled { opacity: 0.55; cursor: default; }
       <p class="sub">Two poems: The Iliad · The Odyssey</p>
       <p class="lede">In the Iliad, fight the war before the walls: the duel of Paris
       and Menelaus, Diomedes' day, the night raid on Rhesus, Hector at the
-      Scaean Gate, and Achilles, from the river to old Priam's plea. In the
-      Odyssey, climb out of the wooden horse, then sail home past the Cicones,
-      the Cyclops, the dead at the edge of the world and the Sirens, to the
+      Scaean Gate, Ajax on the decks of the ships, and Achilles, from the
+      river to old Priam's plea. In the Odyssey, climb out of the wooden
+      horse, then sail home past the Cicones, the Cyclops, the dead at the
+      edge of the world and the Sirens, by raft from Calypso's island, to the
       bow and the hall on Ithaca. Or walk Bronze Age Troy by daylight.</p>
 
       <div class="row">
@@ -200,14 +201,11 @@ button:disabled { opacity: 0.55; cursor: default; }
   "use strict";
   var GODOT_CONFIG = /*__GODOT_CONFIG__*/;
   var HERO = "/*__HERO__*/";
-  // The engine and the game data ship as base64 text (the engine gzipped
-  // first) so each stays inside the Artifact file limits. The engine asks for
+  // The engine and the game data ship gzipped, as base64 text, in files inside
+  // the Artifact limits (see _pack in pack_artifact.py). The engine asks for
   // them by their usual names; fetch is answered from the unpacked copies.
-  var PARTS = {
-    "index.wasm": { src: ["engine.wasm.gz.txt"], gzip: true, type: "application/wasm", size: /*__WASM_TEXT_SIZE__*/ },
-    // The game data is larger than one file may be: it comes in parts.
-    "index.pck": { src: /*__PCK_PARTS__*/, gzip: false, type: "application/octet-stream", size: /*__PCK_TEXT_SIZE__*/ }
-  };
+  var PARTS = { "index.wasm": /*__ENGINE__*/, "index.pck": /*__DATA__*/ };
+  var TYPES = { "index.wasm": "application/wasm", "index.pck": "application/octet-stream" };
 
   var card = document.getElementById("card");
   var canvas = document.getElementById("canvas");
@@ -315,25 +313,29 @@ button:disabled { opacity: 0.55; cursor: default; }
     chunks.push(decoder.decode());
     return chunks.join("").trim();
   }
-  async function readText(name) {
-    // Parts are fetched together and joined in order.
-    var texts = await Promise.all(PARTS[name].src.map(function (src) { return readOne(name, src); }));
-    return texts.join("");
-  }
   function decode(b64) {
-    var bin = atob(b64.trim());
+    var bin = atob(b64);
     var out = new Uint8Array(bin.length);
     for (var i = 0; i < bin.length; i++) { out[i] = bin.charCodeAt(i); }
     return out;
   }
+  async function gunzip(bytes) {
+    var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
   async function unpack(name) {
-    var bytes = decode(await readText(name));
-    if (PARTS[name].gzip) {
-      if (typeof DecompressionStream === "undefined") { throw new Error("this browser is too old to unpack it. Try a current Chrome, Edge, Firefox or Safari."); }
-      var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
-      bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+    if (typeof DecompressionStream === "undefined") { throw new Error("this browser is too old to unpack it. Try a current Chrome, Edge, Firefox or Safari."); }
+    // Three files at a time, each put in its place and let go: a phone has
+    // little memory for a page.
+    var of = PARTS[name], out = new Uint8Array(of.bytes), next = 0;
+    async function some() {
+      while (next < of.src.length) {
+        var i = next++;
+        out.set(await gunzip(decode(await readOne(name, of.src[i]))), of.at[i]);
+      }
     }
-    return bytes;
+    await Promise.all([some(), some(), some()]);
+    return out;
   }
   var unpacked = {};
   function part(name) { return unpacked[name] || (unpacked[name] = unpack(name)); }
@@ -342,14 +344,16 @@ button:disabled { opacity: 0.55; cursor: default; }
     var name = url.split("?")[0].split("/").pop();
     if (PARTS[name]) {
       return part(name).then(function (bytes) {
-        return new Response(bytes, { status: 200, headers: { "Content-Type": PARTS[name].type, "Content-Length": String(bytes.length) } });
+        // The engine keeps its own copy: this one is let go.
+        unpacked[name] = null;
+        return new Response(bytes, { status: 200, headers: { "Content-Type": TYPES[name], "Content-Length": String(bytes.length) } });
       });
     }
     return realFetch(input, init);
   };
 
   var started = false;
-  var ready = Promise.all([part("index.wasm"), part("index.pck")]);
+  var ready = Promise.all([part("index.wasm"), part("index.pck")]).then(function () {});
   ready.then(function () { if (!started) { setStatus("Ready. Press Play.", 1); } }).catch(function (e) { if (!started) { fail(e); } });
 
   async function play(fullscreen) {

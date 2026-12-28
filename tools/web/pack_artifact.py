@@ -8,14 +8,15 @@ Reads builds/web/ and writes builds/artifact/:
 
     the-odyssey.html                the page (Godot's loader script inlined)
     engine.wasm.gz.txt              the engine, gzipped then base64
-    game.pck.1.txt, game.pck.2.txt  the game data, base64, in parts
+    game.pck.1.txt, game.pck.2.txt  the game data in parts, each the same
     index.audio.worklet.js          Godot's audio worklets, as exported
     index.audio.position.worklet.js
 
 The engine is 38 MB of WebAssembly; an Artifact takes binary files up to 15 MB
 and text files up to 16 MB, so it travels as base64 text of its gzip (about
 12.5 MB) and the page unpacks it in the browser. The game data is cut into
-parts under the limit, which the page joins back together.
+parts, each packed by itself, so that a phone never holds more than a few of
+them at once besides the data they make up.
 """
 
 import base64
@@ -30,9 +31,9 @@ WEB = ROOT / "builds" / "web"
 OUT = ROOT / "builds" / "artifact"
 SHELL = Path(__file__).with_name("artifact_shell.html")
 TEXT_LIMIT = 16 * 1024 * 1024
-# Each part of the game data: under the limit, and a whole number of base64
-# quads so that the parts join into valid base64 again.
-PART_SIZE = 15 * 1024 * 1024
+# Each part of the game data before it is packed: even if gzip can do nothing
+# with it, its base64 stays under the limit.
+PART_SIZE = 11 * 1024 * 1024
 POINTER = (
     "computePosition:function(evt,rect){const canvas=GodotConfig.canvas;"
     "const rw=canvas.width/rect.width;const rh=canvas.height/rect.height;"
@@ -52,22 +53,31 @@ POINTER_TURNED = (
 )
 
 
+def _pack(raw: bytes, step: int, name: str) -> dict:
+    """Writes raw in files of step bytes, gzipped then base64, and returns what
+    the page needs to put them together again: the files, where each belongs,
+    how long the whole is, and how much there is to fetch."""
+    out = {"src": [], "at": [], "bytes": len(raw), "size": 0}
+    for i, start in enumerate(range(0, len(raw), step)):
+        text = base64.b64encode(gzip.compress(raw[start:start + step], compresslevel=9, mtime=0))
+        file = name % (i + 1) if "%" in name else name
+        (OUT / file).write_bytes(text)
+        out["src"].append(file)
+        out["at"].append(start)
+        out["size"] += len(text)
+    return out
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
 
     wasm = (WEB / "index.wasm").read_bytes()
-    wasm_text = base64.b64encode(gzip.compress(wasm, compresslevel=9, mtime=0))
-    (OUT / "engine.wasm.gz.txt").write_bytes(wasm_text)
+    engine = _pack(wasm, len(wasm), "engine.wasm.gz.txt")
 
     pck = (WEB / "index.pck").read_bytes()
-    pck_text = base64.b64encode(pck)
     for old in OUT.glob("game.pck*.txt"):
         old.unlink()
-    pck_parts = []
-    for i, start in enumerate(range(0, len(pck_text), PART_SIZE)):
-        name = f"game.pck.{i + 1}.txt"
-        (OUT / name).write_bytes(pck_text[start:start + PART_SIZE])
-        pck_parts.append(name)
+    data = _pack(pck, PART_SIZE, "game.pck.%d.txt")
 
     for name in ("index.audio.worklet.js", "index.audio.position.worklet.js"):
         shutil.copyfile(WEB / name, OUT / name)
@@ -103,9 +113,8 @@ def main() -> None:
     page = page.replace("/*__GODOT_ENGINE__*/", engine_js)
     page = page.replace("/*__GODOT_CONFIG__*/", json.dumps(config))
     page = page.replace("/*__HERO__*/", hero_uri)
-    page = page.replace("/*__WASM_TEXT_SIZE__*/", str(len(wasm_text)))
-    page = page.replace("/*__PCK_TEXT_SIZE__*/", str(len(pck_text)))
-    page = page.replace("/*__PCK_PARTS__*/", json.dumps(pck_parts))
+    page = page.replace("/*__ENGINE__*/", json.dumps(engine))
+    page = page.replace("/*__DATA__*/", json.dumps(data))
     (OUT / "the-odyssey.html").write_text(page, encoding="utf-8")
 
     for path in sorted(OUT.iterdir()):

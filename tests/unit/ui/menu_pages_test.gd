@@ -54,6 +54,8 @@ func test_every_page_fits_a_desktop_and_a_phone_screen() -> void:
 			for b in pages.entries():
 				var inside := b.get_child(0) as Control
 				check(inside.position.y + inside.get_combined_minimum_size().y <= b.size.y, "'%s' holds both its lines" % p)
+				check(inside.position.x + inside.get_combined_minimum_size().x <= b.size.x, "and neither runs out of it (%.0f of %.0f)" % [
+					inside.position.x + inside.get_combined_minimum_size().x, b.size.x])
 			check(bottom <= float(screen[0].y) - 8.0, "%s page '%s' ends at %.0f of %d" % ["phone" if screen[1] else "desktop", p, bottom, screen[0].y])
 		_done(pages)
 		await frames(1)

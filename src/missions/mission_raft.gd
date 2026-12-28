@@ -601,8 +601,7 @@ func _fell(i: int) -> void:
 		.set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_IN)
 	fall.tween_callback(func() -> void:
 		Sfx.play_at(&"fall", tree.global_position + over * 5.0, 5.0)
-		_dust(tree.global_position + over * 4.0)
-		stands.set_instance_shader_parameter("wind", 0.0))
+		_dust(tree.global_position + over * 4.0))
 	fall.tween_method(lean, 1.5, 1.42, 0.22).set_ease(Tween.EASE_OUT)
 	fall.tween_method(lean, 1.42, 1.53, 0.3).set_ease(Tween.EASE_IN)
 	await wait(1.1)

@@ -125,7 +125,7 @@ static func pool(parent: Node, pos: Vector3, size: float = 1.3) -> void:
 		y = (parent as Battlefield).underfoot(pos)
 	mi.global_position = Vector3(pos.x, y + 0.045, pos.z)
 	mi.rotation.y = randf() * TAU
-	mi.set_instance_shader_parameter(&"own", randf() * 50.0)
+	Mats.set_own(mi, &"own", randf() * 50.0)
 	mi.scale = Vector3(0.15, 1.0, 0.15)
 	var tw := mi.create_tween()
 	# (Its pool is drawn on two thirds of the sheet.)

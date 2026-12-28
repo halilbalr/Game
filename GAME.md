@@ -4,8 +4,8 @@ A first-person telling of the siege of Troy, after Homer. Play an Achaean
 attacker or a Trojan defender in a Late Bronze Age city rebuilt from the
 excavations at Hisarlik.
 
-This is a vertical slice: the whole city, eleven missions, five from the Iliad
-and six from the Odyssey, and a free walk.
+This is a vertical slice: the whole city, thirteen missions, six from the Iliad
+and seven from the Odyssey, and a free walk.
 Buildings, clothes and armour, weapons and sound effects are generated in
 code. The people's bodies are made from MakeHuman (see *The people* below),
 and stone, earth and wood are photographed materials from Poly Haven
@@ -31,7 +31,7 @@ versions.
 
 ## The people
 
-Every man and woman (except the Cyclops) is a real human body made from
+Every man and woman, and the Cyclops too, is a real human body made from
 **MakeHuman**: eight bodies, men from 25 to 45, two women, an old man and an
 old woman, each with a face of their own. You see their own skin: faces that
 open their jaw, smile, frown, raise and knit their brows and blink; necks;
@@ -161,7 +161,8 @@ python3 tools/web/pack_artifact.py        # writes builds/artifact/
 
 The engine is 38 MB of WebAssembly, more than an Artifact file may be, so the
 packer gzips it, writes it as base64 text and the page unpacks it in the
-browser. The packer also makes two small changes to Godot's loader script:
+browser. The game data goes the same way, in parts that are each unpacked by
+themselves and let go, to spare a phone's memory. The packer also makes two small changes to Godot's loader script:
 it maps touches correctly when the page has turned the game sideways, and it
 lets the game release a spoken line from the browser's audio memory once it
 has been heard.
@@ -183,6 +184,7 @@ The Iliad:
 | **Diomedes' Day** | Diomedes, with Athena's gift | Athena fills your strength: the men on the plain give way before you. Pandarus shoots at you from the Trojan line; kill him. Take on Aeneas until Aphrodite carries her son out of the fight. Athena bids you not fight the gods. Go back to the lines. |
 | **The Night Raid on Rhesus** | Odysseus, with Diomedes | After the heron has flown on your right, go through the dark to the Thracian camp. Take the men in their sleep, and Rhesus last, in the middle of them. If the camp wakes, fight in the firelight. Untie the white horses and lead them home. |
 | **The Scaean Gate** | Hector, defender | Find Andromache and your son at the gate. Lead the sortie to the oak. Hold the ground against two Achaean attacks. Then the Myrmidons come, led by a man in the armour of Achilles. |
+| **The Fire at the Ships** | Ajax, on the shore | Hector is over the wall. Hold the sand before the fleet, and stop Caletor before his fire reaches a ship. Fight beside your brother Teucer until his bowstring breaks. Then go up on the decks with the long sea pike, strike down the men who come with brands, throw water on what burns, and hold Hector off the stern until he shears the pike in your hand. |
 | **Achilles and Hector** | Achilles | Drive the Trojans into the Scamander and kill in the ford, until the river itself rises against you and Hephaestus burns it back. Run Hector down along the wall and keep him from the gate. Fight him before his father's eyes. Then, by night, an old man comes to your hut to ask for his son. |
 
 The Odyssey, on the way home:
@@ -193,12 +195,15 @@ The Odyssey, on the way home:
 | **The Cyclops** | Odysseus, at sea | Row to the land of the Cyclopes and climb to the cave with twelve men. Polyphemus comes home and shuts the door with a stone. Cut a stake from his club, harden it in the fire, give him wine and your name, Nobody. Blind him as he sleeps, get out clinging under a ram, and row away while he hurls rocks at the sound of your voice. |
 | **The House of the Dead** | Odysseus, at the edge of the world | Dig a pit, pour the offerings and let the blood of the sheep run into it. The dead come in their thousands: hold them off with your sword until Tiresias has drunk. Speak with your mother, whom you cannot hold, with Achilles, and with Ajax, who will not answer. Then run for the ship. |
 | **The Sirens** | Odysseus, at sea | Soften wax for the crew's ears and be bound to the mast. The song pulls your eyes to the meadow: look away. Then take the steering oar through the strait, close under Scylla's cliff and clear of Charybdis. |
+| **The Raft** | Odysseus, seven years on Calypso's island | Calypso lets you go. Fell the trees, peg the raft together, set up her mast, and steer by the Bear on your left hand. Poseidon sees you: ride out the storm, take the veil that Ino gives you, and swim for it. Find the river's mouth between the cliffs, sleep in the leaves, and speak to Nausicaa on the shore. |
 | **The Bow** | Odysseus, home on Ithaca as a beggar | In your own hall the suitors fail to string your bow. Take it from Eumaeus and string it. Shoot an arrow through the rings of twelve axes. From the threshold, shoot Antinous. Then fight the suitors with Telemachus, Eumaeus and Philoetius. |
 
 At sea, move forward to row harder and left and right to turn the steering
 oar. On a touch screen the stick steers. You see your own hands at the work:
 on the tiller, bound at the mast, holding the stake in the fire, lifting the
-wine bowl, fists in the ram's fleece. Spray off the bow and a boulder's
+wine bowl, fists in the ram's fleece. It is the same on land: whatever you
+**use**, the hero does with his hands, and whoever he does it with takes part.
+Spray off the bow and a boulder's
 splash land on the view as drops of water.
 
 ## Controls
@@ -334,15 +339,17 @@ were.
 
 ## Text and sources
 
-The missions follow *Iliad* 3.1-382, 5.1-432, 6.237-529, 10.274-500 and
-16.684-867, *Odyssey* 4.271-289, 8.492-520, 9.105-566 and 12.37-259, and the
-summaries of the *Little Iliad* and *Sack of Ilium*.
+The missions follow the books and lines of the *Iliad* and the *Odyssey* named
+for each of them in `design/game-brief.md`, and for the horse and the sack
+also the summaries of the *Little Iliad* and *Sack of Ilium*.
 Dialogue was written for the game and keeps close to Homer. The one direct
 quotation, on the title screen, is from Samuel Butler's translation of 1900,
 which is in the public domain.
 
-The gods do not appear. Athena and Apollo are heard, and what Homer gives to a
-god's hand the game gives to mist, thunder and chance. Homer never says what
+The great gods are heard, not seen: Athena, Apollo, Poseidon. What Homer gives
+to their hands the game gives to mist, thunder and chance. Only those who come
+to a man face to face are shown: Aphrodite over her son, Calypso, and Ino with
+her veil. Homer never says what
 the Sirens look like; the game shows them as later Greek art does, women with
 a bird's wings and tail and a hawk's feet, perched on two crags over a meadow
 of bones. Scylla is shown only as far as Homer shows her.
@@ -446,27 +453,18 @@ model itself is not part of this repository.
   green by the doors, vines up the house fronts and lamps lit in its windows
   at night. The Cyclops's cave has straw in its folds, a bed of fleeces, pails
   of whey, the bones of his suppers and stone hanging from its roof.
-- People are MakeHuman bodies, animated in code (the Cyclops, and everyone on
-  a phone or in a browser at Low, are still sculpted in code): faces with eyes that blink
-  and dart, brows and mouths that show what is felt,
-  noses with nostrils, lips that move when their owner speaks, curling
-  beards, hands with jointed fingers that close round the hilt and turn
-  with the blade through every blow; heads that turn to watch you,
-  breathing, a walk with swinging hips and arms. They are stylised, not
-  photographic: light falls on them in two broad, softly stepped tones with
-  a clean highlight and a rim of light on the edge and the colours a little
-  richer, in the manner of a modern stylised action game, over the same
-  realistic world. The MakeHuman skin is painted per vertex, not textured:
-  no pores or stubble up close. Hair and beards are shells over the scalp,
-  not strands. Your own arms in first person are still the sculpted ones.
+- People are MakeHuman bodies with photographed skin and hair of strands, all
+  moved in code; nobody was filmed or motion captured. On a phone or in a
+  browser at Low everyone has the lighter sculpted figure of earlier versions.
 - Voices, music and effects are synthetic and have not been heard by the
   person who built them.
-- No saving inside a mission. Each takes ten to fifteen minutes.
+- Checkpoints inside a mission last until you leave it; between one sitting
+  and the next only the missions you have finished are remembered. Each takes ten to fifteen minutes.
 - Not yet in: chariots, archery for anyone but Odysseus, the other episodes
   of the war and of the voyage (the Lotus-eaters, Aeolus, the Laestrygonians,
-  Circe, the Underworld, the cattle of the Sun, Calypso, the Phaeacians).
-- The Cicones and the Bow have been played through by scripts, not by a
-  person; their difficulty is a first guess.
+  Circe, the cattle of the Sun, the hall of the Phaeacians).
+- The missions have been played through by scripts, not by a person; their
+  difficulty is a first guess.
 
 ## For developers
 

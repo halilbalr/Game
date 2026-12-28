@@ -5,7 +5,7 @@ render_mode blend_mix, depth_draw_never, shadows_disabled;
 
 #include "res://assets/shaders/coding.gdshaderinc"
 
-#include "world_common.gdshaderinc"
+#include "res://assets/shaders/world_common.gdshaderinc"
 
 uniform vec3 blood : source_color = vec3(0.30, 0.012, 0.01);
 instance uniform float own = 0.0;
