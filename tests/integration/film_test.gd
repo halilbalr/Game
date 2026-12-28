@@ -146,6 +146,26 @@ func test_a_film_ends_in_the_eyes_that_are_the_players_then() -> void:
 func test_every_mission_says_whose_eyes_the_screen_belongs_to() -> void:
 	var script := FileAccess.get_file_as_string("res://src/missions/mission.gd")
 	check(script.contains("cinema.view = view_camera"), "a film asks the mission")
+	check(script.contains("cinema.ground = lens_floor"), "and it knows the ground")
+
+
+func test_no_picture_is_taken_from_under_the_ground() -> void:
+	# (Menelaus dragged Paris down a slope, and the grass was seen from its roots.)
+	var cinema := Cinema.new()
+	tree.root.add_child(cinema)
+	cinema.ground = func(x: float, _z: float) -> float: return x * 0.5
+	# Act: from beside a man, up the slope from him.
+	cinema.sequence([{"from": Vector3(4, 0.4, 0), "to": Vector3(4, 0.4, 0), "look_from": Vector3(0, 1.6, 0), "look_to": Vector3(0, 1.6, 0),
+		"seconds": 2.0, "fov": 40.0}])
+	# Assert
+	check(cinema.camera.global_position.y > 2.05, "over the ground beside him (%.2f)" % cinema.camera.global_position.y)
+	cinema.sequence([{"from": Vector3(-4, 1.4, 0), "to": Vector3(-4, 1.4, 0), "look_from": Vector3(0, 1.6, 0), "look_to": Vector3(0, 1.6, 0),
+		"seconds": 2.0, "fov": 40.0}])
+	near(cinema.camera.global_position.y, 1.4, 0.1, "and where it was planned when nothing is in the way")
+	cinema.sequence([{"from": Vector3(0, -60, 0), "to": Vector3(0, -60, 0), "look_from": Vector3(1, -60, 0), "look_to": Vector3(1, -60, 0),
+		"seconds": 2.0, "fov": 40.0}])
+	near(cinema.camera.global_position.y, -60.0, 0.1, "a place of its own, far below, is left where it is")
+	cinema.free()
 
 
 func test_a_close_up_leaves_the_spear_out_and_gives_it_back() -> void:
@@ -640,3 +660,12 @@ func test_the_hero_has_his_eyes_back_when_the_view_he_had_is_gone() -> void:
 		# Assert
 		check(tree.root.get_viewport().get_camera_3d() == hero, "%s: the hero sees again" % ("after a picture" if filmed else "with no picture"))
 		_clear(st)
+
+
+func test_the_mountain_over_the_cave_is_not_the_floor_of_a_picture() -> void:
+	var script: GDScript = load("res://src/missions/mission_cyclops.gd")
+	var mission: Mission = script.new()
+	var at: Vector2 = script.CAVE
+	near(mission.lens_floor(at.x, at.y), script.CAVE_FLOOR, 0.01, "in the middle of the cave")
+	near(mission.lens_floor(at.x + 3.0, at.y + Cave.FACE_Z), script.CAVE_FLOOR, 0.01, "and in its mouth")
+	mission.free()

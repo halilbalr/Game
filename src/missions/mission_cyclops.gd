@@ -116,6 +116,14 @@ func _cave_point(local: Vector3) -> Vector3:
 	return cave.to_global(local)
 
 
+## In the cave and in its mouth the mountain is over the lens, not under it.
+func lens_floor(x: float, z: float) -> float:
+	var at := Vector2(x, z) - CAVE
+	if at.length() < Cave.R + 1.4 or (absf(at.x) < Cave.MOUTH_HALF + 1.5 and at.y > 0.0 and at.y < Cave.FACE_Z + 1.5):
+		return CAVE_FLOOR
+	return super(x, z)
+
+
 func prepare() -> void:
 	ship.place(START, yaw_to(START, Vector3(BEACH.x, 0.0, BEACH.y)))
 	board(ship.helm, true)

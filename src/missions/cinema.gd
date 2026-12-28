@@ -76,6 +76,10 @@ var _warm_frames: int = 4
 ## taken from: while the film ran he may have left the helm for the shore, or
 ## been flung in the sea, and that one stands out there still.
 var view: Callable
+## Returns how high the ground is at (x, z) ([method Mission.lens_floor]). A
+## picture is planned from where people stand, and a slope beside them can be
+## higher than the lens: it is kept over it, or the grass is seen from its roots.
+var ground: Callable
 
 
 func _ready() -> void:
@@ -238,6 +242,11 @@ func _start(picture: Dictionary, is_auto: bool) -> void:
 const ROLL_SHARE := 0.4
 ## How far (m) the camera keeps over the sea.
 const OVER_WATER := 0.34
+## And over the ground.
+const OVER_GROUND := 0.18
+## Deeper under it than this (m) a picture is of a place of its own: the hollow
+## of the horse is built far below the plain.
+const OWN_PLACE := 3.0
 
 ## Whose spear is left out of the picture now (see [method
 ## Humanoid.show_in_hand]).
@@ -459,6 +468,10 @@ func _place(k: float) -> void:
 		# Never from under the sea, where there is no more to see than a void:
 		# a swell that comes up under the lens lifts it.
 		pos.y = maxf(pos.y, SeaWorld.here.sea.height(pos.x, pos.z) + OVER_WATER)
+	if ground.is_valid():
+		var least := float(ground.call(pos.x, pos.z)) + OVER_GROUND
+		if pos.y < least and pos.y > least - OWN_PLACE:
+			pos.y = least
 	camera.global_position = pos
 	_looking_at = look
 	if not pos.is_equal_approx(look):

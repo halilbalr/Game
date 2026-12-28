@@ -131,6 +131,7 @@ func _ready() -> void:
 	cinema = Cinema.new()
 	cinema.battle = battle
 	cinema.view = view_camera
+	cinema.ground = lens_floor
 	add_child(cinema)
 	if has_double:
 		double = HeroDouble.new()
@@ -237,6 +238,12 @@ func build_stage() -> void:
 ## Ground height at (x, z) where the mission is set.
 func ground_y(x: float, z: float) -> float:
 	return TroyLayout.height(x, z)
+
+
+## What a film's camera is kept over at (x, z): the ground, but for a place with
+## rock over it (a cave), which says its own floor.
+func lens_floor(x: float, z: float) -> float:
+	return ground_y(x, z)
 
 
 ## Override: place actors and props before the first frame.
