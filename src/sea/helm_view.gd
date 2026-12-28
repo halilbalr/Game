@@ -31,6 +31,9 @@ const FOCUS := 30.0
 ## the way as it swings.
 const STAND_BACK := 0.5
 const STAND_LEFT := 0.24
+## The middle of the bar from the grips, which lie along its under side for
+## the hands he sees himself by (m).
+const BAR := Vector3(0.0, 0.032, 0.0)
 const WALK := 0.7
 ## How far he turns from the tiller to call to someone astern (radians).
 const TURNS := 0.95
@@ -78,6 +81,9 @@ func setup(player: Player, ship: Ship, outfit: String = "odysseus") -> void:
 	figure = Humanoid.new()
 	figure.name = "Odysseus"
 	figure.watching = false
+	# (After this view has given his hands their place on the bar: a frame late,
+	# they leave it whenever a wave throws her.)
+	figure.process_priority = process_priority + 1
 	add_child(figure)
 	# (His shield hangs with the others: both hands are for the tiller.)
 	var dress: Dictionary = (Data.characters.get("outfits", {}).get(outfit, {}) as Dictionary).duplicate()
@@ -139,8 +145,8 @@ func _follow(delta: float) -> void:
 		shift.y = 0.0
 		var stand := _rest_grips + Vector3(-STAND_LEFT, 0.0, STAND_BACK) + shift
 		figure.position = Vector3(stand.x - spot.position.x, 0.0, stand.z - spot.position.z)
-		figure.reach_l = (_ship.tiller.get_node("GripL") as Node3D).global_position
-		figure.reach_r = (_ship.tiller.get_node("GripR") as Node3D).global_position
+		figure.reach_l = (_ship.tiller.get_node("GripL") as Node3D).to_global(BAR)
+		figure.reach_r = (_ship.tiller.get_node("GripR") as Node3D).to_global(BAR)
 		figure.drive = _player.action_drive
 		if calls_to is Vector3:
 			var way := spot.global_basis.inverse() * ((calls_to as Vector3) - figure.global_position)

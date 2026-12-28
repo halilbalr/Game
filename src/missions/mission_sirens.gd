@@ -310,12 +310,17 @@ func run() -> void:
 	_back_to_their_oars()
 	cut()
 	hud.fade(0.0, 0.5 if not autoplay else 0.05)
-	# Far out on the still water: the ship crawling past, and the Sirens'
-	# meadow green in the sun, the heaps of bones unseen on it.
+	# Along the oars as they lift and fall, and then from off her quarter: the
+	# ship crawling on over the still water, and before her the Sirens' meadow
+	# green in the sun, the heaps of bones unseen on it.
 	var at := ship.global_position
-	var isle := Vector3(SIRENS.x, 6.0, SIRENS.y)
-	roll(at + Vector3(90.0, 14.0, 40.0), (at + isle) * 0.5, at + Vector3(70.0, 8.0, -10.0), isle, 11.0, 34.0)
-	await speak("calm")
+	var fore := ship.forward()
+	var beam := fore.cross(Vector3.UP)
+	var isle := (Vector3(SIRENS.x, 0.0, SIRENS.y) - at).normalized()
+	var up := Vector3.UP
+	await speak_over("calm", [
+		pic(at + fore * 11.0 + beam * 7.5 + up * 2.2, at + beam * 2.4 + up * 0.7, at + fore * 8.0 + beam * 7.0 + up * 1.7, at - fore * 2.0 + beam * 2.4 + up * 0.7, 4.4, 46.0, {"follow": ship, "carry": ship}),
+		pic(at - isle * 25.0 + beam * 5.0 + up * 6.0, at + isle * 60.0 + up * 2.5, at - isle * 21.0 + beam * 4.4 + up * 5.0, at + isle * 60.0 + up * 3.0, 7.0, 40.0, {"follow": ship, "carry": ship})])
 	cut()
 	scene_end()
 

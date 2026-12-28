@@ -21,6 +21,10 @@ signal sprayed(strength: float)
 const LENGTH := 22.0
 const BEAM := 3.6
 const OARS_A_SIDE := 10
+## Between a rower's two hands on the loom (m).
+const HANDS_APART := 0.27
+## The middle of an oar's blade from the oarlock (m).
+const BLADE_AT := 3.6
 ## The tiller's set at rest, its end where the helmsman holds it.
 const TILLER_YAW := -0.1
 
@@ -85,6 +89,7 @@ var _throttle: float = 0.0
 var _steer: float = 0.0
 var _bump_cool: float = 0.0
 var _spray: CPUParticles3D
+var _churn: CPUParticles3D
 var _oar_xf: Array[Transform3D] = []
 var _spray_cool: float = 0.0
 var _wind_t: float = 0.0
@@ -164,6 +169,8 @@ func _ready() -> void:
 	_spray = _bow_spray()
 	_hull.add_child(_spray)
 	_spray.position = Vector3(0.0, 0.7, -LENGTH * 0.5 + 0.8)
+	_churn = _blade_churn()
+	_hull.add_child(_churn)
 	_place_oars()
 
 
@@ -350,19 +357,30 @@ func _process(delta: float) -> void:
 	tiller.rotation.y = TILLER_YAW - _steer * 0.32
 
 
-## Lays each manned oar from its oarlock through the rower's two hands, so
-## the man is holding it wherever his stroke has brought them.
+## Lays each manned oar from its oarlock to where the stroke has its handle,
+## and the rower's two hands on the loom.
 func _place_oars() -> void:
 	if _oars == null:
 		return
+	var blades := PackedVector3Array()
 	for i in OARS_A_SIDE * 2:
 		var side := -1.0 if i < OARS_A_SIDE else 1.0
 		var lock := Vector3(side * (BEAM * 0.5 - 0.1), 0.85, station_z(i % OARS_A_SIDE))
 		var out := Vector3(side, 0.0, 0.0)
 		if _manned.has(i) and is_instance_valid(_manned[i]):
-			var g := (_manned[i] as Humanoid).grip_points()
-			var grip := _hull.to_local((g[0] + g[1]) * 0.5)
+			var man := _manned[i] as Humanoid
+			# (He moves after she has laid his oar.)
+			man.process_priority = process_priority + 1
+			var grip := man.transform * Humanoid.handle_at(man.row_phase)
 			out = lock - grip
+			var apart := out.normalized() * HANDS_APART * 0.5
+			if apart.dot(man.basis.x) > 0.0:
+				apart = -apart
+			man.reach_l = _hull.to_global(grip + apart)
+			man.reach_r = _hull.to_global(grip - apart)
+			if cos(man.row_phase) > 0.2:
+				var blade := lock + out.normalized() * BLADE_AT
+				blades.append(Vector3(blade.x, draught + 0.03, blade.z))
 		elif _lost.has(i):
 			# Let go: the oar swings back along the hull and trails in the water.
 			out = Vector3(side * 0.35, -0.22, 1.0)
@@ -374,6 +392,10 @@ func _place_oars() -> void:
 		var z := x.cross(Vector3.UP).normalized()
 		var y := z.cross(x)
 		_set_oar(i, Transform3D(Basis(x, y, z), lock))
+	# "The water went white under the blades" (Odyssey 12.172).
+	_churn.emitting = not blades.is_empty() and (absf(speed) > 0.4 or absf(_throttle) > 0.05)
+	if _churn.emitting:
+		_churn.emission_points = blades
 
 
 func _set_oar(i: int, xf: Transform3D) -> void:
@@ -448,6 +470,22 @@ static func thrown_water() -> ImageTexture:
 	img.generate_mipmaps()
 	_thrown = ImageTexture.create_from_image(img)
 	return _thrown
+
+
+## White water where the blades are drawn through it.
+static func _blade_churn() -> CPUParticles3D:
+	var p := _bow_spray()
+	p.amount = 60 if Game.lite else 160
+	p.lifetime = 0.9
+	p.direction = Vector3.UP
+	p.spread = 70.0
+	p.initial_velocity_min = 0.3
+	p.initial_velocity_max = 1.5
+	p.gravity = Vector3(0.0, -3.4, 0.0)
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
+	p.scale_amount_min = 0.35
+	p.scale_amount_max = 0.95
+	return p
 
 
 ## Spray thrown off the stem: fine drops flung up and aft that spread as

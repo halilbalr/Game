@@ -3,6 +3,13 @@ extends TestCase
 ## oarlock through the rower's two hands, at every point of the stroke.
 
 const GRIP_TOLERANCE := 0.06
+## How near the loom's middle a hand is that holds it (m), how far up the back
+## of it looks, and how far apart two hands are that do not lie on each other.
+const ON_LOOM := 0.03
+const PALM_DOWN := 0.6
+const HAND_WIDTH := 0.1
+## The middle of the blade from the oarlock (m).
+const BLADE_AT := 3.7
 
 
 func _ship() -> Ship:
@@ -33,13 +40,57 @@ func test_every_manned_oar_passes_through_the_rowers_hands() -> void:
 	var ship := _ship()
 	var manned: Dictionary = ship.get("_manned")
 	check(manned.size() >= 8, "the benches are manned (%d)" % manned.size())
+	ship.set_physics_process(false)
 	for phase: float in [0.0, 1.3, 2.6, 4.4]:
 		for r in ship.rowers:
 			r.row_phase = phase
+			r.settle()
 		await _settle(3)
 		for station: int in manned:
 			var err := _grip_error(ship, station)
 			check(err < GRIP_TOLERANCE, "station %d at phase %.1f: hands %.3f m off the oar" % [station, phase, err])
+	ship.queue_free()
+
+
+func test_each_hand_lies_over_the_loom_the_back_of_it_up() -> void:
+	# (Both used to be held as if about something upright, the oar going by
+	# one of them.)
+	var ship := _ship()
+	var hull: Node3D = ship.get("_hull")
+	ship.set_physics_process(false)
+	for phase: float in [0.0, 1.3, 2.6, 4.4]:
+		for r in ship.rowers:
+			r.row_phase = phase
+			r.settle()
+		await _settle(3)
+		for station: int in ship.get("_manned"):
+			var rower: Humanoid = (ship.get("_manned") as Dictionary)[station]
+			var xf := ship.oar_transform(station)
+			var axis := xf.basis.x.normalized()
+			var g := rower.grip_points()
+			for i in 2:
+				var rel := hull.to_local(g[i]) - xf.origin
+				var off := (rel - axis * rel.dot(axis)).length()
+				check(off < ON_LOOM, "station %d at phase %.1f: hand %d is %.3f m off the loom" % [station, phase, i, off])
+				check(rower.hand_back(i == 0).y > PALM_DOWN, "station %d at phase %.1f: the back of hand %d looks up (%.2f)" % [station, phase, i, rower.hand_back(i == 0).y])
+			check(g[0].distance_to(g[1]) > HAND_WIDTH, "station %d: one hand beside the other" % station)
+	ship.queue_free()
+
+
+func test_the_blade_is_drawn_through_the_water_and_goes_back_clear_of_it() -> void:
+	var ship := _ship()
+	ship.set_physics_process(false)
+	var sea := ship.global_position.y
+	var hull: Node3D = ship.get("_hull")
+	for part: Array in [[0.0, true], [PI, false]]:
+		for r in ship.rowers:
+			r.row_phase = part[0]
+			r.settle()
+		await _settle(3)
+		for station: int in ship.get("_manned"):
+			var blade := hull.to_global(ship.oar_transform(station) * Vector3(BLADE_AT, 0.0, 0.0)).y - sea
+			check(blade < -0.05 if part[1] else blade > 0.15, "station %d, %s: its blade %.2f m over the water" % [station, "the drive" if part[1] else "the recovery", blade])
+			check(blade > -0.8, "station %d: no deeper than an oar goes (%.2f)" % [station, blade])
 	ship.queue_free()
 
 

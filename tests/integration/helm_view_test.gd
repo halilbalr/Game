@@ -74,6 +74,26 @@ func test_both_his_hands_are_on_the_tiller_grips() -> void:
 	var grip_r := (st.ship.tiller.get_node("GripR") as Node3D).global_position
 	check(hands[0].distance_to(grip_l) < GRIP_TOLERANCE, "left hand %.2f m off its grip" % hands[0].distance_to(grip_l))
 	check(hands[1].distance_to(grip_r) < GRIP_TOLERANCE, "right hand %.2f m off its grip" % hands[1].distance_to(grip_r))
+	for left: bool in [true, false]:
+		check(st.view.figure.hand_back(left).y > 0.6, "his %s hand lies over the bar" % ("left" if left else "right"))
+	st.root.queue_free()
+
+
+func test_his_hands_stay_on_the_bar_as_a_wave_throws_her() -> void:
+	# (They used to follow a frame behind.)
+	HelmView.third = true
+	var st := _stage()
+	await _settle()
+	st.ship.set_physics_process(false)
+	var grip := st.ship.tiller.get_node("GripL") as Node3D
+	await tree.process_frame
+	var off := 0.0
+	for i in 8:
+		st.ship.global_position.y += 0.1 if i % 2 == 0 else -0.1
+		# (The frame that is drawn with her there is over when the next begins.)
+		await tree.process_frame
+		off = maxf(off, st.view.figure.grip_points()[0].distance_to(grip.to_global(HelmView.BAR)))
+	check(off < 0.03, "his hand is %.3f m from the bar at the most" % off)
 	st.root.queue_free()
 
 

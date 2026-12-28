@@ -147,7 +147,10 @@ system (`src/sea/`); the Bow is played in the hall on Ithaca.
   doing it (`Viewmodel.act`): the tiller at the helm, rope at his wrists at
   the mast (two of the crew bind him while the story is told), the stake in
   the fire and in the eye, the bowl raised to the giant, fists in the ram's
-  fleece. Each oar is laid from its oarlock through its rower's two hands.
+  fleece. Each oar is laid from its oarlock to where the stroke has its handle
+  (`Humanoid.handle_at`), and the rower's hands lie over it, one beside the
+  other, the backs of them up, as they do on the tiller; the blades go through
+  the water and back clear of it, and it goes white under them.
 - **The sea, nearer the real thing.** A baked map of the sea floor turns the
   shallows turquoise and breaks surf at the waterline; the islands carry
   holm oak, olive, fig, maquis and boulders; spray flies off the bow; drops

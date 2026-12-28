@@ -168,6 +168,8 @@ var stance: StringName = &"idle":
 				# The hand comes away from the wound (the brow, his knees).
 				reach_l = null
 				reach_r = null
+			if stance in OVER_A_BAR or stance == &"laid":
+				_palms.clear()
 		stance = v
 		_set_hands()
 ## Seconds since [member stance] last changed (a struggle wears out).
@@ -183,6 +185,15 @@ var _fist_l: MeshInstance3D
 var _open_l: MeshInstance3D
 var _fist_r: MeshInstance3D
 var _open_r: MeshInstance3D
+## Stances whose hands lie over a level bar, and the way their backs look (in
+## the world).
+const OVER_A_BAR := [&"helm", &"row"]
+const OVER_BAR := Vector3.UP
+## The oar's handle through a stroke, from the bench he sits on (m): how far
+## before him at the catch and at the finish, and how high as the blade is
+## drawn through the water and as it goes back clear of it.
+const HANDLE_OUT := Vector2(0.64, 0.2)
+const HANDLE_UP := Vector2(0.70, 0.54)
 ## Stances whose hands hold something whatever he carries.
 const GRIPPING := [&"row", &"tie", &"hold_child", &"stifled", &"guard", &"helm", &"rein", &"bound"]
 ## Resolved outfit choices for this figure.
@@ -1432,6 +1443,13 @@ func set_weapon(kind: String) -> void:
 		_weapon.mesh = Gear.weapon_mesh(id, Mats.all())
 
 
+## Where a rower has the handle of his oar at [param phase] of the stroke
+## ([member row_phase]), in his own space.
+static func handle_at(phase: float) -> Vector3:
+	var clear := smoothstep(0.35, -0.35, cos(phase))
+	return Vector3(0.0, lerpf(HANDLE_UP.x, HANDLE_UP.y, clear), -lerpf(HANDLE_OUT.x, HANDLE_OUT.y, 0.5 + 0.5 * sin(phase)))
+
+
 ## The flame of the torch he holds, or null.
 func torch() -> Fire:
 	return _brand if is_instance_valid(_brand) else null
@@ -1501,6 +1519,12 @@ func grip_points() -> PackedVector3Array:
 	# Empty-handed (an oar), the right fist is the one on the forearm.
 	var right := _hand_r.global_position if weapon_kind != "" else _fore_r.global_transform * Vector3(0, -0.3, -0.01)
 	return PackedVector3Array([_fore_l.global_transform * Vector3(0, -0.3, -0.01), right])
+
+
+## The way the back of a hand looks, in the world.
+func hand_back(left: bool) -> Vector3:
+	var wrist := _wrist_l if left else _wrist_r
+	return (wrist if wrist != null else (_fore_l if left else _fore_r)).global_basis.x.normalized() * (-1.0 if left else 1.0)
 
 
 ## World position of the head centre.
@@ -1771,8 +1795,9 @@ func _stance_pose() -> Pose:
 		&"row":
 			# Seated at an oar (row_phase). At the catch he leans toward the
 			# stern with his arms long; through the drive he lies back and draws
-			# the handle to his chest; on the recovery his hands drop a little,
-			# lifting the blade clear. The ship lays the oar through his hands.
+			# the handle to his belly; on the recovery his hands drop a little,
+			# lifting the blade clear. The ship lays the oar where the stroke has
+			# it (see [method handle_at]) and his hands on it.
 			var k := sin(row_phase)
 			var c := cos(row_phase)
 			p.body_y = -0.5
@@ -1787,6 +1812,8 @@ func _stance_pose() -> Pose:
 			p.arm_r = Vector3(reach, 0.0, -0.18)
 			p.fore_l = 0.55 + 0.6 * k
 			p.fore_r = 0.55 + 0.6 * k
+			reach_weight = 1.0
+			_palms = [OVER_BAR, OVER_BAR]
 		&"tie":
 			# Passing a rope round and round a man and a mast, hauling each turn tight.
 			var k := sin(row_phase)
@@ -1816,6 +1843,8 @@ func _stance_pose() -> Pose:
 			p.spine = Vector3(-0.2 - 0.06 * absf(drive), -0.22 - 0.12 * drive, 0.03 * sin(t * 0.9))
 			p.head = Vector3(0.12, 0.18 + 0.08 * drive, 0.0)
 			reach_weight = 1.0
+			# (Over the bar, the backs of his hands up.)
+			_palms = [OVER_BAR, OVER_BAR]
 		&"rein":
 			# Driving: feet apart on the plaited straps, which give under him,
 			# the knees taking what the wheels send up, his weight back against
@@ -3300,10 +3329,12 @@ func _apply(p: Pose) -> void:
 		_head.rotation = p.head
 	if not _cut_arm_l:
 		_arm_l.rotation = p.arm_l
-		_fore_l.rotation.x = p.fore_l
+		_fore_l.rotation = Vector3(p.fore_l, 0.0, 0.0)
+		if _wrist_l != null:
+			_wrist_l.rotation = Vector3.ZERO
 	if not _cut_arm_r:
 		_arm_r.rotation = p.arm_r
-		_fore_r.rotation.x = p.fore_r
+		_fore_r.rotation = Vector3(p.fore_r, 0.0, 0.0)
 		if _weapon != null and _weapon.visible and _weapon.mesh != null:
 			_wrist_r.rotation = Vector3(p.weapon_pitch - p.arm_r.x - p.fore_r - p.spine.x, p.weapon_yaw, 0.0)
 			var stood := 1.0 - absf(p.weapon_pitch - PI * 0.5) / SPEAR_STANDS
@@ -3844,50 +3875,61 @@ func _apply_reach() -> void:
 			target = (target as Node3D).global_position if is_instance_valid(target) and (target as Node3D).is_inside_tree() else null
 		if not (target is Vector3) or (_cut_arm_l if left else _cut_arm_r):
 			continue
-		var arm := _arm_l if left else _arm_r
-		var fore := _fore_l if left else _fore_r
-		var t := _spine.to_local(target) - arm.position
-		var ua := _upper_arm
-		var fa := _forearm
 		if left and reach_l == null:
 			# Stood on its butt at his right side the shaft is out of the other
 			# hand's reach: that arm hangs, and does not grasp at air.
-			held_k *= smoothstep(1.12, 0.98, t.length() / (ua + fa))
+			held_k *= smoothstep(1.12, 0.98, (_spine.to_local(target) - _arm_l.position).length() / (_upper_arm + _forearm))
 			if held_k <= 0.001:
 				continue
-		var d := clampf(t.length(), 0.08, ua + fa - 0.005)
-		var c := clampf((ua * ua + fa * fa - d * d) / (2.0 * ua * fa), -1.0, 1.0)
-		var bend := PI - acos(c)
-		# The chain in the arm's own frame, bent at the elbow about X, to
-		# where the hand holds (a little off the forearm's line on a
-		# MakeHuman body: see _hand_at).
-		var held := _hand_at * Vector3(-1.0 if left else 1.0, 1.0, 1.0)
-		var h := Vector3(0.0, -ua, 0.0) + Basis(Vector3.RIGHT, bend) * held
-		var e := Vector3(0.0, -ua, 0.0)
-		var a1 := h.normalized()
-		var b1 := (e - a1 * e.dot(a1)).normalized()
-		var a2 := t.normalized()
-		var pole := Vector3(-0.5 if left else 0.5, -1.0, 0.35)
-		var b2 := pole - a2 * pole.dot(a2)
-		if b2.length() < 0.001 or b1.length() < 0.001:
-			continue
-		b2 = b2.normalized()
-		var swing := Basis(a2, b2, a2.cross(b2)) * Basis(a1, b1, a1.cross(b1)).inverse()
 		var w := clampf(held_k, 0.0, 1.0)
-		var q := Quaternion(arm.basis.orthonormalized()).slerp(Quaternion(swing.orthonormalized()), w)
-		arm.basis = Basis(q)
-		fore.rotation = Vector3(lerpf(fore.rotation.x, bend, w), 0.0, 0.0)
-		if left:
-			_cur.arm_l = arm.rotation
-			_cur.fore_l = fore.rotation.x
-		else:
-			_cur.arm_r = arm.rotation
-			_cur.fore_r = fore.rotation.x
-			# Reaching, the wrist straightens: the hand goes where the arm
-			# puts it, and whatever it holds goes with it.
-			_wrist_r.rotation = _wrist_r.rotation.lerp(Vector3.ZERO, w)
+		_reach_for(left, target, w)
 		if _palms.size() == 2:
-			_turn_palm(left, _palms[0 if left else 1], w)
+			var hand := 0 if left else 1
+			var was := grip_points()[hand]
+			_turn_palm(left, _palms[hand], w)
+			if stance in OVER_A_BAR:
+				# What a hand holds lies beside the forearm's line and goes round
+				# with the palm: the arm makes up for it, and the bar stays in it.
+				_reach_for(left, target - (grip_points()[hand] - was), w)
+				_turn_palm(left, _palms[hand], w)
+
+
+func _reach_for(left: bool, target: Vector3, w: float) -> void:
+	var arm := _arm_l if left else _arm_r
+	var fore := _fore_l if left else _fore_r
+	var t := _spine.to_local(target) - arm.position
+	var ua := _upper_arm
+	var fa := _forearm
+	var d := clampf(t.length(), 0.08, ua + fa - 0.005)
+	var c := clampf((ua * ua + fa * fa - d * d) / (2.0 * ua * fa), -1.0, 1.0)
+	var bend := PI - acos(c)
+	# The chain in the arm's own frame, bent at the elbow about X, to
+	# where the hand holds (a little off the forearm's line on a
+	# MakeHuman body: see _hand_at).
+	var held := _hand_at * Vector3(-1.0 if left else 1.0, 1.0, 1.0)
+	var h := Vector3(0.0, -ua, 0.0) + Basis(Vector3.RIGHT, bend) * held
+	var e := Vector3(0.0, -ua, 0.0)
+	var a1 := h.normalized()
+	var b1 := (e - a1 * e.dot(a1)).normalized()
+	var a2 := t.normalized()
+	var pole := Vector3(-0.5 if left else 0.5, -1.0, 0.35)
+	var b2 := pole - a2 * pole.dot(a2)
+	if b2.length() < 0.001 or b1.length() < 0.001:
+		return
+	b2 = b2.normalized()
+	var swing := Basis(a2, b2, a2.cross(b2)) * Basis(a1, b1, a1.cross(b1)).inverse()
+	var q := Quaternion(arm.basis.orthonormalized()).slerp(Quaternion(swing.orthonormalized()), w)
+	arm.basis = Basis(q)
+	fore.rotation = Vector3(lerpf(fore.rotation.x, bend, w), 0.0, 0.0)
+	if left:
+		_cur.arm_l = arm.rotation
+		_cur.fore_l = fore.rotation.x
+	else:
+		_cur.arm_r = arm.rotation
+		_cur.fore_r = fore.rotation.x
+		# Reaching, the wrist straightens: the hand goes where the arm
+		# puts it, and whatever it holds goes with it.
+		_wrist_r.rotation = _wrist_r.rotation.lerp(Vector3.ZERO, w)
 
 
 ## Turns a hand so that its back faces [param back] (in the world): most of the
