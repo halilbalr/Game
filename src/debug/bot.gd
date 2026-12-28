@@ -45,7 +45,7 @@ func _watch_the_picture() -> void:
 		wrong = "in the dark"
 	elif playing and mission.cinema.barred():
 		wrong = "behind the letterbox"
-	elif playing and get_viewport().get_camera_3d() != p.camera:
+	elif playing and get_viewport().get_camera_3d() != mission.view_camera():
 		wrong = "not through his own eyes"
 	if wrong != "":
 		wrong = ("played " if playing else "a scene ") + wrong

@@ -546,12 +546,6 @@ func _fell_the_trees() -> void:
 	hud.set_objective("")
 	await wait(1.4)
 	await hud.fade(1.0, 0.9 if not autoplay else 0.05)
-	player.set_action(&"")
-	scene_begin()
-	for tree in _trees:
-		tree.visible = false
-	await speak("fell_1")
-	scene_end()
 
 
 func _fell(i: int) -> void:
@@ -690,8 +684,19 @@ func _build_her() -> void:
 	calypso.position = _g(STOCKS.x - 7.5, STOCKS.y - 4.0)
 	calypso.rotation.y = yaw_to(calypso.position, at)
 	calypso.visible = false
+	player.set_action(&"")
 	place_player(_g(STOCKS.x - 3.2, STOCKS.y - 1.5), yaw_to(_g(STOCKS.x - 3.2, STOCKS.y - 1.5), at))
 	hud.fade(0.0, 1.0 if not autoplay else 0.05)
+	# The trees where they fell, and then the trunks, trimmed and laid side by
+	# side, and he beside them.
+	var butt := _trees[-1].global_position + Vector3.UP * CUT_AT
+	var along := (_trees[-1].global_basis.y * Vector3(1, 0, 1)).normalized()
+	var beside := along.cross(Vector3.UP)
+	await speak_over("fell_1", [
+		pic(butt - along * 3.4 + beside * 2.6 + Vector3.UP * 1.3, butt + along * 3.0, butt - along * 2.2 + beside * 2.9 + Vector3.UP * 1.1, butt + along * 4.0, 5.0, 44.0),
+		pic(at + Vector3(-7.2, 1.9, 5.6), at + Vector3.UP * 0.7, at + Vector3(-6.0, 1.6, 4.8), at + Vector3.UP * 0.75, 5.0, 40.0)])
+	for tree in _trees:
+		tree.visible = false
 	scene_end()
 	var pegs := int(_num("pegs", 5))
 	player.set_action(&"carry_mallet")

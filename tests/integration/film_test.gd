@@ -111,6 +111,43 @@ func test_while_the_camera_is_out_the_hero_neither_walks_nor_is_struck() -> void
 	await _clear(st)
 
 
+func test_a_film_ends_in_the_eyes_that_are_the_players_then() -> void:
+	# (Odysseus stepped ashore in Hades while the film ran, and the player saw
+	# the rest of the episode from the ship: it had gone back to the camera it
+	# took the screen from.)
+	var cinema := Cinema.new()
+	tree.root.add_child(cinema)
+	var helm := Camera3D.new()
+	var ashore := Camera3D.new()
+	for eye: Camera3D in [helm, ashore]:
+		tree.root.add_child(eye)
+	var now := [helm]
+	cinema.view = func() -> Camera3D: return now[0]
+	helm.make_current()
+	var picture := {"from": Vector3(0, 1.6, -1.4), "to": Vector3(0, 1.6, -1.3), "look_from": Vector3(0, 1.6, 0), "look_to": Vector3(0, 1.6, 0),
+		"seconds": 2.0, "fov": 23.0}
+	# Act: he leaves the helm while it runs.
+	cinema.sequence([picture])
+	eq(tree.root.get_camera_3d(), cinema.camera, "the film has the screen")
+	now[0] = ashore
+	cinema.cut()
+	# Assert
+	eq(tree.root.get_camera_3d(), ashore, "he sees where he is")
+	# And with the first camera gone altogether.
+	helm.make_current()
+	cinema.sequence([picture])
+	helm.free()
+	cinema.cut()
+	eq(tree.root.get_camera_3d(), ashore, "whatever became of the other")
+	ashore.free()
+	cinema.free()
+
+
+func test_every_mission_says_whose_eyes_the_screen_belongs_to() -> void:
+	var script := FileAccess.get_file_as_string("res://src/missions/mission.gd")
+	check(script.contains("cinema.view = view_camera"), "a film asks the mission")
+
+
 func test_a_close_up_leaves_the_spear_out_and_gives_it_back() -> void:
 	# Arrange
 	var cinema := Cinema.new()
@@ -589,7 +626,7 @@ func test_the_hero_has_his_eyes_back_when_the_view_he_had_is_gone() -> void:
 		# Arrange
 		var st := _stage()
 		var hero: Camera3D = st.m.player.camera
-		st.m.cinema.set("home", hero)
+		st.m.cinema.view = st.m.view_camera
 		var other := Camera3D.new()
 		st.m.cinema.get_parent().add_child(other)
 		other.make_current()

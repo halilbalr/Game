@@ -130,7 +130,7 @@ func _ready() -> void:
 	Humanoid.watched = player.camera
 	cinema = Cinema.new()
 	cinema.battle = battle
-	cinema.home = player.camera
+	cinema.view = view_camera
 	add_child(cinema)
 	if has_double:
 		double = HeroDouble.new()

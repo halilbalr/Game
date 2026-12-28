@@ -71,10 +71,11 @@ const LAMP_SHARE := 0.45
 ## shaders for a lamp the first time one lights a thing, and that stall
 ## belongs behind the loading, not on the first close-up.
 var _warm_frames: int = 4
-## Whose view the screen goes back to when the one it was taken from is gone
-## (the hero's own): without it the engine would show whatever camera is left,
-## and that is this one, standing where the last picture ended.
-var home: Camera3D
+## Returns the camera the player sees through now ([method Mission.view_camera]):
+## the screen goes to it when a film ends. Not simply back to the one it was
+## taken from: while the film ran he may have left the helm for the shore, or
+## been flung in the sea, and that one stands out there still.
+var view: Callable
 
 
 func _ready() -> void:
@@ -208,8 +209,6 @@ func _heave() -> Transform3D:
 func _start(picture: Dictionary, is_auto: bool) -> void:
 	if _shot.is_empty():
 		_prev = get_viewport().get_camera_3d()
-		if _prev == camera:
-			_prev = home
 	auto = is_auto
 	_face_light.visible = is_auto
 	_shot = picture.duplicate()
@@ -427,17 +426,15 @@ func cut() -> void:
 	auto = false
 	_face_light.visible = false
 	_smooth_edges(false)
-	if is_instance_valid(_prev) and _prev.is_inside_tree() and not _prev.is_queued_for_deletion():
-		_prev.make_current()
-	else:
-		_go_home()
+	_go_home()
 	shot_done.emit()
 
 
-## Gives the hero his own eyes back.
+## Gives the screen to the camera the player sees through now.
 func _go_home() -> void:
-	if is_instance_valid(home) and home.is_inside_tree():
-		home.make_current()
+	var eye: Variant = view.call() if view.is_valid() else _prev
+	if is_instance_valid(eye) and eye.is_inside_tree() and not eye.is_queued_for_deletion():
+		eye.make_current()
 
 
 func _place(k: float) -> void:
