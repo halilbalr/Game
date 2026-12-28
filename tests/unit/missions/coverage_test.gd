@@ -61,6 +61,25 @@ func test_whoever_a_picture_is_of_is_in_it() -> void:
 				check(off < float(shot["fov"]) * 0.5 * wide, "%s %s: his face is in it (%.0f of %.0f deg)" % [kind, end, off, float(shot["fov"]) * 0.5 * wide])
 
 
+func test_a_helmets_bowl_and_the_chin_under_it_are_in_a_close_picture() -> void:
+	# Arrange: 7 cm of bronze over a head that is 12 cm from its middle to its
+	# crown, and 14 to the chin.
+	var a := _man(Vector3.ZERO, Vector3(0, 0, -1))
+	a["hat"] = 0.07
+	var bare := Coverage.frame(&"close", _man(Vector3.ZERO, Vector3(0, 0, -1)), {}, 1.0)
+	# Act
+	var shot := Coverage.frame(&"close", a, {}, 1.0)
+	# Assert
+	for end: String in ["from", "to"]:
+		var eye: Vector3 = shot[end]
+		var look: Vector3 = (shot["look_" + end] as Vector3) - eye
+		var half := tan(deg_to_rad(float(shot["fov"]) * 0.5)) * Coverage.BARS * look.length()
+		var middle := (shot["look_" + end] as Vector3).y - (a["head"] as Vector3).y
+		check(middle + half > 0.12 + 0.06, "%s: seen %.2f m up" % [end, middle + half])
+		check(middle - half < -0.14, "%s: seen %.2f m down" % [end, middle - half])
+	check(float(shot["fov"]) < float(bare["fov"]) + 6.0, "and the face is still near")
+
+
 func test_over_the_shoulder_the_shoulder_is_in_front_and_to_one_side() -> void:
 	var a := _man(Vector3.ZERO, Vector3(0, 0, -1))
 	var b := _man(Vector3(0, 0, -2.4), Vector3(0, 0, 1))

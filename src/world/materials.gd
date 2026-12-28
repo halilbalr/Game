@@ -111,6 +111,16 @@ static func set_own(mi: MeshInstance3D, key: StringName, value: Variant) -> void
 	if per_instance():
 		mi.set_instance_shader_parameter(key, value)
 		return
+	var over := mi.material_override as ShaderMaterial
+	if over != null:
+		# (What lies over the whole mesh is what is drawn, whatever its
+		# surfaces are given.)
+		if not over.has_meta(&"own"):
+			over = over.duplicate() as ShaderMaterial
+			over.set_meta(&"own", true)
+			mi.material_override = over
+		over.set_shader_parameter(key, value)
+		return
 	if mi.mesh == null:
 		return
 	for i in mi.mesh.get_surface_count():

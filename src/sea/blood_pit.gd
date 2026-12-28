@@ -21,7 +21,7 @@ const SWELL := 0.34
 const FLOOR := 0.03
 ## How far out the swell runs (m).
 const REACH := 3.4
-const MILK := Color(0.72, 0.66, 0.50)
+const MILK := Color(0.60, 0.545, 0.41)
 const WINE := Color(0.13, 0.012, 0.035)
 const WATER := Color(0.055, 0.05, 0.05)
 const BLOOD := Color(0.17, 0.006, 0.008)
@@ -44,7 +44,7 @@ var blood: float = 0.0:
 var _ground: Material
 var _earth: MeshInstance3D
 var _liquid: MeshInstance3D
-var _liquid_mat: StandardMaterial3D
+var _liquid_mat: ShaderMaterial
 var _steam: CPUParticles3D
 var _grain: MultiMeshInstance3D
 var _is_blood: bool = false
@@ -70,9 +70,9 @@ func build(ground: Material) -> void:
 	add_child(_light)
 	_earth = MeshInstance3D.new()
 	add_child(_earth)
-	_liquid_mat = StandardMaterial3D.new()
-	_liquid_mat.roughness = 0.07
-	_liquid_mat.metallic_specular = 0.7
+	_liquid_mat = ShaderMaterial.new()
+	_liquid_mat.shader = Mats.shader("pit_liquid.gdshader")
+	_liquid_mat.set_shader_parameter("half_side", HALF)
 	var plane := PlaneMesh.new()
 	plane.size = Vector2.ONE * HALF * 2.0
 	plane.material = _liquid_mat
@@ -239,10 +239,16 @@ func _show_liquid(stuff: Color, level: float) -> void:
 	_is_blood = stuff == BLOOD
 	_liquid.visible = true
 	_liquid.position.y = lerpf(FLOOR + 0.02, SWELL - 0.02, clampf(level, 0.0, 1.0))
-	_liquid_mat.albedo_color = stuff
+	_liquid_mat.set_shader_parameter("stuff", stuff)
 	# Blood keeps a little of its own colour where no light falls.
-	_liquid_mat.emission_enabled = _is_blood
-	_liquid_mat.emission = Color(0.115, 0.005, 0.005)
+	_liquid_mat.set_shader_parameter("glow", Color(0.115, 0.005, 0.005) if _is_blood else Color.BLACK)
+
+
+## Something runs into it at [param at] (world), [param much] of it (0 to 1):
+## the rings go out from there.
+func stir(at: Vector3, much: float) -> void:
+	var here := to_local(at)
+	_liquid_mat.set_shader_parameter("poured", Vector3(here.x, here.z, much))
 
 
 ## White barley scattered over it ([param share] of the handful).

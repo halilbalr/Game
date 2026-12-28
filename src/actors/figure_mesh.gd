@@ -245,9 +245,13 @@ const TUSK_LEATHER := Color(0.13, 0.082, 0.05)
 ## (u, v), raised by so many metres.
 static func _tusks(gb: GeoBuilder, plates: int, rows: int, wrap: bool, inside: Variant, on: Callable) -> void:
 	# Across a plate: its edge, its round back, its other edge.
-	var fine := Sculpt.detail >= 0.8
-	var across := 5 if fine else 2
-	var up := PackedFloat32Array([0.0, 0.07, 0.3, 0.6, 0.88]) if fine else PackedFloat32Array([0.0, 0.25, 0.75])
+	# (There are ninety-six of them round the cap: a phone rounds them less.)
+	var across := 5 if Sculpt.detail >= 0.95 else (3 if Sculpt.detail >= 0.8 else 2)
+	var up := PackedFloat32Array([0.0, 0.25, 0.75])
+	if across == 5:
+		up = PackedFloat32Array([0.0, 0.07, 0.3, 0.6, 0.88])
+	elif across == 3:
+		up = PackedFloat32Array([0.0, 0.1, 0.45, 0.82])
 	var at := func(u: float, v: float) -> Array:
 		var i := int(round(u * plates * across))
 		var j := int(round(v * rows * up.size()))

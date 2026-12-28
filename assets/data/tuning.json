@@ -329,7 +329,13 @@
   },
   "hair": {
     "reach": 16.0,
-    "reach_phone": 6.0
+    "reach_phone": 6.0,
+    "sway": {
+      "pull": 95.0,
+      "damp": 9.0,
+      "drag": 0.9,
+      "most": 0.06
+    }
   },
   "ocean": {
     "enabled": true,

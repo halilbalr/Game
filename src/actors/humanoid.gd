@@ -928,6 +928,36 @@ func _swing(delta: float) -> void:
 	_skirts.pose(_skel, _skirt_bone)
 
 
+## His hair's own movement, and what was last sent of it.
+var _hair_sway := HairSway.new()
+var _hair_sent := Vector3.ZERO
+## How far off hair is still seen to move (m).
+const HAIR_SEEN := 14.0
+
+
+## His hair and beard swing after his head, and stir in the wind.
+func _sway_hair(delta: float) -> void:
+	if (_locks == null and _whiskers == null) or not is_inside_tree():
+		return
+	var out := Vector3.ZERO
+	var cam := get_viewport().get_camera_3d()
+	var turn := _head.global_basis.orthonormalized()
+	if cam != null and cam.global_position.distance_squared_to(_head.global_position) < HAIR_SEEN * HAIR_SEEN:
+		var blows: Array = Data.tune("wind.on_cloaks", [1.2, 0.5])
+		var air := Vector3(float(blows[0]), 0.0, float(blows[1])) * (0.5 + 0.5 * sin(Game.clock * 1.7 + _seed) * sin(Game.clock * 0.6 + _seed))
+		out = _hair_sway.step(delta, _head.global_position + turn * Vector3(0.0, -0.1, 0.1), air) * turn
+		# There is a neck and a back where it hangs: it goes out from them.
+		out.z = maxf(out.z, out.z * 0.2)
+	if out.distance_squared_to(_hair_sent) < 1e-7:
+		return
+	_hair_sent = out
+	if _locks != null:
+		# (Hair that falls hangs on the body's bones, and is drawn in its space.)
+		Mats.set_own(_locks, &"swing", (turn * out) * _locks.global_basis.orthonormalized())
+	if _whiskers != null:
+		Mats.set_own(_whiskers, &"swing", out * 0.4)
+
+
 ## The joints in the order of the skeleton's first bones (see MHBody.BONES).
 var _bone_nodes: Array[Node3D] = []
 
@@ -1201,6 +1231,11 @@ func blind() -> void:
 		return
 	_lids.visible = false
 	_head_mesh.mesh = _cached(look, "head", FigureMesh.head.bind(look, Mats.all()))
+
+
+## True for one with a helmet on his head (a veil or a band is none).
+func wears_helmet() -> bool:
+	return not str(look.get("helmet", "none")) in ["none", "veil", "diadem"]
 
 
 ## Bares the head (a helmet struck off or laid aside).
@@ -2450,6 +2485,7 @@ func _process(delta: float) -> void:
 			_sync_bones()
 			if _skirts != null:
 				_swing(delta)
+			_sway_hair(delta)
 		return
 	var t0 := Time.get_ticks_usec()
 	_animate(delta)
@@ -2457,6 +2493,7 @@ func _process(delta: float) -> void:
 		_sync_bones()
 		if _skirts != null:
 			_swing(delta)
+		_sway_hair(delta)
 	prof["figures"] += Time.get_ticks_usec() - t0
 
 

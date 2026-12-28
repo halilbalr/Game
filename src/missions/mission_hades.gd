@@ -368,7 +368,7 @@ func _rite() -> void:
 	scene_end()
 	mark("rite")
 	# At the edge of it, down on one knee.
-	_put_hero(_by_pit(0.0, 0.72), pit.global_position + Vector3(0.0, 0.2, 0.0))
+	_put_hero(_by_pit(0.0, 0.86), pit.global_position + Vector3(0.0, 0.36, 0.0))
 	var hand := player.viewmodel
 	var thrusts := [0]
 	var throw_up := func(kind: StringName) -> void:
@@ -382,13 +382,17 @@ func _rite() -> void:
 	var held := _num("pour_seconds", 2.6)
 	hand.pouring_onto = pit.global_position.y + 0.12
 	hand.pouring = Color(0.80, 0.72, 0.52)
-	await _work("milk", "Pour milk and honey", &"pour", held, func(k: float) -> void: pit.pour(BloodPit.MILK, 0.16 * k))
+	var runs := func(stuff: Color, level: float) -> void:
+		pit.pour(stuff, level)
+		pit.stir(hand.poured_at, 1.0)
+	await _work("milk", "Pour milk and honey", &"pour", held, func(k: float) -> void: runs.call(BloodPit.MILK, 0.16 * k))
 	hand.pouring = Color(0.20, 0.015, 0.05)
 	await _work("wine", "Pour sweet wine", &"pour", held,
-		func(k: float) -> void: pit.pour(BloodPit.MILK.lerp(BloodPit.WINE, k), 0.16 + 0.12 * k))
+		func(k: float) -> void: runs.call(BloodPit.MILK.lerp(BloodPit.WINE, k), 0.16 + 0.12 * k))
 	hand.pouring = Color(0.42, 0.48, 0.50)
 	await _work("water", "Pour water", &"pour", held,
-		func(k: float) -> void: pit.pour(BloodPit.WINE.lerp(BloodPit.WATER, k), 0.28 + 0.08 * k))
+		func(k: float) -> void: runs.call(BloodPit.WINE.lerp(BloodPit.WATER, k), 0.28 + 0.08 * k))
+	pit.stir(hand.poured_at, 0.0)
 	await _work("barley", "Scatter the barley", &"sow", _num("sow_seconds", 2.4), func(k: float) -> void: pit.sow(k))
 	hud.set_objective("")
 	await _slaughter()

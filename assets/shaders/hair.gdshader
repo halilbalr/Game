@@ -14,11 +14,12 @@ uniform sampler2D strands : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec3 hair_tint = vec3(0.1, 0.07, 0.05);
 // 1 on desktops; 0 on phones, where hair has one sheen instead of two.
 uniform float detail_scale = 1.0;
-// How far the hair has swung out behind the head's turning (m, in its own space).
-uniform vec3 swing = vec3(0.0);
 uniform float stylize = 0.0;
 group_uniforms;
 
+// How far its ends have swung out behind the head (m, in its own space; see
+// HairSway).
+instance uniform vec3 swing : instance_index(0) = vec3(0.0);
 // Blood on it (see Blood.stain); 0 none.
 instance uniform vec4 stain : instance_index(1) = vec4(0.0);
 

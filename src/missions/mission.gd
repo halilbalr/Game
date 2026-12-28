@@ -573,13 +573,18 @@ func _is_hero(speaker: String) -> bool:
 	return speaker.to_lower() == hero or speaker == player.display_name
 
 
+## How high (m) the bowl of a helmet stands over the head in it.
+const HELMET_BOWL := 0.07
+
+
 ## What a figure is to [Coverage]: where his head is, how big he is, which
-## way he faces.
+## way he faces, and how much higher his helmet comes.
 func _cast(h: Humanoid) -> Dictionary:
 	var s := maxf(h.global_basis.get_scale().x, 0.5)
 	var ahead := -h.global_basis.z
 	ahead.y = 0.0
-	return {"head": h.head_position(), "scale": s, "ahead": ahead.normalized() if ahead.length() > 0.01 else Vector3.FORWARD}
+	return {"head": h.head_position(), "scale": s, "ahead": ahead.normalized() if ahead.length() > 0.01 else Vector3.FORWARD,
+		"hat": HELMET_BOWL if h.wears_helmet() else 0.0}
 
 
 ## How much more (radians) it counts against a listener to stand one metre

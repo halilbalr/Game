@@ -1241,7 +1241,7 @@ func _physics_process(delta: float) -> void:
 		# Down on one knee to it.
 		eye_target = minf(eye_target, float(_cfg.get("dig_eye_height", 0.86)))
 	elif _doing() != &"" and _doing_t() < Handwork.contact(_doing()) + 0.25:
-		eye_target = minf(eye_target, Handwork.number(_doing(), "eye", eye_target))
+		eye_target = minf(eye_target, _stoops_to(_doing(), eye_target))
 	_head.position.y = lerpf(_head.position.y, eye_target, 1.0 - exp(-12.0 * delta))
 
 	# Shield.
@@ -1589,6 +1589,17 @@ func _doing_t() -> float:
 	return hold_progress * Handwork.contact(focus.action) if focus != null else 0.0
 
 
+## How high (m) his eyes are over his feet at the deed [param kind], or
+## [param otherwise]: as low as it asks, but no nearer above what he works at
+## than its "over", where the ground under him is not level with it.
+func _stoops_to(kind: StringName, otherwise: float) -> float:
+	var low := Handwork.number(kind, "eye", otherwise)
+	var over := Handwork.number(kind, "over")
+	if over > 0.0 and kind == deed and is_instance_valid(_deed_at) and _deed_at.is_inside_tree():
+		low = maxf(low, _deed_at.global_position.y - global_position.y + over)
+	return low
+
+
 ## How he goes (m/s) to be as near to what he works at as the deed asks. To a
 ## long thing that lies as it lies ("turned") he goes round to the side from
 ## which it lies across him, its point to his left, for both hands to take.
@@ -1618,6 +1629,9 @@ func _process(delta: float) -> void:
 	elif deed != &"":
 		viewmodel.act(deed, _deed_at if is_instance_valid(_deed_at) else null)
 		viewmodel.progress = deed_t
+		# What he carries besides is taken up again after it.
+		if deed != action:
+			_action_t = 0.0
 	elif focus != null and focus.action != &"" and hold_progress > 0.0:
 		viewmodel.act(focus.action, focus.handhold())
 		viewmodel.progress = _doing_t() if Handwork.has(focus.action) else hold_progress

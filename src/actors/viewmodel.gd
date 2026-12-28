@@ -339,6 +339,9 @@ func _deed_pose() -> void:
 		var thing := _prop(kind)
 		thing.visible = now["shown"]
 		thing.transform = now["thing"]
+		if thing.has_node("Flame"):
+			# Fire goes up, however the brand is held.
+			(thing.get_node("Flame") as Node3D).global_basis = Basis.IDENTITY
 	var touch := Handwork.says(_shown, "touch")
 	for side: String in ["l", "r"]:
 		var left := side == "l"
@@ -371,6 +374,8 @@ const WITH_WEAPON: Array[StringName] = [&"chop", &"cut"]
 ## What the jug of &"pour" holds, and how high what it runs onto lies (world y).
 var pouring := Color(0.12, 0.012, 0.035)
 var pouring_onto: float = 0.0
+## Where what he pours meets it (world), as last seen.
+var poured_at := Vector3.ZERO
 
 
 ## How high the middle of the poured jug lies over its foot (m).
@@ -440,13 +445,14 @@ func _prop(kind: StringName) -> Node3D:
 			mesh = FigureMesh.torso(spoils, materials_true())
 		&"brand":
 			# A billet of pitch pine, alight at the end: gripped a hand from its
-			# foot, it stands along +Y.
+			# foot, it lies along -Z as every shaft does.
 			var burnt := func(_u: float, v: float) -> Color:
 				return Color(0.4, 0.3, 0.19).lerp(Color(0.07, 0.05, 0.04), smoothstep(0.62, 0.8, v))
-			Sculpt.lathe(gb, &"hide", Transform3D.IDENTITY, PackedVector2Array([Vector2(0.0, -0.12), Vector2(0.017, -0.115),
+			Sculpt.lathe(gb, &"hide", Transform3D(Basis(Vector3.RIGHT, -PI * 0.5)), PackedVector2Array([Vector2(0.0, -0.12), Vector2(0.017, -0.115),
 				Vector2(0.02, 0.1), Vector2(0.023, 0.3), Vector2(0.028, 0.42), Vector2(0.0, 0.46)]), 9, burnt, 1.0, 3)
 			var flame := Fire.new(0.09, false)
-			flame.position.y = 0.44
+			flame.position.z = -0.44
+			flame.name = "Flame"
 			node.add_child(flame)
 		&"great_bow":
 			node.free()
@@ -616,9 +622,6 @@ func _act_pose(delta: float) -> void:
 	var er := Vector3(0.3, -0.62, 0.05)
 	var roll_l := 0.0
 	var roll_r := 0.0
-	# How his shoulders are turned to his eyes: with them, unless he only looks
-	# down at what his hands do.
-	var from := Basis.IDENTITY
 	var shown := true
 	match _shown:
 		&"helm":
@@ -700,21 +703,15 @@ func _act_pose(delta: float) -> void:
 			# runs from its lip: it runs while Use is held.
 			var tip := smoothstep(0.0, 0.16, progress) * (1.0 - smoothstep(0.93, 1.0, progress))
 			var jug: Node3D = _props[&"pour"]
-			var level := _act_root.global_basis.inverse()
-			var up := (level * Vector3.UP).normalized()
-			var x := Vector3.RIGHT.slide(up).normalized()
-			var upright := Basis(x, up, x.cross(up))
+			var upright := _upright()
 			jug.basis = upright * Basis(Vector3.BACK, 0.12 + 1.62 * tip + 0.28 * progress + 0.03 * sin(t * 2.1)) * Basis(Vector3.UP, 0.12)
-			jug.position = upright * Vector3(0.14, -0.48, -0.30).lerp(Vector3(0.09, -0.37, -0.36), tip)
-			# The right hand through its handle, which stands away from the lip;
-			# the left under its belly.
-			hr = jug.position + jug.basis * Vector3(0.112, 0.07, 0.0)
-			hl = jug.position + jug.basis * Vector3(-0.092, 0.0, 0.0)
-			er = upright * Vector3(0.40, -0.52, -0.18)
-			el = upright * Vector3(-0.16, -0.64, -0.24)
-			from = upright
-			roll_r = 0.2
-			roll_l = -0.9
+			jug.position = upright * Vector3(0.17, -0.46, -0.36).lerp(Vector3(0.13, -0.36, -0.41), tip)
+			# In the one hand, by its handle, which stands away from the lip.
+			var bar := jug.basis.y
+			var out := jug.basis.x
+			_level_arm(_hand_r, upright, jug.position + jug.basis * Vector3(0.107, 0.075, 0.0),
+				func(f: HeroArm, h: Vector3, e: Vector3) -> void: _aim_shaft(f, h, e, out, bar, 1.0))
+			_hand_r.close(GRIP)
 			body_pitch = -0.05 * tip
 			var run: Node3D = jug.get_node("Run")
 			run.visible = tip > 0.75
@@ -724,9 +721,13 @@ func _act_pose(delta: float) -> void:
 				# Down to what it fills, whichever way he looks, thrown to the left.
 				var lip := jug.transform * Vector3(-0.044, 0.266 - JUG_MIDDLE, 0.0)
 				var fall := clampf((_act_root.global_transform * lip).y - pouring_onto, 0.05, 3.0)
-				var way := Basis(x.cross(up) * (1.0 + 0.15 * sin(t * 19.0)), up * fall, x * sqrt(fall) * 0.5)
+				var way := Basis(-upright.z * (1.0 + 0.15 * sin(t * 19.0)), upright.y * fall, upright.x * sqrt(fall) * 0.4)
 				run.transform = jug.transform.affine_inverse() * Transform3D(way, lip)
+				poured_at = _act_root.global_transform * (lip + way * Vector3(0.0, -1.0, -0.42))
 				_every(2.4, &"pour")
+			_hand_l.visible = false
+			_hand_r.visible = true
+			return
 		&"sow":
 			# A handful from the bowl, cast out over the pit, and another.
 			var bowl: Node3D = _props[&"sow"]
@@ -815,9 +816,6 @@ func _act_pose(delta: float) -> void:
 	_hand_r.visible = shown
 	_aim(_hand_l, hl, el, roll_l)
 	_aim(_hand_r, hr, er, roll_r)
-	if from != Basis.IDENTITY:
-		_hand_l.aim_upper(from * SHOULDER_L)
-		_hand_r.aim_upper(from * SHOULDER_R)
 	var shut: Vector2 = CLOSING.get(_shown, Vector2.ONE)
 	if _shown == &"bound":
 		for i in 2:
@@ -908,6 +906,24 @@ func _reach_arm(fore: HeroArm, shoulder: Vector3, hand: Vector3, side: float, la
 	e = hand + (e - hand).normalized() * LOWER
 	lay.call(fore, hand, e)
 	fore.aim_upper(shoulder)
+
+
+## The same for one who bows his head over his work: his shoulders stay over
+## his hips and do not turn with his eyes ([param upright] is the level frame
+## he stands in, in camera space).
+func _level_arm(fore: HeroArm, upright: Basis, hand: Vector3, lay: Callable) -> void:
+	var shoulder := SHOULDER_L if fore.left else SHOULDER_R
+	var e := upright * _elbow(shoulder, upright.inverse() * hand, -1.0 if fore.left else 1.0)
+	e = hand + (e - hand).normalized() * LOWER
+	lay.call(fore, hand, e)
+	fore.aim_upper(upright * shoulder)
+
+
+## The level frame he stands in, in camera space.
+func _upright() -> Basis:
+	var up := (global_basis.inverse() * Vector3.UP).normalized()
+	var x := Vector3.RIGHT.slide(up).normalized()
+	return Basis(x, up, x.cross(up))
 
 
 ## Lays a forearm whose open hand rests at [param at] (the middle of the
@@ -1123,22 +1139,25 @@ func _dig_pose() -> void:
 	var turn := floorf(_act_t / DIG_BEAT + 1.0 - DIG_OUT)
 	var side := sin(turn * 2.4)
 	var point := at + to_me * (0.17 + 0.07 * cos(turn * 1.7)) + aside * side * 0.13 \
-		+ Vector3.UP * (lerpf(DIG_TOP, DIG_TOP * 0.2, progress) - 0.09 + 0.2 * up)
+		+ Vector3.UP * (lerpf(DIG_TOP, DIG_TOP * 0.2, progress) - 0.09 + 0.15 * up)
 	# Leaning to him, over him as he bears down on it, and then pulled back.
-	var lean := 0.66 + 0.16 * up + 0.22 * pry
+	var lean := 0.34 + 0.10 * up + 0.30 * pry
 	var stem := (Vector3.UP * cos(lean) + to_me * sin(lean) - aside * side * 0.12).normalized()
 	var blade: Node3D = _prop(&"blade")
 	if _blade_long < 0.0:
 		_blade_long = -(blade.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh.get_aabb().position.z
 	var into := global_transform.affine_inverse()
-	var hilt := into * (point + stem * _blade_long)
-	var along := (into.basis * stem).normalized()
+	var upright := _upright()
+	# No farther from him than his arm goes; the point is then the shallower.
+	var shoulder := upright * SHOULDER_R
+	var hilt := shoulder + (into * (point + stem * _blade_long) - shoulder).limit_length(UPPER + LOWER - 0.03)
+	var along := (hilt - into * point).normalized()
 	blade.transform = Transform3D(Basis.looking_at(-along, (into.basis * to_me).normalized()), hilt)
 	for left: bool in [false, true]:
 		var out := -1.0 if left else 1.0
 		var hand := hilt + along * (0.088 if left else 0.0)
-		var back := Vector3(out * 0.75, 0.1, -0.65)
-		_reach_arm(_touch_l if left else _touch_r, SHOULDER_L if left else SHOULDER_R, hand, out,
+		var back := upright * Vector3(out * 0.75, 0.1, -0.65)
+		_level_arm(_touch_l if left else _touch_r, upright, hand,
 			func(f: HeroArm, h: Vector3, e: Vector3) -> void: _aim_shaft(f, h, e, back, along, 1.0))
 	_touch_l.close(GRIP)
 	_touch_r.close(GRIP)
@@ -1372,7 +1391,8 @@ func update(delta: float, move_speed: float, look_delta: Vector2, crouched: bool
 		_draw_streak(delta, false)
 		_now = {}
 		_act_pose(delta)
-		_act_root.position = low
+		# What he only carries goes with his step.
+		_act_root.position = low + (bob * 1.6 if Handwork.says(_shown, "borne") else Vector3.ZERO)
 		if _has_shield and _left.visible:
 			_hold_shield(delta, bob)
 		return

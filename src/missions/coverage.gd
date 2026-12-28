@@ -56,7 +56,8 @@ static func plan(turn: int, seconds: float, mood: StringName, apart: float, gian
 
 ## Where the camera goes for one picture. [param who] and [param to] are the
 ## speaker and the listener, each {"head": Vector3, "scale": float,
-## "ahead": the way he faces}; [param to] may be empty. [param side] is 1 or
+## "ahead": the way he faces, and, where he wears one, "hat": how high (m) his
+## helmet's bowl stands over a bare head}; [param to] may be empty. [param side] is 1 or
 ## -1, the side of the line between them the scene is filmed from. Returns
 ## {"from", "look_from", "to", "look_to", "fov", "focus", "near"}: the focus
 ## is the distance (m) held sharp, and "near" that of the shoulder the
@@ -123,9 +124,12 @@ static func frame(kind: StringName, who: Dictionary, to: Dictionary, side: float
 			return shot
 		_:
 			# The face fills the picture: eyes in its upper third.
-			var look := head - up * 0.045 * s - b * 0.045 * s
+			# A helmet's bowl is in it too, over a face as large as may be.
+			var hat := float(who.get("hat", 0.0))
+			var look := head + up * (hat * 0.5 - 0.045) * s - b * 0.045 * s
+			var fov := rad_to_deg(2.0 * atan(tan(deg_to_rad(23.0 * 0.5)) + hat * 0.5 / (1.35 * BARS)))
 			return _shot(head + _beside(Vector2(1.36, 0.62) * s, apart, room, a, b) - up * 0.02 * s, look,
-				head + _beside(Vector2(1.16, 0.5) * s, apart, room, a, b) - up * 0.01 * s, look, 23.0, 1.4 * s)
+				head + _beside(Vector2(1.16, 0.5) * s, apart, room, a, b) - up * 0.01 * s, look, fov, 1.4 * s)
 
 
 ## A place for the camera [param at] metres (ahead, to the side) from a face,

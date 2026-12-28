@@ -1,6 +1,8 @@
 extends TestCase
 ## The sea levels: the water surface, the islands' ground and the cave.
 
+const RAFT := preload("res://src/missions/mission_raft.gd")
+
 
 func test_sea_height_stays_within_the_summed_amplitudes() -> void:
 	var sea := Sea.new()
@@ -37,6 +39,35 @@ func test_sea_height_is_flat_without_swell() -> void:
 	sea.time = 12.5
 	near(sea.height(31.0, -77.0), 0.0, 1e-6)
 	sea.free()
+
+
+func test_the_sea_lies_down_and_goes_in_under_a_river() -> void:
+	# Arrange: the Phaeacians' river, and the swell off their shore.
+	var course: PackedVector3Array = RAFT.course()
+	var up := Vector2(course[0].x, course[0].z)
+	var sea := Sea.new()
+	sea.swell = 1.3
+	sea.set_inlet(RAFT.MOUTH, up, 11.0)
+	# Act / Assert: no crest stands over the river, from bank to bank.
+	for i in 60:
+		sea.time = i * 0.71
+		for p in course:
+			if p.y < 0.03:
+				continue
+			for off: float in [-7.0, 0.0, 7.0]:
+				var h := sea.height(p.x, p.z + off)
+				check(h < p.y - 0.1, "at %.0f, %.0f: the sea at %.2f, the river at %.2f" % [p.x, off, h, p.y])
+	# And out at sea it is as it was.
+	var open := Sea.new()
+	open.swell = 1.3
+	open.time = sea.time
+	near(sea.height(2000.0, -872.0), open.height(2000.0, -872.0), 1e-4, "out at sea")
+	# The shader gives way as the script does.
+	var text := FileAccess.get_file_as_string("res://assets/shaders/sea.gdshader")
+	for said: String in ["smoothstep(-14.0, 1.0, along) * side", "0.35 * calm + 2.4 * smoothstep(5.0, 30.0, along) * side"]:
+		check(text.contains(said), "drawn as it is reckoned: %s" % said)
+	sea.free()
+	open.free()
 
 
 func test_whirlpool_sinks_the_water_deepest_at_its_eye() -> void:

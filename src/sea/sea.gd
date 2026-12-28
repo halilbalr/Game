@@ -48,6 +48,9 @@ var surge_dir := Vector2(0.0, 1.0)
 var surge_at := 0.0
 var surge_speed := 9.0
 var surge_mid := 0.0
+## See [method set_inlet].
+var _inlet := Vector4.ZERO
+var _inlet_half := 0.0
 ## How far (m) it takes to rise before its crest, to sink behind it, and how
 ## far out to each side it stands. Keep in step with surge_wave in sea.gdshader.
 const SURGE_FRONT := 9.0
@@ -257,12 +260,40 @@ func set_floor(tex: Texture2D, rect: Vector4) -> void:
 	_mat.set_shader_parameter("ground_rect", rect)
 
 
+## A river runs out into it at [param mouth] (x, z), coming from [param up]:
+## [param half_width] metres to each side of that line the sea lies down and
+## goes in under the river, whose own water is seen there. (Left alone, the
+## swell runs on up the river and its crests stand before it.)
+func set_inlet(mouth: Vector2, up: Vector2, half_width: float) -> void:
+	_inlet = Vector4(mouth.x, mouth.y, up.x, up.y)
+	_inlet_half = half_width
+	for m: ShaderMaterial in [_mat, _calm]:
+		m.set_shader_parameter("inlet", _inlet)
+		m.set_shader_parameter("inlet_half", half_width)
+
+
+## How far it has given way to a river at [param p]: x how much of its waves is
+## gone, y how far (m) it lies under its own level (see given_way in
+## sea.gdshader).
+func _given_way(p: Vector2) -> Vector2:
+	if _inlet_half <= 0.0:
+		return Vector2.ZERO
+	var mouth := Vector2(_inlet.x, _inlet.y)
+	var up := (Vector2(_inlet.z, _inlet.w) - mouth).normalized()
+	var along := (p - mouth).dot(up)
+	var side := 1.0 - smoothstep(_inlet_half, _inlet_half + 7.0, absf((p - mouth).cross(up)))
+	var calm := smoothstep(-14.0, 1.0, along) * side
+	return Vector2(calm, 0.35 * calm + 2.4 * smoothstep(5.0, 30.0, along) * side)
+
+
 ## Height of the water surface at (x, z) now, metres above sea level.
 func height(x: float, z: float) -> float:
 	var h := 0.0
 	var p := Vector2(x, z)
 	for w: Array in _waves:
 		h += float(w[3]) * swell * sin(float(w[1]) * ((w[0] as Vector2).dot(p) - float(w[2]) * time))
+	var less := _given_way(p)
+	h = h * (1.0 - less.x) - less.y
 	if surge > 0.0:
 		var ahead := surge_dir.dot(p) - surge_at
 		var across := (surge_dir.orthogonal().dot(p) - surge_mid) / SURGE_WIDE

@@ -22,6 +22,12 @@ uniform float vortex_spin = 0.0;
 uniform vec4 surge = vec4(0.0, 1.0, 0.0, 0.0);
 uniform float surge_mid = 0.0;
 const vec3 SURGE_SHAPE = vec3(9.0, 20.0, 120.0);
+// Where a river runs out into it: from its mouth (x, z) to a place up the
+// river (z, w), and how far to each side it is the river's water that is seen
+// (0 for none). There the sea lies down and goes in under the river: see
+// Sea.set_inlet, and keep the two in step.
+uniform vec4 inlet = vec4(0.0);
+uniform float inlet_half = 0.0;
 // How far out, in funnel radii, the ripples still turn with the whirlpool.
 const float VORTEX_REACH = 4.0;
 // 1 on desktops; 0 on phones, where the fine ripples are dropped.
@@ -96,8 +102,24 @@ vec3 wave(vec4 w, vec2 p) {
 	return vec3(a * sin(ph), a * k * cos(ph) * d);
 }
 
+// How far the sea has given way to a river here: x how much of its waves is
+// gone, y how far (m) it lies under its own level.
+vec2 given_way(vec2 p) {
+	if (inlet_half <= 0.0) {
+		return vec2(0.0);
+	}
+	vec2 up = normalize(inlet.zw - inlet.xy);
+	vec2 o = p - inlet.xy;
+	float along = dot(o, up);
+	float side = 1.0 - smoothstep(inlet_half, inlet_half + 7.0, abs(o.x * up.y - o.y * up.x));
+	float calm = smoothstep(-14.0, 1.0, along) * side;
+	return vec2(calm, 0.35 * calm + 2.4 * smoothstep(5.0, 30.0, along) * side);
+}
+
 vec3 swell_at(vec2 p) {
-	return wave(W0, p) + wave(W1, p) + wave(W2, p) + wave(W3, p) + wave(W4, p) + wave(W5, p);
+	vec2 less = given_way(p);
+	vec3 s = wave(W0, p) + wave(W1, p) + wave(W2, p) + wave(W3, p) + wave(W4, p) + wave(W5, p);
+	return s * (1.0 - less.x) - vec3(less.y, 0.0, 0.0);
 }
 
 // The great wave: its height here and its slope, and in w how far ahead of the
@@ -140,6 +162,7 @@ void vertex() {
 	if (fft_count > 0) {
 		// Full chop out to fft_fade.x metres, then flattening away.
 		float reach = min(exp(-(length(wp.xz - CAMERA_POSITION_WORLD.xz) - fft_fade.x) * fft_fade.y), 1.0);
+		reach *= 1.0 - given_way(wp.xz).x;
 		d = (textureLod(fft_disp, vec3(wp.xz * fft_scales[0].x, 0.0), 0.0).xyz * fft_scales[0].y
 			+ textureLod(fft_disp, vec3(wp.xz * fft_scales[1].x, 1.0), 0.0).xyz * fft_scales[1].y
 			+ textureLod(fft_disp, vec3(wp.xz * fft_scales[2].x, 2.0), 0.0).xyz * fft_scales[2].y) * reach;

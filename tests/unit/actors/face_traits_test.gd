@@ -54,7 +54,8 @@ func test_a_trait_moves_the_face_and_not_what_joins_it_to_the_rest() -> void:
 func test_nobody_has_another_mans_face() -> void:
 	# Arrange: people, not outfits: a man may appear in several.
 	var same := {"odysseus_bare": "odysseus", "odysseus_beggar": "", "paris_armed": "paris", "hector_last": "hector", "hector_dead": "hector",
-		"achilles_hut": "achilles", "achilles_shade": "achilles"}
+		"achilles_hut": "achilles", "achilles_shade": "achilles", "ajax_ships": "ajax", "odysseus_raft": "odysseus",
+		"eumaeus_home": "eumaeus", "philoetius_home": "philoetius", "telemachus_home": "telemachus"}
 	var seen := {}
 	for id: String in _outfits():
 		var outfit: Dictionary = _outfits()[id]

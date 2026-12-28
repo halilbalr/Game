@@ -180,6 +180,7 @@ func build_islands() -> void:
 	river.build(line, wide)
 	river.still(_num("river_foam", 0.5), Vector2(-0.02, 0.2))
 	sea_world.add_child(river)
+	sea_world.sea.set_inlet(MOUTH, Vector2(line[0].x, line[0].z), 11.0)
 	_river_bank(far)
 
 
@@ -529,6 +530,7 @@ func _on_the_shore() -> void:
 	take.queue_free()
 	_axe.queue_free()
 	calypso.end_deed()
+	player.set_action(&"carry_axe")
 
 
 ## Three trees, a few strokes each. He works at the pace he swings.
@@ -542,6 +544,7 @@ func _fell_the_trees() -> void:
 	hud.set_objective("")
 	await wait(1.4)
 	await hud.fade(1.0, 0.9 if not autoplay else 0.05)
+	player.set_action(&"")
 	scene_begin()
 	for tree in _trees:
 		tree.visible = false
@@ -705,6 +708,7 @@ func _build_her() -> void:
 	hud.fade(0.0, 1.0 if not autoplay else 0.05)
 	scene_end()
 	var pegs := int(_num("pegs", 5))
+	player.set_action(&"carry_mallet")
 	for i in pegs:
 		var side := 1.0 if i < (pegs + 1) / 2 else -1.0
 		var z := [-1.85, 0.0, 1.85, 1.85, -1.85, 0.0][i % 6] as float
@@ -724,6 +728,7 @@ func _build_her() -> void:
 	hud.set_objective("")
 	await wait(0.4)
 	await hud.fade(1.0, 0.7 if not autoplay else 0.05)
+	player.set_action(&"")
 	_made.mesh = Raft.part("decked")
 	# The mast lies along her with its foot in the step, and its head on a trestle.
 	var pole := Node3D.new()

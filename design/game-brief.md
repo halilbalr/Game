@@ -173,9 +173,24 @@ of `assets/data/missions/raft.json`.*
   with his eyes turned away, breaks a leafy bough and lies down in the leaves.
   Nausicaa's maids run; she stays. He is covered by the bough and the scene is
   filmed from the shoulders up.
+- **How a great wave is made:** one wave that travels by itself over the rest
+  of the sea (`Sea.raise_surge`), steep before and long behind; the raft, the
+  swimmer, the foam and the picture all read the same height from it. The rain
+  drives on the storm's wind round whatever camera looks, and lightning
+  strikes over it of itself (`Rain`).
+- **Seen from the deck:** the voyage has the camera behind his shoulder, or his
+  own eyes (`HelmView`; View changes it).
 - **Acceptance:** the bot finishes it in all three modes; the river runs down
   between banks, there is no footing before the cliff, and everywhere anyone
   stands is dry (`tests/unit/missions/raft_mission_test.gd`).
+
+**The Sirens' shore** and the other islands' standing rocks are built of closed
+boulders split along flat faces (`Boulder`: single, piled, or joined into one
+crag), with the island's own rock on them.
+
+**The night sky** of the voyages and the night raid (`starlight` in
+`Atmosphere`) has the Milky Way as a band with dark lanes in it
+(`sky.gdshader`), and light enough from it to see one's hands by.
 
 ## Ismarus and Ithaca
 
@@ -679,9 +694,23 @@ contact, when the thing itself answers.
   Aphrodite spreads her robe before her son.
 - **What a hand holds, it goes with.** `Humanoid.reach_l` and `reach_r` take a
   place or a node; a hand on a node follows it (Hector's on the sternpost).
+- **Two who do one thing together** play their halves of it at the same time:
+  the flags in `handwork.json` say whether a deed waits for the other to turn
+  or to come up (`turned`, `ahead`), whether a hand rests on him or closes on
+  what he holds (`touch`), and whether it stays where it was when the deed is
+  over (`stays`, `keeps`).
+- **At its true size and depth.** Hands before the hero's own eyes are normally
+  drawn close, so that a sword does not go through a wall. Where they meet the
+  world (`Viewmodel.CONTACT_ACTS`) they stand where they are: the sword goes
+  into the earth of the pit, and the clods fly from where it went in.
+- **What is held in the hand while Use is held** follows how far it has come:
+  the pit deepens as he digs (`Viewmodel._dig_pose`), the jug tips and what
+  runs from its lip falls into the pit, whose surface rings from there
+  (`BloodPit.stir`, `pit_liquid.gdshader`).
 - **A test** (`tests/unit/actors/handwork_test.gd`) says that every deed named
   by a mission exists, that its hands never leave the arm's reach, and that the
-  contact lies within it.
+  contact lies within it. `tests/integration/pit_work_test.gd` says the same of
+  the digging and the pouring as they are played.
 
 **The great bow** (`GreatBow`) is strung as such a bow is: the lower horn under
 the left thigh, the back bent over the right, the loop slid up on the upper horn;
@@ -811,7 +840,8 @@ under the clothes and not drawn.
   inside a mouth is, and a tongue. No lock of hair is let grow into it.
 - **Hair and beards** are grown lock by lock on each head
   (`tools/makehuman/bake_hair.py`), and stand clear of helmets, bands and
-  veils.
+  veils. They hang behind when the head turns or stops and swing to rest
+  (`HairSway`; `hair.sway` in `tuning.json`), the ends of the locks most.
 - **The Cyclops** (`OneEye`) has a man's face with one great eye grown into it
   over the nose; it blinks, narrows and turns, and is a burnt socket after.
 - **Shading in the folds:** ambient occlusion baked by Blender (Cycles) by
@@ -1249,6 +1279,14 @@ canvas with CSS and the packer patches the one function in Godot's loader
 that maps a touch to canvas coordinates. The page tells the game what it is
 running on (`--mobile`, `--phone`).
 
+**One colour in both renderers.** The browser's renderer hands a shader its
+colours as the screen codes them and draws each light that casts shadows in a
+pass laid over the rest; left alone, faces come out burnt and rock too pale.
+Every lit shader therefore mixes in light (`coding.gdshaderinc`: `web_lin`,
+`web_out`) and ends with `web_light.gdshaderinc`, which gives the sun's pass
+only what is missing. It has no per-instance values either: `Mats.set_own`
+gives a mesh its own copy of a material there (its blood, its hair's swing).
+
 ## Sound
 
 Three sources, all synthetic, none recorded:
@@ -1387,6 +1425,9 @@ plans for it:
 - **What is read:** the name and the words stand in the lower bar, two lines
   at a time, turned with the voice. No gauges, objective, notices or water
   on the lens are drawn over a scene.
+- **The hero gets his own eyes back** (`Cinema.home`): whatever camera a scene
+  took over from, and even when that one is gone by its end, the view returns
+  to him.
 - A mission's `"shots"` entry for a line may ask for one kind of picture,
   whom to see while a voice is heard, or the hero's own eyes. The turns of
   the story are staged shot by shot in the mission scripts: the dragging of
@@ -1493,7 +1534,7 @@ than 9 m from the eye keeps its shared materials and costs nothing extra.
 
 | Check | How | State |
 |---|---|---|
-| Rules and formulas, fighting moves, touch controls and layout, figures, faces and clothes, film and light, sounds, sea and islands, walking along walls, walkable ground, horses | 578 tests, `tests/run_tests.gd` | Pass |
+| Rules and formulas, deeds of the hands, fighting moves, touch controls and layout, figures, faces and clothes, film and light, sounds, sea and islands, walking along walls, walkable ground, horses | 578 tests, `tests/run_tests.gd` | Pass |
 | Whole missions with real walking, fighting and use: all eleven, on a computer, a phone and in web mode | `--mission=<id> --bot --god` (`--noalarm` for the horse), also with `--mobile --phone` and with `--web` | Pass: 33 of 33 reach their ending, no script errors |
 | Android package is complete | Debug APK built and signed; a mission finished from its contents on the Linux engine | Pass |
 | The app builds on a real phone or tablet | — | Not verified |
