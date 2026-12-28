@@ -290,7 +290,8 @@
     "dust": 14,
     "drops": 34, "crest_drops": 900, "crest_speed": [2.5, 6.5],
     "plume": 110, "plume_rises": [9.0, 14.5],
-    "sprint_dust": 0.2
+    "sprint_dust": 0.2,
+    "road_dust": 110
   },
   "blood": {
     "_doc": "How far blood reaches: on the hero's blade from its point and on his fist (m), on a man struck (m, for a common blow); and how long the hero's takes to dry off (s).",

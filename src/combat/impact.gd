@@ -236,6 +236,40 @@ static func dust(parent: Node, pos: Vector3, amount: float = 1.0) -> GPUParticle
 	return p
 
 
+## The dust that hangs behind what is driven or dragged over dry ground: it
+## rises from [param from] for as long as that goes, spreads and thins out.
+static func road_dust(from: Node3D) -> GPUParticles3D:
+	_ensure()
+	var p := GPUParticles3D.new()
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(0.7, 0.08, 0.7)
+	pm.direction = Vector3.UP
+	pm.spread = 65.0
+	pm.initial_velocity_min = 0.25
+	pm.initial_velocity_max = 1.1
+	pm.gravity = Vector3(0.25, 0.1, 0.0)
+	pm.damping_min = 0.4
+	pm.damping_max = 0.9
+	pm.scale_min = 4.0
+	pm.scale_max = 10.0
+	pm.scale_curve = _grow
+	pm.color = Color(1.0, 1.0, 1.0, 0.55)
+	pm.color_ramp = _dust_ramp
+	pm.angle_min = 0.0
+	pm.angle_max = 360.0
+	p.process_material = pm
+	p.draw_pass_1 = _dust_mesh
+	p.amount = int(Data.tune("impact.road_dust", 110)) / (2 if Game.lite else 1)
+	p.lifetime = 4.5
+	p.randomness = 0.4
+	p.local_coords = false
+	p.visibility_aabb = AABB(Vector3(-45, -5, -45), Vector3(90, 15, 90))
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	from.add_child(p)
+	return p
+
+
 ## Water thrown up where something meets the river at [param pos] (any point
 ## under or on it): drops, and a ring running out over the water.
 ## [param amount] is about 0.25 for a wading step and 1 for a man falling.

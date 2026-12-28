@@ -49,14 +49,16 @@ func test_the_pike_goes_down_over_the_rail_to_a_man_on_the_sand() -> void:
 	s.player.equip("pike")
 	await frames(10)
 	s.player.look_toward(man.global_position + Vector3(0, 1.1, 0))
-	var before := man.health
+	# (Now and then he takes it on his shield: it has reached him all the same.)
+	var struck := [0]
+	man.hit_taken.connect(func(_by: Node3D, _how: Dictionary) -> void: struck[0] += 1)
 	# Act
 	Input.action_press(&"attack")
 	await frames(3)
 	Input.action_release(&"attack")
 	await frames(60)
 	# Assert
-	check(man.health < before, "the thrust reaches him: %.0f of %.0f left" % [man.health, before])
+	eq(struck[0], 1, "the thrust reaches him")
 	s.root.queue_free()
 	await frames(1)
 

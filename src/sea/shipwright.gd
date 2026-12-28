@@ -388,6 +388,11 @@ func _planking(red: bool) -> void:
 	for i in 41:
 		keel.append(Ship._hull_point(0.5, i / 40.0, -0.05))
 	strap(keel, Vector2(0.14, 0.17), Color(DARK.r, DARK.g, DARK.b, 0.9), Vector3.UP)
+	# And the keelson laid over it within, where the two sides come together.
+	var within := PackedVector3Array()
+	for i in 37:
+		within.append(Ship._hull_point(0.5, lerpf(0.05, 0.96, i / 36.0), 0.17))
+	strap(within, Vector2(0.2, 0.12), Color(OAK.r * 0.9, OAK.g * 0.88, OAK.b * 0.84, 0.0), Vector3.UP)
 
 
 ## Ribs inside the planking, thwarts on their knees, thole pins and loops.

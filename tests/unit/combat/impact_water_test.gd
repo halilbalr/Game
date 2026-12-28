@@ -32,3 +32,20 @@ func test_a_greater_crag_throws_it_higher() -> void:
 
 func test_no_water_where_there_is_no_scene() -> void:
 	check(Impact.plume(null, Vector3.ZERO) == null, "nothing to throw it up in")
+
+
+func test_the_dust_of_the_road_hangs_as_one_plume_behind_what_is_dragged() -> void:
+	# Arrange
+	var car := Node3D.new()
+	tree.root.add_child(car)
+	# Act
+	var dust := Impact.road_dust(car)
+	# Assert
+	var pm := dust.process_material as ParticleProcessMaterial
+	check(not dust.one_shot and dust.emitting, "it rises for as long as he drives")
+	check(not dust.local_coords, "and stays where it rose")
+	# At a chariot's 7.5 m/s one puff is born before the last one is behind.
+	var apart := 7.5 * dust.lifetime / dust.amount
+	var wide := (dust.draw_pass_1 as QuadMesh).size.x * pm.scale_min
+	check(apart < wide, "puff beside puff: %.2f m apart, %.2f m wide" % [apart, wide])
+	car.queue_free()

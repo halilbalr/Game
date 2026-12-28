@@ -1202,7 +1202,8 @@ func _behind_the_chariot(at: Vector3) -> void:
 		curve.add_point(way[i], -tangent, tangent)
 	var whole := curve.get_baked_length()
 	var pace := 7.5
-	var gone := {"d": 0.0, "dust": 0.0, "on": true}
+	var gone := {"d": 0.0, "on": true}
+	Impact.road_dust(trail)
 	var drive := func() -> void:
 		while gone["on"] and is_inside_tree():
 			var dt := get_process_delta_time()
@@ -1225,10 +1226,6 @@ func _behind_the_chariot(at: Vector3) -> void:
 			var bar := car.global_position + (back - tail).normalized() * 0.4 + up * 0.42
 			thong.global_position = (feet + bar) * 0.5
 			thong.global_basis = Basis(Quaternion(up, (bar - feet).normalized())).scaled_local(Vector3(1.0, feet.distance_to(bar), 1.0))
-			gone["dust"] += dt
-			if gone["dust"] > 0.12:
-				gone["dust"] = 0.0
-				Impact.dust(battle, back + up * 0.15, 1.6)
 			await get_tree().process_frame
 	drive.call()
 	hud.fade(0.0, 0.9)
