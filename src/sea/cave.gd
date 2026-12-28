@@ -152,6 +152,9 @@ func build(rock_material: Material) -> void:
 	stone.free()
 	# Committed with its collision, so no one walks through it while it is shut.
 	stone = AnimatableBody3D.new()
+	# Else it goes back to where the physics had it between its being moved and
+	# its being turned, and never rolls anywhere.
+	(stone as AnimatableBody3D).sync_to_physics = false
 	var holder := stone
 	var tmp := Node3D.new()
 	sgb.commit(tmp, {&"island": rock_material})
@@ -502,6 +505,7 @@ func set_door(shut: bool, seconds: float = 2.5) -> void:
 	var to := _stone_shut if shut else _stone_shut + Vector3(DOOR_W * 0.5 + 5.4, 0.0, 0.9)
 	if seconds <= 0.0:
 		stone.position = to
+		stone.rotation = Vector3(0.0, 0.0, 0.0 if shut else -1.2)
 		return
 	var tw := create_tween()
 	tw.tween_property(stone, "position", to, seconds).set_trans(Tween.TRANS_SINE)

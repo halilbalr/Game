@@ -288,6 +288,7 @@
     "sparks": 22,
     "dust": 14,
     "drops": 34, "crest_drops": 900, "crest_speed": [2.5, 6.5],
+    "plume": 110, "plume_rises": [9.0, 14.5],
     "sprint_dust": 0.2
   },
   "blood": {

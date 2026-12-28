@@ -64,10 +64,11 @@ the Poly Haven ones reduced in Blender; nothing else in them is changed.
 
 | What | Poly Haven assets | Where it is |
 |---|---|---|
-| Ground, walls, timber, cliffs and sand (11 texture sets, 1K colour, 512 px normal, occlusion and roughness) | listed in `assets/polyhaven/sets.json` | `assets/polyhaven/<set>/`, drawn by the world shaders in `assets/shaders/` through `Mats.photo_params` |
+| Ground, walls, timber, cliffs, sand and bark (12 texture sets, 1K colour, 512 px normal, occlusion and roughness) | listed in `assets/polyhaven/sets.json` | `assets/polyhaven/<set>/`, drawn by the world shaders in `assets/shaders/` through `Mats.photo_params` |
 | Field stones, boulders and faces of rock (8 models) | listed in `assets/polyhaven/models.json` | `assets/polyhaven/models/<set>/`, drawn by `assets/shaders/scan.gdshader` through `Scans` |
 
 The human bodies, their faces and the pictures of their skin are generated
 from [MakeHuman](http://www.makehumancommunity.org) data (CC0 1.0): see
 `assets/bodies/NOTICE.md` for what went in and the state of its licence.
-Their hair, clothes and armour are the project's own.
+Their hair, clothes and armour are the project's own, and so are the leaves
+(`assets/foliage/leaves.png`, drawn by `tools/foliage/bake_leaves.py`).

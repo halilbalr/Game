@@ -421,7 +421,7 @@ static var _thrown: ImageTexture
 
 ## A handful of thrown water: drops of all sizes with a breath of mist among
 ## them, thinning out from the middle.
-static func _thrown_water() -> ImageTexture:
+static func thrown_water() -> ImageTexture:
 	if _thrown != null:
 		return _thrown
 	const SIDE := 96
@@ -491,7 +491,7 @@ static func _bow_spray() -> CPUParticles3D:
 	m.disable_receive_shadows = true
 	m.vertex_color_use_as_albedo = true
 	m.albedo_color = Color(0.92, 0.96, 0.97)
-	m.albedo_texture = _thrown_water()
+	m.albedo_texture = thrown_water()
 	quad.material = m
 	p.mesh = quad
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -116,3 +116,21 @@ func test_the_yard_is_open_before_the_cave_and_shut_beside_it() -> void:
 	for a: float in [0.45, 0.7, 1.0, 1.3, -0.45, -0.7, -1.0, -1.3]:
 		check(not clear.call(a), "walled at %.2f" % a)
 	land.free()
+
+
+## The stone is moved and turned at once; it goes where it is sent.
+func test_the_door_stone_rolls_aside_and_back() -> void:
+	var cave := Cave.new()
+	tree.root.add_child(cave)
+	cave.build(Mats.get_mat(&"figure"))
+	cave.set_door(true, 0.0)
+	await frames(3)
+	var shut := cave.stone.position
+	cave.set_door(false, 0.3)
+	for i in 60:
+		await frames(1)
+		if cave.stone.position.x > shut.x + Cave.DOOR_W:
+			break
+	check(cave.stone.position.x > shut.x + Cave.DOOR_W, "it is out of the doorway: %s" % cave.stone.position)
+	cave.queue_free()
+	await frames(1)

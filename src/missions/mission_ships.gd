@@ -828,9 +828,10 @@ func _hector_at_the_stern() -> void:
 	var him := hector.figure
 	him.set_weapon("")
 	him.slung = true
-	him.reach_weight = 1.0
-	him.reach_l = _hold_at(post + Vector3(-0.2, 1.74, -0.03))
-	him.reach_r = _hold_at(post + Vector3(0.2, 1.46, -0.06))
+	var hold := Node3D.new()
+	sea_world.add_child(hold)
+	hold.global_position = post + Vector3(0.0, 1.6, 0.0)
+	him.perform(&"hold_post", hold)
 	him.look_point = post + Vector3(-5.0, 1.8, -2.2)
 	var followers := spawn_group(["trojan_spearman", "trojan_swordsman"], 6, _g(0.0, SHIP_Z - 20.5), 3.2, PI, {"hold": true, "civilian": true}, true)
 	var waiting := _clear_the_stern()
@@ -840,7 +841,8 @@ func _hector_at_the_stern() -> void:
 		pic(post + Vector3(-1.9, 1.75, 0.35), post + Vector3(0.05, 1.62, -0.35), post + Vector3(-1.5, 1.72, 0.2), post + Vector3(0.05, 1.68, -0.4), 4.4, 34.0)])
 	# He turns to his men, one hand on her still, and with the other calls them.
 	hector.rotation.y = PI * 0.5 - 0.45
-	him.reach_r = null
+	him.end_deed()
+	him.perform(&"keep_post", hold)
 	him.look_point = null
 	Sfx.play_at(&"shout", post + Vector3.UP * 1.6, 2.0)
 	await speak_over("bring_fire", [
@@ -850,8 +852,8 @@ func _hector_at_the_stern() -> void:
 	await speak("might")
 	# Up the planks with him, sword and spear, to where Ajax stands.
 	cut()
-	him.reach_l = null
-	him.reach_weight = 0.0
+	him.end_deed()
+	hold.queue_free()
 	him.slung = false
 	him.set_weapon("spear")
 	var at := deck(0, -0.6, 2.4)
@@ -882,14 +884,6 @@ func _hector_at_the_stern() -> void:
 			hector.health = hector.least_health
 		return hector.health <= hector.least_health + 1.0)
 	hud.set_boss(null)
-
-
-## A place for a hand to hold (it goes with the stage).
-func _hold_at(at: Vector3) -> Node3D:
-	var hold := Node3D.new()
-	sea_world.add_child(hold)
-	hold.global_position = at
-	return hold
 
 
 ## The Achaeans on the sand have drawn back from the middle ship (15.655): none

@@ -31,6 +31,8 @@ const RAM_GROPES := [[1.9, -1], [1.05, 1], [-0.2, -1], [-1.0, 1]]
 ## Seconds a hand takes to sweep in, and the stop when it catches him.
 const RAM_SWEEP := 0.9
 const RAM_STALL := 1.2
+## Where the five at the stake are when he has woken, from his bed (m).
+const FLUNG: Array[Vector3] = [Vector3(3.5, 0.0, -2.3), Vector3(2.4, 0.0, -4.4), Vector3(4.4, 0.0, -4.6), Vector3(2.0, 0.0, 4.9), Vector3(3.4, 0.0, 5.6)]
 
 var cave: Cave
 var giant: Humanoid
@@ -46,6 +48,8 @@ var _feeling := Vector3(0.0, -0.3, 1.0)
 ## Those who go out before: a sheep, how far ahead (m), how far aside, and the
 ## man lashed under it (or null).
 var _going: Array[Dictionary] = []
+## Odysseus as the others see him, from the stake to his silent laugh; else null.
+var _odysseus: Humanoid
 ## True while the stake is being turned in the eye (read by the harness bot).
 var twisting: bool = false
 
@@ -56,7 +60,7 @@ func _init() -> void:
 	preset = "day"
 	music = [&"sea", &"night", &"odyssey", &"lament"]
 	ambience = [&"sea", &"cave"]
-	outfits = ["odysseus", "odysseus_bare", "achaean", "oarsman", "polyphemus"]
+	outfits = ["odysseus", "odysseus_bare", "achaean", "oarsman", "polyphemus", "cyclops"]
 
 
 func build_islands() -> void:
@@ -135,6 +139,203 @@ func prepare() -> void:
 		sheep.append(Sheep.place(self, p, a, Sheep.Kind.LAMB))
 
 
+## Five men at the stake (9.380-394). The film shows them set the point over
+## the sleeper; the player turns it, the stick side to side, again and again;
+## then he wakes, tears it out and flings it away.
+func _bore_out_his_eye() -> void:
+	var face := giant.handhold(&"eye").global_position
+	var aside := giant.global_basis.x.normalized()
+	var crown := giant.global_basis.z.normalized()
+	double.enabled = false
+	_odysseus = Humanoid.new()
+	add_child(_odysseus)
+	var dress: Dictionary = (Data.characters["outfits"]["odysseus"] as Dictionary).duplicate()
+	dress["shield"] = ["none"]
+	_odysseus.setup("odysseus", dress, 0, "")
+	var four: Array[Humanoid] = []
+	for m in men:
+		# (None follows the player about while the film has him elsewhere.)
+		m.yield_fight(&"idle")
+		m.velocity = Vector3.ZERO
+		if four.size() < StakeCrew.PLACES.size():
+			four.append(m.figure)
+	var crew := StakeCrew.new()
+	add_child(crew)
+	crew.setup(face, aside + crown * 0.45, stake, _odysseus, four, _cave_point(Vector3.ZERO).y)
+	for i in four.size():
+		men[i].global_position = four[i].global_position
+	# Himself out of the way, by the wall behind the camera.
+	player.move_enabled = false
+	place_player(_cave_point(cave.bed + Vector3(-1.5, 0.3, -7.0)), 0.0)
+	var over_him := face - crown * 3.3 + aside * 1.2 + Vector3.UP * 1.05
+	var at := face + aside * 0.85 + crown * 0.3 + Vector3.UP * 0.35
+	scene_begin()
+	crew.driven = 0.0
+	# Over his sleeping face, the point coming.
+	film([
+		pic(face - crown * 0.75 - aside * 1.15 + Vector3.UP * 0.55, face + aside * 1.2 + crown * 0.5 + Vector3.UP * 0.5,
+			face - crown * 0.55 - aside * 0.85 + Vector3.UP * 0.5, face + aside * 0.9 + crown * 0.4 + Vector3.UP * 0.4, 2.6, 50.0, {"focus": 2.2, "lit": _odysseus})])
+	await wait(2.6)
+	crew.driven = 0.3
+	Sfx.play_at(&"hiss", face, 0.0)
+	await wait(0.25)
+	scene_end()
+
+	crew.look_from(over_him, at)
+	crew.camera.make_current()
+	twisting = true
+	var turns := 0
+	var last_side := 0
+	var eye_title := str((data.get("objectives", {}) as Dictionary).get("eye", ""))
+	hud.set_objective(eye_title, null, "Turn it: 0 of %d" % TWIST_TURNS)
+	while turns < TWIST_TURNS and not autoplay:
+		var side := twist_side(Input.get_axis(&"move_left", &"move_right"))
+		if side != 0 and side != last_side:
+			crew.turned = float(side)
+			if last_side != 0:
+				turns += 1
+				crew.driven = lerpf(0.3, 1.0, float(turns) / TWIST_TURNS)
+				Sfx.play_at(&"rope", face, -4.0)
+				Sfx.play_at(&"sizzle", face, 0.0)
+				hud.set_objective(eye_title, null, "Turn it: %d of %d" % [turns, TWIST_TURNS])
+			last_side = side
+		await get_tree().process_frame
+	twisting = false
+	hud.set_objective("")
+	crew.driven = 1.0
+
+	# He wakes.
+	giant.sleeping = false
+	giant.blind()
+	Sfx.play(&"hiss", 0.0)
+	Sfx.play(&"roar", 0.0)
+	giant.give_voice(7.0, &"pain")
+	_shake(1.0)
+	scene_begin()
+	var turning := create_tween().set_loops()
+	turning.tween_callback(func() -> void: crew.turned = -crew.turned if crew.turned != 0.0 else 1.0)
+	turning.tween_interval(0.42)
+	# The five of them over him; up along the shaft to the man who leans on it.
+	var up_shaft := crew.global_basis.z
+	var on_top := crew.global_basis.y
+	film([
+		pic(over_him + aside * 0.5, at, over_him - crown * 0.5, at + Vector3.UP * 0.1, 3.4, 46.0),
+		pic(face + up_shaft * 0.35 + on_top * 0.5 - crown * 0.16, _odysseus.head_position() - Vector3.UP * 0.12,
+			face + up_shaft * 0.75 + on_top * 0.46 - crown * 0.14, _odysseus.head_position() - Vector3.UP * 0.08, 3.2, 42.0, {"focus": 2.1, "lit": _odysseus}),
+		pic(face - crown * 1.5 - aside * 0.5 + Vector3.UP * 1.0, face + aside * 0.35 + crown * 0.1 + Vector3.UP * 0.1,
+			face - crown * 1.2 - aside * 0.45 + Vector3.UP * 0.8, face + aside * 0.3 + crown * 0.1 + Vector3.UP * 0.1, 2.4, 50.0, {"lit": giant})])
+	var state := {"done": false}
+	_filmed = true
+	_speak_flag("blinded", state)
+	await wait(8.4)
+	turning.kill()
+	# He tears it out, and they are flung back from him.
+	crew.let_go()
+	stake.reparent(self)
+	giant.stance = &"spent"
+	giant.global_position = _cave_point(cave.bed)
+	giant.look_at(_cave_point(cave.bed + Vector3(4.0, 0.0, 0.7)))
+	giant.settle()
+	giant.give_voice(6.0, &"pain")
+	for i in crew.crew.size():
+		var man := crew.crew[i]
+		man.global_position = _cave_point(cave.bed + FLUNG[i])
+		man.rotation.y = yaw_to(man.global_position, giant.global_position)
+		man.stance = &"beseech" if i % 2 == 1 else &"guard"
+		man.mood = &"afraid"
+		if i > 0:
+			men[i - 1].global_position = man.global_position
+	if not autoplay and not _skipping:
+		giant.perform(&"tear_out", null, stake)
+		var ahead := -giant.global_basis.z.normalized()
+		var beside := giant.global_basis.x.normalized()
+		var head := _cave_point(cave.bed) + Vector3.UP * 3.1
+		film([pic(_cave_point(cave.bed + Vector3(6.3, 0.75, -0.9)), head, _cave_point(cave.bed + Vector3(5.5, 0.85, -0.7)), head + Vector3.UP * 0.2, 3.0, 50.0, {"lit": giant}),
+			portrait(&"close", giant, 3.0, 1.0)])
+		Sfx.play_at(&"roar", giant.head_position(), 3.0)
+		await wait(Handwork.contact(&"tear_out"))
+		_fling(stake, ahead * 5.0 - beside * 7.0 + Vector3.UP * 3.0)
+		_shake(0.6)
+		await wait(0.5)
+		giant.perform(&"hold_eye", giant.handhold(&"eye"))
+	while not state["done"] and not _skipping and not autoplay:
+		await wait(0.1)
+	_filmed = false
+	crew.queue_free()
+
+
+## Sends [param thing] flying with [param by] m/s, end over end, until it lies.
+func _fling(thing: Node3D, by: Vector3) -> void:
+	var from := thing.global_position
+	var ground := _cave_point(Vector3.ZERO).y + 0.1
+	var turn := thing.global_basis
+	var axis := by.cross(Vector3.UP).normalized()
+	var lands := (by.y + sqrt(by.y * by.y + 2.0 * 9.8 * maxf(from.y - ground, 0.1))) / 9.8
+	var tw := thing.create_tween()
+	tw.tween_method(func(t: float) -> void:
+		thing.global_transform = Transform3D(turn.rotated(axis, -4.0 * t), from + by * t + Vector3.DOWN * 4.9 * t * t), 0.0, lands, lands)
+	tw.tween_callback(func() -> void:
+		thing.global_transform = Transform3D(Basis(Vector3.UP, atan2(-by.z, by.x)).scaled(thing.global_basis.get_scale()), from + by * lands + Vector3.DOWN * 4.9 * lands * lands)
+		Sfx.play_at(&"spear_stick", thing.global_position, 0.0))
+
+
+## The Cyclopes who live round about come and stand before the cave
+## (9.399-414). He answers them from behind his own door.
+func _nobody_is_killing_me() -> void:
+	var neighbours: Array[Humanoid] = []
+	for i in 2:
+		# (The second has a brand of pine to see by.)
+		var one := Humanoid.new()
+		add_child(one)
+		one.setup("cyclops", Data.characters["outfits"]["cyclops"], i, "torch" if i == 1 else "")
+		one.called = "Cyclops" if i == 0 else ""
+		one.scale = Vector3.ONE * (3.1 - 0.25 * i)
+		if one.torch() != null:
+			# A giant's: it lights the yard.
+			one.torch().light.visible = true
+			one.torch().light.omni_range = 19.0
+			one.torch().give(5.0)
+		var spot := _cave_point(Vector3(-2.6 + 4.9 * i, 0.0, Cave.FACE_Z + 6.4 + 0.8 * i))
+		spot.y = ground_y(spot.x, spot.z)
+		one.global_position = spot
+		one.look_at(_cave_point(Vector3(0.2, 0.0, Cave.FACE_Z)) * Vector3(1, 0, 1) + Vector3(0, spot.y, 0))
+		neighbours.append(one)
+	giant.perform(&"hold_eye", giant.handhold(&"eye"))
+	giant.global_position = _cave_point(Vector3(-1.4, 0.0, Cave.R - 4.6))
+	giant.look_at(_cave_point(Vector3(0.0, 0.0, Cave.FACE_Z)))
+	giant.settle()
+	var door := _cave_point(Vector3(0.0, 0.0, Cave.FACE_Z))
+	var yard := ground_y(door.x, door.z + 7.0)
+	await speak_over("others", [
+		pic(Vector3(door.x + 6.5, yard + 1.2, door.z + 15.0), Vector3(door.x, yard + 3.4, door.z), Vector3(door.x + 5.2, yard + 1.4, door.z + 13.6), Vector3(door.x, yard + 3.4, door.z), 5.0, 48.0),
+		portrait(&"medium", neighbours[0], 4.0, 1.0)])
+	await speak_over("poly_nobody", [portrait(&"medium", giant, 4.0, -1.0), portrait(&"close", giant, 3.0, -1.0)])
+	# From the foot of the stone, up at the two of them.
+	await speak_over("others_2", [
+		pic(Vector3(door.x + 0.9, yard + 1.0, door.z + 1.9), Vector3(door.x - 0.4, yard + 4.0, door.z + 7.0), Vector3(door.x + 0.7, yard + 1.1, door.z + 1.7), Vector3(door.x - 0.2, yard + 4.1, door.z + 7.0), 6.0, 62.0, {"lit": neighbours[0]})])
+	# In the dark behind his ram he laughs, and makes no sound.
+	_odysseus.global_position = _cave_point(cave.rams_spot + Vector3(1.4, 0.0, -2.2))
+	_odysseus.stance = &"idle"
+	_odysseus.mood = &"glad"
+	_odysseus.look_point = giant.head_position()
+	_odysseus.rotation.y = yaw_to(_odysseus.global_position, giant.global_position)
+	_odysseus.settle()
+	await speak_over("laugh", [portrait(&"close", _odysseus, 5.0, 1.0)])
+	giant.end_deed()
+	for one in neighbours:
+		one.queue_free()
+	for m in men:
+		m.resume_fight()
+	_odysseus.queue_free()
+	_odysseus = null
+	double.enabled = true
+
+
+## As the story's camera sees him while he is at the stake: without his shield.
+func hero_figure() -> Humanoid:
+	return _odysseus if _odysseus != null else super()
+
+
 ## Walks the giant to [param to] over [param seconds], his legs keeping step.
 func _giant_walk(to: Vector3, seconds: float) -> void:
 	giant.look_at(Vector3(to.x, giant.global_position.y, to.z))
@@ -143,6 +344,323 @@ func _giant_walk(to: Vector3, seconds: float) -> void:
 	tw.tween_property(giant, "global_position", to, seconds if not autoplay else 0.05)
 	await tw.finished
 	giant.speed = 0.0
+
+
+## He comes home with a load of dry wood, flings it down so that they fly into
+## the corners of the cave, and sets the stone in the doorway (9.233-243).
+func _comes_home() -> void:
+	set_hour("dusk")
+	cave.set_door(false, 0.0)
+	if autoplay or _skipping:
+		hud.fade(0.0, 0.05)
+		await speak("return")
+		return
+	giant.stance = &"idle"
+	giant.global_position = _cave_point(Vector3(0.6, 0.0, Cave.R + 6.5))
+	giant.look_at(_cave_point(Vector3(0.6, 0.0, 0.0)))
+	giant.settle()
+	var load_ := MeshInstance3D.new()
+	load_.mesh = _wood_mesh(9)
+	add_child(load_)
+	giant.perform(&"bear_wood", null, load_)
+	# Four of them stand between the fire and the door.
+	var four := men.slice(0, 4)
+	for i in four.size():
+		var man: Soldier = four[i]
+		man.yield_fight(&"guard")
+		man.set_physics_process(false)
+		man.global_position = _cave_point(STAND_HOME[i])
+		man.rotation.y = yaw_to(man.global_position, giant.global_position)
+		man.figure.mood = &"afraid"
+	# The flock comes in with him, and stands to either side of his way.
+	for i in range(6, sheep.size()):
+		var k := i - 6
+		var side := 1.0 if k % 2 == 0 else -1.0
+		sheep[i].global_position = _cave_point(Vector3(side * (4.6 + 0.9 * (k % 3)), 0.0, 4.6 + 1.1 * (k / 2)))
+		sheep[i].rotation.y = PI + side * 0.6
+	hud.fade(0.0, 0.8)
+	film([
+		pic(_cave_point(Vector3(2.4, 0.7, 1.9)), _cave_point(Vector3(0.6, 4.0, Cave.R + 1.0)), _cave_point(Vector3(2.0, 0.8, 2.6)), _cave_point(Vector3(0.6, 4.2, Cave.R - 2.0)), 3.8, 58.0, {"lit": giant}),
+		pic(_cave_point(Vector3(-3.1, 1.9, 0.2)), _cave_point(Vector3(0.5, 3.4, 9.2)), _cave_point(Vector3(-2.8, 1.7, 0.0)), _cave_point(Vector3(0.4, 1.9, 7.4)), 2.7, 58.0, {"lit": giant}),
+		pic(_cave_point(Vector3(0.9, 1.1, -5.4)), _cave_point(Vector3(-1.0, 2.0, 6.0)), _cave_point(Vector3(0.7, 1.2, -6.2)), _cave_point(Vector3(-1.2, 1.9, 6.0)), 1.9, 50.0),
+		pic(_cave_point(Vector3(-1.2, 1.5, 3.4)), _cave_point(Vector3(0.9, 4.2, Cave.R + 1.0)), _cave_point(Vector3(-0.8, 1.6, 4.0)), _cave_point(Vector3(-0.6, 4.1, Cave.R + 1.0)), 5.6, 62.0, {"lit": giant})])
+	var said := {"done": false}
+	_filmed = true
+	_speak_flag("return", said)
+	# In at the door, stooping under nothing: the mouth was made to his height.
+	giant.speed = 0.95
+	var walk := create_tween()
+	walk.tween_property(giant, "global_position", _cave_point(Vector3(0.6, 0.0, 9.4)), 3.7)
+	await wait(3.7)
+	giant.speed = 0.0
+	giant.perform(&"fling_wood", null, load_)
+	Sfx.play_at(&"effort", giant.head_position(), 3.0)
+	await wait(Handwork.contact(&"fling_wood"))
+	var logs := _spill_wood(_cave_point(Vector3(0.6, 0.0, 6.9)))
+	load_.queue_free()
+	Sfx.play_at(&"crack", _cave_point(Vector3(0.6, 0.5, 6.9)), 4.0)
+	Sfx.play_at(&"timber", _cave_point(Vector3(0.6, 0.5, 6.4)), 2.0)
+	Sfx.play_at(&"block", _cave_point(Vector3(0.0, 0.5, 6.9)), 2.0)
+	_shake(0.7)
+	for i in 3:
+		Impact.dust(self, _cave_point(Vector3(-0.4 + i, 0.15, 6.8)), 2.2)
+	await wait(0.2)
+	# They fly into the corners.
+	for i in four.size():
+		var man: Soldier = four[i]
+		var to := _cave_point(FLY_HOME[i])
+		var far := man.global_position.distance_to(to)
+		man.rotation.y = yaw_to(man.global_position, to)
+		man.figure.stance = &"idle"
+		man.figure.speed = 5.2
+		var run := create_tween()
+		run.tween_interval(0.07 * i)
+		run.tween_property(man, "global_position", to, far / 5.2)
+		run.tween_callback(func() -> void:
+			man.figure.speed = 0.0
+			man.figure.stance = &"beseech" if i % 2 == 0 else &"guard"
+			man.rotation.y = yaw_to(man.global_position, _cave_point(cave.seat)))
+	Sfx.play(&"fall", -4.0)
+	await wait(3.1)
+	# The stone: both hands to it from within, and the evening goes out.
+	var start := Vector3(5.6, cave.stone.position.y, cave.stone.position.z - 0.9)
+	cave.stone.position = start
+	cave.stone.rotation = Vector3.ZERO
+	var hold := Node3D.new()
+	cave.stone.add_child(hold)
+	hold.position = Vector3(-2.7, 4.35, -1.25)
+	giant.look_at(giant.global_position + Vector3(0, 0, 10))
+	giant.perform(&"haul_stone", hold)
+	giant.stride = Vector2(1.0, 0.0)
+	var t := 0.0
+	var lasted := 4.4
+	var heaves := 2
+	var beat := -1
+	while t < lasted + 0.5 and not _skipping:
+		var k := clampf(t / lasted, 0.0, 1.0) * heaves
+		var one := int(minf(k, heaves - 0.001))
+		var part := smoothstep(0.18, 0.95, k - one)
+		if one != beat:
+			beat = one
+			Sfx.play_at(&"effort", giant.head_position(), 3.0)
+			Sfx.play_at(&"gate", hold.global_position, 2.0)
+		var x := lerpf(start.x, 0.0, (one + part) / heaves)
+		giant.speed = 0.7 * (1.0 - absf(part * 2.0 - 1.0))
+		# (It rides up a hand's breadth with each heave, and settles.)
+		cave.stone.position = Vector3(x, start.y + 0.16 * sin(part * PI), start.z)
+		cave.stone.rotation.z = 0.02 * sin(part * PI)
+		giant.global_position = Vector3(hold.global_position.x, _cave_point(Vector3.ZERO).y, hold.global_position.z - Handwork.number(&"haul_stone", "near") * giant.scale.x)
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	_shake(0.8)
+	Sfx.play_at(&"block", hold.global_position, 4.0)
+	Impact.dust(self, _cave_point(Vector3(0.0, 0.2, Cave.R + 1.0)), 3.0)
+	giant.speed = 0.0
+	giant.stride = Vector2(0.0, 1.0)
+	await wait(0.4)
+	hud.fade(1.0, 0.25)
+	await until(func() -> bool: return said["done"], 0.05)
+	await wait(0.2)
+	giant.end_deed()
+	hold.queue_free()
+	_filmed = false
+	cut()
+	for man: Soldier in four:
+		man.set_physics_process(true)
+	_firewood = logs
+
+
+## Where four of them stand when he comes in, and the corners they fly to,
+## from the cave's middle (m).
+const STAND_HOME: Array[Vector3] = [Vector3(-1.9, 0.0, 2.9), Vector3(-0.6, 0.0, 4.1), Vector3(3.9, 0.0, 3.4), Vector3(-3.2, 0.0, 3.7)]
+const FLY_HOME: Array[Vector3] = [Vector3(-6.2, 0.0, -3.6), Vector3(-2.6, 0.0, -5.6), Vector3(5.6, 0.0, -2.0), Vector3(-7.6, 0.0, -0.6)]
+## The wood he flung down, till it is burnt.
+var _firewood: Node3D = null
+
+
+## At dawn he drives the flock out before him and sets the stone behind them
+## (9.307-314): the light of the morning goes down to nothing on the floor.
+func _goes_out() -> void:
+	if _firewood != null:
+		_firewood.queue_free()
+		_firewood = null
+	if autoplay or _skipping:
+		await speak("morning")
+		return
+	set_hour("dawn")
+	cave.set_door(false, 0.0)
+	giant.stance = &"idle"
+	giant.end_deed()
+	giant.global_position = _cave_point(Vector3(-0.4, 0.0, 6.2))
+	giant.look_at(_cave_point(Vector3(0.2, 0.0, 20.0)))
+	giant.settle()
+	# The rams and ewes go out before his feet.
+	var flock := sheep.slice(6)
+	for i in flock.size():
+		var one: Sheep = flock[i]
+		one.global_position = _cave_point(Vector3(-1.9 + 1.25 * (i % 4), 0.0, 8.4 + 1.5 * int(i / 4.0) + 0.4 * (i % 2)))
+		one.rotation.y = yaw_to(one.global_position, _cave_point(Vector3(0.2, 0.0, 30.0)))
+		one.mood = Sheep.Mood.STAND
+		var go := create_tween()
+		go.tween_property(one, "global_position", one.global_position + Vector3(0.0, 0.0, 11.5), 7.2)
+	film([
+		pic(_cave_point(Vector3(-2.6, 0.7, -1.4)), _cave_point(Vector3(0.0, 3.4, Cave.R)), _cave_point(Vector3(-1.9, 0.7, 0.6)), _cave_point(Vector3(0.0, 3.6, Cave.R)), 7.6, 54.0),
+		pic(_cave_point(Vector3(-1.4, 1.7, -3.4)), _cave_point(Vector3(0.0, 2.6, Cave.R)), _cave_point(Vector3(-1.2, 1.7, -2.6)), _cave_point(Vector3(0.0, 2.6, Cave.R)), 6.0, 46.0, {"focus": 5.0})])
+	double.figure.mood = &"grim"
+	var said := {"done": false}
+	_filmed = true
+	_speak_flag("morning", said)
+	giant.speed = 0.85
+	var walk := create_tween()
+	walk.tween_property(giant, "global_position", _cave_point(Vector3(0.2, 0.0, Cave.R + 5.2)), 6.4)
+	await wait(0.6)
+	Sfx.play_at(&"bleat", _cave_point(Vector3(0, 1, 9)), 0.0)
+	await wait(5.8)
+	giant.speed = 0.0
+	giant.look_at(_cave_point(Vector3(0.2, 0.0, 0.0)))
+	await wait(0.8)
+	# From without, as a man sets the lid on a quiver.
+	Sfx.play_at(&"gate", _cave_point(Vector3(3, 2, Cave.R)), 3.0)
+	cave.set_door(true, 3.0)
+	await wait(2.9)
+	_shake(0.5)
+	Sfx.play_at(&"block", _cave_point(Vector3(0, 2, Cave.R)), 3.0)
+	await until(func() -> bool: return said["done"], 0.05)
+	_filmed = false
+	await hud.fade(1.0, 0.4)
+	set_hour("night")
+	cut()
+	hud.fade(0.0, 0.6)
+
+
+## A load of [param n] dry boughs, barked, laid across him (along X), tied by
+## nothing: his arms hold it.
+func _wood_mesh(n: int) -> ArrayMesh:
+	var w := Shipwright.new()
+	for i in n:
+		_bough_into(w, i, Vector3(0.0, 0.42 * cos(i * 2.4) * sqrt(float(i) / n), 0.42 * sin(i * 2.4) * sqrt(float(i) / n)))
+	return w.mesh()
+
+
+## One dry bough of the load, number [param i], its middle at [param at].
+func _bough_into(w: Shipwright, i: int, at: Vector3) -> void:
+	var half := 1.35 + 0.4 * Sculpt.noise(i, 3.0)
+	var thick := 0.10 + 0.05 * Sculpt.noise(i, 7.0)
+	var path := PackedVector3Array()
+	for j in 7:
+		var x := lerpf(-half, half, j / 6.0)
+		path.append(at + Vector3(x, 0.07 * sin(x * 2.3 + i), 0.06 * cos(x * 1.9 + i * 2.0)))
+	var tone := Color(0.40, 0.33, 0.26, 0.0).lerp(Color(0.29, 0.23, 0.18, 0.0), Sculpt.noise(i, 11.0))
+	w.rod(path, PackedFloat32Array([thick * 0.8, thick, thick * 0.92, thick * 0.6]), 9, tone)
+	# The stub of a branch.
+	var root := path[2 + i % 3]
+	var out_ := Vector3(0.45, cos(i * 2.1), sin(i * 2.1)).normalized()
+	w.rod(PackedVector3Array([root, root + out_ * 0.22, root + out_ * 0.4]), PackedFloat32Array([thick * 0.5, thick * 0.42, thick * 0.3]), 7, tone)
+
+
+## The load burst on the floor round [param at]: every bough flies its own way,
+## strikes, and rolls to where it lies.
+func _spill_wood(at: Vector3) -> Node3D:
+	var heap := Node3D.new()
+	add_child(heap)
+	heap.global_position = at
+	for i in 9:
+		var w := Shipwright.new()
+		_bough_into(w, i, Vector3.ZERO)
+		var one := MeshInstance3D.new()
+		one.mesh = w.mesh()
+		heap.add_child(one)
+		var a := i * 2.4
+		var from := Vector3(0.0, 1.5 + 0.5 * cos(a), 0.9 + 0.4 * sin(a))
+		var to := Vector3(cos(a) * (0.5 + 0.18 * i), 0.13 + (0.2 if i % 4 == 3 else 0.0), sin(a) * (0.4 + 0.15 * i))
+		var turned := Vector3(a, 0.5 * sin(a * 3.0) + (1.1 if i % 3 == 0 else 0.0), 0.0)
+		one.position = from
+		var tw := create_tween().set_parallel()
+		var down := 0.24 + 0.03 * (i % 4)
+		tw.tween_property(one, "position:x", to.x, 0.95).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+		tw.tween_property(one, "position:z", to.z, 0.95).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+		tw.tween_property(one, "position:y", to.y, down * 3.4).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BOUNCE)
+		tw.tween_property(one, "rotation", turned, 1.0).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	return heap
+
+
+## He springs up and seizes two of them (9.288-291): caught up in his hands
+## before the eyes of the rest. What came after, the film leaves in the dark.
+func _seizes_two() -> void:
+	if men.size() < 2 or autoplay or _skipping:
+		if autoplay:
+			await _eaten()
+			await speak("eats")
+		return
+	var floor_y := _cave_point(Vector3.ZERO).y
+	var two: Array[Soldier] = [men.pop_back(), men.pop_back()]
+	giant.stance = &"idle"
+	giant.global_position = _cave_point(cave.seat + Vector3(0.0, 0.0, -1.6))
+	giant.look_at(_cave_point(Vector3(0.0, 0.0, -2.0)))
+	giant.settle()
+	var ahead := -giant.global_basis.z.normalized()
+	var beside := giant.global_basis.x.normalized()
+	var size := giant.scale.x
+	var grip := Node3D.new()
+	add_child(grip)
+	grip.global_basis = giant.global_basis.orthonormalized()
+	grip.global_position = giant.global_position + ahead * Handwork.number(&"snatch", "near") * size
+	grip.global_position.y = floor_y + 1.05
+	for i in 2:
+		var man := two[i]
+		man.yield_fight(&"beseech" if i == 0 else &"guard")
+		battle.soldiers.erase(man)
+		man.set_physics_process(false)
+		var side := (0.29 if i == 0 else -0.29) * size
+		man.global_position = Vector3(grip.global_position.x, floor_y, grip.global_position.z) + beside * side
+		man.rotation.y = yaw_to(man.global_position, giant.global_position)
+		man.figure.mood = &"afraid"
+		man.figure.drop_shield(ahead)
+	var mid := grip.global_position
+	# From the floor behind the two of them; from beneath, as they go up; and
+	# the face of the one who has to look on.
+	film([
+		pic(mid + ahead * 4.4 - beside * 1.9 - Vector3.UP * 0.35, mid + Vector3.UP * 1.5, mid + ahead * 3.9 - beside * 1.6 - Vector3.UP * 0.45, mid + Vector3.UP * 1.9, 1.75, 56.0, {"lit": giant}),
+		pic(mid + ahead * 2.6 + beside * 1.7 - Vector3.UP * 0.6, giant.head_position() - Vector3.UP * 0.8, mid + ahead * 2.5 + beside * 1.5 - Vector3.UP * 0.5, giant.head_position() - Vector3.UP * 0.4, 2.1, 58.0, {"lit": giant}),
+		portrait(&"close", double.figure, 6.0, 1.0)])
+	giant.give_voice(3.0, &"fierce")
+	Sfx.play_at(&"roar", giant.head_position(), 2.0)
+	giant.perform(&"snatch", grip, grip)
+	double.figure.mood = &"afraid"
+	var said := {"done": false}
+	_filmed = true
+	_speak_flag("eats", said)
+	var t := 0.0
+	var caught := Handwork.contact(&"snatch")
+	var held := false
+	while t < 3.8 and not _skipping:
+		if t >= caught:
+			for i in 2:
+				var h := two[i]
+				if not held:
+					h.figure.stance = &"sprawled"
+					h.figure.give_voice(2.6, &"afraid")
+				# Held about the waist, kicking, his head toward the thumb.
+				var lies := Basis(Vector3.UP, 0.5 * (1.0 if i == 0 else -1.0)) * Basis(Vector3.RIGHT, -PI * 0.5 + 0.35)
+				var hand := grip.global_transform.orthonormalized() * Transform3D(lies, Vector3((0.29 if i == 0 else -0.29) * size, 0.0, 0.0))
+				h.global_transform = Transform3D(hand.basis, hand.origin - hand.basis * (Vector3(0.0, 0.2, 0.0)))
+			held = true
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	# The rest is his face, and what he hears.
+	for man in two:
+		man.queue_free()
+	Sfx.play(&"death", -4.0)
+	giant.end_deed()
+	giant.stance = &"sit"
+	giant.global_position = _cave_point(cave.seat)
+	giant.settle()
+	grip.queue_free()
+	await until(func() -> bool: return said["done"], 0.05)
+	_filmed = false
+	await hud.fade(1.0, 0.6)
+	await wait(0.5)
+	hud.fade(0.0, 0.8)
 
 
 ## Two more of the men are gone.
@@ -459,42 +977,45 @@ func run() -> void:
 
 	# He comes home.
 	await hud.fade(1.0, 1.2 if not autoplay else 0.05)
-	set_hour("night")
 	Sfx.music(&"night")
 	_flock_inside()
-	cave.set_door(true, 0.0)
 	giant.visible = true
+	player.move_enabled = false
+	place_player(_cave_point(Vector3(-2.5, 0.3, 1.5)), yaw_to(_cave_point(Vector3(-2.5, 0, 1.5)), _cave_point(cave.seat)))
+	mark("home")
+	scene_begin()
+	await _comes_home()
+	set_hour("night")
+	cave.set_door(true, 0.0)
 	giant.global_position = _cave_point(cave.seat)
 	giant.look_at(_cave_point(Vector3.ZERO))
-	player.move_enabled = false
-	place_player(_cave_point(Vector3(-2.5, 0.3, 1.5)), yaw_to(_cave_point(Vector3(-2.5, 0, 1.5)), giant.global_position))
 	player.look_toward(giant.head_position())
-	hud.fade(0.0, 1.0 if not autoplay else 0.05)
+	hud.fade(0.0, 0.3 if not autoplay else 0.05)
 	mark("polyphemus")
 	scene_begin()
 	# From the floor of the cave, low beside the fire: the giant over it, as
 	# tall as a wooded peak.
 	roll(_cave_point(Vector3(3.4, 0.35, 0.8)), giant.head_position(), _cave_point(Vector3(2.4, 0.55, 3.2)),
 		giant.head_position() + Vector3(0, -0.6, 0), 14.0, 52.0)
-	await speak("return")
 	await speak("poly_1")
 	cut()
 	await speak("odysseus_1")
 	await speak("poly_2")
+	await _seizes_two()
 	scene_end()
-	await _eaten()
 	scene_begin()
-	await speak("eats")
 	await speak("plan")
 	scene_end()
 	await _eaten()
+	mark("morning")
 	scene_begin()
-	await speak("morning")
+	await _goes_out()
 	scene_end()
 	giant.visible = false
 	for s in sheep.slice(6):
 		s.visible = false
 	player.move_enabled = true
+	player.look_toward(cave.club.global_position)
 
 	# The stake.
 	await speak("club")
@@ -551,11 +1072,17 @@ func run() -> void:
 		await speak(["poly_wine", "poly_wine", "poly_gift"][i])
 		scene_end()
 		player.set_action(&"")
-	giant.stance = &"lie"
+	# On his back, his thick neck bent aside.
+	giant.stance = &"sprawled"
 	giant.sleeping = true
 	giant.global_position = _cave_point(cave.bed)
+	giant.look_at(_cave_point(cave.bed + Vector3(0.0, 0.0, -4.0)))
+	giant.settle()
 	scene_begin()
-	await speak("sleep")
+	var his_eye := giant.handhold(&"eye").global_position
+	await speak_over("sleep", [
+		pic(his_eye + Vector3(3.4, 1.5, -5.4), his_eye + Vector3(0.2, -0.1, -1.0), his_eye + Vector3(2.9, 1.0, -3.6), his_eye, 6.0, 46.0),
+		pic(his_eye + Vector3(1.7, 0.5, 0.5), his_eye + Vector3(-0.1, -0.1, 0.0), his_eye + Vector3(1.45, 0.4, 0.3), his_eye + Vector3(-0.1, -0.1, 0.0), 4.0, 38.0)])
 	scene_end()
 
 	# The eye.
@@ -567,43 +1094,11 @@ func run() -> void:
 	eye.action = &"stake"
 	await used(eye)
 	eye.queue_free()
-	# Driving it in is a turn of the wrist: the stick side to side, again and again.
-	player.move_enabled = false
-	twisting = true
-	var turns := 0
-	var last_side := 0
-	var eye_title := str((data.get("objectives", {}) as Dictionary).get("eye", ""))
-	hud.set_objective(eye_title, giant.head_position(), "Turn it: 0 of %d" % TWIST_TURNS)
-	while turns < TWIST_TURNS and not autoplay:
-		var side := twist_side(Input.get_axis(&"move_left", &"move_right"))
-		if side != 0 and side != last_side:
-			if last_side != 0:
-				turns += 1
-				player.viewmodel.progress = float(turns) / TWIST_TURNS
-				Sfx.play(&"rope", -6.0)
-				hud.set_objective(eye_title, giant.head_position(), "Turn it: %d of %d" % [turns, TWIST_TURNS])
-			last_side = side
-		await get_tree().process_frame
-	twisting = false
-	player.move_enabled = true
-	hud.set_objective("")
-	giant.sleeping = false
-	giant.blind()
-	Sfx.play(&"hiss", 0.0)
-	Sfx.play(&"roar", 0.0)
-	_shake(1.0)
-	giant.stance = &"cheer"
-	giant.global_position = _cave_point(cave.bed + Vector3(0, 0, 1.5))
-	scene_begin()
-	# Twisting it in, as a shipwright bores a ship's timber, then letting go.
-	player.viewmodel.progress = 1.0
-	await wait(1.2)
 	player.set_action(&"")
-	await speak("blinded")
-	await speak("others")
-	await speak("poly_nobody")
-	await speak("others_2")
-	await speak("laugh")
+	mark("drill")
+	await _bore_out_his_eye()
+	mark("nobody")
+	await _nobody_is_killing_me()
 	await hud.fade(1.0, 1.2 if not autoplay else 0.05)
 	set_hour("day")
 	cave.set_door(false, 0.0)
@@ -685,6 +1180,9 @@ func run() -> void:
 	ship.place(Vector3(BEACH.x, 0.0, BEACH.y + 24.0), PI)
 	board(ship.helm, true)
 	giant.stance = &"idle"
+	giant.reach_l = null
+	giant.reach_r = null
+	giant.reach_weight = 0.0
 	giant.global_position = Vector3(HILLTOP.x, ground_y(HILLTOP.x, HILLTOP.y), HILLTOP.y)
 	hud.fade(0.0, 0.6 if not autoplay else 0.05)
 	var out := Vector3(60.0, 0.0, 330.0)
@@ -771,14 +1269,14 @@ func _throw_rock(size: float, shown: bool = false) -> void:
 	var rock := _crag(g)
 	var at := g + to_ship * Handwork.number(&"hurl_crag", "near") * giant.scale.x
 	at.y = ground_y(at.x, at.z) + CRAG * 0.3
-	rock.global_transform = Transform3D(Basis(Vector3.UP, giant.rotation.y).scaled(rock.scale), at)
-	var in_hand := rock.scale.x
+	var in_hand := rock.scale
+	rock.global_transform = Transform3D(Basis(Vector3.UP, giant.rotation.y).scaled_local(in_hand), at)
 	giant.perform(&"hurl_crag", rock, rock)
 	Sfx.play_at(&"roar", g + Vector3(0, 5, 0), 4.0)
 	var heaves := Handwork.contact(&"hurl_crag")
 	if shown:
 		scene_begin()
-		roll(_headland(8.6, 5.4, 1.5), g + Vector3(0, 2.2, 0), _headland(7.6, 4.0, 1.2), g + Vector3(0, 5.6, 0), heaves - 0.35, 54.0)
+		roll(_headland(7.4, 4.0, 1.4), g + to_ship * 1.4 + Vector3(0, 2.2, 0), _headland(6.6, 2.8, 1.2), g + to_ship + Vector3(0, 5.2, 0), heaves - 0.35, 54.0)
 		await wait(heaves - 0.35)
 		# From behind him, out over the water, with the crag.
 		var far := g + to_ship * 60.0
@@ -812,14 +1310,14 @@ func _throw_rock(size: float, shown: bool = false) -> void:
 		var k := minf(t / flight, 1.0)
 		rock.global_position = from.lerp(target, k) + Vector3(0, sin(k * PI) * 60.0, 0)
 		# (He tore it from the headland; by the time it is over them it fills the sky.)
-		rock.scale = Vector3.ONE * in_hand * lerpf(1.0, 2.0 * size, k)
 		rock.rotate_x(1.8 * step)
 		rock.rotate_y(3.0 * step)
+		rock.scale = in_hand * lerpf(1.0, 2.0 * size, k)
 		ring.scale = Vector3.ONE * (0.4 + 0.6 * k)
 	rock.queue_free()
 	ring.queue_free()
 	Sfx.play_at(&"splash", target, 6.0)
-	_splash(target, size)
+	Impact.plume(self, target, size)
 	_shake(0.6 * size)
 	var d := Vector2(ship.global_position.x - target.x, ship.global_position.z - target.z)
 	# Close by, the sea it throws up comes down over the ship.
@@ -835,46 +1333,13 @@ func _throw_rock(size: float, shown: bool = false) -> void:
 ## A piece of the headland, as wide as his arms go round.
 func _crag(near: Vector3) -> MeshInstance3D:
 	var rock := MeshInstance3D.new()
-	rock.mesh = Clutter.stone_mesh()
-	# A photoscanned boulder (Scans) where the photographed materials are drawn.
-	var boulders := Scans.sets("boulder") if Scans.wanted() else ([] as Array[String])
-	if not boulders.is_empty():
-		var pick := Scans.pick(boulders, near)
-		rock.mesh = Scans.mesh(pick)
-		rock.material_override = Scans.material(pick, Scans.ISLAND)
-	rock.scale = Vector3.ONE * CRAG / maxf(rock.mesh.get_aabb().size.x, 0.1)
+	# (Closed all round: it is seen from beneath as he holds it over his head.)
+	rock.mesh = Boulder.mesh(int(absf(near.x + near.z)) % 5)
+	rock.material_override = Mats.all_local()[&"limestone"]
+	# (Whatever its shape was: a block, not a slab.)
+	rock.scale = Vector3(1.0, 0.8, 0.8) * CRAG / rock.mesh.get_aabb().size.maxf(0.1)
 	add_child(rock)
 	return rock
-
-
-func _splash(at: Vector3, size: float) -> void:
-	var p := CPUParticles3D.new()
-	p.one_shot = true
-	p.emitting = false
-	p.amount = 90
-	p.lifetime = 2.2
-	p.explosiveness = 0.95
-	p.direction = Vector3.UP
-	p.spread = 25.0
-	p.initial_velocity_min = 10.0 * size
-	p.initial_velocity_max = 22.0 * size
-	p.gravity = Vector3(0, -9.8, 0)
-	p.scale_amount_min = 0.6 * size
-	p.scale_amount_max = 1.6 * size
-	var drop := SphereMesh.new()
-	drop.radius = 0.35
-	drop.height = 0.7
-	drop.radial_segments = 6
-	drop.rings = 3
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.88, 0.93, 0.95)
-	m.roughness = 0.3
-	drop.material = m
-	p.mesh = drop
-	add_child(p)
-	p.global_position = at
-	p.emitting = true
-	get_tree().create_timer(3.0).timeout.connect(p.queue_free)
 
 
 func _ring_mesh(radius: float) -> MeshInstance3D:
@@ -893,14 +1358,26 @@ func _ring_mesh(radius: float) -> MeshInstance3D:
 	return mi
 
 
-## A fathom of olive wood, its point glowing from the fire.
+## A fathom of green olive, barked and sharpened, charred toward its point,
+## which glows from the fire. The point is at -X.
 func _stake_mesh() -> MeshInstance3D:
+	var w := Shipwright.new()
+	var bare := Color(0.56, 0.45, 0.28, 0.0)
+	var shaft := PackedVector3Array()
+	for i in 9:
+		# (No trunk of olive is straight.)
+		var x := lerpf(1.0, -0.62, i / 8.0)
+		shaft.append(Vector3(x, 0.018 * sin(x * 4.1), 0.014 * cos(x * 3.3)))
+	w.rod(shaft, PackedFloat32Array([0.112, 0.122, 0.116, 0.12, 0.108, 0.104]), 14, bare)
+	var last := shaft[-1]
+	w.rod(PackedVector3Array([last, last.lerp(Vector3(-1.05, 0, 0), 0.35), last.lerp(Vector3(-1.05, 0, 0), 0.7)]), PackedFloat32Array([0.1045, 0.08, 0.046]), 14, Color(0.13, 0.095, 0.07, 0.0))
+	var mesh := w.mesh()
 	var gb := GeoBuilder.new()
 	gb.chunk_size = 0.0
-	var along := Basis(Vector3(0, 0, 1), PI * 0.5)
-	Sculpt.lathe(gb, &"hide", Transform3D(along, Vector3.ZERO), PackedVector2Array([Vector2(0.0, -1.0), Vector2(0.12, -0.95),
-		Vector2(0.11, 0.6), Vector2(0.05, 0.95)]), 8, Color(0.42, 0.36, 0.24), 1.0, 2)
-	Sculpt.lathe(gb, &"ember", Transform3D(along, Vector3.ZERO), PackedVector2Array([Vector2(0.05, 0.94), Vector2(0.0, 1.05)]), 8, Color.WHITE, 1.0, 1)
+	Sculpt.lathe(gb, &"ember", Transform3D(Basis(Vector3(0, 0, 1), PI * 0.5), Vector3.ZERO), PackedVector2Array([Vector2(0.056, 0.88), Vector2(0.03, 0.98), Vector2(0.0, 1.06)]), 10, Color.WHITE, 1.0, 3)
+	var tip := gb.build_mesh(Mats.all())
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tip.surface_get_arrays(0))
+	mesh.surface_set_material(mesh.get_surface_count() - 1, tip.surface_get_material(0))
 	var mi := MeshInstance3D.new()
-	mi.mesh = gb.build_mesh(Mats.all())
+	mi.mesh = mesh
 	return mi

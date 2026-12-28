@@ -3,7 +3,8 @@
 // With use_photo, grass, cliff and sand are photographed Poly Haven sets
 // (CC0) toned to the colours below, the cliff read on the face itself from
 // two sides; without, procedural noise alone. Targets: Forward+, Mobile and
-// Compatibility; photographed, 15 texture reads a pixel (12 on phones).
+// Compatibility; photographed, 17 texture reads a pixel (14 on phones),
+// and three more where rock looks down.
 shader_type spatial;
 
 #include "res://assets/shaders/coding.gdshaderinc"
@@ -156,6 +157,14 @@ void fragment() {
 		vec3 cn = normalize(photo_normal_axes(pa.nrm, photo_bump, vec3(0.0, 0.0, 1.0), vec3(0.0, 1.0, 0.0)) * wt.x
 			+ photo_normal_axes(pb.nrm, photo_bump, vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0)) * wt.y);
 		Photo pc = photo_mix(pa, pb, wt.y);
+		// What looks down (the roof of an arch, a brow) is read from below, or
+		// the pictures of the faces beside it run through it in streaks.
+		float under = smoothstep(-0.42, -0.68, up);
+		if (up < -0.4) {
+			Photo pu = photo(cliff_albedo, cliff_normal, cliff_arm, w_pos.xz, cliff_size, false);
+			pc = photo_mix(pc, pu, under);
+			cn = normalize(mix(cn, photo_normal_axes(pu.nrm, photo_bump, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, 1.0)), under));
+		}
 		float far_off = smoothstep(14.0, 85.0, length(VERTEX));
 		vec3 wide = far_rock(vec2(w_pos.z, y), cliff_size) * wt.x + far_rock(vec2(w_pos.x, y), cliff_size) * wt.y;
 		// (Darker than in the near picture where it is dark: a wide crack.)

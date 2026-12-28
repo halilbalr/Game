@@ -487,7 +487,8 @@ func _light_face() -> void:
 		near = clampf((by as Humanoid).head_position().distance_to(face) * LAMP_SHARE / (0.95 * size), 0.3, 1.0)
 	_face_light.global_position = face + (to_lens * 0.95 + camera.global_basis.x * 0.5 + Vector3.UP * 0.35) * size * near
 	_face_light.omni_range = 2.6 * size
-	_face_light.light_energy = lamp * near * near
+	# (A giant's hangs so much farther off: as bright on his face all the same.)
+	_face_light.light_energy = lamp * near * near * pow(size, _face_light.omni_attenuation)
 
 
 func _process(delta: float) -> void:

@@ -474,7 +474,7 @@ var sleeping: bool = false
 const LOOKING := [&"idle", &"sentry", &"sit", &"seated", &"wash", &"kneel", &"hold_child", &"pray", &"row", &"tie", &"cheer", &"perch",
 	&"beseech", &"carry", &"drift", &"straddle"]
 ## Stances he is filmed in where they leave him, not where he stood before.
-const SETTLED := [&"sit", &"seated", &"wash", &"kneel", &"lie", &"curled", &"beseech", &"grieve", &"dying", &"laid", &"trailed",
+const SETTLED := [&"sit", &"seated", &"wash", &"kneel", &"lie", &"sprawled", &"curled", &"beseech", &"grieve", &"dying", &"laid", &"trailed",
 	&"cling", &"grope", &"swim", &"straddle", &"hang"]
 
 
@@ -1173,7 +1173,7 @@ static func find_speaker(who_speaks: String) -> Humanoid:
 		# The teller of the story: none of those in it.
 		return null
 	var who := who_speaks.to_lower()
-	var kinds := {"companion": ["achaean", "oarsman"], "trojan": ["trojan", "trojan_watch"], "cyclops": ["polyphemus"],
+	var kinds := {"companion": ["achaean", "oarsman"], "trojan": ["trojan", "trojan_watch"], "cyclops": ["cyclops", "polyphemus"],
 		"suitor": ["suitor", "suitor_armed"]}
 	var best: Humanoid = null
 	var best_d := INF
@@ -1373,6 +1373,11 @@ func set_weapon(kind: String) -> void:
 		_weapon.mesh = Gear.weapon_mesh(id, Mats.all())
 
 
+## The flame of the torch he holds, or null.
+func torch() -> Fire:
+	return _brand if is_instance_valid(_brand) else null
+
+
 func _take_bow(his: bool) -> void:
 	if his == is_instance_valid(bow):
 		return
@@ -1546,6 +1551,25 @@ func _stance_pose() -> Pose:
 			# Flat on the ground beside him, its face up.
 			p.shield_pos = Vector3(-0.78, 0.05, 0.06)
 			p.shield_rot = Vector3(0.05, 0.08, 0.0)
+		&"sprawled":
+			# Drunk asleep on his back, "his thick neck bent aside" (Odyssey
+			# 9.372), his arms flung out; or, his eyes open, arched and beating
+			# the ground with them.
+			var t := _stance_t
+			var breath := sin(t * 1.05)
+			var racked := 0.0 if sleeping else 1.0
+			p.body_y = -0.8 + 0.03 * racked * absf(sin(t * 7.0))
+			p.body_rot = Vector3(PI * 0.5 - 0.06, 0.0, 0.05 * racked * sin(t * 5.3))
+			p.spine = Vector3(0.016 * breath + racked * (0.22 + 0.08 * sin(t * 9.0)), 0.0, 0.0)
+			p.head = Vector3(0.06 + 0.14 * racked, -0.92 + 0.10 * racked * sin(t * 13.0), -0.1)
+			p.arm_l = Vector3(0.1, 0.0, -1.15 + racked * 0.35 * sin(t * 6.1))
+			p.fore_l = 0.55 + racked * (0.5 + 0.4 * sin(t * 7.7))
+			p.arm_r = Vector3(-0.02, 0.0, 0.42)
+			p.fore_r = 0.32 + racked * (0.6 + 0.5 * sin(t * 8.3 + 1.0))
+			p.thigh_l = Vector3(0.2 + racked * (0.5 + 0.3 * sin(t * 6.7)), 0.0, -0.18)
+			p.shin_l = -0.42 - racked * (0.8 + 0.4 * sin(t * 6.7))
+			p.thigh_r = Vector3(0.05 + racked * (0.2 + 0.2 * sin(t * 7.3 + 2.0)), 0.0, 0.16)
+			p.shin_r = -0.12 - racked * (0.4 + 0.3 * sin(t * 7.3 + 2.0))
 		&"curled":
 			# Asleep on his side with his knees drawn up, his head on one arm
 			# and the other folded to his chest; his back rises as he breathes.
@@ -2117,7 +2141,7 @@ func _on_seat(p: Pose, forth_l: float, forth_r: float) -> void:
 
 
 func _apply_locomotion(p: Pose, delta: float) -> void:
-	var static_pose := stance in [&"sit", &"seated", &"wash", &"kneel", &"lie", &"curled", &"dying", &"hide", &"stifled", &"perch",
+	var static_pose := stance in [&"sit", &"seated", &"wash", &"kneel", &"lie", &"sprawled", &"curled", &"dying", &"hide", &"stifled", &"perch",
 		&"beseech", &"grieve", &"borne", &"laid", &"trailed", &"drift", &"drink", &"cling", &"grope",
 		&"swim", &"straddle", &"hang"]
 	if static_pose:
@@ -3622,8 +3646,8 @@ func lying_line() -> PackedVector3Array:
 
 ## Something of his that another's hand takes hold of, as a node that moves
 ## with it: &"mouth", &"crest" (over his brow), &"shoulder" (his right),
-## &"breast", &"foot" (his right ankle), or &"hands" (between them, where he
-## holds them out).
+## &"breast", &"foot" (his right ankle), &"eye" (his right, or the one a Cyclops
+## has), or &"hands" (between them, where he holds them out).
 func handhold(part: StringName) -> Node3D:
 	if part == &"foot" and not _handholds.has(part):
 		# Where another man holds his right foot, at the ankle.
@@ -3633,6 +3657,16 @@ func handhold(part: StringName) -> Node3D:
 		_handholds[part] = ankle
 	if part == &"mouth":
 		return mouth_anchor()
+	if part == &"eye" and not _handholds.has(part):
+		var pupil := Marker3D.new()
+		_head_mesh.add_child(pupil)
+		var one: bool = look.get("cyclops", false)
+		if _mh != "":
+			var right := MHBody.eye_middle(_mh)
+			pupil.position = OneEye.place(right) if one else right
+		else:
+			pupil.position = mouth_anchor().position + Vector3(0.0 if one else 0.032, 0.09, 0.0)
+		_handholds[part] = pupil
 	if not _handholds.has(part):
 		var at := Marker3D.new()
 		match part:

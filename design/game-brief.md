@@ -280,14 +280,17 @@ Athena takes the mist from his eyes and fills his prowess meter to half
 (`ATHENA_GIFT`), so the first few kills can start an aristeia. Pandarus is a
 scripted archer: every 4.5 seconds, while he lives and is within 60 m, he
 looses an arrow at the hero (`Battlefield.shoot_arrow` on a ballistic arc).
-Shields can stop them. Aeneas comes out with a guard to stand over the body;
-at 35 per cent he is lifted away in Aphrodite's mist, and Athena's warning
-follows. The day ends when the hero reaches the point behind the Achaean
+Shields can stop them. His first is a scene (5.95-113): the camera goes with the
+arrow into Diomedes' shoulder, and Sthenelus draws it out. Aeneas comes out with
+a guard to stand over the body; worn down, he is felled by a stone two men could
+not lift (5.302-310), which the player takes up and throws. Aphrodite spreads
+her shining robe before her son and carries him off in the mist, and Athena's
+warning follows. The day ends when the hero reaches the point behind the Achaean
 lines.
 
 **The Night Raid on Rhesus** (`src/missions/mission_rhesus.gd`, `src/world/team_horse.gd`).
 Odysseus goes out with Diomedes (a leader-follower ally) after the heron's
-sign. The Thracian camp sits on flat ground west of the walls, inside the
+sign. The Thracian camp (`Bivouac`) sits on flat ground west of the walls, inside the
 navigation bake box (x >= -480, `TroyWorld.ensure_navigation`): a camp
 outside that box cannot be pathed to. The barrow of Ilus is avoided: its
 mound is solid to the feet and the hero cannot climb it. Twelve men lie asleep
@@ -330,6 +333,8 @@ Achilles, who sees the smoke and sends Patroclus.
   burning, and it grows by `grow` a second; a jar of water by each stern takes
   `douse` of it away, and is full again after `refill` seconds. A ship that
   has burnt all she can bear ends the mission.
+- **Hector lays hold of the ship** (15.704-746): both hands about the
+  sternpost, he calls for fire over his shoulder and does not let go.
 - **Hector** meets him on the middle deck and yields nothing: at
   `hector_until` of his strength the scene comes in which he shears the pike.
 - **Acceptance:** the bot finishes it in all three modes; the men with fire
@@ -645,6 +650,30 @@ metal. A helmet's sides swell out over the ears. Hide, linen and scales leave th
 
 All numbers are in `assets/data/tuning.json`.
 
+## What he uses he does with his hands
+
+A press of Use is a deed, not a caption. `assets/data/handwork.json` holds each
+one as a few moments in time (`Handwork`): where either hand is, how it is
+turned and how far closed, what it holds, how the body stoops, and the moment of
+contact, when the thing itself answers.
+- **Before his own eyes** the arms play it (`Viewmodel`); he steps up to the
+  thing, stoops to it, and looks at it for as long as the deed says.
+- **Before the story's camera** his figure plays the same deed
+  (`Humanoid.perform`), and so does anyone else: Eumaeus holds out the bow
+  Odysseus takes, Hector lifts off his helmet and the nurse has the child, the
+  Cyclops drinks from the bowl he was given, tears up a crag and hurls it,
+  Aphrodite spreads her robe before her son.
+- **What a hand holds, it goes with.** `Humanoid.reach_l` and `reach_r` take a
+  place or a node; a hand on a node follows it (Hector's on the sternpost).
+- **A test** (`tests/unit/actors/handwork_test.gd`) says that every deed named
+  by a mission exists, that its hands never leave the arm's reach, and that the
+  contact lies within it.
+
+**The great bow** (`GreatBow`) is strung as such a bow is: the lower horn under
+the left thigh, the back bent over the right, the loop slid up on the upper horn;
+then he tries the string with a finger, and it sings like a swallow
+(21.405-411).
+
 ## Men who fight together
 
 `src/combat/tactics.gd` holds the rules as pure functions; `Soldier` calls
@@ -756,6 +785,21 @@ under the clothes and not drawn.
   vertex from MakeHuman's skin texture (lips, the skin round the eyes) and
   tinted to the outfit's skin tone; the brows are painted in the hair's
   colour.
+- **Skin** (`skin.gdshader`, `assets/bodies/skins/`): painted pictures of
+  skin, one for the men, the women and the old, whose middle tone the game
+  tints; pores, wet eyes with a cornea and a lit iris, brows and lashes of
+  strands, and light that goes a little way in. A feeling cuts its folds: the
+  brow's across, the frown's between the brows, crow's feet, the lines from
+  nose to mouth (`creases`), driven by the same values as the blend shapes.
+- **No two faces alike:** `traits.bin` holds what one face can differ by
+  (brow, eyes, nose, cheeks, jaw, mouth, ears); each man has his own mix.
+- **The mouth:** two rows of teeth with a root in the gum, lit as something
+  inside a mouth is, and a tongue. No lock of hair is let grow into it.
+- **Hair and beards** are grown lock by lock on each head
+  (`tools/makehuman/bake_hair.py`), and stand clear of helmets, bands and
+  veils.
+- **The Cyclops** (`OneEye`) has a man's face with one great eye grown into it
+  over the nose; it blinks, narrows and turns, and is a burnt socket after.
 - **Shading in the folds:** ambient occlusion baked by Blender (Cycles) by
   `tools/blender/bake_ao.py` into `assets/bodies/ao.bin`, one byte a vertex,
   read into UV2.y and applied by the figure shader as `AO`. Each limb and
@@ -959,6 +1003,25 @@ Thinning the grass with distance, after Spatial Gardener, was built and
 measured: it saved at most 2.2 % of the triangles and added draw calls, so
 it was left out.
 
+**Things grown and made, not put together.**
+- **Trees** (`Arbor`): the boughs reach for points scattered through the crown
+  and are as thick as what they carry; sprigs of drawn leaves, bark from a
+  photograph. A mesh carries coarser drawings of itself for the distance, and
+  the trees of Troy are drawn patch by patch (`Props.TREE_PATCH`), so that each
+  patch is drawn as finely as it is near: 1.6 million triangles of trees in the
+  Thracian camp became 74 thousand.
+- **Rock** (`Boulder`, `Scans`): closed boulders split along flat faces, and
+  photoscanned stones on the plain, the shores and the cliffs.
+- **A hearth** (`Hearth`) burns billets on a bed of embers in a ring of
+  blackened stones. **Jars** (`Pottery`) are thrown shapes. **Fleeces** (`Fur`)
+  are drawn in shells. **Cloth** (`Draped`) lies in folds over a table or a man
+  who sleeps.
+- **A camp asleep** (`Bivouac`; 10.471-473): fleeces, spears upright by their
+  butt-spikes, and the king's chariot (`Chariot`: a floor of straps, a bent
+  rail, four spokes to a wheel) with its team.
+- **The camp by the ships** (`Camp`): log huts under reed thatch, and an earth
+  bank with palisade and towers, broken through where Apollo kicked it down.
+
 **Fire** (`src/world/fire.gd`, `flame.gdshader`). Every torch, hearth,
 brazier, pyre and burning house is made of tongues of flame: upright drops
 eaten away by noise that streams up them, white-gold at the heart and red at
@@ -992,7 +1055,9 @@ embers go up and billowed smoke stands over it.
   (`dark.gdshader`) glows where the vertex alpha marks it lit, each window
   flickering in its own time, so it costs no extra draw call.
 
-**The Cyclops's cave** (`Cave._dress`; Odyssey 9.218-223):
+**The Cyclops's cave** lies at the foot of a mountain: the rock goes up from
+over its mouth and closes round its yard, and there is no way behind it.
+Inside (`Cave._dress`; Odyssey 9.218-223):
 - straw trodden into the floor of the folds;
 - the giant's bed of fleeces;
 - pails and bowls swimming with whey;

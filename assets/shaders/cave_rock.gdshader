@@ -1,6 +1,8 @@
 // The rock within a round cave: photographed limestone laid round its walls as
-// they run and flat across the roof, so that no bulge or ledge smears it; dark with soot above and with the flocks' grease below, and wet
-// where water comes down it.
+// they run, flat across the roof and whatever ledge looks up or down, and
+// through the sides of what stands out of the wall, so that nothing smears it;
+// dark with soot above and with the flocks' grease below, and wet where water
+// comes down it.
 shader_type spatial;
 render_mode cull_back, depth_draw_opaque;
 
@@ -35,7 +37,9 @@ void fragment() {
 	float turns = floor(6.28318 * 13.0 / cliff_size);
 	vec2 wall = vec2(round_ / 6.28318 * turns * cliff_size, height * asin(clamp(y / height, 0.0, 1.0)));
 	vec3 along = normalize(vec3(-out_.y, 0.0, out_.x));
-	float over = smoothstep(0.55, 0.8, y / height + (abs(normalize(w_nrm).y) - 0.6) * 0.3);
+	vec3 facing = normalize(w_nrm);
+	float over = smoothstep(0.52, 0.76, abs(facing.y));
+	float aside = smoothstep(0.55, 0.8, abs(dot(facing, along))) * (1.0 - over);
 	float broad = fbm(vec2(w_pos.x + w_pos.z * 0.7, y * 1.3 - w_pos.z * 0.4) * 0.22);
 	vec3 stone = web_lin(rock) * COLOR.rgb * (0.72 + 0.5 * broad);
 	float rough = 0.9;
@@ -43,13 +47,19 @@ void fragment() {
 		Photo pw = photo(cliff_albedo, cliff_normal, cliff_arm, wall, cliff_size, false);
 		Photo pr = photo(cliff_albedo, cliff_normal, cliff_arm, vec2(w_pos.x, -w_pos.z), cliff_size, false);
 		Photo p = photo_mix(pw, pr, over);
+		vec3 wn = photo_normal_axes(pw.nrm, photo_bump, along, vec3(0.0, 1.0, 0.0)) * (1.0 - over)
+			+ photo_normal_axes(pr.nrm, photo_bump, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, -1.0)) * over;
+		// (On a phone the sides of a bulge are drawn as the wall is.)
+		if (detail_scale > 0.5) {
+			Photo ps = photo(cliff_albedo, cliff_normal, cliff_arm, vec2(length(out_), y), cliff_size, false);
+			p = photo_mix(p, ps, aside);
+			wn = mix(wn, photo_normal_axes(ps.nrm, photo_bump, normalize(vec3(out_.x, 0.0, out_.y)), vec3(0.0, 1.0, 0.0)), aside);
+		}
 		stone = photo_tone(p.albedo, cliff_mean, stone, photo_tone_amount);
 		rough = p.rough;
 		AO = p.ao;
 		AO_LIGHT_AFFECT = 0.55;
-		vec3 wn = normalize(photo_normal_axes(pw.nrm, photo_bump, along, vec3(0.0, 1.0, 0.0)) * (1.0 - over)
-			+ photo_normal_axes(pr.nrm, photo_bump, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, -1.0)) * over);
-		NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
+		NORMAL = normalize((VIEW_MATRIX * vec4(normalize(wn), 0.0)).xyz);
 	}
 	float soot = smoothstep(0.35, 1.0, y / roof + (broad - 0.5) * 0.5);
 	stone = mix(stone, stone * vec3(0.16, 0.14, 0.13), soot * 0.85);

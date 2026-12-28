@@ -17,6 +17,7 @@ static var _drop_mesh: QuadMesh
 static var _drop_ramp: GradientTexture1D
 static var _ring_mesh: QuadMesh
 static var _ring_tex: ImageTexture
+static var _sheet_mesh: QuadMesh
 static var _grow: CurveTexture
 static var _shrink: CurveTexture
 
@@ -117,6 +118,14 @@ static func _ensure() -> void:
 	_drop_mesh = QuadMesh.new()
 	_drop_mesh.size = Vector2(0.17, 0.26)
 	_drop_mesh.material = wm
+	# And by the sheet, for what a crag throws up.
+	var tm := wm.duplicate() as StandardMaterial3D
+	tm.albedo_texture = Ship.thrown_water()
+	tm.distance_fade_min_distance = 1.5
+	tm.distance_fade_max_distance = 6.0
+	_sheet_mesh = QuadMesh.new()
+	_sheet_mesh.size = Vector2(1.0, 1.7)
+	_sheet_mesh.material = tm
 	var wg := Gradient.new()
 	wg.set_color(0, Color(0.93, 0.96, 0.96, 0.85))
 	wg.set_color(1, Color(0.8, 0.86, 0.86, 0.0))
@@ -328,6 +337,86 @@ static func douse(parent: Node, from: Vector3, to: Vector3) -> void:
 	p.get_tree().create_timer(1.6).timeout.connect(p.queue_free)
 
 
+## The sea thrown up where something huge falls into it at [param pos] (a crag:
+## Odyssey 9.484): a crown of water flung outward, a column that rises out of
+## the middle after it and falls back, drops over both, and rings of foam
+## running out. [param size] 1 is for a stone a man's length across: the column
+## stands about 10 m high.
+static func plume(parent: Node, pos: Vector3, size: float = 1.0) -> GPUParticles3D:
+	if parent == null or not parent.is_inside_tree():
+		return null
+	_ensure()
+	var top := Vector3(pos.x, Water.surface_at(pos), pos.z)
+	var rises: Array = Data.tune("impact.plume_rises", [9.0, 14.5])
+	var many := float(Data.tune("impact.plume", 110)) * (0.45 if Game.lite else 1.0)
+	# The crown first, low and wide; then the column, high and narrow.
+	_thrown_up(parent, top, _sheet_mesh, many * 0.5, 1.0 * size, 46.0, 5.0 * sqrt(size), 9.0 * sqrt(size), 1.5 * size, 3.0 * size, 1.9)
+	var column := _thrown_up(parent, top, _sheet_mesh, many, 0.8 * size, 9.0, float(rises[0]) * sqrt(size), float(rises[1]) * sqrt(size), 1.7 * size, 3.6 * size, 3.0)
+	_thrown_up(parent, top, _drop_mesh, many * 1.6, 1.0 * size, 34.0, 4.0 * sqrt(size), 15.0 * sqrt(size), 2.0 * size, 6.0 * size, 2.6)
+	for i in 3:
+		_foam_ring(parent, top, 1.6 * size, (9.0 + 5.0 * i) * size, 2.2 + 0.9 * i, 0.75 - 0.18 * i)
+	return column
+
+
+## One burst of thrown water: [param mesh] thrown [param slow] to [param fast]
+## m/s within [param spread] degrees of straight up, from a ring [param wide].
+static func _thrown_up(parent: Node, at: Vector3, mesh: Mesh, many: float, wide: float, spread: float, slow: float, fast: float,
+		small: float, large: float, life: float) -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
+	pm.emission_ring_axis = Vector3.UP
+	pm.emission_ring_radius = wide
+	pm.emission_ring_inner_radius = 0.0
+	pm.emission_ring_height = 0.3
+	pm.direction = Vector3.UP
+	pm.spread = spread
+	pm.initial_velocity_min = slow
+	pm.initial_velocity_max = fast
+	pm.gravity = Vector3(0, -9.8, 0)
+	pm.scale_min = small
+	pm.scale_max = large
+	pm.scale_curve = _grow
+	pm.color_ramp = _drop_ramp
+	p.process_material = pm
+	p.draw_pass_1 = mesh
+	p.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
+	p.amount = maxi(int(many), 4)
+	p.lifetime = life
+	p.one_shot = true
+	p.explosiveness = 0.88
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var reach := fast * life
+	p.visibility_aabb = AABB(Vector3(-reach, -8.0, -reach), Vector3(reach * 2.0, reach + 8.0, reach * 2.0))
+	parent.add_child(p)
+	p.global_position = at
+	p.emitting = true
+	p.get_tree().create_timer(life + 1.2).timeout.connect(p.queue_free)
+	return p
+
+
+## A ring of foam on the water that runs out from [param from] to [param to]
+## metres across in [param goes] seconds and is gone.
+static func _foam_ring(parent: Node, top: Vector3, from: float, to: float, goes: float, strong: float) -> void:
+	var m := StandardMaterial3D.new()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	m.albedo_texture = _ring_tex
+	m.albedo_color = Color(0.9, 0.95, 0.96, strong)
+	m.disable_receive_shadows = true
+	var ring := MeshInstance3D.new()
+	ring.mesh = _ring_mesh
+	ring.material_override = m
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(ring)
+	ring.global_position = top + Vector3(0, 0.15, 0)
+	ring.scale = Vector3.ONE * from
+	var tw := ring.create_tween().set_parallel()
+	tw.tween_property(ring, "scale", Vector3.ONE * to, goes).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(m, "albedo_color:a", 0.0, goes)
+	tw.chain().tween_callback(ring.queue_free)
+
+
 ## Spray that a wave throws forward off its crest all the time it runs, along
 ## [param wide] metres of it to each side, thrown toward [param way]. Whoever
 ## has the wave keeps it on the crest, and sets amount_ratio by its height.
@@ -382,4 +471,4 @@ static func warm_up(parent: Node, eye: Camera3D) -> void:
 		return
 	var at := eye.global_position - eye.global_basis.z * 1.5
 	# Drawn under the loading screen only: long enough to compile, never seen.
-	Blood.free_after_cover([sparks(parent, at, Vector3.UP, 0.1), dust(parent, at, 0.1), splash(parent, at, 0.1)])
+	Blood.free_after_cover([sparks(parent, at, Vector3.UP, 0.1), dust(parent, at, 0.1), splash(parent, at, 0.1), plume(parent, at, 0.1)])
