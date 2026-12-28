@@ -269,6 +269,7 @@
     "start_z": 640.0,
     "sail_speed": 7.0,
     "dig_seconds": 5.0,
+    "rite_light": 2.4,
     "pour_seconds": 2.6,
     "sow_seconds": 2.4,
     "embrace_seconds": 1.5,

@@ -367,6 +367,16 @@ func _rite() -> void:
 	await speak("here")
 	scene_end()
 	mark("rite")
+	# A paleness over the place: he looks down on black earth while he works.
+	var pale := OmniLight3D.new()
+	pale.name = "Paleness"
+	pale.light_color = Color(0.66, 0.76, 0.86)
+	pale.light_energy = _num("rite_light", 2.4)
+	pale.light_specular = 0.2
+	pale.omni_range = 5.0
+	pale.omni_attenuation = 0.8
+	add_child(pale)
+	pale.global_position = pit.global_position + Vector3(-0.9, 1.9, -0.7)
 	# At the edge of it, down on one knee.
 	_put_hero(_by_pit(0.0, 0.86), pit.global_position + Vector3(0.0, 0.36, 0.0))
 	var hand := player.viewmodel
@@ -476,6 +486,8 @@ func _lay_sheep() -> void:
 
 ## The men go to their fire, with their backs to what is coming, and pray.
 func _to_the_fire() -> void:
+	if get_node_or_null("Paleness") != null:
+		get_node("Paleness").queue_free()
 	if get_node_or_null("Offering") == null:
 		var fire := Fire.new(0.75, true, true)
 		fire.name = "Offering"
