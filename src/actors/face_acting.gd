@@ -27,6 +27,7 @@ const ANSWERS := {
 	&"scornful": [&"angry", 0.55],
 	&"stern": [&"stern", 0.5],
 	&"afraid": [&"urgent", 0.7],
+	&"moved": [&"warm", 0.7],
 	&"urgent": [&"surprised", 0.45],
 	&"surprised": [&"surprised", 0.4],
 	&"pain": [&"sad", 0.8],
@@ -46,6 +47,7 @@ const EYES := {
 	&"scornful": [0.34, Vector2(0.36, 0.1)],
 	&"stern": [0.1, Vector2(0.2, -0.05)],
 	&"afraid": [0.5, Vector2(0.4, 0.02)],
+	&"moved": [0.12, Vector2(0.12, -0.12)],
 	&"urgent": [0.24, Vector2(0.36, 0.0)],
 	&"surprised": [0.12, Vector2(0.2, 0.05)],
 	&"pain": [0.6, Vector2(0.12, -0.28)],
@@ -53,7 +55,7 @@ const EYES := {
 }
 
 ## How much the face shakes with a feeling (the chin, the brows).
-const SHAKES := {&"sad": 1.0, &"pain": 0.9, &"afraid": 0.7, &"pleading": 0.45, &"angry": 0.3}
+const SHAKES := {&"sad": 1.0, &"pain": 0.9, &"moved": 0.8, &"afraid": 0.7, &"pleading": 0.45, &"angry": 0.3}
 
 ## The parts of a face that answer first (see [FaceExpression]).
 const QUICK := [FaceExpression.BROW_RAISE, FaceExpression.BROW_INNER, FaceExpression.BROW_KNIT, FaceExpression.LID, FaceExpression.SKEW]
@@ -63,7 +65,7 @@ const VOICE := {&"fierce": 1.5, &"angry": 1.3, &"urgent": 1.25, &"pain": 1.2, &"
 
 ## Moods that hold through a whole line whatever its gentler words are: a
 ## man shouting to a "friend" in a fight does not smile.
-const HOLDS := [&"fierce", &"urgent", &"angry", &"pain", &"afraid"]
+const HOLDS := [&"fierce", &"urgent", &"angry", &"pain", &"afraid", &"moved"]
 const HARD := [&"angry", &"afraid", &"scornful", &"stern", &"pain", &"fierce"]
 
 ## How long a blink takes (s).

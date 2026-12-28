@@ -85,7 +85,55 @@ static func pivots(body: String) -> Array[Vector3]:
 	return out
 
 
-## Adds the skirts' bones to a skeleton made by [method MHBody.skeleton].
+## Hangs the surface [param arrays], made about the hips' joint, on the bones
+## round the hips of [param body] (and at its knees, when it is [param long]),
+## as the bake does with cloth: from the thighs' joints down it goes over from
+## the hips to the two bones it hangs between.
+static func hang(arrays: Array, body: String, long: bool) -> void:
+	var hips := MHBody.joint(body, "hips")
+	var thigh := MHBody.joint(body, "thigh_l").y - hips.y
+	var knee := MHBody.joint(body, "shin_l").y - hips.y
+	var size := MHBody.size_of(body)
+	var first := (MHBody.manifest()["bones"] as Array).size()
+	var on := (MHBody.manifest()["bones"] as Array).find("hips")
+	var around := int(manifest().get("around", 8))
+	var at: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var bones := PackedInt32Array()
+	var weights := PackedFloat32Array()
+	bones.resize(at.size() * 4)
+	weights.resize(at.size() * 4)
+	for i in at.size():
+		var p := at[i]
+		var t := smoothstep(0.0, 1.0, (thigh + 0.03 * size - p.y) / (0.2 * size))
+		var low := smoothstep(0.0, 1.0, (knee + 0.09 * size - p.y) / (0.18 * size)) if long else 0.0
+		var f := fposmod(atan2(-p.x, -p.z), TAU) / TAU * around
+		var k := int(f) % around
+		var s := smoothstep(0.0, 1.0, f - floorf(f))
+		# (Four bones to a point: past the knee the hips have no share left.)
+		var held := t * low
+		bones[i * 4] = on if held < 0.5 else first + around + (k + 1) % around
+		weights[i * 4] = 1.0 - t if held < 0.5 else t * low * s
+		bones[i * 4 + 1] = first + k
+		weights[i * 4 + 1] = t * (1.0 - s) * (1.0 - low)
+		bones[i * 4 + 2] = first + (k + 1) % around
+		weights[i * 4 + 2] = t * s * (1.0 - low)
+		bones[i * 4 + 3] = first + around + k
+		weights[i * 4 + 3] = t * low * (1.0 if held < 0.5 else 1.0 - s)
+		at[i] = p + Vector3(0.0, hips.y, hips.z)
+	arrays[Mesh.ARRAY_VERTEX] = at
+	arrays[Mesh.ARRAY_BONES] = bones
+	arrays[Mesh.ARRAY_WEIGHTS] = weights
+
+
+## The sleeves have a bone each: a loose sleeve goes where the arm goes, but does
+## not turn with it when it is twisted, or its opening would swing round the arm
+## and let it out through the cloth.
+const SLEEVES: Array[String] = ["sleeve_l", "sleeve_r"]
+const ARMS: Array[String] = ["arm_l", "arm_r"]
+
+
+## Adds the skirts' bones to a skeleton made by [method MHBody.skeleton], and
+## the sleeves' after them.
 static func add_bones(sk: Skeleton3D, body: String) -> void:
 	var hips := sk.find_bone("hips")
 	var at := pivots(body)
@@ -99,6 +147,57 @@ static func add_bones(sk: Skeleton3D, body: String) -> void:
 		var rest := Transform3D(Basis.IDENTITY, at[i] - at[i - around] if low else at[i])
 		sk.set_bone_rest(bone, rest)
 		sk.set_bone_pose(bone, rest)
+	for i in SLEEVES.size():
+		var arm := sk.find_bone(ARMS[i])
+		sk.add_bone(SLEEVES[i])
+		var bone := sk.get_bone_count() - 1
+		sk.set_bone_parent(bone, sk.get_bone_parent(arm))
+		sk.set_bone_rest(bone, sk.get_bone_rest(arm))
+		sk.set_bone_pose(bone, sk.get_bone_rest(arm))
+
+
+## How a sleeve is turned when its arm is turned by [param arm]: down along it
+## the shortest way. (An arm straight up can be come to from any side: there it
+## goes with the arm altogether.)
+static func sleeve_turn(arm: Basis) -> Quaternion:
+	var turn := arm.get_rotation_quaternion()
+	var way := turn * Vector3.DOWN
+	return Quaternion(Vector3.DOWN, way).slerp(turn, smoothstep(0.55, 0.95, way.y))
+
+
+## Gives the sleeves of [param sk] their pose, once its arms have theirs.
+static func pose_sleeves(sk: Skeleton3D, first: int) -> void:
+	for i in SLEEVES.size():
+		var arm := sk.find_bone(ARMS[i])
+		sk.set_bone_pose_position(first + i, sk.get_bone_pose_position(arm))
+		sk.set_bone_pose_rotation(first + i, sleeve_turn(Basis(sk.get_bone_pose_rotation(arm))))
+
+
+## The arms before him, for which the cloth was let fall a second time (see
+## REACH in the bake): how far up from hanging (radians). Drawn there by the
+## bones alone it goes in under the skin at the front of the shoulder, and the
+## sleeve gapes; each side of it has a shape that puts it right.
+const REACH := 1.3
+const REACHES: Array[String] = ["reach_l", "reach_r"]
+
+
+## How much of that shape an arm turned by [param arm] asks for, 0 to 1.
+static func reach(arm: Quaternion) -> float:
+	var way := arm * Vector3.DOWN
+	var out := Vector2(way.x, way.z)
+	var before := maxf(-out.normalized().y, 0.0) if out.length() > 1e-4 else 0.0
+	return clampf(acos(clampf(-way.y, -1.0, 1.0)) / REACH, 0.0, 1.0) * before
+
+
+## Gives [param cloth] its shape for the arms of [param sk].
+static func pose_reach(cloth: MeshInstance3D, sk: Skeleton3D) -> void:
+	if cloth.get_blend_shape_count() == 0:
+		return
+	for i in REACHES.size():
+		var k := reach(sk.get_bone_pose_rotation(sk.find_bone(ARMS[i])))
+		var was := cloth.get_blend_shape_value(i)
+		if absf(k - was) > 0.01 or (k == 0.0 and was != 0.0):
+			cloth.set_blend_shape_value(i, k)
 
 
 ## The binding of the cloth to that skeleton.
@@ -106,10 +205,12 @@ static func skin(body: String) -> Skin:
 	if not _skins.has(body):
 		var s := Skin.new()
 		var bones: Array = MHBody.manifest()["bones"]
-		for i in bones.size():
-			s.add_bind(i, Transform3D(Basis.IDENTITY, -MHBody.joint(body, bones[i])))
 		var hips := MHBody.joint(body, "hips")
 		var at := pivots(body)
+		for i in bones.size():
+			# (What the bake gives the arms is the sleeves'.)
+			var sleeve := ARMS.find(str(bones[i]))
+			s.add_bind(i if sleeve < 0 else bones.size() + at.size() + sleeve, Transform3D(Basis.IDENTITY, -MHBody.joint(body, bones[i])))
 		for i in at.size():
 			s.add_bind(bones.size() + i, Transform3D(Basis.IDENTITY, -(hips + at[i])))
 		_skins[body] = s
@@ -152,6 +253,9 @@ static func mesh(key: String, without: Array[StringName] = []) -> ArrayMesh:
 	at.resize(n)
 	var rim := PackedVector2Array()
 	rim.resize(n)
+	# How fast a corslet holds it (see [method Corslet.hold]).
+	var grip := PackedFloat32Array()
+	grip.resize(n)
 	var own := PackedFloat32Array()
 	own.resize(n * 4)
 	var bones := PackedInt32Array()
@@ -182,12 +286,14 @@ static func mesh(key: String, without: Array[StringName] = []) -> ArrayMesh:
 			for k in 4:
 				arm += weights[i * 4 + k] if bones[i * 4 + k] in arms else 0.0
 			var held := Corslet.hold(body, here, arm)
+			grip[i] = held
 			p[i] = spine + Corslet.press(trunk, here, held)
 			# (What it holds stays with the breast when an arm is raised.)
 			if held > 0.5:
 				for k in 4:
 					if bones[i * 4 + k] in arms:
 						bones[i * 4 + k] = chest
+	var shapes := _reaches(key, m, at, grip, without)
 	var raw := _slice(key, "index", 2)
 	var index := PackedInt32Array()
 	for t in range(0, raw.size() / 2, 3):
@@ -209,11 +315,42 @@ static func mesh(key: String, without: Array[StringName] = []) -> ArrayMesh:
 	arrays[Mesh.ARRAY_WEIGHTS] = weights
 	arrays[Mesh.ARRAY_INDEX] = index
 	var importer := ImporterMesh.new()
-	importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, null, "", Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	if not shapes.is_empty():
+		importer.set_blend_shape_mode(Mesh.BLEND_SHAPE_MODE_RELATIVE)
+		for s in REACHES:
+			importer.add_blend_shape(s)
+	importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, shapes, {}, null, "", Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	importer.generate_lods(35.0, 60.0, [])
 	_meshes[id] = importer.get_mesh()
 	Humanoid.build_ms += Time.get_ticks_msec() - t0
 	return _meshes[id]
+
+
+## The shapes of garment [param key] for arms stretched before him, left and
+## right (see [constant REACH]).
+static func _reaches(key: String, nrm: PackedVector3Array, at: PackedVector2Array, held: PackedFloat32Array, without: Array[StringName]) -> Array:
+	if not (info(key)["arrays"] as Dictionary).has("reach"):
+		return []
+	var off := _slice(key, "reach", 2)
+	var turned := _slice(key, "reach_nrm", 1)
+	var made := []
+	for s in ARMS.size():
+		var p := PackedVector3Array()
+		p.resize(nrm.size())
+		var m := nrm.duplicate()
+		if StringName(ARMS[s]) not in without:
+			for i in nrm.size():
+				# (The two meet at the middle of the breast.)
+				var k := smoothstep(-0.05, 0.05, at[i].x * (-1.0 if s == 0 else 1.0)) * (1.0 - held[i])
+				if k > 0.0:
+					p[i] = Vector3(off.decode_s16(i * 6), off.decode_s16(i * 6 + 2), off.decode_s16(i * 6 + 4)) * 0.0001 * k
+					m[i] = nrm[i].lerp(Vector3(turned.decode_s8(i * 3), turned.decode_s8(i * 3 + 1), turned.decode_s8(i * 3 + 2)).normalized(), k).normalized()
+		var shape := []
+		shape.resize(Mesh.ARRAY_MAX)
+		shape[Mesh.ARRAY_VERTEX] = p
+		shape[Mesh.ARRAY_NORMAL] = m
+		made.append(shape)
+	return made
 
 
 ## Points of each garment's cloth by the cell of so many metres they lie in,

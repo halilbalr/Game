@@ -60,20 +60,38 @@ static func along(pace: Vector3, walls: Array[Vector3]) -> Vector3:
 	return out
 
 
+## A way that rises more than this for each metre along is gone up from its
+## foot, and how near he comes to that (m).
+const STEEP := 0.3
+const AT_FOOT := 0.4
+
+
 ## Which point of [param way] a man at [param pos] makes for, from the one he
 ## made for last ([param at]): the first he is not already within
 ## [param reach] metres of, or past on the way to the next. Heights are left
 ## out: the walking mesh can lie a metre over the ground on a slope, and a
-## man who had to touch each point would tread round the first for ever.
+## man who had to touch each point would tread round the first for ever. But
+## where the way goes up steeply from a point (a plank, a stair) he comes right
+## up to it: from beside it he would walk against its side.
 static func next_on(way: PackedVector3Array, at: int, pos: Vector3, reach: float) -> int:
 	while at < way.size() - 1:
 		var gone := Vector2(pos.x - way[at].x, pos.z - way[at].z)
 		var on := Vector2(way[at + 1].x - way[at].x, way[at + 1].z - way[at].z)
-		if gone.length() > reach and on.length() > 0.01:
+		if on.length() <= 0.01:
+			# (A way may give the same point twice.)
+			at += 1
+			continue
+		if way[at + 1].y - way[at].y > on.length() * STEEP:
+			if gone.length() > AT_FOOT and absf(gone.cross(on.normalized())) > AT_FOOT:
+				break
+		elif gone.length() > reach:
 			var ahead := gone.dot(on.normalized())
 			var beside := absf(gone.cross(on.normalized()))
 			# (At a corner he is past only what he has come up to as well.)
-			var come := at == 0 or gone.dot(Vector2(way[at].x - way[at - 1].x, way[at].z - way[at - 1].z)) >= 0.0
+			var from := at - 1
+			while from > 0 and way[from].is_equal_approx(way[at]):
+				from -= 1
+			var come := at == 0 or gone.dot(Vector2(way[at].x - way[from].x, way[at].z - way[from].z)) >= 0.0
 			if ahead <= 0.0 or not come or beside > maxf(reach, 1.2) * 1.5:
 				break
 		at += 1

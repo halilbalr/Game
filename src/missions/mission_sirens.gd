@@ -308,10 +308,8 @@ func run() -> void:
 	mark("tying")
 	# From before him, a little from each side: the turns of rope go on while
 	# the story is told.
-	var deck := ship.helm.get_parent() as Node3D
-	var by_mast := func(x: float, y: float, z: float) -> Vector3: return deck.global_transform * (ship.mast_spot.position + Vector3(x, y, z))
-	film([pic(by_mast.call(0.5, 2.0, -2.75), by_mast.call(0.0, 1.12, 0.0), by_mast.call(0.32, 1.9, -2.4), by_mast.call(0.0, 1.15, 0.0), 4.2, 44.0, {"aboard": ship.helm, "lit": hero_figure()}),
-		pic(by_mast.call(-0.42, 1.62, -1.55), by_mast.call(0.0, 1.42, 0.0), by_mast.call(-0.3, 1.66, -1.3), by_mast.call(0.0, 1.5, 0.0), 3.4, 38.0, {"aboard": ship.helm, "lit": hero_figure()})])
+	film([_at_the_mast(Vector3(0.5, 2.0, -2.75), 1.12, Vector3(0.32, 1.9, -2.4), 1.15, 4.2, 44.0),
+		_at_the_mast(Vector3(-0.42, 1.62, -1.55), 1.42, Vector3(-0.3, 1.66, -1.3), 1.5, 3.4, 38.0)])
 	for i in 5:
 		await wait(0.9)
 		ship.show_bonds(i + 1)
@@ -361,6 +359,15 @@ func run() -> void:
 			_struggles += 1
 			player._shake = 0.6
 			player.action_drive = 1.0
+			# (The first time it is seen; after that he knows how it goes.)
+			var seen := _struggles == 1
+			if seen:
+				_resisting = false
+				ship.current = Vector3.ZERO
+				scene_begin()
+				film([_at_the_mast(Vector3(0.3, 1.66, -1.5), 1.48, Vector3(0.2, 1.62, -1.25), 1.5, 3.6, 40.0),
+					_at_the_mast(Vector3(-0.5, 2.0, -2.7), 1.12, Vector3(-0.35, 1.9, -2.3), 1.15, 6.0, 44.0)])
+				_filmed = true
 			await speak("struggle")
 			# "Perimedes and Eurylochus rose" (12.195).
 			_up_to_bind()
@@ -371,8 +378,15 @@ func run() -> void:
 				ship.show_bonds(3 + turn)
 				await wait(1.1)
 			await until(func() -> bool: return tighter["done"], 0.05)
+			_filmed = false
 			_back_to_their_oars()
+			player.action_drive = 0.0
 			_longing = 0.3
+			if seen:
+				cut()
+				scene_end()
+				_song_bearing = INF
+				_resisting = true
 	_resisting = false
 	_sing(false)
 	ship.current = Vector3.ZERO
@@ -679,6 +693,14 @@ func _scylla_until(scylla: Scylla, at: float) -> void:
 			Engine.time_scale = 1.0
 			scylla.speed = 12.0
 		await get_tree().process_frame
+
+
+## A picture of him at the mast, by the lens's place from it (x, height, z)
+## and the height on him it looks at, from the first to the last.
+func _at_the_mast(from: Vector3, from_height: float, to: Vector3, to_height: float, seconds: float, fov: float) -> Dictionary:
+	var mast := (ship.helm.get_parent() as Node3D).global_transform * Transform3D(Basis.IDENTITY, ship.mast_spot.position)
+	return pic(mast * from, mast * Vector3(0.0, from_height, 0.0), mast * to, mast * Vector3(0.0, to_height, 0.0), seconds, fov,
+		{"aboard": ship.helm, "lit": hero_figure()})
 
 
 ## The two who sit on either side of the mast rise from their oars and bind him

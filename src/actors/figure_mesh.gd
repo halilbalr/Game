@@ -880,8 +880,15 @@ static func torso(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 		return tunic.darkened(0.07 * absf(sin(u * TAU * 9.0)) * smoothstep(0.3, 0.0, y))
 	# Under draped cloth (see Garment) only what is worn over it is sculpted.
 	var draped := Garment.info(str(look.get("draped", "")))
+	var armor: String = look["armor"]
+	var plated := armor in ["bronze", "bronze_gold"]
 	if draped.is_empty():
-		Sculpt.loft(gb, &"wool", Transform3D.IDENTITY, rings if fitted else rings.slice(0, 8), 22, cloth)
+		var worn := rings if fitted else rings.slice(0, 8)
+		if plated:
+			# (Under plate only its neck is seen: its foot would come out over
+			# the bronze about his hips when he bends.)
+			worn = worn.filter(func(r: Array) -> bool: return float(r[0]) > 0.05)
+		Sculpt.loft(gb, &"wool", Transform3D.IDENTITY, worn, 22, cloth)
 	if not fitted:
 		# The neck: as thick as a man's under a head drawn a touch large, a
 		# little slimmer on a woman.
@@ -889,8 +896,6 @@ static func torso(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 		Sculpt.loft(gb, &"skin", Transform3D.IDENTITY, [[0.5, 0.072 * nk, 0.066 * nk, 0.07 * nk, 0.0, 0.008, 2.0],
 			[0.535, 0.066 * nk, 0.061 * nk, 0.065 * nk, 0.0, 0.006, 2.0],
 			[0.61, 0.059 * nk, 0.058 * nk, 0.06 * nk, 0.0, 0.0, 2.0]], 14, skin.darkened(0.05), 2)
-	var armor: String = look["armor"]
-	var plated := armor in ["bronze", "bronze_gold"]
 	# Bronze closes round the neck; hide, quilting and scales leave it room.
 	var shell := _shell(look, 0.011, 1.0 if plated else 0.5) if fitted else _trunk(0.011, female).slice(1, 7)
 	# Heights and sizes of the waist band and the chest band.
@@ -1109,7 +1114,7 @@ static func _girdle(gb: GeoBuilder, ring: Array) -> void:
 
 
 ## Hips: the kilt or robe, and the skirt of the armour over it.
-static func pelvis(look: Dictionary, mats: Dictionary) -> ArrayMesh:
+static func pelvis(look: Dictionary, mats: Dictionary, hang: Callable = Callable()) -> ArrayMesh:
 	var gb := _gb()
 	var kilt: Color = look["kilt"]
 	var robe: bool = look["robe"]
@@ -1152,10 +1157,13 @@ static func pelvis(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 		var fold := sin(u * TAU * 9.0 + 0.6 * sin(u * TAU * 2.0))
 		return kilt.darkened(0.14 * maxf(-fold, 0.0) * v).lightened(0.05 * maxf(fold, 0.0) * v)
 	Sculpt.grid(gb, &"wool", Sculpt._nb(28), Sculpt._nb(10), skirt, skirt_col, true, null, xf)
-	# Shade inside the skirt, so the hem does not look hollow from below.
+	# Shade inside the skirt, so the hem does not look hollow from below. (One
+	# that is lifted by his thighs would show it: there it is up between them.)
+	var shade := hem + 0.05 if not hang.is_valid() else -0.02
+	var wide := flare if not hang.is_valid() else 0.13
 	var under := func(u: float, v: float) -> Vector3:
-		return Vector3(cos(u * TAU) * flare * 0.96 * v, hem + 0.05, sin(u * TAU) * flare * 0.8 * v)
-	Sculpt.grid(gb, &"dark", 10, 1, under, Color.WHITE, true, Vector3(0, hem + 1.0, 0), xf)
+		return Vector3(cos(u * TAU) * wide * 0.96 * v, shade, sin(u * TAU) * wide * 0.8 * v)
+	Sculpt.grid(gb, &"dark", 10, 1, under, Color.WHITE, true, Vector3(0, shade + 1.0, 0), xf)
 	match str(look["armor"]):
 		"bronze", "bronze_gold":
 			# Hoops of bronze hung from the corslet.
@@ -1177,11 +1185,19 @@ static func pelvis(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 					return base.darkened(0.45)
 				return base.darkened(0.1 * (int(floorf(u * 14.0)) % 2))
 			Sculpt.grid(gb, &"hide" if leather else &"wool", Sculpt._nb(28), 3, strips, strips_col, true, null, xf)
-	return Sculpt.mesh_with_lods(gb, mats)
+	return Sculpt.mesh_with_lods(gb, mats, hang)
 
 
-## Upper arm (with its sleeve) or forearm (with hand and bracer).
-static func arm(look: Dictionary, upper: bool, mats: Dictionary, relaxed: bool = false, bare: bool = false) -> ArrayMesh:
+## The same on a MakeHuman body, hung on the bones round its hips (see
+## [Skirts] and [method Garment.hang]) in its skeleton's space: a thigh that is
+## lifted lifts the kilt and the bronze over it.
+static func pelvis_hung(look: Dictionary, mats: Dictionary) -> ArrayMesh:
+	return pelvis(look, mats, Garment.hang.bind(str(look["body"]), bool(look["robe"])))
+
+
+## Upper arm (with its sleeve) or forearm (with hand and bracer); the
+## [param left] matters only to what is cut to a MakeHuman body's forearm.
+static func arm(look: Dictionary, upper: bool, mats: Dictionary, relaxed: bool = false, bare: bool = false, left: bool = false) -> ArrayMesh:
 	var gb := _gb()
 	var skin: Color = look["skin"]
 	var fit: Variant = look.get("fit")
@@ -1194,7 +1210,7 @@ static func arm(look: Dictionary, upper: bool, mats: Dictionary, relaxed: bool =
 		elif upper:
 			sleeve_fit(gb, look, fit)
 		else:
-			bracer_fit(gb, look, fit)
+			bracer_fit(gb, look, fit, str(look["body"]), left)
 		return Sculpt.mesh_with_lods(gb, mats)
 	if upper:
 		# The elbow, the biceps swelling in front and the triceps behind, the
@@ -1249,25 +1265,58 @@ static func sleeve_fit(gb: GeoBuilder, look: Dictionary, fit: Dictionary) -> voi
 		_shoulder_guard(gb, &"gold" if look["armor"] == "bronze_gold" else &"bronze_dull", fit)
 
 
+## How a strap or a plate stands off the skin from its one edge to the other:
+## metres along the arm from the nearer edge, and metres out. The edges are
+## rolled, and turn in under the skin so that no one looks into it.
+const BAND_EDGE: Array[Vector2] = [Vector2(-0.003, -0.007), Vector2(-0.003, 0.0022), Vector2(0.0, 0.0042),
+	Vector2(0.004, 0.0044), Vector2(0.007, 0.0028)]
+
+
 ## The bracer on a MakeHuman body's forearm: bronze from wrist to near the
-## elbow with the bronze corslet, else a leather band at the wrist.
-static func bracer_fit(gb: GeoBuilder, look: Dictionary, fit: Dictionary) -> void:
+## elbow with the bronze corslet, else a leather band at the wrist. It lies on
+## the skin all the way round, as it is there and not as an ellipse has it.
+static func bracer_fit(gb: GeoBuilder, look: Dictionary, fit: Dictionary, body: String, left: bool) -> void:
 	var fore := _fit_rings(fit["bracer_l"], 0.0)
 	var bronze: bool = look.get("armor", "none") in ["bronze", "bronze_gold"]
-	var lo: float = fore[1][0] if bronze else fore[1][0]
-	var hi: float = fore[fore.size() - 2][0] if bronze else fore[3][0]
-	# (Its edges turn in under the skin, so that no one looks into it.)
-	var rings := [_fit_ring_at(fore, lo - 0.004, -0.009), _fit_ring_at(fore, lo - 0.004, 0.003), _fit_ring_at(fore, lo, 0.005)]
-	for r: Array in fore:
-		if float(r[0]) > lo + 0.01 and float(r[0]) < hi - 0.01:
-			rings.append([r[0], float(r[1]) + 0.005, float(r[2]) + 0.005, float(r[3]) + 0.005, 0.0, 0.0, 2.0])
-	rings.append(_fit_ring_at(fore, hi, 0.005))
-	rings.append(_fit_ring_at(fore, hi + 0.004, 0.003))
-	rings.append(_fit_ring_at(fore, hi + 0.004, -0.012))
+	var lo: float = fore[1][0]
+	var hi: float = fore[fore.size() - 2][0] if bronze else fore[2][0] + 0.006
+	# [height, metres out] from the wrist up.
+	var rings: Array[Vector2] = []
+	for p in BAND_EDGE:
+		rings.append(Vector2(lo + p.x, p.y))
+	var between := 5 if bronze else 2
+	for i in between:
+		rings.append(Vector2(lerpf(lo, hi, (i + 1.0) / (between + 1.0)), 0.003))
+	for i in range(BAND_EDGE.size() - 1, -1, -1):
+		rings.append(Vector2(hi - BAND_EDGE[i].x, BAND_EDGE[i].y))
+	var round_it: Array[PackedVector2Array] = []
+	for r in rings:
+		round_it.append(MHBody.arm_round(body, clampf(r.x, lo, hi), left))
+	var last := rings.size() - 1
+	var pos := func(u: float, v: float) -> Vector3:
+		var i := clampi(roundi(v * last), 0, last)
+		var way := Vector2(cos(u * TAU), sin(u * TAU))
+		var line := round_it[i]
+		var mid := Vector2.ZERO
+		for p in line:
+			mid += p / line.size()
+		var out := mid
+		for k in line.size() - 1:
+			var hit: Variant = Geometry2D.segment_intersects_segment(mid, mid + way * 0.3, line[k], line[k + 1])
+			if hit != null:
+				out = hit
+				break
+		out += way * rings[i].y
+		return Vector3(out.x, rings[i].x, out.y)
+	# The leather is worn pale at its edges and dark in the groove beside them.
+	var hide := func(_u: float, v: float) -> Color:
+		var i := clampi(roundi(v * last), 0, last)
+		var groove := i == BAND_EDGE.size() - 1 or i == last - BAND_EDGE.size() + 1
+		return LEATHER_DARK.darkened(0.35) if groove else (LEATHER_DARK.lerp(LEATHER, 0.55) if rings[i].y > 0.004 else LEATHER_DARK.lerp(LEATHER, 0.2))
 	if bronze:
-		Sculpt.loft(gb, &"bronze", Transform3D.IDENTITY, rings, 10, Color.WHITE, 1)
+		Sculpt.grid(gb, &"bronze", Sculpt._nb(14), last, pos, Color.WHITE)
 	else:
-		Sculpt.loft(gb, &"hide", Transform3D.IDENTITY, rings, 10, LEATHER_DARK, 1)
+		Sculpt.grid(gb, &"hide", Sculpt._nb(14), last, pos, hide)
 
 
 ## Sandals and greaves on a MakeHuman body's shin and foot, which are its

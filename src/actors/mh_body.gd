@@ -1217,6 +1217,29 @@ static func bound(body: String, y: float) -> PackedFloat32Array:
 	return out
 
 
+## The line round the forearm of [param body] at height [param y] under its
+## elbow, drawn tight as a strap lies on it: points (x, z) in the space of the
+## arm that hangs down from the elbow.
+static func arm_round(body: String, y: float, left: bool) -> PackedVector2Array:
+	var key := "arm:%s:%.4f:%s" % [body, y, left]
+	if _bounds.has(key):
+		return _bounds[key]
+	var from := limb_mesh(body, HeroArm.bones_of(left), joint(body, "fore_l" if left else "fore_r")).surface_get_arrays(0)
+	var pos: PackedVector3Array = from[Mesh.ARRAY_VERTEX]
+	var idx: PackedInt32Array = from[Mesh.ARRAY_INDEX]
+	var cut := PackedVector2Array()
+	for t in range(0, idx.size(), 3):
+		for e in 3:
+			var a := pos[idx[t + e]]
+			var b := pos[idx[t + (e + 1) % 3]]
+			if (a.y < y) != (b.y < y):
+				var p := a.lerp(b, (y - a.y) / (b.y - a.y))
+				cut.append(Vector2(p.x, p.z))
+	var tight := Geometry2D.convex_hull(cut)
+	_bounds[key] = tight
+	return tight
+
+
 ## Adds to [param cut] the points (x, z) at which the triangles of a head's
 ## mesh cross the height [param y], all in the sculpted head's space.
 static func _cut(body: String, pos: PackedVector3Array, idx: PackedInt32Array, y: float, cut: PackedVector2Array) -> void:

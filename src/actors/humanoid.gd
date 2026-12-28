@@ -276,6 +276,9 @@ var slung: bool = false
 ## How high the seat under him is (metres), for the stances &"seated" and
 ## &"grieve": a chair, a stool, a bench. (&"sit" is on the ground.)
 var seat_top: float = 0.46
+## How far one who is &"seated" holds his right foot out before him for another
+## to wash, 0 to 1.
+var foot_out: float = 0.0
 var _rise_pose: Pose = null
 var _dying: bool = false
 var _death_t: float = 0.0
@@ -561,8 +564,11 @@ const PART_INPUTS := {
 	"mouth": [],
 	"torso": ["tunic", "skin", "kilt", "armor", "cloak", "pins", "female", "body", "draped"],
 	"pelvis": ["kilt", "robe", "armor", "body"],
+	"pelvis_hung": ["kilt", "robe", "armor", "body"],
 	"arm_u": ["skin", "robe", "kilt", "tunic", "armor", "body"],
 	"arm_f": ["skin", "armor", "body"],
+	"arm_f_l": ["armor", "body"],
+	"arm_f_r": ["armor", "body"],
 	"arm_f_open": ["skin", "armor"],
 	"arm_f_bare": ["skin", "armor"],
 	"fist": ["skin"],
@@ -724,7 +730,8 @@ func _setup_mh(body: String, weapon: String, variant: int) -> void:
 	_body = _joint(self, hips)
 	var kilt: MeshInstance3D = null
 	if draped == "":
-		kilt = _part(_body, _cached(look, "pelvis", FigureMesh.pelvis.bind(look, mats)), Vector3.ZERO)
+		kilt = _part(self, _cached(look, "pelvis_hung", FigureMesh.pelvis_hung.bind(look, mats)), Vector3.ZERO)
+		kilt.name = "Kilt"
 	_spine = _joint(_body, j.call("spine") - hips)
 	_torso = _part(_spine, _cached(look, "torso", FigureMesh.torso.bind(look, mats)), Vector3.ZERO)
 	_head = _joint(_spine, j.call("head") - j.call("spine"))
@@ -750,18 +757,17 @@ func _setup_mh(body: String, weapon: String, variant: int) -> void:
 	var sleeve: ArrayMesh = null
 	if draped == "":
 		sleeve = _cached(look, "arm_u", FigureMesh.arm.bind(look, true, mats))
-	var bracer := _cached(look, "arm_f", FigureMesh.arm.bind(look, false, mats))
 	_arm_l = _joint(_spine, j.call("arm_l") - j.call("spine"))
 	if sleeve != null:
 		_part(_arm_l, sleeve, Vector3.ZERO, false)
 	_fore_l = _joint(_arm_l, j.call("fore_l") - j.call("arm_l"))
-	_part(_fore_l, bracer, Vector3.ZERO, false)
+	_part(_fore_l, _cached(look, "arm_f_l", FigureMesh.arm.bind(look, false, mats, false, false, true)), Vector3.ZERO, false)
 	_wrist_l = _joint(_fore_l, j.call("hand_l") - j.call("fore_l"))
 	_arm_r = _joint(_spine, j.call("arm_r") - j.call("spine"))
 	if sleeve != null:
 		_part(_arm_r, sleeve, Vector3.ZERO, false)
 	_fore_r = _joint(_arm_r, j.call("fore_r") - j.call("arm_r"))
-	_part(_fore_r, bracer, Vector3.ZERO, false)
+	_part(_fore_r, _cached(look, "arm_f_r", FigureMesh.arm.bind(look, false, mats)), Vector3.ZERO, false)
 	_wrist_r = _joint(_fore_r, j.call("hand_r") - j.call("fore_r"))
 	# Where a closed hand holds a shaft: inside the curled fingers, below the
 	# knuckles and toward the palm; the shaft runs front to back (Z).
@@ -799,8 +805,14 @@ func _setup_mh(body: String, weapon: String, variant: int) -> void:
 	_wear_hair()
 	_bone_nodes = [_body, _spine, _head, _arm_l, _fore_l, _wrist_l, _arm_r, _fore_r, _wrist_r, _thigh_l, _shin_l,
 		_thigh_r, _shin_r]
+	_hang_skirts()
 	if draped != "":
 		_dress(draped)
+	else:
+		# The kilt under his plate, and the bronze hung over it.
+		kilt.reparent(_skel, false)
+		kilt.skin = Garment.skin(body)
+		kilt.skeleton = kilt.get_path_to(_skel)
 	set_weapon(weapon)
 	_phase = variant * 1.37
 	_vel.zero()
@@ -871,10 +883,17 @@ var _skirt_bone: int = 0
 const SKIRTS_SEEN := 30.0
 
 
-## Puts garment [param key] on him.
-func _dress(key: String) -> void:
+## Gives his skeleton the bones his skirts hang on.
+func _hang_skirts() -> void:
 	_skirt_bone = _skel.get_bone_count()
 	Garment.add_bones(_skel, _mh)
+	var infant := str(look.get("body", "")) == MHBody.INFANT
+	_skirts = Skirts.new(infant or bool(look.get("robe", false)), MHBody.size_of(str(look.get("body", ""))))
+	_swing(1.0)
+
+
+## Puts garment [param key] on him.
+func _dress(key: String) -> void:
 	_cloth = MeshInstance3D.new()
 	_cloth.name = "Cloth"
 	_cloth.mesh = Garment.mesh(key)
@@ -901,9 +920,6 @@ func _dress(key: String) -> void:
 			_veil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_skel.add_child(_veil)
 		_veil.skeleton = _veil.get_path_to(_skel)
-	var infant := str(look.get("body", "")) == MHBody.INFANT
-	_skirts = Skirts.new(infant or bool(look.get("robe", false)), MHBody.size_of(str(look.get("body", ""))))
-	_swing(1.0)
 
 
 ## Moves his skirts with his legs, his going and the wind (see [Skirts]).
@@ -923,6 +939,11 @@ func _swing(delta: float) -> void:
 		var blows: Array = Data.tune("wind.on_cloaks", [1.2, 0.5])
 		air = (Vector3(float(blows[0]), 0.0, float(blows[1])) * (0.4 + 0.5 * sin(Game.clock * 0.9 + _seed)) - _gv) * here
 		knees = minf(_shin_l.global_position.y, _shin_r.global_position.y) - global_position.y if stance != &"in_arms" else INF
+	if look.get("cloak") is Array:
+		# The cloak streams behind a running man, where it can be told that he
+		# runs; elsewhere it hangs as in a steady wind (see [method _feel_air]).
+		var streams := maxf((_air * _torso.global_basis.orthonormalized()).z, 0.0) if _air != Vector3.INF else 0.0
+		_skirts.behind = float(Data.tune("bodies.skirts_under_cloak", 0.1)) + streams * float(Data.tune("bodies.skirts_let_out", 0.09))
 	_skirts.step(delta, _thigh_l.basis.get_euler(), _thigh_r.basis.get_euler(), _shin_l.basis.get_euler().x, _shin_r.basis.get_euler().x,
 		down, air, knees, at_once)
 	_skirts.pose(_skel, _skirt_bone)
@@ -971,6 +992,9 @@ func _sync_bones() -> void:
 		if (i == 2 and _cut_head) or (i == 3 and _cut_arm_l) or (i == 6 and _cut_arm_r):
 			continue
 		_skel.set_bone_pose(i, _bone_nodes[i].transform)
+	if _cloth != null:
+		Garment.pose_sleeves(_skel, _skirt_bone + 2 * Skirts.AROUND)
+		Garment.pose_reach(_cloth, _skel)
 
 
 ## His tunic or armour, and the cloak on it.
@@ -1522,6 +1546,8 @@ func _stance_pose() -> Pose:
 			# and then he shifts his weight.
 			var t := _stance_t + _seed
 			_on_seat(p, 0.2, -0.12)
+			p.thigh_r = p.thigh_r.lerp(Vector3(1.68, 0.0, 0.06), foot_out)
+			p.shin_r = lerpf(p.shin_r, -0.92, foot_out)
 			p.spine = Vector3(-0.06 + 0.012 * sin(t * 1.5), 0.03 * sin(t * 0.31), 0.03 * sin(t * 0.23))
 			p.head = Vector3(0.02, 0.0, 0.03 * sin(t * 0.4))
 			p.arm_l = Vector3(0.36, 0.0, -0.1)
@@ -1563,8 +1589,8 @@ func _stance_pose() -> Pose:
 				# Bent over the foot held in one hand, the other going up and
 				# down the shin.
 				var rub := sin(_stance_t * 2.6)
-				p.spine.x = -0.34 + 0.03 * rub
-				p.head.x = -0.12
+				p.spine.x = -0.5 + 0.03 * rub
+				p.head.x = -0.04
 				p.arm_l = Vector3(0.62, 0.0, 0.05)
 				p.fore_l = 0.45
 				p.arm_r = Vector3(0.72 + 0.16 * rub, 0.0, -0.08)
@@ -1988,7 +2014,13 @@ func _stance_pose() -> Pose:
 			p.shin_l = -1.35 + 0.05 * sin(t * 3.0)
 			p.shin_r = -1.3 + 0.05 * sin(t * 3.0 + 0.6)
 		&"laid":
-			# Laid out for burial: on his back, straight, his hands together.
+			# Laid out for burial: on his back, straight, his hands together:
+			# the one flat on his belly, the other over it.
+			if is_inside_tree():
+				reach_l = _spine.global_transform * LAID_HANDS[0]
+				reach_r = _spine.global_transform * LAID_HANDS[1]
+				_palms = [-_spine.global_basis.z, -_spine.global_basis.z]
+			reach_weight = 1.0
 			p.body_y = -0.82
 			p.body_rot = Vector3(PI * 0.5, 0.0, 0.0)
 			p.head = Vector3(-0.12, 0.0, 0.0)
@@ -2115,8 +2147,14 @@ func _stance_pose() -> Pose:
 	return p
 
 
+## Where the hands of one laid out lie, on his belly (the left, the right; in
+## the space of his trunk).
+const LAID_HANDS: Array[Vector3] = [Vector3(0.0, 0.10, -0.165), Vector3(0.0, 0.06, -0.19)]
 ## Where the stroke of a swimmer is, 0 to 1 (see [method _swim_pose]).
 var stroke: float = 0.0
+## How far under the surface the hips of one treading water hang (metres): his
+## chin at the water, his eyes over it.
+const TREADS_AT := 0.44
 
 
 ## In the sea, his feet where the figure stands level with the surface. He
@@ -2137,7 +2175,7 @@ func _swim_pose(p: Pose) -> void:
 	var rise := smoothstep(0.35, 0.68, s) * (1.0 - smoothstep(0.7, 0.95, s))
 	var tread := sin(t * 2.6)
 	var tread_b := sin(t * 2.6 + PI)
-	p.body_y = -_hip_height + lerpf(-0.62 + 0.05 * tread, -0.24 + 0.05 * rise, go)
+	p.body_y = -_hip_height + lerpf(-TREADS_AT + 0.05 * tread, -0.24 + 0.05 * rise, go)
 	p.body_rot = Vector3(lerpf(-0.22, -1.24 + 0.24 * rise, go), 0.0, 0.05 * sin(t * 1.1))
 	p.spine = Vector3(lerpf(0.0, 0.12 + 0.14 * rise, go), 0.0, -0.04 * sin(t * 1.1))
 	p.head = Vector3(lerpf(0.2, 0.86 - 0.18 * rise, go), 0.0, 0.0)
@@ -2969,7 +3007,7 @@ func _feel(delta: float, talking: bool, level: float) -> void:
 			rate *= 0.6
 		_face[i] = lerpf(_face[i], want[i], 1.0 - exp(-rate * delta))
 	# Tears come with grief that lasts, and dry slowly.
-	var grief := shaking in [&"sad", &"pain"] and (talking or listening) and _flinch <= 0.0
+	var grief := shaking in [&"sad", &"pain", &"moved"] and (talking or listening) and _flinch <= 0.0
 	tears = clampf(tears + delta * (0.06 * (1.0 if talking else 0.5) if grief else -0.03), 0.0, 1.0)
 	_look_about(delta, talking, listening)
 
@@ -3684,6 +3722,53 @@ func lying_line() -> PackedVector3Array:
 	return PackedVector3Array([chest, chest.lerp(hips, 0.55), hips, knees, ankles, ankles + on * 0.13])
 
 
+## Where the surface of him is as he lies or stands now, clothes and all, in
+## the world: every [param step]-th point of what is drawn of him.
+func posed_points(step: int = 1) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for mi: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh != null and mi.is_visible_in_tree():
+			for s in mi.mesh.get_surface_count():
+				out.append_array(posed(mi, s, step))
+	return out
+
+
+## Every [param step]-th point of surface [param surface] of [param mi] in the
+## world, where the bones it hangs on hold it now.
+static func posed(mi: MeshInstance3D, surface: int = 0, step: int = 1) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var from := mi.mesh.surface_get_arrays(surface)
+	var pos: PackedVector3Array = from[Mesh.ARRAY_VERTEX]
+	for s in mi.get_blend_shape_count():
+		var share := mi.get_blend_shape_value(s)
+		if share > 0.0:
+			var off: PackedVector3Array = mi.mesh.surface_get_blend_shape_arrays(surface)[s][Mesh.ARRAY_VERTEX]
+			for i in range(0, pos.size(), step):
+				pos[i] += off[i] * share
+	var sk := mi.get_node_or_null(mi.skeleton) as Skeleton3D if mi.skin != null else null
+	if sk == null:
+		for i in range(0, pos.size(), step):
+			out.append(mi.global_transform * pos[i])
+		return out
+	var to: Array[Transform3D] = []
+	for b in mi.skin.get_bind_count():
+		var bone := mi.skin.get_bind_bone(b)
+		if bone < 0:
+			bone = sk.find_bone(mi.skin.get_bind_name(b))
+		to.append(sk.global_transform * sk.get_bone_global_pose(bone) * mi.skin.get_bind_pose(b))
+	var on: PackedInt32Array = from[Mesh.ARRAY_BONES]
+	var by: PackedFloat32Array = from[Mesh.ARRAY_WEIGHTS]
+	var each := on.size() / maxi(pos.size(), 1)
+	for i in range(0, pos.size(), step):
+		var p := Vector3.ZERO
+		for k in each:
+			var w := by[i * each + k]
+			if w > 0.0:
+				p += (to[on[i * each + k]] * pos[i]) * w
+		out.append(p)
+	return out
+
+
 ## Something of his that another's hand takes hold of, as a node that moves
 ## with it: &"mouth", &"crest" (over his brow), &"shoulder" (his right),
 ## &"breast", &"foot" (his right ankle), &"eye" (his right, or the one a Cyclops
@@ -3891,6 +3976,11 @@ func _run_deed(p: Pose, delta: float) -> void:
 				else move_toward(reach_weight, 0.0, delta * 3.3)
 	_stoop = lerpf(_stoop, low, 1.0 - exp(-5.0 * delta))
 	if _stoop > 0.005:
+		if stance == &"seated" or stance == &"sit":
+			# (He bends to it where he sits.)
+			p.spine.x -= 0.5 * _stoop
+			p.head.x += 0.1 * _stoop
+			return
 		# Down on one knee, the back bent the rest of the way.
 		var k := minf(_stoop, 1.0)
 		p.body_y -= 0.42 * k

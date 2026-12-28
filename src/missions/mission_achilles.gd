@@ -1500,12 +1500,17 @@ func _his_son() -> void:
 	var up := Vector3.UP
 	var bier := hut.at("bier")
 	var body := _extra("hector_dead", bier + up * 0.57, bier + up * 0.57 + hut.global_basis * Vector3(0.34, 0, 0.94), "", "", 1.05)
-	body.stance = &"laid"
 	body.sleeping = true
-	body.settle()
 	var rest := body.get_parent() as Node3D
-	# A good cloak thrown over him, dyed (24.588).
-	var cloak := Draped.cloak_over(body, Color(0.36, 0.1, 0.14), Color(0.74, 0.58, 0.28))
+	# A good cloak thrown over him, dyed (24.588): as it hangs when he is borne,
+	# and as it lies over him laid out.
+	var cloaks := {}
+	for how: StringName in [&"borne", &"laid"]:
+		body.stance = how
+		body.settle()
+		cloaks[how] = Draped.cloak_over(body, Color(0.36, 0.1, 0.14), Color(0.74, 0.58, 0.28))
+		(cloaks[how] as Node3D).visible = false
+	(cloaks[&"laid"] as Node3D).visible = true
 	# Up from his chair, with the door before him.
 	var chair := hut.at("seat")
 	var out := (hut.at("door") - chair).normalized()
@@ -1528,8 +1533,8 @@ func _his_son() -> void:
 	# (The two lie at different heights over their own feet: he stays where he
 	# lay, and goes up from there.)
 	rest.global_position += lay - body.body_point(Vector3.ZERO)
-	cloak.queue_free()
-	cloak = Draped.cloak_over(body, Color(0.36, 0.1, 0.14), Color(0.74, 0.58, 0.28))
+	(cloaks[&"laid"] as Node3D).visible = false
+	(cloaks[&"borne"] as Node3D).visible = true
 	rest.reparent(player)
 	player.pace = _tune("burden", 0.42)
 	player.set_action(&"bear")
@@ -1550,8 +1555,8 @@ func _his_son() -> void:
 		rest.reparent(self)
 		body.stance = &"laid"
 		body.settle()
-		cloak.queue_free()
-		cloak = Draped.cloak_over(body, Color(0.36, 0.1, 0.14), Color(0.74, 0.58, 0.28))
+		(cloaks[&"borne"] as Node3D).visible = false
+		(cloaks[&"laid"] as Node3D).visible = true
 		create_tween().tween_property(rest, "global_transform", on_bed, HANDS_UP + Handwork.contact(&"lay")).set_trans(Tween.TRANS_SINE))
 	await used(down)
 	down.queue_free()

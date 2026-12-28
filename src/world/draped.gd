@@ -47,45 +47,134 @@ static func table_cloth(gb: GeoBuilder, mat: StringName, top: Transform3D, size:
 		return (cloth.call(u, v) as Vector3) - top.basis.y * 0.6 if v < 0.38 else top * Vector3(0.0, -fall * 0.5, clampf((top.affine_inverse() * (cloth.call(u, v) as Vector3)).z, -half.y + 0.05, half.y - 0.05)))
 
 
+## The cloth thrown over one who lies: how far it goes to either side of him,
+## how fine it is woven here (cells across, and along), and how far it stands
+## off what is under it (m).
+const SPREAD := 0.5
+const ACROSS := 38
+const ALONG := 52
+const CLEAR := 0.012
+## Its steepest fall from what holds it up (metres down for a metre out).
+const FALLS := 1.7
+const NEXT_TO: Array[Vector2i] = [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]
+
+
 ## A cloak over [param man] as he lies now, from his breast to his feet, in
-## [param col]: a mesh in his own space, for him to wear till he moves.
+## [param col]: a mesh in his own space, for him to wear till he moves. It
+## rests on whatever of him stands highest, his folded hands, his knees and
+## his toes, is drawn from one to the next, and runs out in folds on what he
+## lies on.
 static func cloak_over(man: Humanoid, col: Color, trim: Color) -> MeshInstance3D:
 	var line := man.lying_line()
 	var back := man.global_transform.affine_inverse()
-	var wide: Array[float] = [0.27, 0.27, 0.23, 0.185, 0.15, 0.13]
-	var thick: Array[float] = [0.155, 0.14, 0.135, 0.105, 0.085, 0.13]
-	var at := func(v: float) -> Array:
-		var f := clampf(v, 0.0, 1.0) * (line.size() - 1)
-		var i := mini(int(f), line.size() - 2)
-		var k := smoothstep(0.0, 1.0, f - i)
-		return [line[i].lerp(line[i + 1], f - i), lerpf(wide[i], wide[i + 1], k), lerpf(thick[i], thick[i + 1], k), (line[i + 1] - line[i]).normalized()]
+	var way := line[-1] - line[0]
+	way.y = 0.0
+	way = way.normalized()
+	var side := way.cross(Vector3.UP).normalized()
+	var from := line[0] + way * 0.02
+	var long := (line[-1] - from).dot(way) + 0.16
+	# How high what is under it stands, cell by cell.
+	var high := _heights(man.posed_points(3 if Game.lite else 2), from, way, side, long)
+	var bed := INF
+	for h in high:
+		if h > -INF:
+			bed = minf(bed, h)
+	var lies := _hung(high, bed, long)
 	var sheet := func(u: float, v: float) -> Vector3:
-		var here: Array = at.call(v)
-		var way: Vector3 = here[3]
-		var side := way.cross(Vector3.UP).normalized()
-		var up := side.cross(way).normalized()
-		var x := u * 2.0 - 1.0
-		var a := absf(x)
-		var w: float = here[1]
-		var h: float = here[2]
-		# Over him, then down at each side and out in folds.
-		var over := minf(a / 0.62, 1.0)
-		var hang := maxf(a - 0.62, 0.0) / 0.38
-		var ripple := sin(v * 31.0 + signf(x) * 2.0 + sin(v * 9.0) * 1.5)
-		var across := signf(x) * (w * sin(over * PI * 0.5) + hang * (0.035 + 0.03 * ripple))
-		var rise := h * (cos(over * PI * 0.5) * 0.92 + 0.12) - hang * (h + 0.1 + 0.035 * ripple)
-		rise += 0.008 * sin(v * 23.0 + x * 7.0) * (1.0 - over * 0.5)
-		return back * ((here[0] as Vector3) + side * across + up * rise)
+		var i := clampi(roundi(u * ACROSS), 0, ACROSS)
+		var j := clampi(roundi(v * ALONG), 0, ALONG)
+		var x := (u * 2.0 - 1.0) * SPREAD
+		var y := lies[j * (ACROSS + 1) + i]
+		# Slack where nothing holds it up: it lies in folds, and its edge wanders.
+		var slack := 1.0 - smoothstep(0.02, 0.16, y - bed)
+		var fold := sin(v * 34.0 + signf(x) * 2.0 + sin(v * 9.0 + x * 3.0) * 1.6 + x * 5.0)
+		var rim := smoothstep(0.6, 1.0, absf(u * 2.0 - 1.0))
+		y += slack * 0.022 * (fold + 1.0) * (1.0 - 0.6 * rim)
+		# And small ones over him, drawn slantwise from breast to feet.
+		var small := sin(x * 38.0 + v * 9.0 + sin(v * 13.0 + x * 6.0) * 1.4)
+		y += (1.0 - slack) * 0.0055 * (small + 1.0) * (0.4 + 0.6 * Sculpt.noise(x * 7.0 + 20.0, v * 6.0 + 20.0))
+		return back * (from + side * (x + signf(x) * rim * 0.035 * fold) + way * (v * long + 0.02 * rim * sin(v * 21.0)) + Vector3.UP * (y - from.y))
 	var dye := func(u: float, v: float) -> Color:
-		var rim := minf(minf(u, 1.0 - u) * 1.3, minf(v, 1.0 - v) * 1.9)
-		var fold := 0.22 * smoothstep(0.62, 1.0, absf(u * 2.0 - 1.0)) * (0.5 - 0.5 * sin(v * 31.0 + signf(u - 0.5) * 2.0 + sin(v * 9.0) * 1.5))
-		return (trim if rim > 0.02 and rim < 0.055 else col).darkened(fold)
+		var rim := minf(minf(u, 1.0 - u) * 2.0 * SPREAD, minf(v, 1.0 - v) * long)
+		return trim if rim > 0.02 and rim < 0.055 else col
 	var gb := GeoBuilder.new()
 	gb.chunk_size = 0.0
-	Sculpt.grid(gb, &"cloak", 40, 46, sheet, dye, false, func(_u: float, v: float) -> Vector3:
-		return back * (((at.call(v) as Array)[0] as Vector3) - Vector3(0, 0.06, 0)))
+	Sculpt.grid(gb, &"cloak", ACROSS, ALONG, sheet, dye, false, func(u: float, v: float) -> Vector3:
+		return (sheet.call(u, v) as Vector3) + back.basis * Vector3(0.0, -1.0, 0.0))
 	var mi := MeshInstance3D.new()
 	mi.name = "Cloak"
 	mi.mesh = gb.build_mesh(Mats.all())
 	man.add_child(mi)
 	return mi
+
+
+## The highest of [param points] in every cell of the cloth's net, that starts
+## at [param from] and runs [param long] metres on [param way] and
+## [constant SPREAD] to each [param side]; -INF where there is none.
+static func _heights(points: PackedVector3Array, from: Vector3, way: Vector3, side: Vector3, long: float) -> PackedFloat32Array:
+	var high := PackedFloat32Array()
+	high.resize((ACROSS + 1) * (ALONG + 1))
+	high.fill(-INF)
+	for p in points:
+		var off := p - from
+		var i := roundi((off.dot(side) / SPREAD + 1.0) * 0.5 * ACROSS)
+		var j := roundi(off.dot(way) / long * ALONG)
+		if i >= 0 and i <= ACROSS and j >= 0 and j <= ALONG:
+			var at := j * (ACROSS + 1) + i
+			high[at] = maxf(high[at], p.y)
+	# (His skin is drawn between the points of it too: every cell stands about
+	# as high as those beside it.)
+	for turn in 2:
+		var was := high.duplicate()
+		for j in ALONG + 1:
+			for i in ACROSS + 1:
+				var at := j * (ACROSS + 1) + i
+				for d: Vector2i in NEXT_TO:
+					var next := was[clampi(j + d.y, 0, ALONG) * (ACROSS + 1) + clampi(i + d.x, 0, ACROSS)]
+					high[at] = maxf(high[at], next - 0.012)
+	return high
+
+
+## How the cloth hangs over [param high]: over every point of it, falling no
+## steeper than [constant FALLS] from what holds it up, down to [param bed].
+static func _hung(high: PackedFloat32Array, bed: float, long: float) -> PackedFloat32Array:
+	var wide := ACROSS + 1
+	var tall := ALONG + 1
+	var dx := 2.0 * SPREAD / ACROSS * FALLS
+	var dy := long / ALONG * FALLS
+	var lies := PackedFloat32Array()
+	lies.resize(high.size())
+	for at in high.size():
+		lies[at] = maxf(high[at], bed)
+	# Out from the high places both ways, and once more, so that it is drawn
+	# straight from one to the next at a slant too.
+	for turn in 2:
+		for j in tall:
+			for i in wide:
+				var at := j * wide + i
+				if i > 0:
+					lies[at] = maxf(lies[at], lies[at - 1] - dx)
+				if j > 0:
+					lies[at] = maxf(lies[at], lies[at - wide] - dy)
+		for j in range(tall - 1, -1, -1):
+			for i in range(wide - 1, -1, -1):
+				var at := j * wide + i
+				if i < wide - 1:
+					lies[at] = maxf(lies[at], lies[at + 1] - dx)
+				if j < tall - 1:
+					lies[at] = maxf(lies[at], lies[at + wide] - dy)
+	# Cloth is not a tent of planes: it is eased, and still over what it covers.
+	for turn in 5:
+		var was := lies.duplicate()
+		for j in tall:
+			for i in wide:
+				var sum := 0.0
+				for d: Vector2i in NEXT_TO:
+					sum += was[clampi(j + d.y, 0, tall - 1) * wide + clampi(i + d.x, 0, wide - 1)]
+				var at := j * wide + i
+				lies[at] = lerpf(was[at], sum * 0.25, 0.6)
+				if turn < 4:
+					lies[at] = maxf(lies[at], high[at])
+	for at in lies.size():
+		lies[at] = maxf(lies[at], high[at]) + CLEAR
+	return lies

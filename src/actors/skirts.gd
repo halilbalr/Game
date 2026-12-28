@@ -22,6 +22,9 @@ var long: bool = false
 ## the hems' measured from the upright of his hips, not from the bone above.
 var angles: PackedVector2Array = PackedVector2Array()
 var _speeds: PackedVector2Array = PackedVector2Array()
+## How far back the cloth behind him may swing (radians): under a cloak no
+## further than that hangs from him.
+var behind: float = INF
 ## The length of his shin with the foot, and of the hem from the knee (m).
 var shin: float = 0.47
 var hem: float = 0.38
@@ -56,7 +59,8 @@ func step(delta: float, thigh_l: Vector3, thigh_r: Vector3, knee_l: float, knee_
 		var ahead := cos(way)
 		var left := clampf(0.5 + sin(way) * 0.9, 0.0, 1.0)
 		# The leg this part of the cloth lies on: his left, his right, or in
-		# the middle whichever lifts it more.
+		# the middle whichever lifts it more (though over a thigh that is up
+		# level it falls away toward the other).
 		var a := thigh_l
 		var b := thigh_r
 		if low:
@@ -64,7 +68,8 @@ func step(delta: float, thigh_l: Vector3, thigh_r: Vector3, knee_l: float, knee_
 			b = Vector3(thigh_r.x + knee_r, 0.0, thigh_r.z)
 		var leg := lerpf(b.x, a.x, left)
 		var middle := 1.0 - absf(2.0 * left - 1.0)
-		leg = lerpf(leg, maxf(a.x, b.x) if ahead > 0.0 else minf(a.x, b.x), middle * absf(ahead) * 0.75)
+		leg = lerpf(leg, maxf(a.x, b.x) if ahead > 0.0 else minf(a.x, b.x),
+			middle * absf(ahead) * lerpf(0.75, 0.45, smoothstep(0.7, 1.3, maxf(a.x, b.x))))
 		var out := lerpf(b.z, a.z, left)
 		var front := maxf(ahead, 0.0)
 		var back := maxf(-ahead, 0.0)
@@ -97,6 +102,9 @@ func step(delta: float, thigh_l: Vector3, thigh_r: Vector3, knee_l: float, knee_
 		elif ahead < -0.3 and now.x > leg - off and seated < 0.5 and leg < 0.0:
 			now.x = leg - off
 			_speeds[i].x = minf(_speeds[i].x, 0.0)
+		if ahead < -0.3 and now.x < -behind:
+			now.x = -behind
+			_speeds[i].x = maxf(_speeds[i].x, 0.0)
 		if low and hangs > 0.5 and knee_high < hem:
 			# A hem that would go into the ground lies back along it instead.
 			var most := acos(clampf(knee_high / hem, 0.0, 1.0))

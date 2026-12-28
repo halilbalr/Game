@@ -290,7 +290,7 @@ void fragment() {
 		else if (kind == 0) { m_rough = 0.72; m_grain = 0.12; m_size = 60.0; m_strands = 0.85; m_sheen = 0.1; } // a crest
 		else { m_rough = 0.8; m_grain = 0.08; m_size = 60.0; }
 	}
-	vec3 col = pow(COLOR.rgb, vec3(2.2));
+	vec3 col = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	if (mh && kind == 9) {
 		col = pow(clamp(skin_tint * COLOR.rgb * 2.0, vec3(0.0), vec3(1.0)), vec3(2.2));
 		// The brows (their density in UV2.x), in the hair's colour.

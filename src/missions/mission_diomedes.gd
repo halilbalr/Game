@@ -342,10 +342,13 @@ func _the_stone() -> void:
 	add_child(stone)
 	stone.global_transform = Transform3D(Basis(up, yaw_to(at, a)), _g(at + line * 0.72, 0.16))
 	var s := stone.global_position
-	await speak_over("stone", [
-		pic(s + line * 1.5 - aside * 0.8 + up * 0.10, s + up * 0.22, s + line * 1.7 - aside * 0.9 + up * 0.35, at + up * 0.95, 1.0, 52.0),
-		pic(at - line * 1.5 + aside * 0.9 + up * 1.7, a + up * 1.1, at - line * 1.2 + aside * 0.75 + up * 1.6, a + up * 1.1, 0.9, 36.0),
+	# The stone, the man who sees it, and the one it is for. What the poet says
+	# of it is said while he does it.
+	film([
+		pic(s + line * 1.5 - aside * 0.8 + up * 0.10, s + up * 0.22, s + line * 1.9 - aside * 1.0 + up * 0.35, at + up * 1.3, 2.0, 52.0),
+		pic(at - line * 1.5 + aside * 0.9 + up * 1.7, a + up * 1.1, at - line * 1.2 + aside * 0.75 + up * 1.6, a + up * 1.1, 1.5, 36.0),
 	])
+	await wait(3.5 if not autoplay else 0.05)
 	scene_end()
 	# (Nobody comes between while he stoops for it.)
 	battle.staging = true
@@ -357,6 +360,8 @@ func _the_stone() -> void:
 	take.begun.connect(func(_p: Node3D) -> void: stone.visible = false)
 	# His eyes go to the man when he has it up.
 	take.begun.connect(func(_p: Node3D) -> void: player.eyes_go(a + up * 0.9, 1.55))
+	var told := {"done": false}
+	take.begun.connect(func(_p: Node3D) -> void: _speak_flag("stone", told))
 	objective("stone", take)
 	await used(take)
 	# Out of his hands.
@@ -392,6 +397,11 @@ func _the_stone() -> void:
 	Sfx.play_at(&"fall", a, -3.0)
 	Impact.dust(battle, a + up * 0.1, 0.8)
 	await wait(0.9)
+	# The rest of what is told of it is heard over the man on his knees. (The
+	# scene goes on into the next.)
+	scene_begin()
+	film([pic(a - line * 2.7 + aside * 1.3 + up * 0.55, a + up * 0.8, a - line * 2.0 + aside * 0.95 + up * 0.7, a + up * 0.85, 7.0, 36.0, {"lit": him})])
+	await until(func() -> bool: return told["done"], 0.05)
 
 
 ## Those who fight between [param a] and [param b] go to the sides of it.
@@ -453,6 +463,13 @@ func _the_goddess() -> void:
 	# Down out of the air to him.
 	var comes := create_tween()
 	comes.tween_property(mother, "global_position", stand, 2.4 * quick).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	# Borne on the air, both hands going out to him, until her feet are on the earth.
+	goddess.stance = &"drift"
+	goddess.drive = 0.55
+	comes.tween_callback(func() -> void:
+		if is_instance_valid(goddess):
+			goddess.stance = &"idle"
+			goddess.drive = 0.0)
 	goddess.look_point = a + up * 0.8
 	var spreads := func() -> void:
 		await wait(2.5)

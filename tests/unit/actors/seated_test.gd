@@ -27,3 +27,49 @@ func test_hips_are_on_the_seat_and_feet_on_the_floor() -> void:
 					var foot := (shin.global_transform * ankle).y - man.global_position.y
 					check(foot > 0.03 and foot < 0.18, "%s: his ankle is %.2f m up" % [who, foot])
 		man.queue_free()
+
+
+## He leans to what he does with his hands, but sits on his seat still.
+func test_he_keeps_his_seat_while_his_hands_work() -> void:
+	# Arrange
+	var man := Humanoid.new()
+	tree.root.add_child(man)
+	man.setup("odysseus_beggar", (Data.characters["outfits"]["odysseus_beggar"] as Dictionary).duplicate(), 0, "")
+	man.seat_top = 0.46
+	man.stance = &"seated"
+	man.settle()
+	for i in 30:
+		man._process(1.0 / 30.0)
+	var before := man._thigh_l.global_position.y
+	var mouth := Node3D.new()
+	tree.root.add_child(mouth)
+	mouth.global_position = man.global_transform * Vector3(0.0, 0.95, -0.66)
+	# Act
+	man.perform(&"hush", mouth)
+	man.deed_waits = true
+	man.deed_t = Handwork.contact(&"hush")
+	for i in 45:
+		man._process(1.0 / 30.0)
+	# Assert
+	near(man._thigh_l.global_position.y, before, 0.03, "his hips are where they were")
+	man.queue_free()
+	mouth.queue_free()
+
+
+## The foot he holds out to be washed is up before him, over the basin.
+func test_a_foot_is_held_out_to_be_washed() -> void:
+	var man := Humanoid.new()
+	tree.root.add_child(man)
+	man.setup("odysseus_beggar", (Data.characters["outfits"]["odysseus_beggar"] as Dictionary).duplicate(), 0, "")
+	man.stance = &"seated"
+	var ankle := man.handhold(&"foot")
+	man.settle()
+	man._process(0.1)
+	var on_floor := man.to_local(ankle.global_position)
+	man.foot_out = 1.0
+	for i in 60:
+		man._process(1.0 / 30.0)
+	var out := man.to_local(ankle.global_position)
+	check(out.z < on_floor.z - 0.2, "it is before him: %.2f m, on the floor %.2f" % [-out.z, -on_floor.z])
+	check(out.y > 0.2 and out.y < 0.5, "over the rim of a basin (%.2f m up)" % out.y)
+	man.queue_free()

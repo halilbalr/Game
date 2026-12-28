@@ -56,6 +56,8 @@ var _inlet_half := 0.0
 const SURGE_FRONT := 9.0
 const SURGE_BACK := 20.0
 const SURGE_WIDE := 120.0
+## What one treading water stirs of it, as if he swam so fast (m/s).
+const STILL_STIRS := 0.35
 ## A ship whose hull the water is kept out of (see Ship).
 var hull: Node3D
 ## True while the water makes room for a hull.
@@ -212,6 +214,13 @@ func surge_due(at: Vector3) -> float:
 func _tell_surge() -> void:
 	_mat.set_shader_parameter("surge", Vector4(surge_dir.x, surge_dir.y, surge_at, surge))
 	_mat.set_shader_parameter("surge_mid", surge_mid)
+
+
+## Somebody swims in it: he breaks the water at [param at], heading [param yaw]
+## at [param pace] m/s. Rings go out from him and his wash is white (see
+## [Swimmer], who tells it every frame). A pace below 0 is nobody.
+func stir(at: Vector3, yaw: float, pace: float) -> void:
+	_mat.set_shader_parameter("bather", Vector4(at.x, at.z, maxf(pace, STILL_STIRS), yaw) if pace >= 0.0 else Vector4.ZERO)
 
 
 func _process(delta: float) -> void:

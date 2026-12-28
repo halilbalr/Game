@@ -46,6 +46,10 @@ uniform vec2 hull_size = vec2(0.0);
 uniform bool hull_dry = true;
 // Her speed through the water (m/s): the wake she leaves grows with it.
 uniform float hull_speed = 0.0;
+// One who swims in it: where he breaks the water (x, z), how fast he goes
+// (m/s, never less than the little a man treading water stirs; 0 nobody) and
+// which way he heads (radians).
+uniform vec4 bather = vec4(0.0);
 // The far, flat sea is cut away under the near swell (centre x, z and half
 // size), or it shows through the deepest troughs as dark, flat patches.
 uniform vec3 near_hole = vec3(0.0, 0.0, 0.0);
@@ -269,6 +273,15 @@ void fragment() {
 		float m0 = vnoise(r);
 		grad += vec2(vnoise(r + vec2(e2 * 6.5, 0.0)) - m0, vnoise(r + vec2(0.0, e2 * 6.5)) - m0) / e2 * 0.018 * near;
 	}
+	// Rings go out from a swimmer, and he pushes a low wave before him.
+	vec2 off_him = p - bather.xy;
+	float from_him = bather.z > 0.0 ? length(off_him) : 1e3;
+	if (from_him < 6.0) {
+		// (Broken by the ripples it meets, so that it is no target drawn on the sea.)
+		float ragged = vnoise(p * 0.9 + sea_time * 0.2);
+		float ring = cos(from_him * 8.5 - sea_time * 4.6 + ragged * 5.0) * exp(-from_him * 1.25) * (0.05 + 0.2 * ragged) * (1.0 + 0.3 * bather.z);
+		grad += off_him / max(from_him, 0.05) * ring;
+	}
 	vec3 wn = normalize(vec3(-grad.x, 1.0, -grad.y));
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	float fres = pow(1.0 - clamp(dot(normalize(VIEW), NORMAL), 0.0, 1.0), 4.0);
@@ -355,6 +368,16 @@ void fragment() {
 			wake = max(wake, max(lane * 0.85, arm * 0.55));
 		}
 		foam = max(foam, clamp(wake * go * (0.45 + 0.75 * churn_n), 0.0, 1.0));
+	}
+	if (from_him < 5.0) {
+		// White where the water laps about him, and in the wash behind him.
+		vec2 on = vec2(-sin(bather.w), -cos(bather.w));
+		float ahead = dot(off_him, on);
+		float aside = abs(dot(off_him, vec2(-on.y, on.x)));
+		float stirred = vnoise(p * 4.2 + sea_time * 0.9) * 0.6 + vnoise(p * 11.0 - sea_time * 1.7) * 0.4;
+		float collar = smoothstep(0.52, 0.16, from_him + (stirred - 0.5) * 0.35);
+		float wash_behind = smoothstep(0.1, -0.5, ahead) * exp(ahead * 0.75) * smoothstep(0.42 - 0.12 * ahead, 0.05, aside) * clamp(bather.z * 0.45, 0.0, 1.0);
+		foam = max(foam, clamp(max(collar * (0.55 + 0.2 * bather.z), wash_behind) * (0.4 + 1.1 * stirred), 0.0, 1.0));
 	}
 	// The shallows: turquoise over pale sand, and the surf breaking at the
 	// waterline in bands that roll in to the beach.

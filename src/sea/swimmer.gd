@@ -21,6 +21,8 @@ signal stroke_made(hard: float)
 
 const BOOM := Vector3(0.35, 1.25, 3.5)
 const FOLLOW := 5.0
+## How soon he goes up and down with the water he lies in (1/s).
+const RIDE := 22.0
 ## Rock steeper than this throws him back; a gentler shore he can walk up.
 const TOO_STEEP := 0.55
 
@@ -74,7 +76,7 @@ func _ready() -> void:
 	add_child(camera)
 	camera.top_level = true
 	_wake = CPUParticles3D.new()
-	_wake.amount = 18 if Game.lite else 40
+	_wake.amount = 24 if Game.lite else 70
 	_wake.lifetime = 0.7
 	_wake.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	_wake.emission_sphere_radius = 0.35
@@ -86,8 +88,8 @@ func _ready() -> void:
 	_wake.scale_amount_min = 0.3
 	_wake.scale_amount_max = 1.0
 	var drop := SphereMesh.new()
-	drop.radius = 0.022
-	drop.height = 0.044
+	drop.radius = 0.011
+	drop.height = 0.024
 	drop.radial_segments = 5
 	drop.rings = 3
 	var m := StandardMaterial3D.new()
@@ -145,6 +147,8 @@ func leave() -> void:
 	release()
 	controlled = false
 	visible = false
+	if sea != null:
+		sea.stir(Vector3.ZERO, 0.0, -1.0)
 	figure.process_mode = Node.PROCESS_MODE_DISABLED
 	set_process(false)
 	set_physics_process(false)
@@ -234,7 +238,7 @@ func _physics_process(delta: float) -> void:
 	_struck_cool -= delta
 	if ground.is_valid():
 		next = _off_the_rock(next, delta)
-	next.y = lerpf(global_position.y, sea.height(next.x, next.z), minf(1.0, delta * 9.0)) if sea != null else 0.0
+	next.y = lerpf(global_position.y, sea.height(next.x, next.z), 1.0 - exp(-RIDE * delta)) if sea != null else 0.0
 	global_position = next
 	# He lies along the face of the wave he is on.
 	var f := forward()
@@ -271,6 +275,9 @@ func _process(delta: float) -> void:
 	if not holding():
 		figure.drive = lerpf(figure.drive, clampf(_throttle * 1.5, 0.0, 1.0), 1.0 - exp(-3.0 * delta))
 	_wake.emitting = _throttle > 0.3
+	if sea != null:
+		# (Where his head and shoulders come up through it, not where he is hung.)
+		sea.stir(figure.head_position(), _yaw, Vector2(velocity.x, velocity.z).length())
 	_aim_camera(delta)
 	if get_viewport().get_camera_3d() == _player.camera:
 		camera.make_current()

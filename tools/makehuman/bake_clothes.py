@@ -21,21 +21,25 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numba  # noqa: E402
 import numpy as np  # noqa: E402
-from scipy.spatial import cKDTree  # noqa: E402
+from scipy import ndimage  # noqa: E402
+from scipy.spatial import ConvexHull, cKDTree  # noqa: E402
 
 import bake_bodies as bb  # noqa: E402
 import mh_data  # noqa: E402
 
 # The garments: which body, and the cut (metres). "half" is half the width of
 # one panel at the breast and at the hem, "sleeve" how far from the middle the
-# sleeve reaches and how deep it is, "hem" where it ends above the ground as a
+# sleeve reaches and how deep it is (or deeper, for a stouter arm: half round
+# it and "ease"), "hem" where it ends above the ground as a
 # share of the way from ankle (0) to hip (1), "blouse" what is drawn up over
 # the belt.
 CUTS = {
     "tunic": {"half": 0.32, "hem_half": 0.365, "sleeve": 0.335, "deep": 0.138, "hem": 0.6, "blouse": 0.045},
     "robe": {"half": 0.365, "hem_half": 0.45, "sleeve": 0.40, "deep": 0.165, "hem": 0.05, "blouse": 0.06},
-    # A small child's: finer woven, for so small a body.
-    "smock": {"half": 0.165, "hem_half": 0.235, "sleeve": 0.29, "deep": 0.062, "hem": 0.16, "blouse": 0.012, "step": 0.0085, "cuff_even": 0.025},
+    # A small child's: finer woven, for so small a body, and closer at the neck,
+    # or it would slip off so narrow a pair of shoulders.
+    "smock": {"half": 0.165, "hem_half": 0.235, "sleeve": 0.29, "deep": 0.062, "hem": 0.16, "blouse": 0.012, "step": 0.0085, "cuff_even": 0.025, "ease": 0.012,
+              "neck_ease": 0.002, "drop": (0.012, 0.004)},
 }
 GARMENTS = [("man_a", "tunic"), ("man_b", "tunic"), ("man_c", "tunic"), ("man_d", "tunic"), ("old_man", "tunic"),
             ("old_man", "robe"), ("woman_a", "robe"), ("woman_b", "robe"), ("old_woman", "robe"),
@@ -43,14 +47,21 @@ GARMENTS = [("man_a", "tunic"), ("man_b", "tunic"), ("man_c", "tunic"), ("man_d"
 # The veil, laid on every robe these wear: half its width and its length, how
 # far off the skull it lies for the hair under it, how far down each side of
 # the head it is pinned (radians from the crown), and how far forward of the
-# crown's top that line leans (metres and radians).
+# crown's top that line leans (metres and radians); "lifted" is how much of an
+# arm's movement reaches it.
 VEILED = ("woman_a", "woman_b", "old_woman")
-VEIL = {"half": 0.42, "long": 0.86, "hair": 0.017, "pinned": 1.25, "lean": 0.42, "step": 0.0175}
+VEIL = {"half": 0.42, "long": 0.86, "hair": 0.017, "pinned": 1.25, "lean": 0.42, "step": 0.0175, "lifted": 0.3}
 # The mesh of the cloth (m); how far it lies off the skin; the arms' lift from
 # hanging (radians) at the start of the fall and at its end.
 STEP = 0.0145
 OFF = 0.007
 ARMS_FROM, ARMS_TO = 1.42, 0.24
+# How far below a sleeve's opening its cloth still goes with the arm (times how
+# deep the opening is), though never as far as the belt.
+SLEEVE_FADES = 1.0
+# The arms stretched out before him, for which the cloth is let fall a second
+# time (see Garment.reach): how far up from hanging, and out to the side (rad).
+REACH, REACH_OUT = 1.3, 0.2
 # The skirts' bones (see Skirts in src/actors/skirts.gd): eight round the hips
 # and eight at the knees, from the front (0) toward his left.
 AROUND = 8
@@ -92,6 +103,29 @@ def lifted(p, shares, joints, ang):
     return out
 
 
+def reaching(up, out):
+    """The turn (axis and angle) that takes each hanging arm [up] before him
+    and [out] to its side, the shortest way."""
+    turns = {}
+    for side, sign in (("l", -1.0), ("r", 1.0)):
+        way = np.array([sign * np.sin(out), -np.cos(out) * np.cos(up), -np.cos(out) * np.sin(up)])
+        axis = np.cross([0.0, -1.0, 0.0], way)
+        turns[side] = (axis / np.linalg.norm(axis), np.arccos(np.clip(-way[1], -1.0, 1.0)))
+    return turns
+
+
+def turned(p, shares, joints, turns):
+    """[p] with each arm turned about its shoulder by [turns]."""
+    out = p.copy()
+    for s, side in ((0, "l"), (1, "r")):
+        m = shares[:, s] > 1e-4
+        axis, angle = turns[side]
+        a = (angle * shares[m, s])[:, None]
+        d = p[m] - joints["arm_" + side]
+        out[m] = joints["arm_" + side] + d * np.cos(a) + np.cross(axis, d) * np.sin(a) + axis * (d @ axis)[:, None] * (1.0 - np.cos(a))
+    return out
+
+
 class Skin:
     """The body's surface as points close enough together to fall on."""
 
@@ -113,7 +147,12 @@ class Skin:
         self.bary = np.concatenate(self.bary)
 
     def pose(self, ang):
-        g = lifted(self.g, self.shares, self.joints, ang)
+        return self.surface(lifted(self.g, self.shares, self.joints, ang))
+
+    def reach(self, up, out):
+        return self.surface(turned(self.g, self.shares, self.joints, reaching(up, out)))
+
+    def surface(self, g):
         n = bb.normals_of(g, self.tris)
         t = self.tris[self.at]
         p = (g[t] * self.bary[:, :, None]).sum(axis=1)
@@ -216,7 +255,15 @@ class Cloth:
         round_ = np.sqrt(np.clip(1.0 - (np.abs(x) / (cut["half"] * 1.2)) ** 2, 0.05, 1.0))
         sleeve = np.abs(x) > cut["half"] - 0.05
         depth = np.where(sleeve, 0.085, chest + 0.03) * np.where(self.panel == 2, 0.0, np.maximum(round_, 0.45))
-        self.x = np.stack([x, top + 0.055 - self.pat[:, 1], joints["spine"][2] + lay * depth], axis=1)
+        # (The shoulder's seam lies over the arm, and the sleeve's lower side
+        # under it: the arm is in the sleeve from the first.)
+        arm = joints["arm_l"]
+        out = np.abs(x) - abs(arm[0])
+        over = smooth((np.abs(x) - cut["neck"]) / (abs(arm[0]) - cut["neck"]))
+        along = arm[1] - np.maximum(out, 0.0) / np.tan(ARMS_FROM) + (deep + 1) * STEP * 0.5
+        y = top + 0.055 + (along - top - 0.055) * over - self.pat[:, 1]
+        z = joints["spine"][2] + (arm[2] - joints["spine"][2]) * over
+        self.x = np.stack([x, y, z + lay * depth], axis=1)
         self.belt = np.nonzero(np.abs(self.pat[:, 1] - belt_row * STEP) < STEP * 1.2)[0]
 
 
@@ -293,9 +340,29 @@ def apart(x, head, nxt, cells, near, far):
                         j = nxt[j]
 
 
-def drape(cloth, skin, belt_y, frames=260, sub=8):
+def drape(cloth, skin, belt_y):
     """Lets the cloth fall, the arms come down in it and the belt draw in."""
-    x = cloth.x.copy()
+    def pose(f):
+        k = np.clip((f - 25) / 110.0, 0.0, 1.0)
+        return ("lift", ARMS_FROM + (ARMS_TO - ARMS_FROM) * k * k * (3 - 2 * k))
+    # The belt goes on when the cloth hangs, and draws it in and up.
+    return let_fall(cloth, skin, belt_y, cloth.x, 260, pose, lambda f: np.clip((f - 120) / 50.0, 0.0, 1.0))
+
+
+def stretch(cloth, skin, belt_y, x):
+    """The cloth as it lies once he has brought his arms up before him, from
+    [x], as it hung."""
+    def pose(f):
+        k = np.clip(f / 90.0, 0.0, 1.0)
+        k = k * k * (3 - 2 * k)
+        return ("reach", max(REACH * k, 1e-3), ARMS_TO + (REACH_OUT - ARMS_TO) * k)
+    return let_fall(cloth, skin, belt_y, x, 170, pose, lambda f: 1.0)
+
+
+def let_fall(cloth, skin, belt_y, x, frames, pose_at, girt, sub=8):
+    """Lets the cloth fall from [x] for so many [frames], on him as he moves
+    by [pose_at] and with the belt drawn by [girt]."""
+    x = x.copy()
     v = np.zeros_like(x)
     dt = 1.0 / 60.0 / sub
     give = np.choose(cloth.kind, [1.0, 0.18, 0.02, 0.02])
@@ -304,15 +371,12 @@ def drape(cloth, skin, belt_y, frames=260, sub=8):
     nxt = np.empty(len(x), dtype=np.int64)
     cells = np.empty((len(x), 3), dtype=np.int64)
     far = np.stack([cloth.pat[:, 0], cloth.pat[:, 1], np.where(cloth.panel == 2, 0, cloth.panel)], axis=1).astype(np.float64)
-    pose = None
+    held = None
     for f in range(frames):
-        k = np.clip((f - 25) / 110.0, 0.0, 1.0)
-        ang = ARMS_FROM + (ARMS_TO - ARMS_FROM) * k * k * (3 - 2 * k)
-        if pose is None or (0.0 < k < 1.0):
-            pose = skin.pose(ang)
-        sp, sn, tree = pose
-        # The belt goes on when the cloth hangs, and draws it in and up.
-        g = np.clip((f - 120) / 50.0, 0.0, 1.0)
+        if pose_at(f) != held:
+            held = pose_at(f)
+            sp, sn, tree = skin.pose(*held[1:]) if held[0] == "lift" else skin.reach(*held[1:])
+        g = girt(f)
         rest = cloth.rest * (1.0 - cloth.gather * g * (1.0 - cloth.cut["at_waist"]))
         _, at = tree.query(x, workers=1)
         p0, n0 = sp[at], sn[at]
@@ -366,6 +430,26 @@ def spread(w, pairs, times, k=0.5):
     return w
 
 
+def arm_girth(g, shares, joints, down):
+    """How far it is round his arm, [down] from the shoulder (m): what the
+    opening of a sleeve must let through."""
+    most = 0.0
+    for s, side in ((0, "l"), (1, "r")):
+        c = joints["arm_" + side]
+        ring = g[(shares[:, s] > 0.9) & (np.abs(c[1] - g[:, 1] - down) < 0.02)][:, [0, 2]]
+        most = max(most, ConvexHull(ring).area)
+    return most
+
+
+def unit(n):
+    return n / np.maximum(np.linalg.norm(n, axis=1), 1e-9)[:, None]
+
+
+def smooth(t):
+    t = np.clip(t, 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
 def weights(cloth, x, pairs, base, skin, skin_v, j, sleeves=None):
     """The bones each point goes with: the breast, the arms, the hips, and
     below them the skirts' own."""
@@ -388,6 +472,16 @@ def weights(cloth, x, pairs, base, skin, skin_v, j, sleeves=None):
         px, py = np.abs(cloth.pat[:, 0]), cloth.pat[:, 1]
         own = np.clip((px - out * 0.62) / (out * 0.5), 0.0, 1.0) * np.clip((deep * 1.35 - py) / (deep * 0.45), 0.0, 1.0)
         arms = arms * own[:, None]
+    else:
+        # An arm goes through its opening, and takes it along whole, the side
+        # that hangs down by the ribs too: less and less of what is under it.
+        out = abs(j["arm_l"][0])
+        px, py = cloth.pat[:, 0], cloth.pat[:, 1]
+        fades = min(deep * SLEEVE_FADES, cloth.belt_row * STEP - 0.05 - deep * 1.05)
+        own = smooth((np.abs(px) - out * 0.95) / (0.6 * (np.abs(px).max() - out))) * (1.0 - smooth((py - deep * 1.05) / fades))
+        for s, side in ((0, "l"), (1, "r")):
+            arms[:, s] = np.maximum(arms[:, s], own * (px * j["arm_" + side][0] > 0.0))
+        arms /= np.maximum(arms.sum(axis=1), 1.0)[:, None]
     # (A small child is measured by its own size.)
     size = 1.0 if j["hips"][1] > 0.6 else j["hips"][1] / 0.93
     hip = np.clip((j["spine"][1] + 0.05 * size - x[:, 1]) / (0.1 * size), 0.0, 1.0)
@@ -465,7 +559,7 @@ class Oblong:
     def __init__(self, cut, centre, radius_at):
         step = cut["step"]
         half, rows = int(round(cut["half"] / step)), int(round(cut["long"] / step)) + 1
-        wide = 2 * half + 1
+        wide = self.wide = 2 * half + 1
         r, c = np.divmod(np.arange(rows * wide), wide)
         self.pat = np.stack([(c - half) * step, r * step], axis=1)
         self.panel = np.zeros(len(self.pat), dtype=int)
@@ -527,14 +621,50 @@ def fall(cloth, sp, sn, frames=230, sub=8):
             x[hit] += n0[hit] * (OFF - d[hit])[:, None]
             x[cloth.pins] = cloth.held
             v = (x - was) / dt
+            # (Wool on wool: it stays where it lies on her head and shoulders.)
             slide = v[hit]
-            v[hit] = (slide - (slide * n0[hit]).sum(axis=1)[:, None] * n0[hit]) * 0.93
+            slips = 0.93 - 0.6 * smooth(n0[hit][:, 1] / 0.5)
+            v[hit] = (slide - (slide * n0[hit]).sum(axis=1)[:, None] * n0[hit]) * slips[:, None]
             speed = np.linalg.norm(v, axis=1)
             fast = speed > 2.5
             v[fast] *= (2.5 / speed[fast])[:, None]
+        # She wears it straight: it does not creep off to one side.
+        aside = x[:, 0].reshape(-1, cloth.wide).mean(axis=1)
+        x[:, 0] -= 0.2 * np.repeat(aside, cloth.wide)
         if f > frames - 60:
             v *= 0.9
     return x
+
+
+def outside(x, n):
+    """What a veil lies on over cloth [x] facing [n]: its shoulders as they are,
+    and below them its outside all round, bridged from fold to fold, for it
+    does not fall into them. Points, how they face, and which of the cloth's own
+    lie outermost."""
+    middle = np.array([0.0, 0.0, np.median(x[:, 2])])
+    rel = x - middle
+    r = np.hypot(rel[:, 0], rel[:, 2])
+    round_, step = 120, 0.01
+    a = np.round(np.arctan2(rel[:, 0], rel[:, 2]) / (2 * np.pi) * round_).astype(int) % round_
+    low = x[:, 1].min()
+    y = np.round((x[:, 1] - low) / step).astype(int)
+    far = np.zeros((round_, y.max() + 1))
+    np.maximum.at(far, (a, y), r)
+    far = ndimage.grey_closing(far, size=(13, 9), mode=("wrap", "nearest"))
+    out = r > far[a, y] - 0.012
+    far = np.maximum(ndimage.gaussian_filter(far, (2.0, 1.5), mode=("wrap", "nearest")), far)
+    far = ndimage.gaussian_filter(far, (1.0, 1.0), mode=("wrap", "nearest"))
+    way = np.arange(round_) / round_ * 2 * np.pi
+    high = low + np.arange(far.shape[1]) * step
+    p = np.stack([far * np.sin(way)[:, None], np.broadcast_to(high, far.shape), far * np.cos(way)[:, None]], axis=-1)
+    along = np.roll(p, -1, axis=0) - np.roll(p, 1, axis=0)
+    m = np.cross(np.gradient(p, axis=1), along)
+    m /= np.maximum(np.linalg.norm(m, axis=2), 1e-9)[:, :, None]
+    if (m[:, 0] * p[:, 0]).sum() < 0:
+        m = -m
+    side = (m[:, :, 1] < 0.5) & (far > 0.08)
+    top = out & (n[:, 1] > 0.3)
+    return np.concatenate([x[top], p[side] + middle]), np.concatenate([n[top], m[side]]), out
 
 
 def veil(robe, g, body_tris, j, name):
@@ -556,12 +686,13 @@ def veil(robe, g, body_tris, j, name):
         return far[near].mean()
 
     hair = VEIL["hair"] * np.clip((g[up, 1] - chin) / 0.05, 0.0, 1.0)
-    sp = np.concatenate([g[up] + n[up] * hair[:, None], robe["x"]])
-    sn = np.concatenate([n[up], robe["n"]])
+    rx, rn, out = outside(robe["x"], robe["n"])
+    sp = np.concatenate([g[up] + n[up] * hair[:, None], rx])
+    sn = np.concatenate([n[up], rn])
     cloth = Oblong(VEIL, centre, radius_at)
     x = fall(cloth, sp, sn)
     pairs = around(len(x), cloth.quads)
-    x = spread(x, pairs, 1, 0.5)
+    x = spread(x, pairs, 3, 0.5)
     # What the evening has drawn into the folds beneath comes out of them.
     under = cKDTree(sp)
     for _ in range(8):
@@ -572,9 +703,15 @@ def veil(robe, g, body_tris, j, name):
         short = np.where(far[:, 0] < 0.04, np.maximum(OFF * 0.8 - d, 0.0), 0.0)
         x += way * short[:, None]
     # Above the neck it goes with the head, below as the robe under it.
-    _, at = cKDTree(robe["x"]).query(x)
+    _, at = cKDTree(robe["x"][out]).query(x)
+    at = np.nonzero(out)[0][at]
     full = np.zeros((len(x), len(bb.BONES) + 2 * AROUND))
     np.add.at(full, (np.arange(len(x))[:, None], robe["bones"][at]), robe["w"][at])
+    # (It lies on the shoulders and hangs down the back: an arm held out lifts
+    # it a little, and does not take it along.)
+    for s in ("l", "r"):
+        full[:, bb.B["spine"]] += full[:, bb.B["arm_" + s]] * (1.0 - VEIL["lifted"])
+        full[:, bb.B["arm_" + s]] *= VEIL["lifted"]
     t = np.clip((x[:, 1] - head[1] + 0.075) / 0.11, 0.0, 1.0)
     t = t * t * (3 - 2 * t)
     full *= (1.0 - t)[:, None]
@@ -592,6 +729,26 @@ def veil(robe, g, body_tris, j, name):
     info = {"body": name, "kind": "veil", "verts": len(x), "tris": len(tris), "hem": float(x[:, 1].min() - j["hips"][1])}
     return {"x": x, "n": m, "bones": bones, "w": w, "tris": tris, "uv": cloth.pat, "hem": cloth.long - cloth.pat[:, 1],
             "cuff": cloth.half - np.abs(cloth.pat[:, 0]), "neck": cloth.pat[:, 1], "fold": hollows(x, m, pairs), "info": info}
+
+
+def brought_back(y, n, arms, j):
+    """Points [y] and normals [n] of the cloth on arms stretched before him, as
+    they are to lie on hanging arms for the skeleton to bring them there:
+    each goes with the arms by its share of them [arms]."""
+    turns = reaching(REACH, REACH_OUT)
+    M = np.tile(np.eye(3), (len(y), 1, 1))
+    at = y.copy()
+    for s, side in ((0, "l"), (1, "r")):
+        axis, angle = turns[side]
+        K = np.array([[0, -axis[2], axis[1]], [axis[2], 0, -axis[0]], [-axis[1], axis[0], 0]])
+        R = np.eye(3) + np.sin(angle) * K + (1.0 - np.cos(angle)) * (K @ K)
+        w = arms[:, s]
+        M += w[:, None, None] * (R - np.eye(3))
+        c = j["arm_" + side]
+        at -= w[:, None] * (c - R @ c)
+    back = np.linalg.inv(M)
+    m = np.einsum("nij,nj->ni", back, n)
+    return np.einsum("nij,nj->ni", back, at), unit(m)
 
 
 def one(job):
@@ -628,8 +785,9 @@ def bake(base, targets, body_cfg, kind, name):
     for key in ("half", "hem_half"):
         cut[key] *= 0.5 + 0.5 * big
     cut["sleeve"] = shoulder + cut["sleeve"] - 0.17
-    cut["neck"] = fit["neck"][0] + 0.010
-    cut["drop"] = (0.036, 0.008)
+    cut["neck"] = fit["neck"][0] + cut.get("neck_ease", 0.010)
+    cut["deep"] = max(cut["deep"], arm_girth(g[body_v], shares[body_v], j, cut["sleeve"] - shoulder) * 0.5 + cut.get("ease", 0.03))
+    cut["drop"] = cut.get("drop", (0.036, 0.008))
     belt_y = j["spine"][1] + (0.075 if female else 0.045)
     ankle, hip = j["ankle_l"][1], j["hips"][1]
     hem_y = ankle + (hip - ankle) * cut["hem"]
@@ -638,7 +796,7 @@ def bake(base, targets, body_cfg, kind, name):
     round_waist = np.pi * (waist[1] + (waist[2] + waist[3]) * 0.5)
     cut["at_waist"] = min(1.0, round_waist * 1.04 / (4.0 * cut["half"]))
     cloth = Cloth(cut, j, belt_y, hem_y, max(trunk[:, 2].max(), trunk[:, 3].max()))
-    x = drape(cloth, skin, belt_y)
+    hung = x = drape(cloth, skin, belt_y)
     quads = cloth.quads
     pairs = around(len(x), quads)
     # The jitter of the threads taken out, the folds left.
@@ -658,6 +816,15 @@ def bake(base, targets, body_cfg, kind, name):
         tris = tris[:, [0, 2, 1]]
         n = -n
     fold = hollows(x, n, pairs)
+    # With his arms before him: that shape, carried back to where they hang
+    # (the skeleton will take it there again), is what the game adds as they rise.
+    out = None
+    if kind != "smock":
+        y = even_cuffs(spread(stretch(cloth, skin, belt_y, hung), pairs, 1, 0.5), tris, cuff, within=0.055)
+        out = brought_back(y, bb.normals_of(y, tris), arms, j)
+        # (Not at the belt, nor under it.)
+        k = smooth((cloth.belt_row * STEP - 0.03 - cloth.pat[:, 1]) / 0.12)[:, None]
+        out = ((out[0] - x) * k, unit(n + (out[1] - n) * k))
     # Paint: how near an edge (the hem, a cuff, the neck) each point lies, for
     # the woven borders.
     at = cloth.pat
@@ -674,7 +841,7 @@ def bake(base, targets, body_cfg, kind, name):
     wd, df, db, e = bb.superellipse_fit(rel, None, 0.004)
     info = {"body": name, "kind": kind, "belt": [mid[1] - j["spine"][1], wd, df, db, mid[2] - j["spine"][2], e],
             "verts": len(x), "tris": len(tris), "hem": float(x[:, 1].min() - hip)}
-    made = [{"x": x, "n": n, "bones": bones, "w": w, "tris": tris, "uv": at, "hem": hem, "cuff": cuff, "neck": neck, "fold": fold, "info": info}]
+    made = [{"x": x, "n": n, "reach": out, "bones": bones, "w": w, "tris": tris, "uv": at, "hem": hem, "cuff": cuff, "neck": neck, "fold": fold, "info": info}]
     if kind == "robe" and name in VEILED:
         made.append(veil(made[0], g, bb.tris_of(body_q), j, name))
     return made
@@ -699,6 +866,9 @@ def main():
         # Positions in tenths of a millimetre; normals and weights in bytes.
         w.put("pos", np.round(b["x"] * 10000).reshape(-1), "<i2")
         w.put("nrm", np.round(b["n"] * 127).reshape(-1), "i1")
+        if b.get("reach") is not None:
+            w.put("reach", np.round(b["reach"][0] * 10000).reshape(-1), "<i2")
+            w.put("reach_nrm", np.round(b["reach"][1] * 127).reshape(-1), "i1")
         w.put("bones", b["bones"].reshape(-1), "u1")
         ww = np.round(b["w"] * 255).astype(int)
         ww[:, 0] += 255 - ww.sum(axis=1)

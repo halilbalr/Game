@@ -22,7 +22,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 col = pow(COLOR.rgb, vec3(2.2));
+	vec3 col = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	ALBEDO = web_out(col);
 	ROUGHNESS = rough;
 	SPECULAR = 0.2;

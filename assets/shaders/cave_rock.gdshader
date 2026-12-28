@@ -16,8 +16,8 @@ uniform float height = 10.5;
 
 group_uniforms photo;
 uniform bool use_photo = false;
-uniform float photo_tone_amount : hint_range(0.0, 1.0) = 0.75;
-uniform float photo_bump : hint_range(0.0, 3.0) = 1.3;
+uniform float photo_tone_amount : hint_range(0.0, 1.0) = 0.6;
+uniform float photo_bump : hint_range(0.0, 3.0) = 1.0;
 uniform sampler2D cliff_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D cliff_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D cliff_arm : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -58,7 +58,7 @@ void fragment() {
 		stone = photo_tone(p.albedo, cliff_mean, stone, photo_tone_amount);
 		rough = p.rough;
 		AO = p.ao;
-		AO_LIGHT_AFFECT = 0.55;
+		AO_LIGHT_AFFECT = 0.35;
 		NORMAL = normalize((VIEW_MATRIX * vec4(normalize(wn), 0.0)).xyz);
 	}
 	float soot = smoothstep(0.35, 1.0, y / roof + (broad - 0.5) * 0.5);

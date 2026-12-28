@@ -101,7 +101,8 @@ func test_neither_tunic_nor_kilt_shows_at_a_bronze_waist() -> void:
 		# Arrange: what he wears on his trunk and his hips, together.
 		var h := _man(id)
 		var tris := _triangles(h._torso.mesh, Transform3D.IDENTITY)
-		var hips := _triangles((h._body.get_child(0) as MeshInstance3D).mesh, Transform3D(Basis.IDENTITY, -h._spine.position))
+		var kilt := h.find_child("Kilt", true, false) as MeshInstance3D
+		var hips := _triangles(kilt.mesh, Transform3D(Basis.IDENTITY, -MHBody.joint(str(h.look["body"]), "spine")))
 		tris.append_array(hips)
 		# Act: looked at all round, level with the waist.
 		var cloth := 0

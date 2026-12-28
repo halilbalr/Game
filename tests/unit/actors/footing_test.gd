@@ -54,3 +54,27 @@ func test_a_corner_is_not_passed_before_he_comes_to_it() -> void:
 	eq(Footing.next_on(way, 1, Vector3(0.9, 0.0, -1.25), 0.8), 1, "a wall's length off it, he still makes for it")
 	eq(Footing.next_on(way, 1, Vector3(1.9, 0.0, -1.4), 0.8), 2, "near it he turns")
 	eq(Footing.next_on(way, 1, Vector3(3.6, 0.0, -0.6), 0.8), 2, "and carried wide of it, he does not go back")
+
+
+## A plank up to a ship's deck, come to from beside it: he goes round to its
+## foot before he goes up, or he walks against its side for ever. (The way as
+## it was found by the ships at Troy, a point of it given twice.)
+func test_a_plank_is_gone_up_from_its_foot() -> void:
+	# Arrange
+	var way := PackedVector3Array([Vector3(-10.3, 1.2, 106.8), Vector3(-12.8, 1.2, 106.8), Vector3(-13.2, 1.2, 106.0), Vector3(-13.2, 1.2, 106.0),
+		Vector3(-8.7, 3.1, 105.3), Vector3(-7.2, 3.7, 105.0), Vector3(-6.8, 3.7, 105.0)])
+	var beside := 106.3
+	var foot := -12.3
+	for pace: float in [1.0, 3.0, 4.6]:
+		var pos := Vector3(-10.3, 0.9, 106.5)
+		var at := 0
+		# Act
+		for i in 900:
+			at = Footing.next_on(way, at, pos, maxf(0.8, pace * 0.14))
+			var step := (way[at] - pos) * Vector3(1, 0, 1)
+			var to := pos + step.limit_length(pace / 60.0)
+			if pos.z >= beside and to.z < beside and to.x > foot:
+				to.z = pos.z
+			pos = to
+		# Assert
+		check(pos.distance_to(Vector3(-6.8, 0.9, 105.0)) < 0.3, "at %.1f m/s he comes up on to the deck (%s, for point %d)" % [pace, pos, at])

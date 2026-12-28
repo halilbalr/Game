@@ -89,3 +89,49 @@ func test_a_long_frame_does_not_throw_it_about() -> void:
 		s.step(dt, Vector3(0.8, 0, 0), Vector3(-0.3, 0, 0), -0.4, -0.2, DOWN, STILL)
 		for a in s.angles:
 			check(a.length() < 1.6, "%.3f" % (a.length()))
+
+
+## A man in plate, whose kilt is not draped cloth: a thigh he lifts takes the
+## kilt and the bronze over it along, and does not come through them.
+func test_the_kilt_under_plate_goes_with_a_lifted_thigh() -> void:
+	# Arrange
+	var man := Humanoid.new()
+	tree.root.add_child(man)
+	man.setup("hector", Data.characters["outfits"]["hector"], 0, "")
+	man.settle()
+	var kilt := man.find_child("Kilt", true, false) as MeshInstance3D
+	check(kilt != null, "he wears a kilt under his plate")
+	if kilt == null:
+		return
+	# Act: the way it reaches before him as he stands, and on one knee.
+	var ahead := func() -> float:
+		var most := 0.0
+		for s in kilt.mesh.get_surface_count():
+			for p in Humanoid.posed(kilt, s, 3):
+				most = maxf(most, -(man.global_transform.affine_inverse() * p).z)
+		return most
+	var standing: float = ahead.call()
+	man.stance = &"kneel"
+	for i in 30:
+		man._process(0.05)
+	var kneeling: float = ahead.call()
+	# Assert
+	check(kneeling > standing + 0.07, "on one knee his kilt lies over his thigh (%.2f m before him, %.2f standing)" % [kneeling, standing])
+	man.queue_free()
+
+
+## Under a cloak the cloth behind goes no further back than the cloak hangs.
+func test_skirts_stay_within_the_cloak() -> void:
+	# Arrange
+	var s := Skirts.new()
+	s.behind = 0.1
+	# Act: one leg far back, as in a stride.
+	for i in 40:
+		s.step(0.03, Vector3(0.4, 0.0, 0.0), Vector3(-0.6, 0.0, 0.0), 0.0, -0.4, Vector3.DOWN, Vector3.ZERO)
+	# Assert
+	var least := 0.0
+	for i in Skirts.AROUND:
+		if cos(TAU * i / Skirts.AROUND) < -0.3:
+			least = minf(least, s.angles[i].x)
+	check(least >= -0.1001, "it stays within the cloak (%.2f)" % least)
+	check(s.angles[0].x > 0.3, "before him it goes with the leg (%.2f)" % s.angles[0].x)

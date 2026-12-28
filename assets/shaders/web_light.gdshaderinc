@@ -51,7 +51,7 @@ vec3 web_missing(vec3 sunlit, vec3 albedo, float metal, vec3 nrm, vec3 view, vec
 #ifdef WEB_LIGHT
 // As the engine lights a surface that has no light() of its own.
 void light() {
-	float ndl = max(dot(NORMAL, LIGHT), 0.0);
+	float ndl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
 	float ndv = max(dot(NORMAL, VIEW), 1e-4);
 	vec3 h = normalize(VIEW + LIGHT);
 	float ndh = clamp(dot(NORMAL, h), 0.0, 1.0);

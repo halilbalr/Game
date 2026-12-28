@@ -14,6 +14,8 @@ var _meter_label: String = ""
 var _meter_tint: Color = SONG
 var _meter_bad: bool = true
 var _root: Control
+## How dark it is behind the middle of what is said out of a scene.
+const SHADE := 0.42
 ## Lines of a speech shown at a time while a scene is filmed.
 const SCENE_LINES := 2
 ## The colour of the Sirens' song in its meter.
@@ -24,6 +26,9 @@ var _objective: Label
 var _objective_sub: Label
 var _speaker: Label
 var _speech: Label
+## A soft dark breath behind what is said while he plays, so that it reads
+## against sky, sand and sunlit stone alike.
+var _speech_shade: TextureRect
 ## Where speech stands out of a scene: the height of the screen it hangs
 ## from, and how far from it the name and the words are.
 var _speech_home: Array = [1.0, 0.0, 0.0]
@@ -54,6 +59,10 @@ var _speech_long: float = 0.0
 var _said: String = ""
 var _pages: PackedStringArray = PackedStringArray()
 var _toast_left: float = 0.0
+## How long the notice has been in sight, and how long is enough to have read
+## that it was there (s).
+var _toast_seen: float = 0.0
+const TOAST_TOLD := 1.0
 var _detection: float = 0.0
 var _alarm: float = -1.0
 var _alarm_total: float = 1.0
@@ -142,6 +151,21 @@ func _init() -> void:
 		_speech.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 		_speech.position = Vector2(-640, -204)
 		_speech.size = Vector2(1280, 110)
+	_speech.add_theme_color_override("font_outline_color", Color(0.03, 0.025, 0.02, 0.75))
+	_speech.add_theme_constant_override("outline_size", 5)
+	_speech_shade = TextureRect.new()
+	var soft := GradientTexture2D.new()
+	soft.fill = GradientTexture2D.FILL_RADIAL
+	soft.fill_from = Vector2(0.5, 0.5)
+	soft.fill_to = Vector2(1.0, 0.5)
+	soft.gradient = Gradient.new()
+	soft.gradient.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	soft.gradient.colors = PackedColorArray([Color(0, 0, 0, SHADE), Color(0, 0, 0, SHADE * 0.7), Color(0, 0, 0, 0)])
+	_speech_shade.texture = soft
+	_speech_shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_speech_shade.stretch_mode = TextureRect.STRETCH_SCALE
+	_speech_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_speech_shade)
 	_root.add_child(_speaker)
 	_root.add_child(_speech)
 	_speech_home = [_speech.anchor_top, _speaker.offset_top, _speech.offset_top]
@@ -257,6 +281,9 @@ func _refresh_weapon() -> void:
 func set_objective(text: String, marker: Variant = null, sub: String = "") -> void:
 	if text != _objective.text and text != "":
 		Sfx.play(&"objective", -8.0)
+	if text != _objective.text and _toast_seen > TOAST_TOLD:
+		# (What was said of the last thing to do is not said of the next.)
+		_toast_left = 0.0
 	_objective.text = text
 	_objective_sub.text = sub
 	_marker = marker
@@ -397,6 +424,7 @@ func hush() -> void:
 func toast(text: String, seconds: float = 2.5) -> void:
 	_toast.text = text
 	_toast_left = seconds
+	_toast_seen = 0.0
 
 
 ## Shows or hides the watchman's-eye meter.
@@ -550,11 +578,20 @@ func _process(delta: float) -> void:
 	var bar := mission.cinema.bar_height() if mission != null and mission.cinema != null else 0.0
 	if bar <= 0.0:
 		_toast_left = maxf(_toast_left - delta, 0.0)
+		_toast_seen += delta
 	_objective.visible = bar <= 0.0
 	_objective_sub.visible = bar <= 0.0
 	_place_speech(bar)
 	_speaker.visible = _speech_left > 0.0
 	_speech.visible = _speech_left > 0.0
+	_speech_shade.visible = _speech.visible and bar <= 0.0
+	if _speech_shade.visible:
+		# About the words themselves, however many lines of them there are.
+		var tall := _speech.get_line_height() * _speech.get_line_count()
+		var wide := minf(_speech.get_theme_font("font").get_string_size(_speech.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+			_speech.get_theme_font_size("font_size")).x, _speech.size.x)
+		_speech_shade.size = Vector2(wide * 1.3 + 120.0, tall * 2.0 + 60.0)
+		_speech_shade.position = _speech.position + Vector2(_speech.size.x * 0.5, tall * 0.5) - _speech_shade.size * 0.5
 	_toast.visible = _toast_left > 0.0 and not (mission != null and mission.cinema != null and mission.cinema.barred())
 	_skip.visible = not Game.mobile and mission != null and mission.can_skip()
 	# No weapon name over a scene: it is gear, not the story.
@@ -675,7 +712,7 @@ func _draw_bars() -> void:
 			_bars.draw_rect(Rect2(c.x - bw * 0.5, c.y + 52, bw, 6), Color(0, 0, 0, 0.6))
 			_bars.draw_rect(Rect2(c.x - bw * 0.5, c.y + 52, bw * clampf(_alarm / _alarm_total, 0.0, 1.0), 6), Ui.BLOOD.lightened(0.2))
 	# A named meter (the pull of the Sirens' song).
-	if _meter >= 0.0 and not _meter_label.is_empty() and player.is_alive():
+	if _meter >= 0.0 and not _meter_label.is_empty() and player.is_alive() and not in_scene:
 		var bw := 420.0
 		var bx := vp.x * 0.5 - bw * 0.5
 		var by := 54.0

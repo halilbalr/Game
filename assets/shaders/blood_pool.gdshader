@@ -33,14 +33,16 @@ void fragment() {
 	float thick = smoothstep(0.0, 0.3, h);
 	vec2 e = vec2(0.012, 0.0);
 	vec2 slope = vec2(smoothstep(0.0, 0.08, lies(on + e.xy)) - smoothstep(0.0, 0.08, h), smoothstep(0.0, 0.08, lies(on + e.yx)) - smoothstep(0.0, 0.08, h));
-	vec3 col = web_lin(blood) * mix(vec3(0.62), vec3(0.16, 0.12, 0.12), thick);
+	vec3 col = web_lin(blood) * mix(vec3(0.95, 0.7, 0.6), vec3(0.42, 0.22, 0.2), thick);
 	ALBEDO = web_out(col);
 	ALPHA = smoothstep(0.0, 0.03, h) * mix(0.72, 0.97, thick);
-	ROUGHNESS = mix(0.3, 0.09, thick);
-	SPECULAR = 0.5;
+	// (Half sunk in the earth it mirrors little: under a blue sky a bright
+	// mirror would make it violet.)
+	ROUGHNESS = mix(0.45, 0.2, thick);
+	SPECULAR = 0.26;
 	NORMAL = normalize(NORMAL - (VIEW_MATRIX * vec4(slope.x, 0.0, slope.y, 0.0)).xyz * 0.5);
 }
 
 #define WEB_LIGHT
-#define WEB_SPECULAR 0.5
+#define WEB_SPECULAR 0.26
 #include "res://assets/shaders/web_light.gdshaderinc"

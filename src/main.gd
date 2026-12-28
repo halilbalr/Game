@@ -72,6 +72,9 @@ func _ready() -> void:
 	if Game.args.has("costs"):
 		add_child((load("res://src/debug/costs.gd") as GDScript).new())
 	if Game.args.has("shot"):
+		# --broken: every picture is searched for pixels that are no colour at
+		# all (what a shader makes of 0/0), which the glow blows up to a flash.
+		get_viewport().use_hdr_2d = Game.args.has("broken") or get_viewport().use_hdr_2d
 		await _capture()
 
 
@@ -85,6 +88,25 @@ func _frames(count: int) -> void:
 func _seen(on: bool) -> void:
 	RenderingServer.render_loop_enabled = on
 	get_viewport().disable_3d = not on
+
+
+## How many pixels of [param img] are no colour at all, and where the first of
+## them are in the world, a metre and five metres out.
+func _broken(img: Image) -> String:
+	img.convert(Image.FORMAT_RGBAF)
+	var light := img.get_data().to_float32_array()
+	var wide := img.get_width()
+	var out := ""
+	var many := 0
+	for i in range(0, light.size(), 4):
+		if is_finite(light[i] + light[i + 1] + light[i + 2]):
+			continue
+		many += 1
+		if many <= 3:
+			var at := Vector2((i / 4) % wide, (i / 4) / wide)
+			var cam := get_viewport().get_camera_3d()
+			out += " %s (%s, %s)" % [at, cam.project_position(at, 1.0), cam.project_position(at, 5.0)]
+	return "%d broken pixels%s" % [many, out]
 
 
 func _capture() -> void:
@@ -139,8 +161,18 @@ func _capture() -> void:
 		for i in frames:
 			_seen(not Game.args.has("strip") or i >= frames - 2)
 			await get_tree().process_frame
+			var env := get_viewport().find_world_3d().environment
+			if Game.args.has("broken") and env != null:
+				# (What comes after the shaders would hide what they made; and
+				# most of it is made at the edges, where these are smoothed.)
+				get_viewport().msaa_3d = Viewport.MSAA_2X
+				env.glow_enabled = false
+				env.adjustment_enabled = false
+				env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 		await RenderingServer.frame_post_draw
 		var img := get_viewport().get_texture().get_image()
+		if Game.args.has("broken"):
+			print("shot %d: %s" % [ci, _broken(img)])
 		var path: String = (Game.args["shot"] as String).replace(".png", "_%d.png" % ci)
 		img.save_png(path)
 		print("shot saved: %s (%d triangles, %d draw calls)" % [path,

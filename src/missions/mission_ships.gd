@@ -839,7 +839,9 @@ func _hector_at_the_stern() -> void:
 	await speak_over("stern", [
 		pic(post + Vector3(-4.6, 0.9, -5.0), post + Vector3(0, 2.4, 0), post + Vector3(-3.3, 1.2, -3.4), post + Vector3(0, 1.9, -0.2), 4.6, 42.0),
 		pic(post + Vector3(-1.9, 1.75, 0.35), post + Vector3(0.05, 1.62, -0.35), post + Vector3(-1.5, 1.72, 0.2), post + Vector3(0.05, 1.68, -0.4), 4.4, 34.0)])
-	# He turns to his men, one hand on her still, and with the other calls them.
+	# He turns to his men, one hand on her still at an arm's length, and with
+	# the other calls them.
+	hector.global_position = _g(-0.12, post.z - 0.84, 0.02)
 	hector.rotation.y = PI * 0.5 - 0.45
 	him.end_deed()
 	him.perform(&"keep_post", hold)
@@ -873,6 +875,8 @@ func _hector_at_the_stern() -> void:
 	hector.invulnerable = false
 	hector.hold = false
 	hector.engage_range = 30.0
+	# (It is Ajax he has come for: he does not go down to the sand after another.)
+	hector.quarry = player
 	hector.least_health = hector.max_health * _num("hector_until", 0.45)
 	hector.resume_fight()
 	scene_end()

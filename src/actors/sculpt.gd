@@ -275,7 +275,7 @@ static func noise(a: float, b: float) -> float:
 ## Turns a builder's triangles into a mesh that carries simpler versions of
 ## itself, which the renderer swaps in as the figure gets small on screen: a
 ## man across the field costs a fraction of one at arm's length.
-static func mesh_with_lods(gb: GeoBuilder, mats: Dictionary) -> ArrayMesh:
+static func mesh_with_lods(gb: GeoBuilder, mats: Dictionary, hang: Callable = Callable()) -> ArrayMesh:
 	var plain := gb.build_mesh(mats)
 	if plain.get_surface_count() == 0:
 		# Nothing to wear on that part (a head under a draped veil).
@@ -285,6 +285,9 @@ static func mesh_with_lods(gb: GeoBuilder, mats: Dictionary) -> ArrayMesh:
 		var st := SurfaceTool.new()
 		st.create_from(plain, i)
 		st.index()
-		importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays(), [], {}, plain.surface_get_material(i))
+		var arrays := st.commit_to_arrays()
+		if hang.is_valid():
+			hang.call(arrays)
+		importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, plain.surface_get_material(i))
 	importer.generate_lods(30.0, 60.0, [])
 	return importer.get_mesh()

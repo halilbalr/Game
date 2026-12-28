@@ -56,6 +56,7 @@ const OF := {
 	&"scornful": [&"dismiss", &"still", &"spread", &"refuse"],
 	&"stern": [&"still", &"open", &"point", &"refuse"],
 	&"afraid": [&"clutch", &"refuse", &"plead"],
+	&"moved": [&"plead", &"heart", &"offer"],
 	&"urgent": [&"sweep", &"point", &"raise", &"offer"],
 	&"surprised": [&"refuse", &"offer", &"spread"],
 	&"pain": [&"clutch", &"brow"],

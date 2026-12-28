@@ -810,10 +810,11 @@ func _he_drinks(line: String) -> void:
 	var off := ((a - g) * Vector3(1, 0, 1)).normalized()
 	var side := off.cross(Vector3.UP)
 	double.figure.perform(&"hold_bowl", null, bowl)
-	# Over his shoulder, up at the giant; and from the giant's knee, down over
-	# the wine at the man who hopes for so much from it.
+	double.figure.look_point = giant.head_position()
+	# Over his shoulder, up at the giant; and from the giant's knee, over the
+	# wine at the man who looks up and hopes for so much from it.
 	var over := pic(a + off * 1.7 + side * 1.3 + Vector3.UP * 0.9, g + Vector3.UP * 2.7, a + off * 1.4 + side * 1.1 + Vector3.UP * 1.0, g + Vector3.UP * 2.8, 3.6, 54.0)
-	var at_him := pic(a - off * 1.5 - side * 0.75 + Vector3.UP * 2.25, a + Vector3.UP * 1.62, a - off * 1.3 - side * 0.65 + Vector3.UP * 2.1, a + Vector3.UP * 1.64, 4.0, 34.0, {"lit": double.figure, "focus": 1.75})
+	var at_him := pic(a - off * 1.45 - side * 0.8 + Vector3.UP * 1.72, a + Vector3.UP * 1.58, a - off * 1.25 - side * 0.7 + Vector3.UP * 1.66, a + Vector3.UP * 1.61, 4.0, 34.0, {"lit": double.figure, "focus": 1.65})
 	await speak_over(line, [over, at_him] if _line_seconds(line, 8.0) > 4.0 else [at_him])
 	film([pic(a + side * 2.9 + off * 0.5 + Vector3.UP * 1.3, g + off * 0.6 + Vector3.UP * 2.3, a + side * 2.7 + off * 0.5 + Vector3.UP * 1.3, g + Vector3.UP * 2.8, 2.0, 58.0),
 		portrait(&"close", giant, 3.4, 1.0)])
@@ -827,6 +828,7 @@ func _he_drinks(line: String) -> void:
 		await wait(0.5)
 	await wait(1.0)
 	_filmed = false
+	double.figure.look_point = null
 	double.figure.end_deed()
 	giant.end_deed()
 	bowl.queue_free()

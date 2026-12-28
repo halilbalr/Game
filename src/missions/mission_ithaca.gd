@@ -376,16 +376,21 @@ func _footbath() -> bool:
 	mark("footbath")
 	var stool: Vector3 = hall.markers["stool"]
 	var out := Vector3(0.5, 0.0, -0.9).normalized()
-	var at := stool + out * 1.22
+	var at := stool + out * 1.18
 	var nurse := _person("eurycleia", at, yaw_to(at, stool))
 	nurse.figure.stance = &"wash"
 	nurse.idle_stance = &"wash"
 	var basin := _basin(stool + out * 0.74)
 	player.look_toward(nurse.figure.head_position())
+	var him := hero_figure()
+	if him != null:
+		him.foot_out = 1.0
 	scene_begin()
 	var washing := _wash(nurse.figure)
 	await speak("footbath")
 	washing.kill()
+	if him != null:
+		create_tween().tween_property(him, "foot_out", 0.0, 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	nurse.figure.reach_weight = 0.0
 	# Her hand comes to the scar: his foot falls, and the bronze goes over.
 	nurse.figure.stance = &"kneel"
@@ -465,7 +470,7 @@ func _wash(nurse: Humanoid) -> Tween:
 		var to_her := (nurse.global_position - ankle.global_position) * Vector3(1, 0, 1)
 		to_her = to_her.normalized()
 		nurse.reach_l = ankle.global_position + to_her * 0.05 - up_the_shin * 0.05
-		nurse.reach_r = ankle.global_position + to_her * 0.075 + up_the_shin * lerpf(0.02, 0.24, 0.5 - 0.5 * cos(k * TAU))
+		nurse.reach_r = ankle.global_position + to_her * 0.075 + up_the_shin * lerpf(0.02, 0.17, 0.5 - 0.5 * cos(k * TAU))
 		nurse.reach_weight = minf(nurse.reach_weight + 0.05, 1.0)
 	rub.tween_method(stroke, 0.0, 1.0, 2.2)
 	return rub

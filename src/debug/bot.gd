@@ -10,6 +10,10 @@ var _path_i: int = 0
 var _repath: int = 0
 var _last_pos := Vector3.ZERO
 var _stuck: int = 0
+## Whether he went for an enemy last, and till when he lets those be who are
+## not close by, having lost one on the way to him.
+var _after: bool = false
+var _let_be: int = 0
 
 
 func _release() -> void:
@@ -39,9 +43,10 @@ func _physics_process(_delta: float) -> void:
 			for e in mission.battle.enemies_of(p.side):
 				var s := e as Soldier
 				if s != null:
-					print("   enemy %s at %s d=%.1f aware=%s state=%d fought=%s mood=%s nerve=%.2f goal=%s hold=%s" % [s.name,
-						str(s.global_position.round()), s.global_position.distance_to(p.global_position), str(s.aware),
-						s.state, str(s.has_fought), str(s.mood()), s.nerve, str(s.goal) if s.has_goal else "-", str(s.hold)])
+					print("   enemy %s at %s d=%.1f aware=%s state=%d fought=%s mood=%s nerve=%.2f goal=%s hold=%s after=%s" % [s.name,
+						str(s.global_position.snappedf(0.1)), s.global_position.distance_to(p.global_position), str(s.aware),
+						s.state, str(s.has_fought), str(s.mood()), s.nerve, str(s.goal) if s.has_goal else "-", str(s.hold),
+						"%s at %s" % [s.target.name, str(s.target.global_position.snappedf(0.1))] if is_instance_valid(s.target) else "-"])
 	Input.action_release(&"attack")
 	Input.action_release(&"throw")
 	Input.action_release(&"kick")
@@ -91,11 +96,15 @@ func _physics_process(_delta: float) -> void:
 	var goal := mission.hud.marker_position()
 	var dest := Vector3.INF
 	var fight := false
-	if enemy != null and (goal == Vector3.INF or here.distance_to(enemy.global_position) < 13.0):
+	var within := 13.0 if _tick >= _let_be else 7.0
+	if enemy != null and (goal == Vector3.INF or here.distance_to(enemy.global_position) < within):
 		dest = enemy.global_position
 		fight = true
 	elif goal != Vector3.INF:
 		dest = goal
+		if _after and enemy != null:
+			_let_be = _tick + 900
+	_after = fight
 	# Where the mission would have him stand (on a ship's deck, over the men
 	# below): from there he thrusts at whoever comes within reach.
 	var post: Vector3 = mission.call("bot_post") if mission.has_method("bot_post") else Vector3.INF

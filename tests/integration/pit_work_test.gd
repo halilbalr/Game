@@ -6,6 +6,28 @@ extends TestCase
 const HALF := BloodPit.HALF
 
 
+## Before he digs the grass is whole; when he has dug, what he threw up runs
+## out under the grass, and no edge of it stands over the ground like a mat's.
+func test_the_spoil_lies_on_the_grass() -> void:
+	for share: float in [0.3, 1.0]:
+		for i in 90:
+			var a := TAU * i / 90.0
+			var edge := BloodPit._square(a) * 1.03 + BloodPit._thrown(a, share)
+			check(BloodPit._heap(a, edge, share) < BloodPit._turf(edge), "its edge is under the grass at %.0f degrees" % rad_to_deg(a))
+			var near_lip := BloodPit._square(a) * 1.03 + BloodPit._thrown(a, share) * 0.32
+			check(BloodPit._heap(a, near_lip, share) > BloodPit._turf(near_lip) + 0.015 * share, "and heaped near the lip")
+	var pit := BloodPit.new()
+	tree.root.add_child(pit)
+	pit.build(StandardMaterial3D.new())
+	eq(pit._earth.mesh.get_surface_count(), 1, "nothing but grass before he digs")
+	eq(pit._strewn.multimesh.visible_instance_count, 0, "and no clods")
+	pit.dig(1.0)
+	eq(pit._earth.mesh.get_surface_count(), 2, "then earth")
+	check(pit._strewn.multimesh.visible_instance_count > 60, "and clods strewn round it")
+	pit.queue_free()
+	await frames(1)
+
+
 ## The hero's eye and hands kneeling (or standing, [param eye] m up) at
 ## [param off] m from a pit's middle, looking at it.
 func _at_pit(off: float, eye: float) -> Array:

@@ -89,3 +89,25 @@ func test_no_weapon_is_named_over_a_picture() -> void:
 	m.cinema.queue_free()
 	m.free()
 	await frames(1)
+
+
+func test_a_hint_goes_with_the_task_it_was_for() -> void:
+	# Arrange
+	var h := _hud()
+	await tree.process_frame
+	# Act: given with its task, and the task is done while it is still up.
+	h.toast("Run him down.", 8.0)
+	h.set_objective("Catch Hector")
+	h._process(0.1)
+	check(h._toast.visible, "it stands while the task does")
+	h._process(2.0)
+	h.set_objective("")
+	h._process(0.1)
+	# Assert
+	check(not h._toast.visible, "it goes when the next begins")
+	h.toast("He gave you his sword.", 6.0)
+	h.set_objective("Go to the ships")
+	h._process(0.1)
+	check(h._toast.visible, "what nobody has had time to read stays")
+	h.queue_free()
+	await frames(1)

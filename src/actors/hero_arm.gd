@@ -94,9 +94,9 @@ func _build(look: Dictionary, on_left: bool, mats: Dictionary) -> void:
 	_skin.skin = bind
 	_skel.add_child(_skin)
 	_skin.skeleton = NodePath("..")
-	# What he wears on it. (Both arms are measured alike.)
+	# What he wears on it.
 	var fit: Dictionary = MHBody.info(body)["fit"]
-	worn(_skel, FigureMesh.bracer_fit, look, fit, mats)
+	worn(_skel, FigureMesh.bracer_fit.bind(body, left), look, fit, mats)
 	_sleeve = Node3D.new()
 	_skel.add_child(_sleeve)
 	# (Without the guard over the shoulder: so near his eyes it would hide all

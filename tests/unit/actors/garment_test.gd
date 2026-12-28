@@ -28,8 +28,8 @@ func test_each_point_hangs_on_bones_that_are_there() -> void:
 		var sk := MHBody.skeleton(body)
 		var first := sk.get_bone_count()
 		Garment.add_bones(sk, body)
-		check(sk.get_bone_count() == first + 2 * Skirts.AROUND, "%s: the skirts have their bones" % key)
-		check(Garment.skin(body).get_bind_count() == sk.get_bone_count(), "%s: and each is bound" % key)
+		check(sk.get_bone_count() == first + 2 * Skirts.AROUND + Garment.SLEEVES.size(), "%s: the skirts and the sleeves have their bones" % key)
+		check(Garment.skin(body).get_bind_count() == sk.get_bone_count() - Garment.SLEEVES.size(), "%s: and each is bound" % key)
 		var arrays := Garment.mesh(key).surface_get_arrays(0)
 		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
 		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
@@ -50,7 +50,8 @@ func test_at_rest_no_bone_moves_the_cloth() -> void:
 		var sk := MHBody.skeleton(body)
 		Garment.add_bones(sk, body)
 		var skin := Garment.skin(body)
-		for i in range(sk.get_bone_count() - 2 * Skirts.AROUND, sk.get_bone_count()):
+		var after := sk.get_bone_count() - Garment.SLEEVES.size()
+		for i in range(after - 2 * Skirts.AROUND, after):
 			var moved := sk.get_bone_global_rest(i) * skin.get_bind_pose(i)
 			check(moved.is_equal_approx(Transform3D.IDENTITY), "%s: %s is off by %s" % [key, sk.get_bone_name(i), moved.origin])
 		sk.free()
@@ -121,13 +122,13 @@ func test_a_veil_goes_with_the_head_and_lies_on_the_robe() -> void:
 		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
 		var head := (MHBody.manifest()["bones"] as Array).find("head")
 		var neck := MHBody.joint(body, "head").y
-		var robe := Garment.mesh(body + ":robe").surface_get_arrays(0)
-		var under: PackedVector3Array = robe[Mesh.ARRAY_VERTEX]
-		var out: PackedVector3Array = robe[Mesh.ARRAY_NORMAL]
+		var robe := _solid(Garment.mesh(body + ":robe"))
+		var middle := MHBody.joint(body, "spine").z
 		# Act
 		var loose := 1.0
 		var held := 0.0
 		var through := 0
+		var over := 0
 		for i in verts.size():
 			var w := 0.0
 			for k in 4:
@@ -137,22 +138,18 @@ func test_a_veil_goes_with_the_head_and_lies_on_the_robe() -> void:
 				loose = minf(loose, w)
 			elif verts[i].y < neck - 0.16:
 				held = maxf(held, w)
-			if i % 7 == 0 and verts[i].y < neck - 0.1:
-				# (By the middle ones of the four points nearest: a fold has two sides.)
-				var near: Array[Vector2] = []
-				for k in under.size():
-					var d := under[k].distance_squared_to(verts[i])
-					if near.size() < 4 or d < near[3].x:
-						near.append(Vector2(d, (verts[i] - under[k]).dot(out[k])))
-						near.sort_custom(func(p: Vector2, q: Vector2) -> bool: return p.x < q.x)
-						near.resize(mini(near.size(), 4))
-				var off := near.map(func(v: Vector2) -> float: return v.y)
-				off.sort()
-				through += 1 if off[1] + off[2] < -0.004 else 0
+			if verts[i].y < neck - 0.1:
+				# Seen from her middle, the robe is within the veil, never without.
+				var way := Vector3(verts[i].x, 0.0, verts[i].z - middle).normalized()
+				var beyond := robe.intersect_ray(verts[i], way)
+				if not beyond.is_empty() and (beyond["position"] as Vector3).distance_to(verts[i]) < 0.03:
+					through += 1
+				over += 1 if not robe.intersect_ray(verts[i], -way).is_empty() else 0
 		# Assert
 		check(loose > 0.95, "%s: over the brow it follows her head (%.2f)" % [key, loose])
 		check(held < 0.05, "%s: on her back it does not (%.2f)" % [key, held])
-		check(through < verts.size() / 7 / 50, "%s: %d of %d points are under the robe" % [key, through, verts.size() / 7])
+		check(through < verts.size() / 50, "%s: %d of %d points are under the robe" % [key, through, verts.size()])
+		check(over > verts.size() / 2, "%s: only %d of %d points are over the robe" % [key, over, verts.size()])
 
 
 func test_a_veil_laid_aside_is_gone() -> void:
@@ -253,8 +250,9 @@ func test_the_cloth_at_the_hip_does_not_go_with_the_hand() -> void:
 		# Act
 		var worst := 0.0
 		for i in verts.size():
-			# (By its place in the pattern too: a sleeve may hang below a belt.)
-			if verts[i].y > belt or cut[i].y < (top - belt) * 0.85:
+			# (By its place in the pattern too: a sleeve may hang below a belt, and
+			# so does what blouses over it.)
+			if verts[i].y > belt or cut[i].y < top - belt:
 				continue
 			var w := 0.0
 			for k in 4:
@@ -262,3 +260,36 @@ func test_the_cloth_at_the_hip_does_not_go_with_the_hand() -> void:
 			worst = maxf(worst, w)
 		# Assert
 		check(worst < 0.03, "%s: below the belt a point goes %.2f with an arm" % [key, worst])
+
+
+## Every garment hangs from the shoulders, both of them: none has slipped down
+## on the body it was draped on.
+func test_it_hangs_from_the_shoulders() -> void:
+	for key: String in _keys():
+		if key.ends_with(":veil"):
+			continue
+		var body := str(Garment.info(key)["body"])
+		var from := MHBody.joint(body, "arm_l")
+		var highest := Vector2(-INF, -INF)
+		for p: Vector3 in Garment.mesh(key).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			if absf(p.x) > absf(from.x) * 0.7:
+				if p.x < 0.0:
+					highest.x = maxf(highest.x, p.y)
+				else:
+					highest.y = maxf(highest.y, p.y)
+		check(minf(highest.x, highest.y) > from.y, "%s lies over both shoulders (%.3f and %.3f, the joints at %.3f)" % [key, highest.x, highest.y, from.y])
+
+
+## A veil hangs open down her back, not drawn together into a rope.
+func test_a_veil_hangs_open() -> void:
+	for key: String in _keys():
+		if not key.ends_with(":veil"):
+			continue
+		var arrays := Garment.mesh(key).surface_get_arrays(0)
+		var at: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var edge: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+		var span := Vector2(INF, -INF)
+		for i in at.size():
+			if edge[i].x < 0.05:
+				span = Vector2(minf(span.x, at[i].x), maxf(span.y, at[i].x))
+		check(span.y - span.x > 0.2, "%s: its hem is %.2f m wide" % [key, span.y - span.x])

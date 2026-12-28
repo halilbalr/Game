@@ -128,8 +128,14 @@ system (`src/sea/`); the Bow is played in the hall on Ithaca.
   the player looks at it), and the longer he looks the more the view narrows
   on the Sirens, as through a glass, until they fill it (`SONG_FOV`); the
   player's own turning slows with it. If the meter fills, Odysseus strains at
-  the ropes and the crew tie him tighter: it slows the passage, it does not
-  end the mission.
+  the ropes and cries to be let go, and the two who sit by the mast rise and
+  bind him with more rope (12.192-196), filmed the first time: it slows the
+  passage, it does not end the mission.
+- **The wax and the ropes** (12.173-179): he goes from bench to bench and
+  presses a pellet of wax into each man's ears (the deed `stop_ear`), and it
+  stays in them. Then Perimedes and Eurylochus bind him to the mast, turn after
+  turn of laid rope drawn tight about his body and the mast together
+  (`Ship.bond_mesh`).
 - Defeats: the ship drawn under by Charybdis, or broken by a boulder.
 - **Hands on the work.** Whatever Odysseus does, the player sees his hands
   doing it (`Viewmodel.act`): the tiller at the helm, rope at his wrists at
@@ -178,6 +184,12 @@ of `assets/data/missions/raft.json`.*
   swimmer, the foam and the picture all read the same height from it. The rain
   drives on the storm's wind round whatever camera looks, and lightning
   strikes over it of itself (`Rain`).
+- **A man in the water:** he swims with his head clear of it, treads water with
+  his chin at the surface (`Humanoid.TREADS_AT`), and goes up and down with the
+  wave he lies in; rings go out from him and his wash is white (`Sea.stir`).
+- **Rivers run into the sea** through a gap in the shore's edge
+  (`Sea.set_inlet`): the sea stands in the mouth, and the river's surface meets
+  it there.
 - **Seen from the deck:** the voyage has the camera behind his shoulder, or his
   own eyes (`HelmView`; View changes it).
 - **Acceptance:** the bot finishes it in all three modes; the river runs down
@@ -463,7 +475,9 @@ dead are not enemies, they are people he knew.
    tall poplars and willows. With his own hands he digs the pit a cubit each
    way with his sword, pours milk and honey, wine, and water, scatters the
    barley, and cuts the throats of the ram and the black ewe over it (seen as
-   the poem says it: the dark blood runs into the pit).
+   the poem says it: the dark blood runs into the pit). What he throws up lies
+   round the pit in tongues, under the grass at its edge, with clods strewn
+   beyond it (`BloodPit`).
 3. **The dead** (11.36-50, 11.84-89). They come up out of Erebus: brides,
    young men, old men, girls, men in the bloody armour they were killed in, with
    an eerie cry. The sword holds them off the blood: the hero stands over the
@@ -534,7 +548,10 @@ runs up over the shoulders to a standing collar, its bands lie on the body's
 own shape, the shoulder guards hang on the arms and are domed over the sleeve they
 cover, the cloak falls from the collar between them, and the kilt's girdle
 goes in under the plate, so a close-up shows no cloth where there should be
-metal. A helmet's sides swell out over the ears. Hide, linen and scales leave the neck room.
+metal. A cloak lies over the corslet and its straps wherever they stand out
+(`Garment.layer`). A leather band or a bronze bracer lies on the forearm all the
+way round, cut to the arm as it is (`MHBody.arm_round`). A helmet's sides swell
+out over the ears. Hide, linen and scales leave the neck room.
 
 ## Core rules
 
@@ -707,6 +724,16 @@ contact, when the thing itself answers.
   the pit deepens as he digs (`Viewmodel._dig_pose`), the jug tips and what
   runs from its lip falls into the pit, whose surface rings from there
   (`BloodPit.stir`, `pit_liquid.gdshader`).
+- **A tool is carried where it is worked** (the flag `borne`): the axe comes up
+  over the shoulder and down into the trunk, the mallet on the peg, and between
+  the strokes it hangs in his hand (`carry_axe`, `carry_mallet`), not in the air.
+- **His eyes go with it** (`Player.eyes_go`): to the man when the stone is up,
+  after the veil when it is thrown. The player's own turning is given back when
+  they have arrived.
+- **A tree is felled as one is** (`Felling`): each stroke cuts the wedge deeper
+  into the trunk from the side he stands on, the bark at its lips and the pale
+  wood within, and the tree goes over on the hinge that is left; stump and butt
+  carry the two halves of the cut.
 - **A test** (`tests/unit/actors/handwork_test.gd`) says that every deed named
   by a mission exists, that its hands never leave the arm's reach, and that the
   contact lies within it. `tests/integration/pit_work_test.gd` says the same of
@@ -859,22 +886,31 @@ under the clothes and not drawn.
   ankle. `tools/makehuman/bake_clothes.py` cuts it as it was cut then (two
   straight pieces, sewn at the shoulders and sides), lets it fall over each
   body in a small cloth simulation, lowers the arms in it and girds it, so
-  that it blouses over the belt and falls in its own folds. What it writes
-  (`assets/bodies/clothes.bin`, 2.7 MB for nine garments and three veils) is one skinned mesh
+  that it blouses over the belt and falls in its own folds. An arm goes through
+  its sleeve and carries it (`Garment.pose_sleeves`): the sleeve follows where
+  the upper arm points and does not wring when the arm turns. For arms held
+  out before him each garment is let fall a second time; what the cloth did
+  then is kept as a shape for either side and blended in as the arm comes
+  forward (`Garment.pose_reach`), so no skin shows at the shoulder. What it writes
+  (`assets/bodies/clothes.bin`, 3.5 MB for nine garments and three veils) is one skinned mesh
   a garment, shared by everyone of that body; the dye, the woven border at
   hem, cuffs and neck, the shade in the folds and the threads are painted by
   `garment.gdshader`. A mantle is laid on the cloth and pinned at both
   shoulders. A woman's veil is one oblong of finer cloth, pinned in her hair
   over the brow and let fall over her head and her robe by the same
   simulation: above the neck it turns with her head, below it lies on her
-  shoulders and goes with them.
+  shoulders, open down her back, and goes with them. A cloak laid over a dead or
+  sleeping man is hung on the body as it lies there (`Draped.cloak_over`).
 - **Skirts that go with the legs** (`src/actors/skirts.gd`): eight bones
   round the hips, and eight at the knees of a robe, swing as damped springs.
   In front the cloth is lifted by the thigh that comes forward, behind by the
-  one that goes back; between steps it hangs, lags and takes the wind. Under
+  one that goes back; between steps it hangs, lags and takes the wind. Over a
+  thigh lifted level it falls away toward the other. Under
   one who sits it lies along his thighs and falls from his knees; under one
   who kneels it folds beneath him; on one who lies it lies on his legs. It
-  never goes through a leg. The skin it always hides is not drawn; where the
+  never goes through a leg. The kilt under plate and the bronze hung over it go
+  the same way (`Garment.hang`), and under a cloak none of it swings out further
+  than the cloak hangs (`bodies.skirts_under_cloak`). The skin it always hides is not drawn; where the
   neck of a tunic stands open the breast is seen inside it. Beyond
   30 m it hangs without swinging.
 - **Hands:** the fingers close round whatever the hand holds (weapon, shield
@@ -1360,7 +1396,8 @@ meets a second wall in one step, and the inside of the citadel's curving wall
 is a second wall at every seam: a man who pressed slantwise along it stood
 there as if held. The walls just met are remembered for a moment and the pace
 into them is taken off before the step, so he goes on along them. A corner
-still stops him.
+still stops him. A plank or a stair on a soldier's way is gone up from its
+foot: he goes there first, not to the side of it (`Footing.next_on`).
 
 ## Checkpoints
 
@@ -1424,15 +1461,23 @@ plans for it:
   the scene opens as they go down (`Humanoid.settle`).
 - **What is read:** the name and the words stand in the lower bar, two lines
   at a time, turned with the voice. No gauges, objective, notices or water
-  on the lens are drawn over a scene.
+  on the lens are drawn over a scene. Out of a scene the words have a dark
+  edge and a soft shade behind them (`Hud.SHADE`), so that they are read
+  against sky and sand; a gauge has the colour of what it measures, and its
+  name an outline (`Hud.set_meter`).
+- **On a ship** a picture planned on her deck rides with her, and one marked
+  `"aboard"` stands on her without following anybody.
+- **Helmets:** in close pictures of a man in a helmet the frame opens until its
+  bowl is in it, over a face as large as may be.
 - **The hero gets his own eyes back** (`Cinema.home`): whatever camera a scene
   took over from, and even when that one is gone by its end, the view returns
   to him.
 - A mission's `"shots"` entry for a line may ask for one kind of picture,
   whom to see while a voice is heard, or the hero's own eyes. The turns of
   the story are staged shot by shot in the mission scripts: the dragging of
-  Paris by the crest, the washing of the feet (Eurycleia on her knees at the
-  bronze basin, which goes over as she knows the scar, *Odyssey* 19.467-475),
+  Paris by the crest, the washing of the feet (Eurycleia on her knees with his
+  foot in her hands over the bronze basin, which goes over as she knows the
+  scar and lets the foot fall, *Odyssey* 19.467-475),
   Apollo's blow and Patroclus' last words, the opened
   gate of Troy, Penelope in the hall, the Cyclops' curse.
 
@@ -1502,7 +1547,8 @@ The MakeHuman faces have 21 baked shapes for them (and three more for speech); t
 moved by the shader as below. Folds deepen across the forehead, between the
 brows, beside the mouth and over the nose as the face makes them. A beard
 goes with its jaw. Grief, pain and fear shake the chin and brows a little,
-and strong grief brings tears (Andromache, Penelope).
+and strong grief brings tears (Andromache, Penelope). "Moved" is joy and
+grief at once, with the eyes full (Eurycleia, *Odyssey* 19.471-472).
 
 `figure.gdshader` moves the face from them, on the face's own copy of its
 materials:

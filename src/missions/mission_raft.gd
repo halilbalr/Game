@@ -989,6 +989,9 @@ func _storm() -> void:
 		rain.amount = 0.6
 		rain.strike(0.5)).set_delay(6.0)
 	Sfx.music(&"")
+	# His face goes up to the sky as it blackens.
+	helm_view.calls_to = at + ship.forward() * 60.0 + Vector3.UP * 26.0
+	helm_view.figure.mood = &"afraid"
 	await speak_over("poseidon", [
 		pic(at + Vector3(-34.0, 26.0, 22.0), at + Vector3(12.0, 0.0, -2.0), at + Vector3(-26.0, 21.0, 18.0), at + Vector3(10.0, 0.0, -2.0), 7.0, 40.0, {"follow": ship, "carry": ship}),
 		pic(at + Vector3(5.6, 1.5, 9.5), at + Vector3(-2.0, 5.4, -10.0), at + Vector3(4.8, 1.6, 8.0), at + Vector3(-2.0, 6.2, -10.0), 5.0, 60.0, {"follow": ship, "carry": ship}),
@@ -997,6 +1000,8 @@ func _storm() -> void:
 		gather.kill()
 	_set_storm()
 	await speak("lament")
+	helm_view.calls_to = null
+	helm_view.figure.mood = &"neutral"
 	scene_end()
 	hud.toast(text("hint_wave"), 8.0)
 	ship.controlled = true
@@ -1363,9 +1368,14 @@ func _swim_ashore() -> void:
 	scene_begin()
 	var at := swimmer.global_position
 	hud.fade(0.0, 1.8 if not autoplay else 0.05)
+	# He swims for it all the while he is told of, small under the cliffs.
+	var ahead := swimmer.forward()
+	swimmer.autopilot_to = at + ahead * 40.0
+	var beside := ahead.cross(Vector3.UP)
 	await speak_over("athena", [
-		pic(at + Vector3(-22.0, 9.0, 14.0), at + Vector3(30.0, 2.0, 0.0), at + Vector3(-14.0, 6.0, 9.0), at + Vector3(30.0, 4.0, 0.0), 8.0, 42.0, {"follow": swimmer, "carry": swimmer}),
-		portrait(&"medium", swimmer.figure, 6.0, 1.0)])
+		pic(at - ahead * 9.0 + beside * 2.6 + Vector3.UP * 2.0, at + ahead * 14.0 + Vector3.UP * 0.6, at - ahead * 6.5 + beside * 1.8 + Vector3.UP * 1.5, at + ahead * 14.0 + Vector3.UP * 0.9, 8.0, 46.0, {"follow": swimmer, "carry": swimmer}),
+		pic(at + ahead * 3.4 + beside * 1.5 + Vector3.UP * 0.95, at + Vector3.UP * 0.3, at + ahead * 2.6 + beside * 1.1 + Vector3.UP * 0.8, at + Vector3.UP * 0.32, 6.0, 40.0, {"follow": swimmer, "carry": swimmer, "lit": swimmer.figure})])
+	swimmer.autopilot_to = null
 	await speak("land")
 	scene_end()
 	set_hour("day")

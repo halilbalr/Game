@@ -145,3 +145,28 @@ func test_a_named_character_is_sculpted_at_the_finer_hero_detail() -> void:
 	Sculpt.detail = was[0]
 	Sculpt.crowd = was[1]
 	Sculpt.hero = was[2]
+
+
+## The band at the wrist lies on the arm all the way round: nowhere does it
+## stand off from it like a cup.
+func test_a_wristband_lies_on_the_arm() -> void:
+	for body: String in ["man_a", "man_b", "man_c", "man_d", "old_man", "woman_a"]:
+		for left: bool in [true, false]:
+			var look := {"skin": Color.WHITE, "armor": "none", "body": body, "fit": MHBody.info(body)["fit"]}
+			var band := FigureMesh.arm(look, false, Mats.all(), false, false, left)
+			var far := 0.0
+			var under := 0
+			var seen := 0
+			for v: Vector3 in band.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+				var line := MHBody.arm_round(body, v.y, left)
+				var at := Vector2(v.x, v.z)
+				var off := INF
+				for k in line.size() - 1:
+					off = minf(off, at.distance_to(Geometry2D.get_closest_point_to_segment(at, line[k], line[k + 1])))
+				seen += 1
+				if Geometry2D.is_point_in_polygon(at, line):
+					under += 1
+				else:
+					far = maxf(far, off)
+			check(far < 0.0075, "the band of %s stands %.1f mm off the arm" % [body, far * 1000.0])
+			check(under < seen / 2, "the band of %s is not sunk in the arm (%d of %d)" % [body, under, seen])

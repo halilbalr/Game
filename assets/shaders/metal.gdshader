@@ -66,7 +66,7 @@ void fragment() {
 	}
 	// The colour is worked out in linear light; the Compatibility renderer takes its colours
 	// in sRGB (and would otherwise darken them twice).
-	vec3 col = (OUTPUT_IS_SRGB ? pow(base_color, vec3(2.2)) : base_color) * pow(COLOR.rgb, vec3(2.2));
+	vec3 col = (OUTPUT_IS_SRGB ? pow(base_color, vec3(2.2)) : base_color) * pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	vec3 ap = ASKEW * lp;
 	float broad = n3(ap * 7.0) * 0.6 + n3(ap * 19.0) * 0.4;
 	float grime = smoothstep(0.5, 0.82, broad) * m_tarnish;
