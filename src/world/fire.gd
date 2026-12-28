@@ -17,9 +17,11 @@ var _lit: bool = true
 var _strength: float = 1.0
 ## How far (m/s² for each m/s) the wind of its own going lays a carried flame
 ## back, how fast it answers (1/s), and the speed (m/s) that counts for most.
-const LEAN := 0.9
+const LEAN := 0.35
 const LEAN_QUICK := 9.0
 const LEAN_MOST := 7.0
+## How many times its first breadth a puff of smoke has at the end.
+const SMOKE_WIDENS := 2.8
 var _carried: bool = false
 var _was: Vector3 = Vector3.INF
 var _goes: Vector3 = Vector3.ZERO
@@ -84,11 +86,14 @@ func _init(flame_size: float = 0.25, with_smoke: bool = false, shadows: bool = f
 	pm.emission_sphere_radius = size * 0.45
 	pm.direction = Vector3.UP
 	pm.spread = 14.0
-	pm.initial_velocity_min = 1.2 * sqrt(size * 4.0)
-	pm.initial_velocity_max = 2.2 * sqrt(size * 4.0)
-	pm.gravity = Vector3(0.0, 2.2, 0.0)
-	pm.scale_min = size * 1.5
-	pm.scale_max = size * 2.6
+	# A great fire throws its tongues up; a torch's stand on the wick, one in
+	# another, or they are leaves in the air above it.
+	var great := smoothstep(0.25, 0.5, size)
+	pm.initial_velocity_min = lerpf(size * 2.5, 1.2 * sqrt(size * 4.0), great)
+	pm.initial_velocity_max = lerpf(size * 6.0, 2.2 * sqrt(size * 4.0), great)
+	pm.gravity = Vector3(0.0, lerpf(1.2, 2.2, great), 0.0)
+	pm.scale_min = size * lerpf(2.0, 1.5, great)
+	pm.scale_max = size * lerpf(3.4, 2.6, great)
 	var sc := Curve.new()
 	sc.add_point(Vector2(0.0, 0.55))
 	sc.add_point(Vector2(0.25, 1.0))
@@ -110,7 +115,7 @@ func _init(flame_size: float = 0.25, with_smoke: bool = false, shadows: bool = f
 	_flames.process_material = pm
 	_flames.draw_pass_1 = _flame_mesh
 	_flames.amount = clampi(int(10 + size * 26.0), 10, 90)
-	_flames.lifetime = 0.55 + size * 0.5
+	_flames.lifetime = lerpf(0.5, 0.55 + size * 0.5, great)
 	_flames.preprocess = 1.0
 	_flames.randomness = 0.4
 	_flames.visibility_aabb = AABB(Vector3(-size * 3.0, -size, -size * 3.0), Vector3(size * 6.0, size * 10.0 + 3.0, size * 6.0))
@@ -125,34 +130,40 @@ func _init(flame_size: float = 0.25, with_smoke: bool = false, shadows: bool = f
 		sp.emission_sphere_radius = size * 0.6
 		sp.direction = Vector3(0.25, 1.0, 0.1)
 		sp.spread = 12.0
-		sp.initial_velocity_min = 1.6
-		sp.initial_velocity_max = 3.2
+		# From a lamp a thin thread that is soon gone, from a house a column.
+		var much := minf(size, 1.0)
+		sp.initial_velocity_min = 0.7 + 0.9 * much
+		sp.initial_velocity_max = 1.3 + 1.9 * much
 		sp.gravity = Vector3(0.5, 0.6, 0.2)
-		sp.scale_min = size * 2.0
-		sp.scale_max = size * 4.0
+		sp.scale_min = 0.2 + size * 2.0
+		sp.scale_max = 0.4 + size * 3.8
 		# No two puffs are turned alike, and each turns as it goes.
 		sp.angle_min = -180.0
 		sp.angle_max = 180.0
 		sp.angular_velocity_min = -14.0
 		sp.angular_velocity_max = 14.0
 		var ssc := Curve.new()
+		# It widens as it goes up, puff into puff: far off, small ones stand
+		# as dots on the sky.
+		ssc.max_value = SMOKE_WIDENS
 		ssc.add_point(Vector2(0.0, 0.5))
-		ssc.add_point(Vector2(1.0, 1.6))
+		ssc.add_point(Vector2(1.0, SMOKE_WIDENS))
 		var ssct := CurveTexture.new()
 		ssct.curve = ssc
 		sp.scale_curve = ssct
 		var sramp := Gradient.new()
 		sramp.set_color(0, Color(0.25, 0.14, 0.08, 0.0))
 		sramp.set_color(1, Color(0.05, 0.05, 0.05, 0.0))
-		sramp.add_point(0.15, Color(0.15, 0.11, 0.085, 0.36))
-		sramp.add_point(0.6, Color(0.075, 0.068, 0.062, 0.24))
+		var thick := lerpf(0.4, 1.0, smoothstep(0.05, 0.6, size))
+		sramp.add_point(0.15, Color(0.15, 0.11, 0.085, 0.36 * thick))
+		sramp.add_point(0.6, Color(0.075, 0.068, 0.062, 0.2 * thick))
 		var srt := GradientTexture1D.new()
 		srt.gradient = sramp
 		sp.color_ramp = srt
 		_smoke.process_material = sp
 		_smoke.draw_pass_1 = _smoke_mesh
 		_smoke.amount = clampi(int(24 + size * 12.0), 24, 60)
-		_smoke.lifetime = 5.0 + size
+		_smoke.lifetime = 2.6 + 3.2 * much + 0.2 * size
 		_smoke.preprocess = 3.0
 		_smoke.position = Vector3(0.0, size * 1.6, 0.0)
 		_smoke.visibility_aabb = AABB(Vector3(-size * 8.0, -size, -size * 8.0), Vector3(size * 16.0 + 8.0, size * 14.0 + 22.0, size * 16.0 + 8.0))
@@ -177,13 +188,13 @@ func _init(flame_size: float = 0.25, with_smoke: bool = false, shadows: bool = f
 	add_child(light)
 	if Game.lite:
 		# Fewer sparks, and lamps that fade out sooner.
-		_flames.amount = maxi(6, _flames.amount / 2)
+		_flames.amount = maxi(9, _flames.amount / 2)
 		_flames.visibility_range_end = minf(_flames.visibility_range_end, 55.0 + size * 60.0)
 		light.shadow_enabled = false
 		light.distance_fade_begin = 42.0 + size * 30.0
 		light.distance_fade_length = 12.0
 		if _smoke != null:
-			_smoke.amount = maxi(8, _smoke.amount / 2)
+			_smoke.amount = maxi(12, _smoke.amount * 2 / 3)
 
 
 ## Makes it the flame of something that is carried: it stays on what burns,
@@ -195,12 +206,14 @@ func carry() -> void:
 	# Tongues that stand on the wood, one in another, not sparks that leave it.
 	var pm := _flames.process_material as ParticleProcessMaterial
 	pm.spread = 10.0
-	pm.initial_velocity_min = size * 2.0
-	pm.initial_velocity_max = size * 5.0
 	pm.scale_min = size * 2.6
 	pm.scale_max = size * 4.4
-	_flames.amount = 9 if Game.lite else 14
+	_flames.amount = 9 if Game.lite else 16
 	_flames.lifetime = 0.5
+	# Its light falls on him who holds it from a hand's breadth away: as much
+	# as before four metres off, and his clothes are not burnt out white.
+	light.omni_attenuation = 0.6
+	give(0.45)
 
 
 func _lean(delta: float) -> void:

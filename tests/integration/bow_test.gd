@@ -57,8 +57,9 @@ func test_a_spear_strikes_home_when_he_who_threw_it_is_gone() -> void:
 	# Assert
 	check(not foe.is_alive(), "it kills the man it meets (health %.0f)" % foe.health)
 	var flying := 0
+	# (One that lies where it fell is in the group too, but is no missile.)
 	for s in tree.get_nodes_in_group(&"shafts"):
-		flying += 1 if not s.is_queued_for_deletion() and not (s as SpearProjectile)._stuck else 0
+		flying += 1 if s is SpearProjectile and not s.is_queued_for_deletion() and not (s as SpearProjectile)._stuck else 0
 	eq(flying, 0, "and is no longer in the air")
 	await _clear(st)
 

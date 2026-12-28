@@ -505,4 +505,11 @@ static func warm_up(parent: Node, eye: Camera3D) -> void:
 		return
 	var at := eye.global_position - eye.global_basis.z * 1.5
 	# Drawn under the loading screen only: long enough to compile, never seen.
-	Blood.free_after_cover([sparks(parent, at, Vector3.UP, 0.1), dust(parent, at, 0.1), splash(parent, at, 0.1), plume(parent, at, 0.1)])
+	# (All of it hangs on one node, for some are made of several parts.)
+	var all := Node3D.new()
+	parent.add_child(all)
+	sparks(all, at, Vector3.UP, 0.1)
+	dust(all, at, 0.1)
+	splash(all, at, 0.1)
+	plume(all, at, 0.1)
+	Blood.free_after_cover([all])

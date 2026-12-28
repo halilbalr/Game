@@ -87,6 +87,8 @@ var _lead_at: float = -1.0
 var _hide_weapon_until_recover: bool = false
 var _flinch: float = 0.0
 var _shield_radius: float = 0.44
+## Whether it is a tower shield, bent round him.
+var _hollow: bool = false
 var _lower_k: float = 0.0
 ## 0 to 1: how far the weapon arm is drawn back for a heavy blow.
 var charge: float = 0.0
@@ -238,6 +240,7 @@ func setup(look: Dictionary) -> void:
 	var shield_kind: String = look.get("shield", "none")
 	_has_shield = shield_kind != "none"
 	_shield_radius = float(Gear.SHIELD_RADIUS.get(shield_kind, 0.44))
+	_hollow = shield_kind == "tower"
 	if _has_shield:
 		_shield = MeshInstance3D.new()
 		_shield.mesh = Gear.shield_mesh(shield_kind, look.get("shield_hide", Color(0.4, 0.28, 0.18)), mats, "view")
@@ -1501,7 +1504,8 @@ func _hold_shield(delta: float, bob: Vector3) -> void:
 	_block_k = lerpf(_block_k, 1.0 if blocking else 0.0, 1.0 - exp(-16.0 * delta))
 	var r := _shield_radius
 	var lp := Vector3(-0.22 - r * 0.8, -0.2 - r * 0.98, -0.52).lerp(Vector3(-0.2, -0.13 - r, -0.56), _block_k)
-	var lr := Vector3(0.1, -0.5, 0.2).lerp(Vector3(0.06, -0.1, 0.04), _block_k)
+	# (A round one is turned to show its rim; into a hollow one he looks.)
+	var lr := Vector3(0.1, 0.12 if _hollow else -0.5, 0.2).lerp(Vector3(0.06, -0.1, 0.04), _block_k)
 	var punch := sin(_bash * PI) * 0.34
 	_left.position = lp + bob * 0.8 + Vector3(_sway.x + punch * 0.25, _sway.y + _flinch * 0.03 + punch * 0.3,
 		_flinch * 0.08 * _block_k - punch)

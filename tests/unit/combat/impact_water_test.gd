@@ -49,3 +49,20 @@ func test_the_dust_of_the_road_hangs_as_one_plume_behind_what_is_dragged() -> vo
 	var wide := (dust.draw_pass_1 as QuadMesh).size.x * pm.scale_min
 	check(apart < wide, "puff beside puff: %.2f m apart, %.2f m wide" % [apart, wide])
 	car.queue_free()
+
+
+func test_nothing_of_the_warming_up_is_left_in_front_of_the_eye() -> void:
+	# Arrange
+	var place := Node3D.new()
+	tree.root.add_child(place)
+	var eye := Camera3D.new()
+	place.add_child(eye)
+	# Act: every effect is drawn once under the loading screen.
+	Impact.warm_up(place, eye)
+	Blood.warm_up(place, eye)
+	check(place.find_children("*", "GPUParticles3D", true, false).size() > 5, "they are all there")
+	for i in 4:
+		await tree.process_frame
+	# Assert
+	eq(place.get_child_count(), 1, "and gone when the picture comes up: only the eye is left")
+	place.queue_free()

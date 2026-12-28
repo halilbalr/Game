@@ -1118,7 +1118,9 @@ eaten away by noise that streams up them, white-gold at the heart and red at
 the ragged edge. `Fire.spread` lets one burn over all of a thing, a tree's
 crown or the rushes along a bank.
 What burns all over keeps its flames: they stand where they are born, tongue
-beside tongue (`Fire.spread`). A brand in a man's hand keeps its own too, and
+beside tongue (`Fire.spread`). A torch's or a lamp's stand on the wick, one in
+another; only a great fire throws them up. Smoke widens as it rises, puff into
+puff: a thread from a lamp, a column from a house. A brand in a man's hand keeps its own too, and
 they lie back along his way as he runs (`Fire.carry`). A tree takes fire from within (`Fire.take_tree`):
 it runs through the crown, the leaves go black, thin and glow here and there,
 embers go up and billowed smoke stands over it.

@@ -44,14 +44,17 @@ static func warm_up(parent: Node, eye: Camera3D) -> void:
 	if not Game.settings.get("blood", true) or eye == null:
 		return
 	var at := eye.global_position - eye.global_basis.z * 1.5
-	var drops := spray(parent, at, Vector3.UP, 0.1)
+	# (All of it hangs on one node, for a spray is made of several parts.)
+	var all := Node3D.new()
+	parent.add_child(all)
+	spray(all, at, Vector3.UP, 0.1)
 	var stump := MeshInstance3D.new()
 	stump.mesh = stump_mesh()
 	stump.scale = Vector3.ONE * 0.05
-	parent.add_child(stump)
+	all.add_child(stump)
 	stump.global_position = at
 	fountain(stump, 0.1)
-	free_after_cover([drops, stump])
+	free_after_cover([all])
 
 
 ## Frees [param nodes] (a warm-up) once the two frames the loading screen

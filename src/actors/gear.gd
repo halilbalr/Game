@@ -242,7 +242,7 @@ static func shield_mesh(kind: String, hide: Color, mats: Dictionary, cache_key: 
 				var seam := absf(fposmod(u * 3.0 + 0.5, 1.0) - 0.5) < 0.03 or absf(v - 0.5) < 0.012
 				return hide.darkened(0.4) if seam else hide
 			Sculpt.grid(gb, &"oxhide", 14, 14, face, seams, false, Vector3(0, 0, 1.0))
-			Sculpt.grid(gb, &"hide", 8, 4, face, hide.darkened(0.5), false, Vector3(0, 0, -3.0))
+			_tower_back(gb, face, hide)
 			for edge: float in [0.0, 1.0]:
 				var band := func(u: float, v: float) -> Vector3:
 					var q: Vector3 = face.call(u, lerpf(edge, 1.0 - edge, v * 0.035) if edge < 0.5 else 1.0 - v * 0.035)
@@ -365,14 +365,7 @@ static func _shield_back(gb: GeoBuilder, r: float, rim: float, hide: Color, segs
 	for q: float in [0.42, 0.74]:
 		var y := -0.0195 + 0.018 * q * q
 		Sculpt.lathe_hard(gb, &"hide", xf, PackedVector2Array([Vector2(r * q + 0.004, y + 0.0004), Vector2(r * q - 0.004, y)]), segs, tan.darkened(0.45), 1.0, before)
-	# The arm band across the middle, bowed out from the hide, on two plates.
-	var band := func(u: float, v: float) -> Vector3:
-		var along := (v - 0.5) * 0.3
-		return Vector3((u - 0.5) * 0.06, along, -0.014 + 0.06 * sqrt(maxf(1.0 - pow(absf(v * 2.0 - 1.0), 2.6), 0.0)))
-	Sculpt.grid(gb, &"hide", 1, 10, band, GRIP, false, Vector3(0, 0, -2.0))
-	Sculpt.grid(gb, &"hide", 1, 10, band, GRIP.darkened(0.3), false, Vector3(0, 0, 2.0))
-	for end: float in [-1.0, 1.0]:
-		gb.box(&"bronze_dull", Transform3D(Basis.IDENTITY, Vector3(0.0, end * 0.158, -0.009)), Vector3(0.085, 0.03, 0.012), Color.WHITE, false, 0)
+	_arm_band(gb)
 	# The strap, slack across it from one side of the rim to the other.
 	var strap := func(u: float, v: float) -> Vector3:
 		var x := lerpf(-0.78, 0.78, v) * r
@@ -381,6 +374,56 @@ static func _shield_back(gb: GeoBuilder, r: float, rim: float, hide: Color, segs
 	for end: float in [-1.0, 1.0]:
 		Sculpt.lathe(gb, &"bronze_dull", xf * Transform3D(Basis.IDENTITY, Vector3(end * 0.78 * r, 0.0, -r * 0.42)), PackedVector2Array([Vector2(0.02, -0.008),
 			Vector2(0.016, 0.006), Vector2(0.0, 0.009)]), 8, Color.WHITE, 1.0, 1, before)
+
+
+## The arm band across the middle of a shield, bowed out from it, on two plates.
+static func _arm_band(gb: GeoBuilder) -> void:
+	var band := func(u: float, v: float) -> Vector3:
+		var along := (v - 0.5) * 0.3
+		return Vector3((u - 0.5) * 0.06, along, -0.014 + 0.06 * sqrt(maxf(1.0 - pow(absf(v * 2.0 - 1.0), 2.6), 0.0)))
+	Sculpt.grid(gb, &"hide", 1, 10, band, GRIP, false, Vector3(0, 0, -2.0))
+	Sculpt.grid(gb, &"hide", 1, 10, band, GRIP.darkened(0.3), false, Vector3(0, 0, 2.0))
+	for end: float in [-1.0, 1.0]:
+		gb.box(&"bronze_dull", Transform3D(Basis.IDENTITY, Vector3(0.0, end * 0.158, -0.009)), Vector3(0.085, 0.03, 0.012), Color.WHITE, false, 0)
+
+
+## The hollow of a tower shield, [param face] the plan of its front (u across,
+## v up): seven layers of hide on a frame of bent rods, the bronze folded over
+## the edge, a board from side to side with the band for his forearm on it,
+## and the strap it is slung by.
+static func _tower_back(gb: GeoBuilder, face: Callable, hide: Color) -> void:
+	var behind := Vector3(0, 0, -3.0)
+	var tan := hide.lerp(TANNED, 0.6)
+	var worn := func(u: float, v: float) -> Color:
+		var seam := absf(fposmod(v * 5.0, 1.0) - 0.5) < 0.035
+		return tan.darkened(0.5 if seam else 0.14 + 0.16 * Sculpt.noise(u * 7.0, v * 9.0))
+	Sculpt.grid(gb, &"hide", 14, 24, func(u: float, v: float) -> Vector3: return (face.call(u, v) as Vector3) + Vector3(0, 0, 0.01), worn, false, behind)
+	# The bronze of each edge, over it and a finger's breadth in.
+	for edge in 4:
+		var fold := func(u: float, v: float) -> Vector3:
+			var inward := maxf(u - 0.5, 0.0) * (0.09 if edge < 2 else 0.05)
+			var q: Vector3 = face.call(inward if edge == 0 else 1.0 - inward, v) if edge < 2 else face.call(v, inward if edge == 2 else 1.0 - inward)
+			return q + Vector3(0, 0, lerpf(-0.009, 0.016, minf(u * 2.0, 1.0)))
+		Sculpt.grid(gb, &"bronze_dull", 2, 14, fold, Color.WHITE, false, Vector3(0, 0, -0.6))
+	# The frame: two rods upright and three bent across, half sunk in the hide.
+	var rod := func(from: Vector2, to: Vector2) -> void:
+		var across := (to - from).normalized().orthogonal() * 0.012
+		var line := func(u: float, v: float) -> Vector3:
+			var at := from.lerp(to, v) + across * cos(u * PI) * (1.0 if absf(from.x - to.x) > 0.01 else 1.6)
+			return (face.call(at.x, at.y) as Vector3) + Vector3(0, 0, 0.009 + 0.013 * sin(u * PI))
+		Sculpt.grid(gb, &"hide", 4, 12, line, WOOD.darkened(0.15), false, behind)
+	for u: float in [0.24, 0.76]:
+		rod.call(Vector2(u, 0.02), Vector2(u, 0.98))
+	for v: float in [0.17, 0.83]:
+		rod.call(Vector2(0.03, v), Vector2(0.97, v))
+	# The board across the hollow, from side to side, and the slat on it.
+	gb.box(&"hide", Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -0.019)), Vector3(0.09, 0.37, 0.012), WOOD.darkened(0.2), false, 0)
+	Sculpt.lathe(gb, &"hide", Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0.31, 0.0, -0.022)),
+		PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.02, 0.0), Vector2(0.024, 0.31), Vector2(0.02, 0.62), Vector2(0.0, 0.62)]), 8, WOOD.darkened(0.05), 1.0, 2)
+	_arm_band(gb)
+	var strap := func(u: float, v: float) -> Vector3:
+		return Vector3(lerpf(-0.3, 0.3, v), 0.36 - 0.14 * sin(v * PI) + (u - 0.5) * 0.04, 0.012 + 0.012 * sin(v * PI))
+	Sculpt.grid(gb, &"hide", 1, 12, strap, tan.darkened(0.35), false, behind)
 
 
 ## Where a figure stands on the face of a shield [param r] metres in radius:
