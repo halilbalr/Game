@@ -2,8 +2,8 @@ class_name Tools
 extends RefCounted
 ## What a man works with who builds a raft and is wrecked on her: Calypso's
 ## great axe of bronze, a mallet and pegs, Ino's veil, a leafy bough, and
-## leaves by the armful (Odyssey 5.234-261, 346, 482-493; 6.128). Each is made
-## once and kept.
+## leaves by the armful (Odyssey 5.234-261, 346, 482-493; 6.128); and the stake
+## that put out the Cyclops' eye (9.319-328). Each is made once and kept.
 ##
 ## [codeblock]
 ## var axe := MeshInstance3D.new()
@@ -39,6 +39,8 @@ static func mesh(kind: StringName) -> ArrayMesh:
 				_made[key] = _veil(1.5, 0.95, 0.35, Color(0.96, 0.84, 0.78), Color(0.78, 0.52, 0.2))
 			&"stone":
 				_made[key] = _stone()
+			&"stake":
+				_made[key] = _stake()
 			&"leaves":
 				_made[key] = _armful(90, 0.19, 0.12)
 			&"heap":
@@ -47,6 +49,26 @@ static func mesh(kind: StringName) -> ArrayMesh:
 				push_error("Tools: nothing called %s" % kind)
 				_made[key] = ArrayMesh.new()
 	return _made[key]
+
+
+## A fathom of green olive, barked and sharpened, charred toward its point,
+## which glows from the fire. The point is at -X.
+static func _stake() -> ArrayMesh:
+	var w := Shipwright.new()
+	var bare := Color(0.56, 0.45, 0.28, 0.0)
+	var shaft := PackedVector3Array()
+	for i in 9:
+		# (No trunk of olive is straight.)
+		var x := lerpf(1.0, -0.62, i / 8.0)
+		shaft.append(Vector3(x, 0.018 * sin(x * 4.1), 0.014 * cos(x * 3.3)))
+	w.rod(shaft, PackedFloat32Array([0.112, 0.122, 0.116, 0.12, 0.108, 0.104]), 14, bare)
+	var last := shaft[-1]
+	var point := Vector3(-1.05, 0.0, 0.0)
+	w.rod(PackedVector3Array([last, last.lerp(point, 0.35), last.lerp(point, 0.7)]), PackedFloat32Array([0.1045, 0.08, 0.046]), 14, Color(0.13, 0.095, 0.07, 0.0))
+	var gb := GeoBuilder.new()
+	gb.chunk_size = 0.0
+	Sculpt.lathe(gb, &"ember", Transform3D(Basis(Vector3(0, 0, 1), PI * 0.5), Vector3.ZERO), PackedVector2Array([Vector2(0.056, 0.88), Vector2(0.03, 0.98), Vector2(0.0, 1.06)]), 10, Color.WHITE, 1.0, 3)
+	return _join(w.mesh(), gb.build_mesh(Mats.all()), null)
 
 
 static func _bare(c: Color) -> Color:

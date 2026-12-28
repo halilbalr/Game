@@ -110,6 +110,20 @@ system (`src/sea/`); the Bow is played in the hall on Ithaca.
   cave high in the cliff, each with a head and three rows of teeth.
 - **The Cyclops** is the one giant in the game: a man's figure at three times
   scale with a single eye, dressed as a herdsman.
+- **What is told of him is done** (`mission_cyclops.gd`). He comes in stooping
+  under a load of dry wood and flings it down, and the men fly into the corners;
+  he hauls the stone across the doorway with both hands, heave upon heave, and
+  the evening goes out (9.233-243). He catches up a man in either hand; what
+  came after is only heard, and seen in Odysseus' face (9.288-293). At dawn he
+  drives the flock out before him and shuts them in from without (9.307-314).
+  The point is turned in the fire and the stake hidden under the litter of the
+  floor (9.327-330).
+- **The blinding** (9.375-400) is done by five men (`StakeCrew`): Odysseus at
+  the butt of the stake, two to either side with their hands on it. They set the
+  point; the player bores, the stick from side to side as a shipwright's drill
+  goes; then he wakes, tears the stake out and flings it, and they are thrown
+  back from him. Two other Cyclopes come with a torch and ask through the shut
+  door who is killing him. At dawn he sits in the doorway with his arms spread.
 - The song pulls the view toward the island (the meter THE SONG fills while
   the player looks at it), and the longer he looks the more the view narrows
   on the Sirens, as through a glass, until they fill it (`SONG_FOV`); the
@@ -737,7 +751,7 @@ them five times a second; the numbers are in `tuning.json`, `tactics`.
 
 ## Figures
 
-**Bodies from MakeHuman.** Every man and woman but the Cyclops is a real
+**Bodies from MakeHuman.** Every man and woman, and the Cyclops too, is a real
 human body made from MakeHuman's base mesh and targets (`src/actors/mh_body.gd`,
 baked offline by `tools/makehuman/bake_bodies.py` into `assets/bodies/`; see
 the NOTICE there). What shows of it is its own skin: the face and skull,
@@ -843,8 +857,7 @@ under the clothes and not drawn.
   had (skin, head, hair, helmet and its clothes). On a phone or in a browser
   at Low the lighter sculpted figures below are used instead.
 
-**The sculpted figures** remain for the Cyclops and for phones and browsers
-at Low. They are sculpted in code (`src/actors/figure_mesh.gd` on
+**The sculpted figures** remain for phones and browsers at Low. They are sculpted in code (`src/actors/figure_mesh.gd` on
 `src/actors/sculpt.gd`): smooth surfaces with computed normals rather than
 faceted boxes. Heads have a modelled face (brow, cheekbones, jaw, chin, a
 separately sculpted nose and lips, eyeballs with irises and lids, ears),

@@ -37,7 +37,9 @@ static func has(kind: StringName) -> bool:
 
 ## True when the deed [param kind] says so: "free" (he may walk on meanwhile),
 ## "touch" (his hands lie on another's body, and are drawn at their true depth),
-## "turned" (its anchor's own turn counts, not only where it is from him).
+## "turned" (its anchor's own turn counts, not only where it is from him),
+## "ahead" (he holds his head straight for it, whoever speaks to him),
+## "stays" (he stays down as long as he is at it).
 static func says(kind: StringName, what: String) -> bool:
 	return bool((all().get(String(kind), {}) as Dictionary).get(what, false))
 

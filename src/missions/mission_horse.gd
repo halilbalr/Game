@@ -283,6 +283,31 @@ func _opening() -> Array:
 	]
 
 
+## Both hands on [param anticlus], from [param spot] before him: he drags at the
+## arms that hold him, and they do not give.
+func _holds_his_mouth(anticlus: Soldier, spot: Vector3) -> void:
+	if autoplay or _skipping:
+		await speak("held")
+		return
+	var man := anticlus.figure
+	place_player(spot, yaw_to(spot, anticlus.global_position))
+	double.stance = &"idle"
+	double.stand()
+	var me := double.figure
+	me.perform(&"stifle", man.mouth_anchor())
+	me.mood = &"grim"
+	man.mood = &"afraid"
+	man.reach_l = me.handhold(&"forearm_r")
+	man.reach_r = me.handhold(&"forearm_l")
+	man.settle()
+	var toward := ((anticlus.global_position - spot) * Vector3(1, 0, 1)).normalized()
+	var aside := toward.cross(Vector3.UP)
+	var face := man.head_position()
+	await speak_over("held", [
+		pic(face - toward * 0.62 + aside * 0.95 + Vector3.UP * 0.12, face - toward * 0.1 - Vector3.UP * 0.04, face - toward * 0.55 + aside * 0.8 + Vector3.UP * 0.1, face - toward * 0.08 - Vector3.UP * 0.02, 3.4, 40.0, {"lit": man, "focus": 1.0}),
+		pic(face + toward * 0.25 + aside * 0.62 + Vector3.UP * 0.42, face - toward * 0.5 + Vector3.UP * 0.34, face + toward * 0.22 + aside * 0.58 + Vector3.UP * 0.42, face - toward * 0.5 + Vector3.UP * 0.36, 2.6, 44.0, {"lit": me, "focus": 1.0})])
+
+
 func run() -> void:
 	hud.set_fade(1.0)
 	Sfx.music(&"night")
@@ -336,16 +361,15 @@ func run() -> void:
 	var fwd := -anticlus.global_transform.basis.z
 	fwd.y = 0.0
 	fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.FORWARD
-	var spot := anticlus.global_position + fwd * 0.62
+	var spot := anticlus.global_position + fwd * Handwork.number(&"stifle", "near")
 	spot.y = seat.y
 	anticlus.figure.stance = &"stifled"
-	player.set_action(&"stifle", anticlus.figure.mouth_anchor())
-	var go := create_tween()
-	go.tween_property(player, "global_position", spot, 0.35 if not autoplay else 0.01)
 	scene_begin()
-	await speak("held")
+	await _holds_his_mouth(anticlus, spot)
 	await speak("athena_gone")
-	player.set_action(&"")
+	double.figure.end_deed()
+	anticlus.figure.reach_l = null
+	anticlus.figure.reach_r = null
 	anticlus.figure.stance = &"hide"
 	var back := create_tween()
 	back.tween_property(player, "global_position", seat, 0.6 if not autoplay else 0.01)

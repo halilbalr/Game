@@ -465,20 +465,11 @@ func _prop(kind: StringName) -> Node3D:
 			_props[kind] = node
 			return node
 		&"stake":
-			# A fathom of green olive wood, sharpened and charred.
-			var along := Basis(Vector3.RIGHT, -PI * 0.5)
-			var char_ := func(_u: float, v: float) -> Color:
-				return Color(0.42, 0.34, 0.2).lerp(Color(0.08, 0.06, 0.05), smoothstep(0.7, 0.9, v))
-			Sculpt.lathe(gb, &"hide", Transform3D(along, Vector3.ZERO), PackedVector2Array([Vector2(0.0, -0.36),
-				Vector2(0.045, -0.34), Vector2(0.05, 0.6), Vector2(0.04, 1.1), Vector2(0.0, 1.32)]), 9, char_, 1.0, 3)
-			var tip := MeshInstance3D.new()
-			var tgb := GeoBuilder.new()
-			tgb.chunk_size = 0.0
-			Sculpt.lathe(tgb, &"ember", Transform3D(along, Vector3.ZERO), PackedVector2Array([Vector2(0.03, 1.2),
-				Vector2(0.012, 1.3), Vector2(0.0, 1.33)]), 8, Color.WHITE, 1.0, 2)
-			tip.mesh = tgb.build_mesh({&"ember": Mats.get_mat(&"ember")})
-			tip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			node.add_child(tip)
+			# A fathom of green olive wood, sharpened and charred, slighter than
+			# five men need it, so that he sees past it.
+			var shaft := _drawn_near(Tools.mesh(&"stake"))
+			shaft.transform = Transform3D(Basis(Vector3.UP, -PI * 0.5) * Basis.from_scale(Vector3(0.82, 0.46, 0.46)), Vector3(0.0, 0.0, -0.46))
+			node.add_child(shaft)
 		&"bowl":
 			carve_bowl(gb)
 		&"pour":
@@ -604,7 +595,7 @@ func _aim(arm: HeroArm, hand: Vector3, elbow: Vector3, roll: float = 0.0) -> voi
 ## How far the fingers of each hand (left, right) are closed in each work,
 ## where it is not a fist (1).
 const CLOSING := {&"wax": Vector2(0.62, 0.62), &"bowl": Vector2(0.42, 0.42), &"pour": Vector2(0.42, 0.85),
-	&"sow": Vector2(0.45, 0.5), &"reach": Vector2(0.14, 0.14), &"bear": Vector2(0.35, 0.35), &"bow": Vector2(1.0, 0.8)}
+	&"sow": Vector2(0.45, 0.5), &"reach": Vector2(0.14, 0.14), &"bow": Vector2(1.0, 0.8)}
 
 
 ## Poses the hands and props for the current action.
@@ -802,17 +793,6 @@ func _act_pose(delta: float) -> void:
 			hr = Vector3(0.21, 0.29 - sway, -0.44)
 			el = Vector3(-0.36, -0.08, 0.02)
 			er = Vector3(0.36, -0.08, 0.02)
-		&"bear":
-			# Both arms under a man: the weight of him in every step.
-			var sink := sin(t * 1.6) * 0.008
-			hl = Vector3(-0.30, -0.36 + sink, -0.50)
-			hr = Vector3(0.32, -0.34 + sink, -0.50)
-			el = Vector3(-0.3, -0.62, 0.02)
-			er = Vector3(0.3, -0.62, 0.02)
-			roll_l = -1.3
-			roll_r = -1.3
-			body_pitch = -0.05 + sink
-			body_roll = sin(t * 0.8) * 0.008
 	_hand_l.visible = shown
 	_hand_r.visible = shown
 	_aim(_hand_l, hl, el, roll_l)

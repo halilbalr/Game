@@ -1474,8 +1474,21 @@ func _raised(old: Node3D) -> void:
 		double.stand()
 		double.figure.settle()
 	_film_last = priam
-	await speak("achilles_14")
-	await speak("achilles_15")
+	if double != null and not autoplay and not _skipping:
+		# Two men in two chairs by one fire: both of them, and each as he
+		# hears it, not one face for half a minute.
+		var him := double.figure
+		var half := (seat + stool) * 0.5
+		var off := (stool - seat).normalized().cross(up)
+		if off.dot(aside) < 0.0:
+			off = -off
+		await speak_over("achilles_14", [
+			pic(half + off * 2.7 + up * 1.15, half + up * 0.85, half + off * 2.35 + up * 1.1, half + up * 0.9, 4.2, 40.0, {"lit": priam}),
+			portrait(&"over", him, 4.0, 1.0, priam), portrait(&"close", priam, 4.2, 1.0)])
+		await speak_over("achilles_15", [portrait(&"close", him, 5.0, 1.0), portrait(&"over", priam, 3.6, 1.0, him), portrait(&"close", him, 4.3, -1.0)])
+	else:
+		await speak("achilles_14")
+		await speak("achilles_15")
 	await speak("achilles_16")
 	scene_end()
 
@@ -1509,8 +1522,12 @@ func _his_son() -> void:
 	await used(lift)
 	lift.queue_free()
 	# Up into his arms, and heavy: eight paces to the wagon.
+	var lay := body.body_point(Vector3.ZERO)
 	body.stance = &"borne"
 	body.settle()
+	# (The two lie at different heights over their own feet: he stays where he
+	# lay, and goes up from there.)
+	rest.global_position += lay - body.body_point(Vector3.ZERO)
 	cloak.queue_free()
 	cloak = Draped.cloak_over(body, Color(0.36, 0.1, 0.14), Color(0.74, 0.58, 0.28))
 	rest.reparent(player)

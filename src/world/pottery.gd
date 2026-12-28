@@ -1,8 +1,8 @@
 class_name Pottery
 extends RefCounted
 ## Jars as they were thrown: the wine jar with a handle at each shoulder, the
-## stirrup jar oil was shipped in, the water jar, the great pithos standing in
-## a storeroom. Each is one mesh, its foot at the origin, painted by
+## stirrup jar oil was shipped in, the water jar, the wine jug of the table,
+## the great pithos standing in a storeroom. Each is one mesh, its foot at the origin, painted by
 ## clay.gdshader.
 ##
 ## [codeblock]
@@ -24,6 +24,9 @@ const JARS := {
 	"hydria": {"outline": [[0.0, 0.0], [0.07, 0.0], [0.074, 0.014], [0.08, 0.04], [0.15, 0.15], [0.182, 0.27], [0.165, 0.36], [0.10, 0.425], [0.062, 0.45],
 		[0.056, 0.5], [0.082, 0.545], [0.086, 0.555], [0.074, 0.558], [0.05, 0.53], [0.048, 0.45]],
 		"handles": [[0.27, 0.34, 0.045, 0.013, 0.0], [0.27, 0.34, 0.045, 0.013, 0.5], [0.4, 0.54, 0.05, 0.012, 0.25]], "painted": 2, "body": Color(0.66, 0.40, 0.25)},
+	"jug": {"outline": [[0.0, 0.0], [0.042, 0.0], [0.045, 0.008], [0.05, 0.022], [0.084, 0.07], [0.094, 0.115], [0.08, 0.16], [0.048, 0.19], [0.034, 0.21],
+		[0.035, 0.235], [0.05, 0.262], [0.053, 0.268], [0.046, 0.269], [0.03, 0.245], [0.028, 0.2]],
+		"handles": [[0.15, 0.255, 0.034, 0.0075, 0.0]], "painted": 1, "body": Color(0.70, 0.45, 0.29)},
 	"pithos": {"outline": [[0.0, 0.0], [0.17, 0.0], [0.18, 0.03], [0.30, 0.24], [0.405, 0.55], [0.43, 0.80], [0.375, 1.02], [0.265, 1.13], [0.24, 1.18],
 		[0.246, 1.225], [0.305, 1.262], [0.312, 1.285], [0.29, 1.298], [0.225, 1.27], [0.205, 1.16], [0.25, 1.05]],
 		"handles": [[0.86, 1.04, 0.07, 0.026, 0.12], [0.86, 1.04, 0.07, 0.026, 0.62]], "painted": 3, "body": Color(0.63, 0.40, 0.27)},

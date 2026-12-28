@@ -500,6 +500,11 @@ static func _wattle(gb: GeoBuilder, a: Vector3, b: Vector3, salt: float) -> void
 			func(_u: float, v: float) -> Vector3: return a + along * v + Vector3(0, y, 0))
 
 
+## Where the stone's own middle is when it shuts the doorway.
+func shut_at() -> Vector3:
+	return _stone_shut
+
+
 ## Rolls the stone across the doorway (true) or aside (false) over [param seconds].
 func set_door(shut: bool, seconds: float = 2.5) -> void:
 	var to := _stone_shut if shut else _stone_shut + Vector3(DOOR_W * 0.5 + 5.4, 0.0, 0.9)

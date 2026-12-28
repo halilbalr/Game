@@ -25,6 +25,8 @@ const PHOTO := {
 	&"trodden": {"photo": ["earth", 0.0]},
 	&"rubble": {"photo": ["fieldstone", 0.0]},
 	&"paving": {"photo": ["paving", 2.5]},
+	&"flags": {"photo": ["paving", 2.5]},
+	&"ashlar_fine": {"photo": ["ashlar", 0.0]},
 	&"wood": {"photo": ["timber", 0.0]},
 	&"wood_dark": {"photo": ["timber", 0.0]},
 	&"wood_pale": {"photo": ["timber", 0.0]},
@@ -219,6 +221,12 @@ static func _build() -> void:
 	_lib[&"plaster"] = _shader("plaster.gdshader")
 	_lib[&"plaster_fine"] = _shader("plaster.gdshader", {
 		"plaster_color": Color(0.90, 0.86, 0.76), "reveal": 0.0, "bump": 0.5})
+	# A lord's rooms within: smooth lime plaster, and the painted band on it.
+	_lib[&"lime"] = _shader("fresco.gdshader")
+	_lib[&"fresco"] = _shader("fresco.gdshader", {"painted": true})
+	_lib[&"ashlar_fine"] = _shader("stone_wall.gdshader", {
+		"block_size": Vector2(0.74, 0.37), "base_color": Color(0.78, 0.72, 0.60), "joint_color": Color(0.36, 0.32, 0.26),
+		"variation": 0.12, "weathering": 0.15, "bevel": 0.009})
 	_lib[&"roof"] = _shader("plaster.gdshader", {
 		"plaster_color": Color(0.60, 0.50, 0.37), "reveal": 0.0, "bump": 1.4})
 	# Earth trodden hard underfoot: a yard, a hut's or a cave's floor.
@@ -228,6 +236,10 @@ static func _build() -> void:
 	_lib[&"paving"] = _shader("rubble.gdshader", {
 		"base_color": Color(0.60, 0.56, 0.48), "stone_scale": 2.3, "joint_width": 0.022,
 		"variation": 0.16, "polish": 0.5, "bump": 0.7, "moss": 0.28, "grime": 1.0})
+	# The same flags under a roof, trodden smooth and swept.
+	_lib[&"flags"] = _shader("rubble.gdshader", {
+		"base_color": Color(0.56, 0.50, 0.41), "stone_scale": 1.7, "joint_width": 0.014,
+		"variation": 0.14, "polish": 0.75, "bump": 0.5, "moss": 0.0, "grime": 0.5})
 	_lib[&"wood"] = _shader("wood.gdshader")
 	_lib[&"wood_dark"] = _shader("wood.gdshader", {
 		"base_color": Color(0.20, 0.13, 0.08), "weathered": 0.15})
@@ -257,11 +269,7 @@ static func _build() -> void:
 	_lib[&"figure_2s"] = _two_sided(_lib[&"figure"])
 	_lib[&"tint_2s"] = _two_sided(_lib[&"tint"])
 	_lib[&"dark"] = _shader("dark.gdshader")
-	var ember := _std(Color(1.0, 0.45, 0.1), 0.0, 1.0)
-	ember.emission_enabled = true
-	ember.emission = Color(1.0, 0.42, 0.08)
-	ember.emission_energy_multiplier = 6.0
-	_lib[&"ember"] = ember
+	_lib[&"ember"] = _shader("ember.gdshader")
 
 	for key: StringName in _lib:
 		var sm := _lib[key] as ShaderMaterial

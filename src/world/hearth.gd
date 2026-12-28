@@ -51,8 +51,17 @@ func _ash(gb: GeoBuilder, salt: float) -> void:
 		var r := wide * 0.62 * sqrt(Sculpt.noise(i, salt + 12.0))
 		var big := 0.035 + 0.035 * Sculpt.noise(i, salt + 13.0)
 		var turn := Basis(Vector3(Sculpt.noise(i, 14.0) - 0.5, 1.0, Sculpt.noise(i, 15.0) - 0.5).normalized(), a * 3.0)
-		gb.box(&"ember" if i % 3 != 0 else &"tint", Transform3D(turn, Vector3(cos(a) * r, 0.03 + 0.07 * radius * (1.0 - r / wide), sin(a) * r)),
-			Vector3(big * 1.4, big * 0.8, big), Color(0.05, 0.045, 0.04) if i % 3 == 0 else Color.WHITE, false, 0)
+		_coal(gb, &"ember" if i % 3 != 0 else &"tint", Transform3D(turn, Vector3(cos(a) * r, 0.02 + 0.07 * radius * (1.0 - r / wide), sin(a) * r)),
+			Vector3(big * 1.4, big * 0.9, big), i + salt, Color(0.05, 0.045, 0.04) if i % 3 == 0 else Color.WHITE)
+
+
+## A lump of charcoal, [param size] across, broken as it burned.
+static func _coal(gb: GeoBuilder, stuff: StringName, xf: Transform3D, size: Vector3, salt: float, col: Color) -> void:
+	var lump := func(u: float, v: float) -> Vector3:
+		var a := u * TAU
+		var out := sin(v * PI) * (0.72 + 0.5 * Sculpt.noise(fposmod(floorf(u * 6.0 + 0.5), 6.0), floorf(v * 3.0) + salt))
+		return xf * (Vector3(cos(a) * out, -cos(v * PI) * (0.8 + 0.3 * Sculpt.noise(fposmod(floorf(u * 3.0), 3.0), salt + 4.0)), sin(a) * out) * size * 0.5)
+	Sculpt.grid(gb, stuff, 6, 4, lump, col, true, xf.origin)
 
 
 ## Billet [param i] of [param n]: from the ring in to the middle, and up on

@@ -1944,8 +1944,8 @@ func _stance_pose() -> Pose:
 			p.body_rot = Vector3(PI * 0.5 - 0.28, 0.0, 0.0)
 			p.spine = Vector3(-0.06, 0.0, 0.0)
 			p.head = Vector3(0.5, 0.12, 0.05)
-			p.arm_l = Vector3(0.35, 0.0, 0.25)
-			p.fore_l = 0.9
+			p.arm_l = Vector3(0.12, -1.0, -0.04)
+			p.fore_l = 1.36
 			p.arm_r = Vector3(-1.25 + 0.04 * sin(t * 3.0), 0.0, 0.42)
 			p.fore_r = 0.12
 			p.thigh_l = Vector3(0.78, 0.0, -0.04)
@@ -3192,7 +3192,10 @@ func _turn_head(delta: float, talking: bool) -> void:
 			and speaker.global_position.distance_to(global_position) < 9.0 * maxf(speaker.scale.x, 1.0):
 		target = speaker._head
 	_eyes_to = null
-	if look_point is Vector3:
+	if deed != &"" and Handwork.says(deed, "ahead"):
+		# At his own mouth or head: that has to be where the hands take it.
+		pass
+	elif look_point is Vector3:
 		_eyes_to = look_point
 		var to := global_transform.basis.inverse() * ((look_point as Vector3) - _head.global_position)
 		var flat := maxf(Vector2(to.x, to.z).length(), 0.01)
@@ -3670,6 +3673,10 @@ func handhold(part: StringName) -> Node3D:
 	if not _handholds.has(part):
 		var at := Marker3D.new()
 		match part:
+			&"forearm_l", &"forearm_r":
+				# Where a man drags at the arm that holds him.
+				(_fore_l if part == &"forearm_l" else _fore_r).add_child(at)
+				at.position = Vector3(0.0, -0.17, 0.0)
 			&"crest":
 				_head.add_child(at)
 				at.position = Vector3(0.0, 0.33, -0.04)
@@ -3832,7 +3839,7 @@ func _run_deed(p: Pose, delta: float) -> void:
 			end_deed()
 		else:
 			var eye := Handwork.number(deed, "eye", 0.0)
-			if eye > 0.0 and deed_t < Handwork.contact(deed) + 0.3:
+			if eye > 0.0 and (deed_t < Handwork.contact(deed) + 0.3 or Handwork.says(deed, "stays")):
 				low = clampf((STANDING_EYE - eye) / STOOP_EYE, 0.0, 1.3)
 			var felt: Vector3 = Handwork.at(deed, deed_t, Transform3D.IDENTITY)["body"]
 			p.head.x += felt.x

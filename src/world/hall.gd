@@ -38,6 +38,14 @@ const LINE_END := Vector3(-3.6, 1.15, -6.5)
 ## Named places: Vector3 points, and lists of them.
 var markers: Dictionary = {}
 var nav_region: NavigationRegion3D
+## The stone footing of the walls, how far its coping stands out, and the
+## painted band's foot and height (see fresco.gdshader's band_height), in m.
+const FOOTING := 1.1
+const COPING := 0.045
+const BAND_Y := 3.3
+const BAND := 0.62
+## The wine jugs on the tables (see [Pottery]).
+var _jugs: Array[Transform3D] = []
 
 
 ## The point on the line of the axes at [param z], seen from an eye at
@@ -81,6 +89,7 @@ func build(eye_height: float = 1.62) -> void:
 	var eye := STOOL + Vector3(0.0, eye_height, 0.0)
 	_axes(gb, eye)
 	gb.commit(self, Mats.all())
+	Pottery.stand(self, _jugs, ["jug"] as Array[String], "Jugs", 30.0)
 	_benches()
 	markers["stool"] = STOOL
 	markers["eye"] = eye
@@ -100,14 +109,17 @@ func build(eye_height: float = 1.62) -> void:
 func _shell(gb: GeoBuilder) -> void:
 	var outer := HALF_W + WALL
 	# The floor of the hall and the porch: polished stone.
-	gb.block(&"paving", Vector3(-outer - 3.0, -0.3, FAR_Z - WALL), Vector3((outer + 3.0) * 2.0, 0.3, DOOR_Z + 4.4 - FAR_Z + WALL),
+	gb.block(&"flags", Vector3(-outer - 3.0, -0.3, FAR_Z - WALL), Vector3((outer + 3.0) * 2.0, 0.3, DOOR_Z + 4.4 - FAR_Z + WALL),
 		Color.WHITE, 0.0, Vector3.ZERO, true, 8)
-	# Walls: a stone footing to the height of a man's waist, painted plaster
-	# above, and a red band round the room.
+	# Walls: a stone footing to the height of a man's waist with a coping on
+	# it, lime plaster above, and a painted band round the room.
 	var wall := func(min_corner: Vector3, size: Vector3) -> void:
-		var foot := minf(size.y, 1.1)
-		gb.block(&"ashlar", min_corner, Vector3(size.x, foot, size.z), Color.WHITE, 0.0, Vector3.ZERO, true, 8)
-		gb.block(&"plaster_fine", min_corner + Vector3(0, foot, 0), Vector3(size.x, size.y - foot, size.z), Color.WHITE,
+		var foot := minf(size.y, FOOTING) if min_corner.y < 0.1 else 0.0
+		if foot > 0.0:
+			gb.block(&"ashlar_fine", min_corner, Vector3(size.x, foot, size.z), Color.WHITE, 0.0, Vector3.ZERO, true, 8)
+			gb.block(&"limestone", min_corner + Vector3(-COPING, foot - 0.05, -COPING), Vector3(size.x + COPING * 2.0, 0.09, size.z + COPING * 2.0),
+				Color(1.0, 0.98, 0.94), 0.0, Vector3.ZERO, false, 0)
+		gb.block(&"lime", min_corner + Vector3(0, foot, 0), Vector3(size.x, size.y - foot, size.z), Color.WHITE,
 			0.0, Vector3.ZERO, true, 8)
 	# The far wall, and the long walls (the left one with the side door).
 	wall.call(Vector3(-outer, 0.0, FAR_Z - WALL), Vector3(outer * 2.0, HEIGHT, WALL))
@@ -120,20 +132,20 @@ func _shell(gb: GeoBuilder) -> void:
 	wall.call(Vector3(1.4, 0.0, DOOR_Z), Vector3(outer - 1.4, HEIGHT, WALL))
 	wall.call(Vector3(-1.4, 3.2, DOOR_Z), Vector3(2.8, HEIGHT - 3.2, WALL))
 	for z: float in [FAR_Z + 0.02, DOOR_Z - 0.04]:
-		gb.block(&"wood_red", Vector3(-HALF_W, 2.8, z), Vector3(HALF_W * 2.0, 0.3, 0.02), Color.WHITE, 0.0, Vector3.ZERO, false, 8)
+		gb.block(&"fresco", Vector3(-HALF_W, BAND_Y, z), Vector3(HALF_W * 2.0, BAND, 0.02), Color(1, 1, 1, 0), 0.0, Vector3.ZERO, false, 8, Color.WHITE)
 	for x: float in [-HALF_W, HALF_W - 0.02]:
-		gb.block(&"wood_red", Vector3(x, 2.8, FAR_Z), Vector3(0.02, 0.3, DOOR_Z - FAR_Z), Color.WHITE, 0.0, Vector3.ZERO, false, 8)
+		gb.block(&"fresco", Vector3(x, BAND_Y, FAR_Z), Vector3(0.02, BAND, DOOR_Z - FAR_Z), Color(1, 1, 1, 0), 0.0, Vector3.ZERO, false, 8, Color.WHITE)
 	# The stone threshold, raised a hand's breadth, its edges bevelled.
 	gb.frustum(&"limestone", Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, DOOR_Z + 0.35)), Vector2(3.4, 1.7), Vector2(2.8, 1.1), 0.18)
 	# The porch beyond, its doors shut and barred.
-	gb.block(&"plaster_fine", Vector3(-2.6, 0.0, DOOR_Z + WALL), Vector3(0.5, 4.0, 3.2), Color.WHITE, 0.0, Vector3.ZERO, true, 8)
-	gb.block(&"plaster_fine", Vector3(2.1, 0.0, DOOR_Z + WALL), Vector3(0.5, 4.0, 3.2), Color.WHITE, 0.0, Vector3.ZERO, true, 8)
+	gb.block(&"lime", Vector3(-2.6, 0.0, DOOR_Z + WALL), Vector3(0.5, 4.0, 3.2), Color.WHITE, 0.0, Vector3.ZERO, true, 8)
+	gb.block(&"lime", Vector3(2.1, 0.0, DOOR_Z + WALL), Vector3(0.5, 4.0, 3.2), Color.WHITE, 0.0, Vector3.ZERO, true, 8)
 	gb.block(&"wood_door", Vector3(-2.1, 0.0, DOOR_Z + 3.7), Vector3(4.2, 3.4, 0.2), Color.WHITE, 0.0, Vector3.ZERO, true, 8)
 	gb.block(&"wood_dark", Vector3(-2.2, 1.5, DOOR_Z + 3.55), Vector3(4.4, 0.14, 0.14), Color.WHITE, 0.0, Vector3.ZERO, false, 8)
 	gb.block(&"roof", Vector3(-2.6, 4.0, DOOR_Z + WALL), Vector3(5.2, 0.3, 3.2), Color.WHITE, 0.0, Vector3.ZERO, true, 0)
 	# The passage behind the side door, and the storeroom's door at its end.
-	gb.block(&"plaster_fine", Vector3(-outer - 2.8, 0.0, -10.0), Vector3(2.8, 2.6, 0.4), Color.WHITE, 0.0, Vector3.ZERO, true, 8)
-	gb.block(&"plaster_fine", Vector3(-outer - 2.8, 0.0, -7.8), Vector3(2.8, 2.6, 0.4), Color.WHITE, 0.0, Vector3.ZERO, true, 8)
+	gb.block(&"lime", Vector3(-outer - 2.8, 0.0, -10.0), Vector3(2.8, 2.6, 0.4), Color.WHITE, 0.0, Vector3.ZERO, true, 8)
+	gb.block(&"lime", Vector3(-outer - 2.8, 0.0, -7.8), Vector3(2.8, 2.6, 0.4), Color.WHITE, 0.0, Vector3.ZERO, true, 8)
 	gb.block(&"wood_door", Vector3(-outer - 3.0, 0.0, -9.6), Vector3(0.2, 2.4, 1.8), Color.WHITE, 0.0, Vector3.ZERO, true, 8)
 	gb.block(&"roof", Vector3(-outer - 3.0, 2.6, -10.0), Vector3(3.0, 0.3, 2.6), Color.WHITE, 0.0, Vector3.ZERO, true, 0)
 	# The roof, open over the hearth for the smoke.
@@ -203,14 +215,41 @@ func _furniture(gb: GeoBuilder) -> void:
 		Vector2(0.38, 0.18), Vector2(0.46, 0.42), Vector2(0.4, 0.62), Vector2(0.44, 0.66)]), 16, Color.WHITE, false)
 	markers["krater"] = krater
 	# The stair up to the upper chamber, where Penelope goes.
-	gb.stairs(&"ashlar", Transform3D(Basis(Vector3.UP, PI), Vector3(4.9, 0.0, -5.4)), 1.3, 2.6, 4.0, 10)
-	gb.block(&"ashlar", Vector3(4.25, 0.0, -11.0), Vector3(1.3, 2.6, 1.6), Color.WHITE, 0.0, Vector3.ZERO, true, 8)
+	gb.stairs(&"ashlar_fine", Transform3D(Basis(Vector3.UP, PI), Vector3(4.9, 0.0, -5.4)), 1.3, 2.6, 4.0, 10)
+	gb.block(&"ashlar_fine", Vector3(4.25, 0.0, -11.0), Vector3(1.3, 2.6, 1.6), Color.WHITE, 0.0, Vector3.ZERO, true, 8)
 	gb.block(&"wood_door", Vector3(HALF_W - 0.08, 2.6, -10.8), Vector3(0.1, 2.2, 1.2), Color.WHITE, 0.0, Vector3.ZERO, false, 8)
 	# Stands for the fires that lit the hall at night (Odyssey 18.307).
 	for p: Vector3 in [Vector3(-4.6, 0.0, -9.8), Vector3(3.3, 0.0, -10.2), Vector3(-4.6, 0.0, 9.6), Vector3(4.2, 0.0, 9.6)]:
-		gb.cylinder(&"bronze", p, 0.1, 0.06, 0.9, 8, Color.WHITE, true)
-		gb.lathe(&"bronze", Transform3D(Basis.IDENTITY, p + Vector3(0, 0.88, 0)), PackedVector2Array([Vector2(0.05, 0.0),
-			Vector2(0.28, 0.12), Vector2(0.32, 0.2)]), 12, Color.WHITE, false)
+		_brazier(gb, p)
+
+
+## A bronze tripod on the floor at [param at] with a basin for a fire on it:
+## three bowed legs on clawed feet, tied by a hoop half way up.
+func _brazier(gb: GeoBuilder, at: Vector3) -> void:
+	# Smoked dark above, worn bright below.
+	var metal := Color(0.62, 0.60, 0.58)
+	for i in 3:
+		var turn := Basis(Vector3.UP, TAU * i / 3.0 + 0.4)
+		var spine := func(v: float) -> Vector3:
+			var out := 0.235 + 0.11 * pow(1.0 - v, 3.0) - 0.05 * sin(v * PI)
+			return at + turn * Vector3(out, 0.03 + 0.93 * v, 0.0)
+		var leg := func(u: float, v: float) -> Vector3:
+			var c: Vector3 = spine.call(v)
+			var thick := 0.017 + 0.02 * pow(1.0 - v, 9.0) + 0.006 * smoothstep(0.9, 1.0, v)
+			return c + turn * Vector3(cos(u * TAU) * thick * 0.7, -0.03 * pow(1.0 - v, 12.0) * maxf(-sin(u * TAU), 0.0), sin(u * TAU) * thick)
+		Sculpt.grid(gb, &"bronze", 9, 18, leg, metal, true, func(_u: float, v: float) -> Vector3: return spine.call(v))
+		# Its claw.
+		Sculpt.lathe(gb, &"bronze", Transform3D(turn, at + turn * Vector3(0.352, 0.0, 0.0)), PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.046, 0.002), Vector2(0.05, 0.022), Vector2(0.03, 0.048), Vector2(0.0, 0.056)]), 10, metal, 1.35, 2)
+	for hoop: Array in [[0.40, 0.205, 0.009], [0.955, 0.262, 0.013]]:
+		var ring := func(u: float, v: float) -> Vector3:
+			var a := v * TAU
+			var r: float = float(hoop[1]) + cos(u * TAU) * float(hoop[2])
+			return at + Vector3(cos(a) * r, float(hoop[0]) + sin(u * TAU) * float(hoop[2]), sin(a) * r)
+		Sculpt.grid(gb, &"bronze", 7, 30, ring, metal, true, func(_u: float, v: float) -> Vector3:
+			return at + Vector3(cos(v * TAU) * float(hoop[1]), float(hoop[0]), sin(v * TAU) * float(hoop[1])))
+	# The basin: hammered, its lip turned out.
+	Sculpt.lathe(gb, &"bronze", Transform3D(Basis.IDENTITY, at + Vector3(0, 0.90, 0)), PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.12, 0.008), Vector2(0.24, 0.06),
+		Vector2(0.305, 0.15), Vector2(0.325, 0.19), Vector2(0.352, 0.2), Vector2(0.35, 0.207), Vector2(0.315, 0.2), Vector2(0.28, 0.14), Vector2(0.0, 0.1)]), 30, metal.darkened(0.15), 1.0, 2)
 
 
 ## What is under and on a table at [param at]: trestles, a cloth in the dye
@@ -254,16 +293,8 @@ func _table(gb: GeoBuilder, at: Vector3, col: Color, salt: float) -> void:
 					func(u: float, v: float) -> Color:
 						return Color(0.82, 0.76, 0.62) if v > 0.72 else Color(0.36, 0.16, 0.08).lerp(Color(0.62, 0.34, 0.16), Sculpt.noise(floorf(u * 9.0), floorf(v * 9.0))), 1.0, 3)
 			3:
-				# A wine jug with its handle.
-				Sculpt.lathe(gb, &"tint", Transform3D(Basis.IDENTITY, p), PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.05, 0.0), Vector2(0.085, 0.07), Vector2(0.078, 0.14),
-					Vector2(0.036, 0.19), Vector2(0.034, 0.22), Vector2(0.05, 0.245)]), 18, Color(0.6, 0.3, 0.17), 1.0, 3)
-				var grip := func(u: float, v: float) -> Vector3:
-					var a := lerpf(-1.25, 1.35, v)
-					var t := u * TAU
-					return p + Vector3(0.05 + (0.05 + cos(t) * 0.008) * cos(a), 0.165 + (0.055 + cos(t) * 0.008) * sin(a), sin(t) * 0.011)
-				Sculpt.grid(gb, &"tint", 6, 9, grip, Color(0.52, 0.25, 0.14), true, func(_u: float, v: float) -> Vector3:
-					var a := lerpf(-1.25, 1.35, v)
-					return p + Vector3(0.05 + 0.05 * cos(a), 0.165 + 0.055 * sin(a), 0.0))
+				# A wine jug.
+				_jugs.append(Transform3D(Basis(Vector3.UP, r * TAU), p - Vector3(0, 0.008, 0)))
 
 
 ## Benches behind the tables, for the suitors' seats.

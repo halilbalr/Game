@@ -134,7 +134,8 @@ func aim_upper(shoulder: Vector3) -> void:
 	var turn := Basis(Quaternion(Vector3.UP, to)) if to.y > -0.98 else Basis(Vector3.RIGHT, PI * 0.95)
 	var pose := Transform3D(turn * Basis.from_scale(Vector3(1.0, clampf(far / _upper_len, 0.8, 2.4), 1.0)), Vector3.ZERO)
 	_skel.set_bone_pose(0, pose)
-	_sleeve.transform = pose
+	# (The cloth is not drawn out with it: it hangs from the shoulder.)
+	_sleeve.transform = Transform3D(turn, turn * Vector3(0.0, far - _upper_len, 0.0))
 
 
 ## Turns the hand at the wrist as [param turned] (in the space of this arm's
