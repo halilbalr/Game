@@ -1398,7 +1398,7 @@ func _the_old_man() -> void:
 	await speak_over("priam_6", [portrait(&"close", priam, 1.0, -1.0, me), portrait(&"close", me, 0.8, 1.0, priam)] if me != null else [two])
 	await speak_over("priam_7", [
 		portrait(&"close", priam, 1.0, 1.0, me),
-		pic(hands + aside * 0.95 + ahead * 0.42 + up * 0.3, hands + ahead * 0.1 + up * 0.06, hands + aside * 0.8 + ahead * 0.36 + up * 0.26, hands + ahead * 0.08 + up * 0.08, 0.7, 34.0),
+		pic(hands + aside * 0.95 + ahead * 0.42 + up * 0.32, hands + ahead * 0.12 + up * 0.12, hands + aside * 0.8 + ahead * 0.36 + up * 0.28, hands + ahead * 0.11 + up * 0.13, 0.7, 34.0),
 		portrait(&"close", priam, 0.8, 1.0, me),
 	])
 	# Both of them, and the fire.
