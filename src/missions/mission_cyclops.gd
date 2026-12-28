@@ -1101,13 +1101,14 @@ func run() -> void:
 			{"leader": player, "invulnerable": true, "engage_range": 0.0}, true):
 		men.append(s)
 	hud.fade(0.0, 0.8 if not autoplay else 0.05)
-	# From the bay: the black ship drawn up, the men on the sand, and the cave
-	# high above them in the hill.
+	# From the bay, over the black ship drawn up and the men on the sand, up the
+	# way that climbs to the cave. Then him, telling them off.
 	scene_begin()
-	roll(Vector3(BEACH.x + 46.0, 7.0, BEACH.y + 62.0), Vector3(CAVE.x, CAVE_FLOOR + 4.0, CAVE.y),
-		Vector3(BEACH.x + 22.0, 4.0, BEACH.y + 30.0), Vector3(CAVE.x - 6.0, CAVE_FLOOR + 6.0, CAVE.y), 9.0, 42.0)
-	await speak("arrive")
-	cut()
+	var pictures: Array = [pic(Vector3(BEACH.x - 19.0, 9.0, BEACH.y + 50.0), Vector3(BEACH.x + 6.0, 5.0, BEACH.y),
+		Vector3(BEACH.x - 13.0, 13.0, BEACH.y + 46.0), Vector3(CAVE.x - 9.0, CAVE_FLOOR - 3.0, CAVE.y + 24.0), 7.0, 46.0, {"fov_to": 36.0})]
+	if hero_figure() != null:
+		pictures.append(portrait(&"medium", hero_figure(), 5.0, 1.0))
+	await speak_over("arrive", pictures)
 	scene_end()
 	objective("cave", _cave_point(Vector3(0, 0, Cave.R + 6.0)))
 	mark("ashore")

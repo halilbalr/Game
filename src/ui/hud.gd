@@ -309,6 +309,11 @@ func objective_text() -> String:
 	return _objective.text
 
 
+## Whether a line is on the screen.
+func speaking() -> bool:
+	return _speech_left > 0.0
+
+
 ## World position of the objective marker, or Vector3.INF when there is none.
 func marker_position() -> Vector3:
 	if _marker is Vector3:

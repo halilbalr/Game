@@ -34,7 +34,8 @@ func _look(p: Player, at: Vector3) -> void:
 
 ## The bot sees nothing, and would fight a whole battle on a black screen: it
 ## says so when the picture stays black, or when the man is the player's while
-## the letterbox stands or another's eyes are looked through.
+## the letterbox stands or another's eyes are looked through, or when a scene
+## falls back to his own in the middle of a line.
 func _watch_the_picture() -> void:
 	var p := mission.player
 	var playing := p.control_enabled and p.is_alive() and not mission.can_skip()
@@ -47,12 +48,14 @@ func _watch_the_picture() -> void:
 		wrong = "behind the letterbox"
 	elif playing and get_viewport().get_camera_3d() != mission.view_camera():
 		wrong = "not through his own eyes"
+	elif mission.can_skip() and mission.hud.speaking() and get_viewport().get_camera_3d() == p.camera:
+		wrong = "spoken through his own eyes"
 	if wrong != "":
 		wrong = ("played " if playing else "a scene ") + wrong
 	_wrong_for = _wrong_for + 1 if wrong != "" and wrong == _wrong else 0
 	_wrong = wrong
 	# (A scene may stand in the dark for a line; a man in the player's hands not.)
-	if _wrong_for == (180 if playing else 480):
+	if _wrong_for == (480 if wrong == "a scene in the dark" else 180 if playing else 90):
 		push_error("BOT SEES: %s, objective '%s', at %s" % [wrong, mission.hud.objective_text(), p.global_position.round()])
 
 
