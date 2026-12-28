@@ -1430,6 +1430,7 @@ func set_weapon(kind: String) -> void:
 		_brand = null
 	if kind == "torch":
 		_brand = Fire.new(0.1, not Game.lite)
+		_brand.carry()
 		_weapon.add_child(_brand)
 		_brand.position = Vector3(0.0, 0.0, -Gear.TORCH_FLAME)
 		# (On a phone a dozen running lamps are too many.)

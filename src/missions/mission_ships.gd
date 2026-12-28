@@ -275,14 +275,17 @@ func _on_the_sand() -> void:
 	var guard := _onset(4)
 	for man in guard:
 		man.hold = true
-	var man := _bring_brand("caletor", 1, 1, _g(2.0, WALL_Z - 4.0))
+	var man := _bring_brand("caletor", 1, 1, _g(-2.4, WALL_Z - 4.0))
 	man.player_kill_only = true
+	# (He waits for the word at Hector's right, clear of the lens.)
+	man.set_goal(man.global_position, 0.5)
 	mark("caletor")
 	scene_begin()
 	var h := hector.global_position
 	await speak_over("bring", [
 		pic(h + Vector3(2.4, 0.9, 5.2), h + Vector3(0, 1.4, 0), h + Vector3(1.6, 1.1, 3.6), h + Vector3(0, 1.55, 0), 3.0, 38.0),
 		portrait(&"close", hector.figure, 2.6, 1.0)])
+	man.set_goal(_g(SPOTS[1], SPOT_Z), 0.7)
 	var run_from := man.global_position
 	await speak_over("caletor_cry", [
 		# (From his right, where the fire is and not the shield.)
@@ -810,6 +813,7 @@ func _throw_brand(man: Soldier, which: int) -> void:
 	mi.mesh = Gear.weapon_mesh("torch", Mats.all())
 	brand.add_child(mi)
 	var flame := Fire.new(0.12, false)
+	flame.carry()
 	flame.position = Vector3(0, 0, -Gear.TORCH_FLAME)
 	brand.add_child(flame)
 	var from := man.eye_position() + Vector3(0, 0.35, 0)

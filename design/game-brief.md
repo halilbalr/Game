@@ -1118,7 +1118,8 @@ eaten away by noise that streams up them, white-gold at the heart and red at
 the ragged edge. `Fire.spread` lets one burn over all of a thing, a tree's
 crown or the rushes along a bank.
 What burns all over keeps its flames: they stand where they are born, tongue
-beside tongue (`Fire.spread`). A tree takes fire from within (`Fire.take_tree`):
+beside tongue (`Fire.spread`). A brand in a man's hand keeps its own too, and
+they lie back along his way as he runs (`Fire.carry`). A tree takes fire from within (`Fire.take_tree`):
 it runs through the crown, the leaves go black, thin and glow here and there,
 embers go up and billowed smoke stands over it.
 
@@ -1333,6 +1334,7 @@ Every lit shader therefore mixes in light (`coding.gdshaderinc`: `web_lin`,
 `web_out`) and ends with `web_light.gdshaderinc`, which gives the sun's pass
 only what is missing. It has no per-instance values either: `Mats.set_own`
 gives a mesh its own copy of a material there (its blood, its hair's swing).
+Black hair takes a faint gleam of the sky, or a beard in the sun is one blot.
 
 ## Sound
 

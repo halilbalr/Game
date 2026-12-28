@@ -8,7 +8,8 @@
 //
 // A shader with its own light() ends that function with WEB_SUN_APART. One
 // without defines WEB_SPECULAR, its SPECULAR, and WEB_LIGHT before including
-// this, and gets the light() the engine would have used.
+// this, and gets the light() the engine would have used. One whose hollows see
+// little of the sky defines WEB_HOLLOW, how much of it reaches (a varying).
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 
 // The sky's light on what faces up, sideways and down (rgb), told by
@@ -30,10 +31,14 @@ vec3 web_code(vec3 c) {
 	return max(1.055 * pow(max(c, vec3(1e-7)), vec3(0.41666667)) - 0.055, vec3(0.0));
 }
 
-vec3 web_missing(vec3 sunlit, vec3 albedo, float metal, vec3 nrm, vec3 view, vec3 light, vec3 light_color, float per_depth, mat4 to_world) {
+#ifndef WEB_HOLLOW
+#define WEB_HOLLOW 1.0
+#endif
+
+vec3 web_missing(vec3 sunlit, vec3 albedo, float metal, float hollow, vec3 nrm, vec3 view, vec3 light, vec3 light_color, float per_depth, mat4 to_world) {
 	float n_up = (to_world * vec4(nrm, 0.0)).y;
 	float r_up = (to_world * vec4(reflect(-view, nrm), 0.0)).y;
-	vec3 under = web_sky(n_up) * albedo * (1.0 - metal) + web_sky(r_up) * mix(vec3(0.03), albedo, metal);
+	vec3 under = (web_sky(n_up) * albedo * (1.0 - metal) + web_sky(r_up) * mix(vec3(0.03), albedo, metal)) * hollow;
 	float far = 1.0 / max(per_depth * view.z, 1e-5);
 	float haze = 1.0 - exp(-far * web_fog.w);
 	float over = (to_world * vec4(-view * far, 1.0)).y - web_fog_low.x;
@@ -46,7 +51,7 @@ vec3 web_missing(vec3 sunlit, vec3 albedo, float metal, vec3 nrm, vec3 view, vec
 	return pow((more + 0.055) / 1.055, vec3(2.4)) / clear;
 }
 
-#define WEB_SUN_APART if (LIGHT_IS_DIRECTIONAL && web_sky_up.w > 0.5) { SPECULAR_LIGHT = web_missing(DIFFUSE_LIGHT * ALBEDO * (1.0 - METALLIC) + SPECULAR_LIGHT, ALBEDO, METALLIC, NORMAL, VIEW, LIGHT, LIGHT_COLOR, FRAGCOORD.w, INV_VIEW_MATRIX); DIFFUSE_LIGHT = vec3(0.0); }
+#define WEB_SUN_APART if (LIGHT_IS_DIRECTIONAL && web_sky_up.w > 0.5) { SPECULAR_LIGHT = web_missing(DIFFUSE_LIGHT * ALBEDO * (1.0 - METALLIC) + SPECULAR_LIGHT, ALBEDO, METALLIC, WEB_HOLLOW, NORMAL, VIEW, LIGHT, LIGHT_COLOR, FRAGCOORD.w, INV_VIEW_MATRIX); DIFFUSE_LIGHT = vec3(0.0); }
 
 #ifdef WEB_LIGHT
 // As the engine lights a surface that has no light() of its own.

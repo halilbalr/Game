@@ -15,6 +15,14 @@ var _base_energy: float = 1.0
 var _phase: float = 0.0
 var _lit: bool = true
 var _strength: float = 1.0
+## How far (m/s² for each m/s) the wind of its own going lays a carried flame
+## back, how fast it answers (1/s), and the speed (m/s) that counts for most.
+const LEAN := 0.9
+const LEAN_QUICK := 9.0
+const LEAN_MOST := 7.0
+var _carried: bool = false
+var _was: Vector3 = Vector3.INF
+var _goes: Vector3 = Vector3.ZERO
 
 
 ## A puff of smoke or dust: soft at the edge and billowed within (white, the shape in
@@ -178,6 +186,32 @@ func _init(flame_size: float = 0.25, with_smoke: bool = false, shadows: bool = f
 			_smoke.amount = maxi(8, _smoke.amount / 2)
 
 
+## Makes it the flame of something that is carried: it stays on what burns,
+## stands up however that is held, and leans back as it is run with. (A flame
+## that stands still leaves its tongues in the air behind it when it is moved.)
+func carry() -> void:
+	_carried = true
+	_flames.local_coords = true
+	# Tongues that stand on the wood, one in another, not sparks that leave it.
+	var pm := _flames.process_material as ParticleProcessMaterial
+	pm.spread = 10.0
+	pm.initial_velocity_min = size * 2.0
+	pm.initial_velocity_max = size * 5.0
+	pm.scale_min = size * 2.6
+	pm.scale_max = size * 4.4
+	_flames.amount = 9 if Game.lite else 14
+	_flames.lifetime = 0.5
+
+
+func _lean(delta: float) -> void:
+	var by := get_parent() as Node3D
+	global_basis = Basis.from_scale(by.global_basis.get_scale() if by != null else Vector3.ONE)
+	if _was != Vector3.INF and delta > 0.0:
+		_goes = _goes.lerp(((global_position - _was) / delta).limit_length(LEAN_MOST), 1.0 - exp(-LEAN_QUICK * delta))
+	_was = global_position
+	(_flames.process_material as ParticleProcessMaterial).gravity = Vector3(0.0, 1.2, 0.0) - _goes * LEAN
+
+
 ## Gives [param times] the light it had.
 func give(times: float) -> void:
 	_base_energy *= times
@@ -289,9 +323,11 @@ static func _embers(half: Vector3, large: float) -> GPUParticles3D:
 	return p
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not _lit:
 		return
+	if _carried:
+		_lean(delta)
 	var t := Time.get_ticks_msec() * 0.001 + _phase
 	var f := 0.82 + 0.12 * sin(t * 11.0) + 0.08 * sin(t * 23.7 + 1.3) + 0.06 * sin(t * 5.3 + 2.1)
 	light.light_energy = _base_energy * f * _strength

@@ -1054,8 +1054,16 @@ func all_dead(group: Array) -> void:
 				await wait(0.02)
 	const POLL := 0.2
 	var alone := [0.0]
+	# (Whether he has been shown one, and whom.)
+	var shown: Array = [false, null]
 	await until(func() -> bool:
 		var left := nearest_living(group, player.global_position)
+		# Once he has been shown one, the marker goes from him who falls to the
+		# next: over a dead man it would keep the hero from those who still fight.
+		if shown[0] and not (is_instance_valid(shown[1]) and (shown[1] as Soldier).is_alive()):
+			shown[0] = left != null
+			shown[1] = left
+			hud.point_to(left)
 		if left == null:
 			return true
 		if left.global_position.distance_to(player.global_position) < float(Data.tune("objective.far_from", 18.0)):
@@ -1064,6 +1072,8 @@ func all_dead(group: Array) -> void:
 			# The fight has left him, and somebody of it still lives: there.
 			alone[0] += POLL
 			if alone[0] >= float(Data.tune("objective.point_out_after", 8.0)):
+				shown[0] = true
+				shown[1] = left
 				hud.point_to(left)
 		return false, POLL)
 

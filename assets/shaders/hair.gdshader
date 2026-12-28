@@ -27,6 +27,8 @@ instance uniform vec4 stain : instance_index(1) = vec4(0.0);
 const vec2 PICTURE = vec2(1024.0, 768.0);
 // How light (linear) hair is where it begins to count as fair, and where it does.
 const vec2 FAIR = vec2(0.06, 0.24);
+// How much of the sky a strand gives back, where the renderer does not say.
+const vec3 WEB_GLEAM = vec3(0.1, 0.09, 0.07);
 
 varying vec3 lp;
 varying vec3 v_along;
@@ -34,6 +36,7 @@ varying vec3 v_round;
 varying vec3 v_hair;    // its colour, for the sheen
 varying float v_own;    // a number of the strand's own
 varying float v_seen;   // how much light reaches it
+varying float v_hollow; // and how much of the sky's
 
 float h3(vec3 p) {
 	p = fract(p * 0.1031);
@@ -52,6 +55,9 @@ float n3(vec3 p) {
 vec3 lin(vec3 c) {
 	return pow(max(c, vec3(0.0)), vec3(2.2));
 }
+
+#define WEB_HOLLOW v_hollow
+#include "res://assets/shaders/web_light.gdshaderinc"
 
 void vertex() {
 	lp = VERTEX;
@@ -94,11 +100,16 @@ void fragment() {
 	ALBEDO = OUTPUT_IS_SRGB ? pow(max(col, vec3(0.0)), vec3(1.0 / 2.2)) : col;
 	ROUGHNESS = 0.62;
 	SPECULAR = 0.12;
-	AO = mix(mix(0.25, 0.7, fair), 1.0, seen);
+	v_hollow = mix(mix(0.25, 0.7, fair), 1.0, seen);
+	AO = v_hollow;
 	AO_LIGHT_AFFECT = 0.55;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	// A browser's renderer gives hair no gleam of the sky, and a dark beard
+	// would be one black blot.
+	vec3 gleam = web_sky((INV_VIEW_MATRIX * vec4(n, 0.0)).y) * WEB_GLEAM * mix(0.3, 1.5, s.r) * mix(0.4, 1.0, seen);
+	EMISSION = OUTPUT_IS_SRGB ? pow(max(gleam, vec3(0.0)), vec3(1.0 / 2.2)) : gleam;
+#endif
 }
-
-#include "res://assets/shaders/web_light.gdshaderinc"
 
 void light() {
 	vec3 lit = LIGHT_COLOR / PI * ATTENUATION;

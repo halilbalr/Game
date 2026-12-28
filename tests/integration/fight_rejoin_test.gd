@@ -140,5 +140,33 @@ func test_the_marker_shows_him_the_last_man_who_stays_far_off() -> void:
 	await _clear(st)
 
 
+func test_the_marker_goes_from_him_who_falls_to_the_next() -> void:
+	# Arrange: he has been shown the last two, far off.
+	var st := _stage()
+	var m := Mission.new()
+	m.set_process(false)
+	m.battle = st.battle
+	m.player = st.player
+	st.root.add_child(m)
+	var one := st.battle.spawn("trojan_spearman", Vector3(0.0, 0.1, -30.0), 0.0, {"hold": true})
+	var two := st.battle.spawn("trojan_spearman", Vector3(6.0, 0.1, -42.0), 0.0, {"hold": true})
+	await frames(2)
+	m.hud.set_objective("Drive them back")
+	var wait := func() -> void: await m.all_dead([one, two])
+	wait.call()
+	await frames(int(60.0 * (float(Data.tune("objective.point_out_after", 8.0)) + 2.0)))
+	near_enough(m.hud.marker_position(), one.global_position, "the nearer is shown him")
+	# Act: he goes there and strikes him down; the other stands fourteen metres on.
+	m.player.global_position = one.global_position + Vector3(0.0, 0.0, 1.5)
+	one.kill()
+	await frames(30)
+	# Assert
+	near_enough(m.hud.marker_position(), two.global_position, "then the one who still fights, not the dead man")
+	two.kill()
+	await frames(20)
+	eq(m.hud.marker_position(), Vector3.INF, "and nobody, when all are down")
+	await _clear(st)
+
+
 func near_enough(at: Vector3, want: Vector3, msg: String) -> void:
 	check(at.distance_to(want) < 0.1, "%s (%s, expected %s)" % [msg, at, want])
