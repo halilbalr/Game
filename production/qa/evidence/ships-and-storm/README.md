@@ -60,6 +60,7 @@ no graphics card, from the game's own mission cameras or debug stages.
 | `places/cave_in_the_mountain.jpg`, `he_comes_home.jpg`, `the_door_stone.jpg` | The cave of Polyphemus is a hole in the foot of a mountain, in play; he comes home with wood; he shuts the door with the stone |
 | `places/below_the_cave.jpg`, `twelve_of_you.jpg` | The ship drawn up below the way to the cave, and Odysseus among his twelve (as a browser draws them) |
 | `places/scylla_comes_out.jpg`, `scylla_strikes.jpg` | Scylla comes out of her cave in the cliff and takes six men |
+| `places/wait_here.jpg`, `he_goes_in_alone.jpg` | The last scene of the wooden horse: Menelaus before the house of Deiphobus, and going in to Helen alone |
 | `places/along_the_oars.jpg`, `off_the_sirens_meadow.jpg` | The men at their oars, and the ship off the Sirens' meadow |
 
 ### Carried to the rest of the game
@@ -130,6 +131,7 @@ where a test could hold it, given one that was seen to fail first.
 | At the pit in Hades the player worked for half a minute on black earth, worst in a browser | Nothing lit the ground until the men's fire | A paleness over the place till the fire is lit (`rite_light`) |
 | Priam spoke of putting his lips to the hand of Achilles, and never did; his white beard was blue in the shade of the hut | His hands only lay beside the other's; the shade was the night sky's, with a roof over it | He takes the hand, bends, kisses it and holds on to it; within the hut the shade is firelight (`Atmosphere.shelter`); `hours_test` |
 | In the duel Menelaus' cry to Zeus was heard through his own eyes, on phones and in the browser | The stand-in who had struck the blow was taken away in the same moment and still counted as standing before the lens | He does not (`Mission._in_view`); `film_test`, seen failing without it |
+| At the end of the wooden horse Menelaus could say "I will go in to her alone" from out of sight, anywhere in the citadel, and went nowhere | The scene was played wherever Deiphobus happened to fall | The two are set face to face before the house, those left of its guard flee, and he turns, goes up the steps and in; found by the bot in two runs of three, and seen by it in none since |
 | An episode's title could not be read over a sunlit ship | Gold on pale wood | A soft shade behind it; `scene_speech_test` |
 | Water drops hung in the air before Ajax on dry sand, and at the start of every episode | The effects are drawn once under the loading screen, and only one part of each was taken away after | All of it goes with one node; `impact_water_test` |
 | Smoke from far fires stood as dots on the sky, and a torch's flame was loose leaves, on phones and in browsers | Few puffs that hardly grew; tongues thrown up as from a bonfire | The column widens puff into puff, and a small flame stands on its wick |
@@ -142,7 +144,7 @@ where a test could hold it, given one that was seen to fail first.
 | Check | How | Result |
 |---|---|---|
 | Tests | `tests/run_tests.gd`: 753 tests, 91,839 checks, 0 failed | OBSERVED |
-| All thirteen missions, on a computer, as a phone and as a browser | `--mission=<id> --bot --god` (`--noalarm` for the horse), also with `--mobile --phone` and with `--web`; the bot also watches for a black screen, a letterbox left on and a wrong camera | RUNNING on the last code as this is written |
+| All thirteen missions, on a computer, as a phone and as a browser | `--mission=<id> --bot --god` (`--noalarm` for the horse), also with `--mobile --phone` and with `--web`; the bot also watches for a black screen, a letterbox left on and a wrong camera | OBSERVED: 39 of 39 reach their ending, no script errors, nothing seen wrong. Two runs of the horse first showed the fault in its last scene (above); the horse was mended and run again in all three ways. The other twelve were run on the code before that change, which touches only the horse |
 | All thirteen missions looked at from their first picture | The same bot in the browser's renderer, a picture every 8 to 12 seconds of play, each sheet looked at. Achilles and the Cyclops were filmed so to 44 pictures, short of their last scenes, which were looked at from their checkpoints | OBSERVED |
 | Packed web build | Chromium, software WebGL: starts, both poems' pages by keyboard, a mission begins, 0 errors | OBSERVED |
 | Frame rate on a real computer or phone | no graphics card here | NOT VERIFIED |

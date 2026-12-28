@@ -43,7 +43,7 @@ the City stands outside both.
 
 | Mode | Hero | Source | Summary |
 |---|---|---|---|
-| **The Wooden Horse** (attacker) | Odysseus | *Odyssey* 4.271-289, 8.492-520; *Little Iliad*; *Sack of Ilium* | Keep the men silent inside the horse while Helen calls to them, climb down at night, slip through the sleeping city, kill the gate watch, unbar the Scaean Gate, then fight with Menelaus to the house of Deiphobus. |
+| **The Wooden Horse** (attacker) | Odysseus | *Odyssey* 4.271-289, 8.492-520; *Little Iliad*; *Sack of Ilium* | Keep the men silent inside the horse while Helen calls to them, climb down at night, slip through the sleeping city, kill the gate watch, unbar the Scaean Gate, then fight with Menelaus to the house of Deiphobus, and wait before it while he goes in to Helen alone. |
 | **The Scaean Gate** (defender) | Hector | *Iliad* 6.237-529, 16.684-867 | Part from Andromache and the child at the gate tower, lead the sortie, hold the ground before the gate against the Achaean assault, and meet Patroclus in Achilles' armour when he storms the wall. |
 | **The Duel** (Troy, the truce) | Menelaus | *Iliad* 3.1-382 | Under the truce, go out before the Scaean Gate to fight Paris while both hosts watch. Take his spear on the shield and cast your own, fight him with the sword until it breaks on his helmet, seize him by the crest and drag him toward the Achaeans until the strap breaks, and see Aphrodite carry him off in the mist. |
 | **Diomedes' Day** (Troy, the plain) | Diomedes | *Iliad* 5.1-432 | With Athena's gift the day is his: his prowess meter starts half full. Hold the plain, kill Pandarus, who shoots at him from the Trojan line, take on Aeneas until Aphrodite lifts her son away, and go back to the lines when Athena bids him not fight the gods. |
@@ -1609,7 +1609,7 @@ than 9 m from the eye keeps its shared materials and costs nothing extra.
 | Check | How | State |
 |---|---|---|
 | Rules and formulas, deeds of the hands, fighting moves, touch controls and layout, figures, faces and clothes, film and light, sounds, sea and islands, walking along walls, walkable ground, horses | 753 tests, `tests/run_tests.gd` | Pass |
-| Whole missions with real walking, fighting and use: all thirteen, on a computer, a phone and in web mode | `--mission=<id> --bot --god` (`--noalarm` for the horse), also with `--mobile --phone` and with `--web` | Running on the last code; see `production/qa/evidence/ships-and-storm/` |
+| Whole missions with real walking, fighting and use: all thirteen, on a computer, a phone and in web mode | `--mission=<id> --bot --god` (`--noalarm` for the horse), also with `--mobile --phone` and with `--web` | Pass: 39 of 39 reach their ending, no script errors; the bot sees no black screen, no letterbox left on and no wrong camera |
 | Android package is complete | Debug APK built and signed; a mission finished from its contents on the Linux engine | Pass |
 | The app builds on a real phone or tablet | — | Not verified |
 | Web build boots and takes input | Exported build and the packed Artifact page in headless Chromium | Pass |

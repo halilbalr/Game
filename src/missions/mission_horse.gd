@@ -25,6 +25,8 @@ var _decoy_lit: bool = false
 const DECOY_NEAR := 22.0
 const DECOY_FAR := 55.0
 const DECOY_CLEAR := 18.0
+## How far round the house of Deiphobus the fight is over once he is dead (metres).
+const CLEARED := 30.0
 var _reinforce_timer: float = 0.0
 var _allies_spawned: int = 0
 
@@ -535,9 +537,78 @@ func _begin_sack(gp: Vector3, inward: Vector3) -> void:
 	hud.set_boss(null)
 	hud.set_objective("")
 	Sfx.music(&"lament")
+	# With their lord dead, those left of his house run.
+	for s: Soldier in battle.living(&"trojan"):
+		if s.global_position.distance_to(house) < CLEARED:
+			s.panic(20.0)
 	scene_begin()
 	await wait(1.2)
+	var indoors := _before_the_house(house)
 	await speak("deiphobus_dead")
-	scene_end()
+	_goes_in(house, indoors)
+	await wait(float((data.get("tuning", {}) as Dictionary).get("goes_in_seconds", 3.2)))
 	await hud.fade(1.0, 2.5)
+	scene_end()
 	complete(text("end_title"), text("end_text"))
+
+
+## The two of them face to face before the steps of [param house], wherever
+## the fight for it ended, with the open door behind Menelaus. Returns the way
+## in.
+func _before_the_house(house: Vector3) -> Vector3:
+	var indoors := world.marker("house_deiphobus_hall") - house
+	indoors.y = 0.0
+	indoors = indoors.normalized()
+	menelaus.leader = null
+	menelaus.civilian = true
+	# (It is the sword he goes in to her with.)
+	menelaus.arm("sword")
+	menelaus.velocity = Vector3.ZERO
+	menelaus.global_position = _g(house.x, house.z) + Vector3(0, 0.1, 0)
+	player.global_position = menelaus.global_position - indoors * 2.0
+	stage_hero(menelaus, 1.9)
+	menelaus.rotation.y = yaw_to(menelaus.global_position, player.global_position)
+	# The Trojans have fled, and their own men keep back, behind the hero, so
+	# that nobody stands between.
+	for s: Soldier in battle.living(&"trojan"):
+		if s.global_position.distance_to(house) < CLEARED:
+			battle.soldiers.erase(s)
+			s.queue_free()
+	var aside := indoors.cross(Vector3.UP)
+	var back := 0
+	for s: Soldier in battle.living(&"achaean"):
+		if s == menelaus or s.global_position.distance_to(house) > CLEARED:
+			continue
+		var post := house - indoors * (8.0 + 1.7 * float(back / 4)) + aside * (float(back % 4) - 1.5) * 1.8
+		s.hold = true
+		s.global_position = _g(post.x, post.z) + Vector3(0, 0.1, 0)
+		s.rotation.y = yaw_to(post, house)
+		back += 1
+	return indoors
+
+
+## He turns from the hero and goes up the steps and in to Helen, alone
+## (Odyssey 8.517-520), seen past the one who is told to wait.
+func _goes_in(house: Vector3, indoors: Vector3) -> void:
+	if autoplay or _skipping:
+		return
+	var up := Vector3.UP
+	var aside := indoors.cross(up)
+	var at := menelaus.global_position
+	var far := 9.5
+	var pace := 1.7
+	menelaus.yield_fight(&"idle")
+	menelaus.figure.speed = pace
+	menelaus.figure.stride = Vector2(0, 1)
+	var walk := create_tween().set_parallel()
+	walk.tween_property(menelaus, "rotation:y", rotate_toward(menelaus.rotation.y, yaw_to(at, at + indoors), PI), 0.6).set_trans(Tween.TRANS_SINE)
+	walk.tween_method(func(gone: float) -> void:
+		var p := at + indoors * gone
+		var down := PhysicsRayQueryParameters3D.create(Vector3(p.x, house.y + 1.4, p.z), Vector3(p.x, house.y - 3.0, p.z), 1)
+		var floor_at := player.get_world_3d().direct_space_state.intersect_ray(down)
+		if not floor_at.is_empty():
+			p.y = lerpf(menelaus.global_position.y, (floor_at["position"] as Vector3).y, 0.3)
+		menelaus.global_position = p, 0.0, far, far / pace)
+	var door := house + indoors * 7.0
+	film([pic(at - indoors * 5.0 + aside * 1.6 + up * 1.8, door + up * 1.3, at - indoors * 4.2 + aside * 1.2 + up * 1.75, door + up * 1.4,
+		10.0, 38.0)])

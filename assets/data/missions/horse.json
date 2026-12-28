@@ -35,6 +35,9 @@
     "deiphobus_sub": "Menelaus goes with you",
     "kill_deiphobus": "Kill Deiphobus"
   },
+  "tuning": {
+    "goes_in_seconds": 3.2
+  },
   "shots": {
     "steps": "hero",
     "helen_1": "close:Menelaus",
