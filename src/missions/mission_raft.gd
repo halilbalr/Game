@@ -1352,7 +1352,8 @@ func _swim_ashore() -> void:
 			one.visible = false
 	sea_world.sea.hull = null
 	sea_world.sea.surge = 0.0
-	sea_world.sea.swell = 0.9
+	# "And there was a windless calm": he can be heard over it.
+	sea_world.sea.swell = _num("calm_swell", 0.35)
 	rain.stormy = false
 	rain.amount = 0.0
 	set_hour("dawn")
@@ -1380,9 +1381,15 @@ func _swim_ashore() -> void:
 		pic(at - ahead * 9.0 + beside * 2.6 + Vector3.UP * 2.0, at + ahead * 14.0 + Vector3.UP * 0.6, at - ahead * 6.5 + beside * 1.8 + Vector3.UP * 1.5, at + ahead * 14.0 + Vector3.UP * 0.9, 8.0, 46.0, {"follow": swimmer, "carry": swimmer}),
 		pic(at + ahead * 3.4 + beside * 1.5 + Vector3.UP * 0.95, at + Vector3.UP * 0.3, at + ahead * 2.6 + beside * 1.1 + Vector3.UP * 0.8, at + Vector3.UP * 0.32, 6.0, 40.0, {"follow": swimmer, "carry": swimmer, "lit": swimmer.figure})])
 	swimmer.autopilot_to = null
-	await speak("land")
+	# (Going up and down on the swell with him, or it lifts him out of the picture.)
+	at = swimmer.global_position
+	ahead = swimmer.forward()
+	beside = ahead.cross(Vector3.UP)
+	await speak_over("land", [
+		pic(at + ahead * 2.3 + beside * 0.8 + Vector3.UP * 0.75, at + Vector3.UP * 0.3, at + ahead * 1.75 + beside * 0.6 + Vector3.UP * 0.62, at + Vector3.UP * 0.32, 5.0, 36.0, {"follow": swimmer, "carry": swimmer, "tight": true, "lit": swimmer.figure})])
 	scene_end()
 	set_hour("day")
+	sea_world.sea.swell = 0.9
 	swimmer.controlled = true
 	_state = &"cliffs"
 	objective("shore", face + Vector3(-9.0, 1.0, 0.0))

@@ -63,6 +63,7 @@
   "voices": "Go toward the voices"
  },
  "tuning": {
+    "calm_swell": 0.35,
   "chops": 3,
   "pegs": 5,
   "bear_seconds": 26,
