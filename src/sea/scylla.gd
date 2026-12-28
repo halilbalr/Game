@@ -112,7 +112,7 @@ func setup(mouth: Vector3, out: Vector3) -> void:
 	var tube := tube_mesh(SIDES_LITE if Game.lite else SIDES)
 	for i in NECKS:
 		var lat := float(i) - 2.5
-		_roots.append(mouth - _out * 3.5 + _right * lat * 1.35 + Vector3.UP * (float(i % 3) - 1.0) * 1.2)
+		_roots.append(mouth - _out * 7.0 + _right * lat * 1.35 + Vector3.UP * (float(i % 3) - 1.0) * 1.2)
 		var neck := MeshInstance3D.new()
 		neck.name = "Neck%d" % i
 		neck.mesh = tube

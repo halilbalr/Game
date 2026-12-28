@@ -54,6 +54,13 @@ var _laid_fine: Array = []
 ## Colours of the ground other than an Aegean island's: parameters of
 ## island.gdshader (sand, wet_sand, rock, scrub, grass) by name.
 var tint: Dictionary = {}
+## Holes in its cliffs, each [middle, half as wide, half as high]: the rock is
+## left out there, and [method den] walls it. They look out along -x or +x.
+var holes: Array = []
+## The longest side (m) of the pieces the ground is cut in along a hole's rim.
+const HOLE_CUT := 0.9
+## How far in (m) a hole goes.
+const DEN_DEPTH := 26.0
 ## What the ground is drawn with, once built.
 var material: ShaderMaterial
 ## The ground as [method build] laid it: the height at each corner of its
@@ -76,6 +83,9 @@ var stacks: Array = []
 ## How much larger a face of rock on the steepest slopes is drawn than a
 ## boulder of the same scale (Scans' crags are as wide as a stone, 0.6 m).
 const CRAG_SCALE := 2.2
+## The steepest slope a face of rock is set on: on a wall that is nearly sheer
+## only its edge would stand out, like a shelf.
+const CRAG_STEEPEST := 2.2
 ## Slopes steeper than this (rise over run) are stony: there a share
 ## [constant ROCKY_SHARE] of the maquis's places hold a boulder instead.
 const ROCKY_SLOPE := 0.45
@@ -377,9 +387,90 @@ func build(parent: Node3D) -> void:
 			var nb := _normal(hs, dug, nx, nz, i + 1, j, step)
 			var nc := _normal(hs, dug, nx, nz, i + 1, j + 1, step)
 			var nd := _normal(hs, dug, nx, nz, i, j + 1, step)
-			gb.tri_smooth(&"island", a, c, b, na, nc, nb, Color.WHITE, Color.WHITE, Color.WHITE, true)
-			gb.tri_smooth(&"island", a, d, c, na, nd, nc, Color.WHITE, Color.WHITE, Color.WHITE, true)
+			_ground(gb, [a, c, b], [na, nc, nb])
+			_ground(gb, [a, d, c], [na, nd, nc])
+	for hole: Array in holes:
+		den(gb, hole)
 	gb.commit(parent, {&"island": mat})
+
+
+## One piece of the ground, corners [param p] with normals [param n]: whole,
+## or cut round a hole it lies over (see [member holes]).
+func _ground(gb: GeoBuilder, p: Array[Vector3], n: Array[Vector3]) -> void:
+	for hole: Array in holes:
+		var box := AABB(p[0], Vector3.ZERO).expand(p[1]).expand(p[2])
+		var middle: Vector3 = hole[0]
+		var wide: float = hole[1]
+		var high: float = hole[2]
+		if not box.grow(0.01).intersects(AABB(middle - Vector3(DEN_DEPTH, high, wide), Vector3(DEN_DEPTH, high, wide) * 2.0)):
+			continue
+		var long := maxf(p[0].distance_to(p[1]), maxf(p[1].distance_to(p[2]), p[2].distance_to(p[0])))
+		if long > HOLE_CUT:
+			# In half across its longest side, and again.
+			var k := 0
+			for i in 3:
+				if p[i].distance_to(p[(i + 1) % 3]) >= long - 1e-4:
+					k = i
+			var mid := (p[k] + p[(k + 1) % 3]) * 0.5
+			var up := (n[k] + n[(k + 1) % 3]).normalized()
+			var far := (k + 2) % 3
+			_ground(gb, [p[k], mid, p[far]], [n[k], up, n[far]])
+			_ground(gb, [mid, p[(k + 1) % 3], p[far]], [up, n[(k + 1) % 3], n[far]])
+			return
+		var at := (p[0] + p[1] + p[2]) / 3.0 - middle
+		if Vector2(at.z / wide, at.y / high).length_squared() < 1.0:
+			return
+	gb.tri_smooth(&"island", p[0], p[1], p[2], n[0], n[1], n[2], Color.WHITE, Color.WHITE, Color.WHITE, true)
+
+
+## How far out (x) the cliff stands at height [param y] by [param z], looked
+## for from [param x] inward along [param way] (-1 or 1).
+func _cliff_at(x: float, y: float, z: float, way: float) -> float:
+	var from := x
+	while drawn_height(from, z) < y and absf(from - x) < DEN_DEPTH * 2.0:
+		from += way * 0.5
+	return from
+
+
+## The rock of [param hole] (see [member holes]): a torn lip that stands out
+## of the cliff all round it, and a way in that narrows into the dark.
+func den(gb: GeoBuilder, hole: Array) -> void:
+	var middle: Vector3 = hole[0]
+	var wide: float = hole[1]
+	var high: float = hole[2]
+	# Inward is where the ground is higher.
+	var way := 1.0 if height(middle.x + 8.0, middle.z) > height(middle.x - 8.0, middle.z) else -1.0
+	# From the cliff over the lip to the back, as [of the hole's size, in from the cliff].
+	var line := [Vector2(1.32, 0.9), Vector2(1.2, -0.5), Vector2(1.04, -1.0), Vector2(0.9, 0.3), Vector2(0.86, 3.0),
+		Vector2(0.92, 8.0), Vector2(0.72, 14.0), Vector2(0.45, 20.0), Vector2(0.02, DEN_DEPTH)]
+	var rough := FastNoiseLite.new()
+	rough.seed = seed_value
+	rough.frequency = 0.11
+	rough.fractal_octaves = 4
+	var fronts := PackedFloat32Array()
+	const ROUND := 72
+	for i in ROUND:
+		var a := i * TAU / ROUND
+		fronts.append(_cliff_at(middle.x - way * DEN_DEPTH, middle.y + sin(a) * high * 1.15, middle.z + cos(a) * wide * 1.15, way))
+	var wall := func(u: float, v: float) -> Vector3:
+		var f := v * (line.size() - 1)
+		var i := mini(int(f), line.size() - 2)
+		var q: Vector2 = (line[i] as Vector2).lerp(line[i + 1], f - i)
+		var a := u * TAU
+		var torn := rough.get_noise_3d(cos(a) * wide, sin(a) * high, q.y * 1.3)
+		var r := q.x * (1.0 + 0.32 * torn)
+		var k := fposmod(u, 1.0) * ROUND
+		var front := lerpf(fronts[int(k) % ROUND], fronts[(int(k) + 1) % ROUND], fposmod(k, 1.0))
+		# Its lip follows the leaning cliff; farther in it is level.
+		var x := lerpf(front, middle.x, smoothstep(2.0, 12.0, q.y)) + way * (q.y + 1.6 * torn * smoothstep(0.0, 1.0, v * 4.0))
+		return Vector3(x, middle.y + sin(a) * high * r, middle.z + cos(a) * wide * r)
+	var shade := func(_u: float, v: float) -> Color:
+		return Color.WHITE.darkened(smoothstep(0.3, 0.5, v))
+	Sculpt.collide = true
+	Sculpt.inward = true
+	Sculpt.grid(gb, &"island", ROUND if not Game.lite else 40, 40 if not Game.lite else 20, wall, shade, true, null)
+	Sculpt.inward = false
+	Sculpt.collide = false
 
 
 static func _normal(hs: PackedFloat32Array, dug: PackedInt32Array, nx: int, nz: int, i: int, j: int, step: float) -> Vector3:
@@ -432,7 +523,8 @@ func dress(parent: Node3D) -> void:
 				var downhill := Vector2(height(x - 1.5, z) - height(x + 1.5, z), height(x, z - 1.5) - height(x, z + 1.5))
 				steep.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(s, s * tall, s)), Vector3(x, h - 0.3 * s, z)))
 				var b := crag_basis(downhill, s, yaw - PI) * Basis.from_scale(Vector3(1.0, tall, 1.0))
-				crags.append(Transform3D(b, Vector3(x, h - 0.2 * s * CRAG_SCALE, z)))
+				if slope < CRAG_STEEPEST:
+					crags.append(Transform3D(b, Vector3(x, h - 0.2 * s * CRAG_SCALE, z)))
 			continue
 		if h < 2.5:
 			# The shore: boulders and a little scrub.

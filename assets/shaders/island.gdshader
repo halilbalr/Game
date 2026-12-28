@@ -201,7 +201,8 @@ void fragment() {
 			float bloom = step(0.9, h) * mix(smoothstep(0.22, 0.15, d), 0.35, far);
 			c = mix(c, petal, bloom * meadow * (1.0 - steep) * (1.0 - shore));
 		}
-		ALBEDO = web_out(c);
+		// (The rock of a hole goes dark with its depth: see Island.den.)
+		ALBEDO = web_out(c * COLOR.rgb);
 		float wet = sh * smoothstep(0.9, 0.0, y);
 		ROUGHNESS = mix(mix(mix(pg.rough, pc.rough, steep), pd.rough, sh), 0.35, wet);
 		AO = mix(mix(pg.ao, pc.ao, steep), pd.ao, sh);
@@ -209,7 +210,7 @@ void fragment() {
 		vec3 wn = normalize(mix(mix(gn, cn, steep), dn, sh));
 		NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	} else {
-		ALBEDO = web_out(col * mix(0.85 + 0.25 * fine, 1.0, steep));
+		ALBEDO = web_out(col * COLOR.rgb * mix(0.85 + 0.25 * fine, 1.0, steep));
 		ROUGHNESS = mix(0.95, 0.6, shore * smoothstep(0.9, 0.0, y));
 		if (detail_scale > 0.5) {
 			float e = 0.15;

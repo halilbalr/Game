@@ -100,10 +100,14 @@ system (`src/sea/`); the Bow is played in the hall on Ithaca.
   - cliffs that stand up sheer, their foot zigzagging into buttresses and
     gullies (`cliffs`);
   - rocks standing out of the sea (`stacks`);
-  - cypress and pine among the oak, olive and fig. The cave of Polyphemus is a separate rock shell
-  with a door stone that rolls aside. A stone that is moved (that one, and the
-  crags he throws) is drawn in its own frame (`loose_rock.gdshader`), so its
-  rock goes with it.
+  - caves in the cliffs (`holes`): the rock is left out there, and a torn
+    lip and a way in that narrows into the dark are built round it. Scylla
+    lives in one;
+  - cypress and pine among the oak, olive and fig. The cave of Polyphemus goes in at
+    the foot of the island's mountain, with a yard walled off before it and
+    a door stone that rolls aside. A stone that is moved (that one, and the
+    crags he throws) is drawn in its own frame (`loose_rock.gdshader`), so its
+    rock goes with it.
 - **Gods felt, not seen** holds at sea, but the monsters are shown. Homer
   never says what the Sirens look like; they are drawn as later Greek art
   draws them, women with a bird's wings and tail and a hawk's feet, perched

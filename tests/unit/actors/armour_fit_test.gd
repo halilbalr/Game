@@ -96,6 +96,25 @@ func test_no_sleeve_comes_through_a_shoulder_guard() -> void:
 		h.free()
 
 
+func test_a_shoulder_guard_has_an_inside() -> void:
+	# With his arms lifted in prayer one looks into it, not out through it.
+	for id: String in BRONZE:
+		var h := _man(id)
+		var tris: Array = []
+		for c in h._arm_r.get_children():
+			if c is MeshInstance3D and tris.is_empty():
+				tris = _triangles((c as MeshInstance3D).mesh, Transform3D.IDENTITY)
+		var faced := 0
+		for a in 12:
+			var d := Vector3(cos(a * TAU / 12.0 + 0.05), 0.0, sin(a * TAU / 12.0 + 0.05))
+			var from := Vector3(0.0, -0.03, 0.0)
+			faced += int(tris.any(func(t: Array) -> bool:
+				var toward: Vector3 = (t[3] - t[1]).cross(t[2] - t[1])
+				return toward.dot(d) < 0.0 and Geometry3D.ray_intersects_triangle(from, d, t[1], t[2], t[3]) != null))
+		eq(faced, 12, "%s: the sides from which its hollow is seen" % id)
+		h.free()
+
+
 func test_neither_tunic_nor_kilt_shows_at_a_bronze_waist() -> void:
 	for id: String in BRONZE:
 		# Arrange: what he wears on his trunk and his hips, together.

@@ -821,7 +821,16 @@ static func _shoulder_guard(gb: GeoBuilder, edge: StringName, fit: Dictionary) -
 		rings.append([high * step, sides, maxf(deep * k, float(cloth[2])), maxf(deep * k, float(cloth[3])), 0.0, 0.0, 2.0])
 	rings.append([high, 0.004, 0.004, 0.004, 0.0, 0.0, 2.0])
 	Sculpt.loft(gb, &"bronze", Transform3D.IDENTITY, rings, 14, Color.WHITE, 1)
-	Sculpt.loft(gb, edge, Transform3D.IDENTITY, [[-0.078, wide + 0.003, deep + 0.003, deep + 0.003, 0.0, 0.0, 2.0],
+	# Its hollow, lined with hide, seen when he lifts his arm: else one looks
+	# out through it.
+	Sculpt.inward = true
+	Sculpt.loft(gb, &"hide", Transform3D.IDENTITY, rings.map(func(r: Array) -> Array:
+		return [float(r[0]) - 0.003, maxf(float(r[1]) - 0.005, 0.002), maxf(float(r[2]) - 0.005, 0.002), maxf(float(r[3]) - 0.005, 0.002), 0.0, 0.0, 2.0]),
+		14, Color(0.4, 0.27, 0.17), 1)
+	Sculpt.inward = false
+	Sculpt.loft(gb, edge, Transform3D.IDENTITY, [[-0.06, wide - 0.007, deep - 0.007, deep - 0.007, 0.0, 0.0, 2.0],
+		[-0.078, wide - 0.003, deep - 0.003, deep - 0.003, 0.0, 0.0, 2.0],
+		[-0.078, wide + 0.003, deep + 0.003, deep + 0.003, 0.0, 0.0, 2.0],
 		[-0.069, wide + 0.009, deep + 0.009, deep + 0.009, 0.0, 0.0, 2.0],
 		[-0.06, wide + 0.003, deep + 0.003, deep + 0.003, 0.0, 0.0, 2.0]], 14, Color.WHITE, 1)
 

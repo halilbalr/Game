@@ -64,3 +64,41 @@ func test_the_sea_closes_over_the_place_of_a_ship_that_is_gone() -> void:
 		eq(m.get_shader_parameter("hull_size"), Vector2.ZERO, "the sea is whole again")
 	hull.free()
 	sea.free()
+
+
+func test_a_hole_in_a_cliff_goes_into_it_and_is_walled_all_round() -> void:
+	# Arrange: a sheer rock with a cave halfway up its western side.
+	var isle := Island.new(Vector2(500.0, 500.0), Vector2(50.0, 60.0), 90.0, 33)
+	isle.cliffs = 1.0
+	isle.ridges = 1.0
+	var x := 420.0
+	while isle.height(x, 500.0) < 40.0:
+		x += 0.5
+	var mouth := Vector3(x, 40.0, 500.0)
+	isle.holes.append([mouth, 6.0, 5.0])
+	var holder := Node3D.new()
+	tree.root.add_child(holder)
+	isle.build(holder)
+	for i in 3:
+		await tree.physics_frame
+	var space := tree.root.world_3d.direct_space_state
+	var into := func(from: Vector3, to: Vector3) -> Dictionary:
+		return space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to))
+	# Act and assert: straight in, one sees far into the rock.
+	var ahead: Dictionary = into.call(mouth + Vector3(-60.0, 0.0, 0.0), mouth + Vector3(60.0, 0.0, 0.0))
+	check(not ahead.is_empty() and (ahead["position"] as Vector3).x > mouth.x + 15.0, "it goes in, not a dark patch on the face: %s" % [ahead.get("position")])
+	# Within (past its brow, where the cliff leans back) there is rock on every
+	# side, and nothing is open past its rim.
+	var open := 0
+	for i in 48:
+		var a := i * TAU / 48.0
+		var side := Vector3(0.0, sin(a), cos(a))
+		for deep: float in [6.0, 9.0, 13.0]:
+			open += int((into.call(mouth + Vector3(deep, 0.0, 0.0), mouth + Vector3(deep, 0.0, 0.0) + side * 14.0) as Dictionary).is_empty())
+		# (Looked at from the sea, over the lip and onto the cliff about it.)
+		for r: float in [1.0, 1.15, 1.3, 1.45]:
+			var at := mouth + Vector3(0.0, sin(a) * 5.0 * r, cos(a) * 6.0 * r)
+			var hit: Dictionary = into.call(at + Vector3(-40.0, 0.0, 0.0), at + Vector3(30.0, 0.0, 0.0))
+			open += int(hit.is_empty() or (hit["position"] as Vector3).x > mouth.x + 16.0)
+	eq(open, 0, "ways to look out through the rock")
+	holder.free()

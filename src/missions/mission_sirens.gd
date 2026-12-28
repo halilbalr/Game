@@ -120,6 +120,8 @@ func build_islands() -> void:
 	cliff.coves = 0.45
 	cliff.stacks.append([SCYLLA + Vector2(175.0, 120.0), 10.0, 40.0])
 	cliff.stacks.append([SCYLLA + Vector2(160.0, 160.0), 6.0, 22.0])
+	_mouth = cave_mouth(cliff)
+	cliff.holes.append([_mouth, 8.5, 7.0])
 	sea_world.add_island(cliff)
 	# Charybdis's rock: low, with a great fig tree on it.
 	var low := Island.new(CHARYBDIS_ROCK, Vector2(60.0, 45.0), 9.0, 41)
@@ -140,15 +142,13 @@ func build_islands() -> void:
 var _mouth := Vector3.INF
 
 
-## The mouth of Scylla's cave, halfway up her cliff, facing the strait:
-## found by walking in from the sea until the cliff stands that high.
-func _cave_mouth() -> Vector3:
-	if _mouth == Vector3.INF:
-		var x := SCYLLA.x - 260.0
-		while sea_world.ground_height(x, SCYLLA.y) < 62.0 and x < SCYLLA.x:
-			x += 1.0
-		_mouth = Vector3(x - 1.5, 62.0, SCYLLA.y)
-	return _mouth
+## The mouth of Scylla's cave, halfway up her [param cliff], facing the
+## strait: found by walking in from the sea until the cliff stands that high.
+static func cave_mouth(cliff: Island) -> Vector3:
+	var x := SCYLLA.x - 260.0
+	while cliff.height(x, SCYLLA.y) < 62.0 and x < SCYLLA.x:
+		x += 1.0
+	return Vector3(x - 1.5, 62.0, SCYLLA.y)
 
 
 func prepare() -> void:
@@ -157,21 +157,6 @@ func prepare() -> void:
 	ship.struck_rock.connect(_on_struck_rock)
 	board(ship.helm, true)
 	_place_sirens()
-	var mouth := MeshInstance3D.new()
-	var dark := SphereMesh.new()
-	dark.radius = 9.0
-	dark.height = 12.0
-	# Her cave: a dark that no daylight reaches, sunk in the cliff so only
-	# its mouth shows, ragged where the rock stands proud of it.
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.012, 0.012, 0.016)
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	dark.material = m
-	mouth.mesh = dark
-	mouth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mouth)
-	mouth.global_position = _cave_mouth() + Vector3(2.5, 0.0, 0.0)
-	mouth.scale = Vector3(0.6, 1.0, 1.0)
 
 
 ## The drift the song puts on the ship: sideways toward the Sirens' shore, and
@@ -610,7 +595,7 @@ func _on_struck_rock(_strength: float) -> void:
 ## comes, from the deck up at the heads as they rear, the strike slowed and
 ## seen from off the ship's side, and the men carried up from the deck.
 func _scylla() -> void:
-	var mouth := _cave_mouth()
+	var mouth := _mouth
 	var scylla := Scylla.new()
 	add_child(scylla)
 	scylla.setup(mouth, Vector3.LEFT)
