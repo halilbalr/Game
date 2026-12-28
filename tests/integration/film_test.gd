@@ -669,3 +669,23 @@ func test_the_mountain_over_the_cave_is_not_the_floor_of_a_picture() -> void:
 	near(mission.lens_floor(at.x, at.y), script.CAVE_FLOOR, 0.01, "in the middle of the cave")
 	near(mission.lens_floor(at.x + 3.0, at.y + Cave.FACE_Z), script.CAVE_FLOOR, 0.01, "and in its mouth")
 	mission.free()
+
+
+## A stand-in taken away in the same moment as the hero steps back into his
+## own place is gone from the picture already, though not yet from the tree.
+func test_one_who_is_being_taken_away_stands_in_nobodys_way() -> void:
+	# Arrange: a second figure on the very spot where the hero is filmed.
+	var st := _stage()
+	st.other.get_parent().queue_free()
+	var holder := Node3D.new()
+	st.m.player.get_parent().add_child(holder)
+	var standing := Humanoid.new()
+	holder.add_child(standing)
+	standing.setup("hector", Data.characters["outfits"]["hector"], 0, "")
+	await frames(3)
+	# Act
+	holder.queue_free()
+	st.m._frame_speaker(st.m.hero_figure(), 4.0, &"angry", "")
+	# Assert
+	check(st.m.cinema.is_rolling(), "the hero is filmed")
+	await _clear(st)

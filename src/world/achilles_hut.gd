@@ -23,6 +23,8 @@ const RIDGE := 5.0
 const DOOR := 0.95
 ## The floor stands this high over the yard.
 const FLOOR := 0.22
+## The shade within: firelight off logs and thatch, as dim as the night outside.
+const SHADE := Color(0.175, 0.128, 0.092)
 
 ## Named places, in the hut's own space.
 var markers := {

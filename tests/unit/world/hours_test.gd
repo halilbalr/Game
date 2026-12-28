@@ -28,3 +28,18 @@ func test_the_light_never_jumps() -> void:
 			if turned > (0.0001 if apart else 0.1):
 				check(float(now["sun_energy"]) < 0.1, "%s to %s: the sun only leaps when it is out" % pair)
 			was = now
+
+
+func test_under_a_roof_the_shade_is_the_fires_and_outside_the_nights_again() -> void:
+	# Arrange
+	var air := Atmosphere.new()
+	tree.root.add_child(air)
+	air.apply("night")
+	var night := air.env.ambient_light_color
+	# Act / Assert
+	air.shelter(AchillesHut.SHADE, 1.0)
+	check(air.env.ambient_light_color.r > air.env.ambient_light_color.b, "warm by the fire")
+	near(air.env.ambient_light_color.get_luminance(), night.get_luminance(), 0.02, "and no brighter than the night")
+	air.shelter(AchillesHut.SHADE, 0.0)
+	eq(air.env.ambient_light_color, night, "blue again out of doors")
+	air.queue_free()

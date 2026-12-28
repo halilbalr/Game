@@ -635,6 +635,9 @@ func _in_view(from: Vector3, head: Vector3, pair: Array) -> bool:
 	for h in Humanoid.everyone:
 		if not is_instance_valid(h) or h in pair or not h.is_visible_in_tree():
 			continue
+		# (One taken away in this moment is in the tree till it is over.)
+		if h.is_queued_for_deletion() or h.get_parent().is_queued_for_deletion():
+			continue
 		if h.global_position.distance_to(from) > 12.0:
 			continue
 		if Coverage.in_the_way(from, head, h.head_position()):

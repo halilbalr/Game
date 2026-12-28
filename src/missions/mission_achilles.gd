@@ -1301,6 +1301,7 @@ func _build_hut() -> void:
 	hut.rotation.y = PI * 0.5
 	hut.build()
 	lamp_share = 0.45
+	world.atmosphere.shelter(AchillesHut.SHADE, 1.0)
 	Sfx.ambience(&"night")
 	Sfx.music(&"lament")
 
@@ -1361,16 +1362,32 @@ func _the_old_man() -> void:
 	priam.speed = 0.0
 	priam.stance = &"beseech"
 	var me := hero_figure()
-	# His arms round the knees, and his lips to the hands (24.478).
+	# He takes the hand in both of his, and puts his lips to it (24.478).
 	var hands := seat + ahead * 0.5 + up * 0.74
-	priam.reach_l = hands - aside * 0.1
-	priam.reach_r = hands + aside * 0.1
+	var held := Marker3D.new()
+	add_child(held)
+	held.global_position = hands
+	priam.perform(&"kiss_hand", held)
 	if me != null:
-		me.reach_l = hands + aside * 0.07 + up * 0.03
-		me.reach_r = hands - aside * 0.07 + up * 0.03
-		me.reach_weight = 1.0
+		me.perform(&"hand_taken", held)
 	_film_last = priam
-	await wait(0.8)
+	if not autoplay and not _skipping:
+		# (Up to his lips, a moment there, and down again on the knee.)
+		var kiss := create_tween()
+		kiss.tween_interval(0.7)
+		kiss.tween_method(func(k: float) -> void:
+			held.global_position = hands.lerp(priam.mouth_anchor().global_position - up * 0.03, k), 0.0, 1.0, 0.9).set_trans(Tween.TRANS_SINE)
+		kiss.tween_interval(1.0)
+		kiss.tween_property(held, "global_position", hands, 0.9).set_trans(Tween.TRANS_SINE)
+		film([pic(hands + aside * 1.15 + ahead * 0.5 + up * 0.5, hands + ahead * 0.22 + up * 0.16, hands + aside * 1.0 + ahead * 0.42 + up * 0.44, hands + ahead * 0.2 + up * 0.18, 1.0, 36.0)])
+		await wait(3.7)
+		kiss.kill()
+	# (He does not let go of it while he speaks.)
+	for each: Humanoid in [priam, me]:
+		if each != null:
+			each.deed_t = Handwork.seconds(each.deed) - 0.4
+			each.deed_waits = true
+	held.global_position = hands
 	await speak("priam_4")
 	# The two of them, and then the face of the one who has to hear it.
 	var between := seat.lerp(kneel, 0.5)
@@ -1388,16 +1405,16 @@ func _the_old_man() -> void:
 	if double != null:
 		double.stance = &"grieve"
 	if me != null:
-		me.reach_l = null
-	priam.reach_l = null
-	priam.reach_r = null
+		me.end_deed()
+	priam.end_deed()
+	held.queue_free()
 	priam.stance = &"kneel"
 	priam.mood = &"sad"
 	var ph := priam.head_position()
 	await speak_over("weep", [
 		pic(kneel + aside * 2.4 + ahead * 0.1 + up * 1.05, kneel - ahead * 0.3 + up * 0.95, kneel + aside * 2.0 + up * 1.0, kneel - ahead * 0.3 + up * 0.95, 1.0, 42.0),
 		pic(ph + ahead * -0.9 + aside * 0.8 + up * 0.05, ph - up * 0.05, ph + ahead * -0.8 + aside * 0.65, ph - up * 0.05, 1.0, 30.0, {"follow": priam}),
-		pic(hearth + ahead * 1.6 + aside * 0.9 + up * 0.8, seat + up * 1.0, hearth + ahead * 2.2 + aside * 1.2 + up * 1.2, seat + up * 1.0, 1.1, 40.0),
+		pic(hearth + ahead * 1.3 + aside * 0.95 + up * 0.8, seat + up * 1.0, hearth + ahead * 1.8 + aside * 0.8 + up * 1.15, seat + up * 1.0, 1.1, 40.0),
 	])
 	scene_end()
 	player.look_toward(ph - up * 0.1)
@@ -1442,17 +1459,26 @@ func _raised(old: Node3D) -> void:
 		me.deed_waits = true
 		me.reach_weight = 1.0
 	var hold := func(_k: float) -> void:
-		priam.reach_l = clasp.global_position + aside * 0.08
-		priam.reach_r = clasp.global_position - aside * 0.08
+		# (In his own hands, wherever they are by now.)
+		var in_l: Vector3 = clasp.global_position + aside * 0.08
+		var in_r: Vector3 = clasp.global_position - aside * 0.08
+		if me != null and me.deed == &"raise" and me.reach_l is Vector3 and me.reach_r is Vector3:
+			in_l = (me.reach_r as Vector3) + ahead * 0.03 - up * 0.03
+			in_r = (me.reach_l as Vector3) + ahead * 0.03 - up * 0.03
+		priam.reach_l = in_l
+		priam.reach_r = in_r
 		priam.reach_weight = 1.0
 	hold.call(0.0)
 	film([pic(kneel + aside * 2.5 + ahead * 0.4 + up * 1.2, kneel - ahead * 0.4 + up * 1.1, kneel + aside * 2.2 + ahead * 0.3 + up * 1.35, kneel - ahead * 0.4 + up * 1.35, 3.0, 42.0)])
 	await wait(0.5)
 	priam.stance = &"idle"
+	if me != null and me.deed == &"raise":
+		# (He straightens his back as the old man comes up.)
+		me.deed_t = Handwork.contact(&"raise") + 0.31
 	if not autoplay and not _skipping:
 		var rise := create_tween().set_parallel()
 		rise.tween_property(clasp, "global_position", kneel - ahead * 0.42 + up * 1.1, 1.3).set_trans(Tween.TRANS_SINE)
-		rise.tween_method(hold, 0.0, 1.0, 1.9)
+		rise.tween_method(hold, 0.0, 1.0, 2.2)
 	await wait(2.2)
 	if me != null:
 		me.end_deed()
@@ -1482,7 +1508,7 @@ func _raised(old: Node3D) -> void:
 		await speak_over("achilles_14", [
 			pic(half + off * 2.7 + up * 1.15, half + up * 0.85, half + off * 2.35 + up * 1.1, half + up * 0.9, 4.2, 40.0, {"lit": priam}),
 			portrait(&"over", him, 4.0, 1.0, priam), portrait(&"close", priam, 4.2, 1.0)])
-		await speak_over("achilles_15", [portrait(&"close", him, 5.0, 1.0), portrait(&"over", priam, 3.6, 1.0, him), portrait(&"close", him, 4.3, -1.0)])
+		await speak_over("achilles_15", [portrait(&"close", him, 5.0, 1.0), portrait(&"close", priam, 3.6, -1.0), portrait(&"close", him, 4.3, -1.0)])
 	else:
 		await speak("achilles_14")
 		await speak("achilles_15")
@@ -1519,6 +1545,7 @@ func _his_son() -> void:
 	var step := hut.at("door") + out * 1.0
 	objective("body", step + up * 0.4)
 	await reach(step, 1.7)
+	create_tween().tween_method(func(k: float) -> void: world.atmosphere.shelter(AchillesHut.SHADE, k), 1.0, 0.0, 1.5)
 	objective("body", bier + up * 0.8)
 	var lift := add_interactable(bier + up * 0.7, text("body_prompt"), 0.0, 2.6, 0.2, &"lift")
 	await used(lift)

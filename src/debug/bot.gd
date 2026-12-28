@@ -40,7 +40,8 @@ func _watch_the_picture() -> void:
 	var p := mission.player
 	var playing := p.control_enabled and p.is_alive() and not mission.can_skip()
 	var wrong := ""
-	if mission.ended:
+	if mission.ended or mission.autoplay:
+		# (Catching up to a checkpoint happens behind a dark cover.)
 		pass
 	elif mission.hud.darkness() > 0.9:
 		wrong = "in the dark"

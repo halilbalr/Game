@@ -456,6 +456,14 @@ func _apply_clouds(quality: int) -> void:
 const HAZE := 0.35
 
 
+## Under a roof at night the shade is not the sky's blue but what the fire
+## throws back off the walls: the flat fill goes over to [param colour] by
+## [param amount] (0 out of doors, 1 within). The next hour shown undoes it.
+func shelter(colour: Color, amount: float) -> void:
+	if _preset.has("ambient_color"):
+		env.ambient_light_color = (_preset["ambient_color"] as Color).lerp(colour, clampf(amount, 0.0, 1.0))
+
+
 ## Sets how far the city is alight (0 none, 1 the whole town burning). Tints
 ## the sky, fog and ambient light.
 func set_fire(amount: float) -> void:
