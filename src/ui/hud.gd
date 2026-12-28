@@ -30,6 +30,7 @@ var _speech: Label
 ## against sky, sand and sunlit stone alike.
 var _speech_shade: TextureRect
 var _toast_shade: TextureRect
+var _card_shade: TextureRect
 ## Where speech stands out of a scene: the height of the screen it hangs
 ## from, and how far from it the name and the words are.
 var _speech_home: Array = [1.0, 0.0, 0.0]
@@ -222,6 +223,9 @@ func _init() -> void:
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_fade)
 
+	_card_shade = _speech_shade.duplicate() as TextureRect
+	_card_shade.modulate.a = 0.0
+	_root.add_child(_card_shade)
 	_title = Ui.label("", 68, Ui.GOLD)
 	_title.set_anchors_preset(Control.PRESET_CENTER)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -467,6 +471,11 @@ func set_fade(alpha: float) -> void:
 	_fade.color.a = alpha
 
 
+## How dark the picture is faded: 0 clear, 1 black.
+func darkness() -> float:
+	return _fade.color.a
+
+
 ## Brings up a title with a few lines beneath it. It stays until
 ## [method hide_card]. With [param low] it stands at the foot of the picture,
 ## clear of whoever is in it.
@@ -485,10 +494,15 @@ func show_card(title: String, text: String, book: String = "", low: bool = false
 	_book.position.y = CARD_BOOK + _root.size.y * 0.5 + down
 	_title.position.y = CARD_TITLE + _root.size.y * 0.5 + down
 	_subtitle.position.y = CARD_TEXT + _root.size.y * 0.5 + down
+	# Gold letters over a sunlit hull are not read without it.
+	var tall := _subtitle.position.y + _subtitle.get_line_height() * _subtitle.get_line_count() - _book.position.y
+	_card_shade.size = Vector2(_subtitle.size.x * 1.35, tall * 1.7)
+	_card_shade.position = Vector2(_subtitle.position.x + _subtitle.size.x * 0.5, _book.position.y + tall * 0.5) - _card_shade.size * 0.5
 	if _card_tween != null:
 		_card_tween.kill()
 	_card_tween = create_tween()
 	_card_tween.tween_property(_book, "modulate:a", 1.0, 0.8)
+	_card_tween.parallel().tween_property(_card_shade, "modulate:a", 1.0, 1.2)
 	_card_tween.parallel().tween_property(_title, "modulate:a", 1.0, 1.2)
 	_card_tween.parallel().tween_property(_subtitle, "modulate:a", 1.0, 1.8)
 
@@ -501,6 +515,7 @@ func hide_card(seconds: float = 1.2) -> void:
 	_card_tween.tween_property(_title, "modulate:a", 0.0, seconds)
 	_card_tween.parallel().tween_property(_subtitle, "modulate:a", 0.0, seconds)
 	_card_tween.parallel().tween_property(_book, "modulate:a", 0.0, seconds)
+	_card_tween.parallel().tween_property(_card_shade, "modulate:a", 0.0, seconds)
 	await _card_tween.finished
 
 

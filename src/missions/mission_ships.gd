@@ -224,12 +224,19 @@ func prepare() -> void:
 
 
 func run() -> void:
+	hud.set_fade(1.0)
+	Sfx.music(&"lament")
+	Sfx.ambience(&"sea")
 	mark("stage")
 	_people()
+	scene_begin()
+	await wait(0.5)
 	await card(16.0, false, [
 		[_g(-34, 70, 16.0), _g(0, 100, 1.0), _g(-10, 64, 9.0), _g(0, 104, 2.0), 5.0, 46.0],
 		[_g(9, 60, 3.2), _g(0, WALL_Z, 1.2), _g(4, 56, 1.8), _g(-1, WALL_Z - 6.0, 1.4), 5.0, 42.0],
 		[_g(3.2, STAND.y - 5.0, 1.5), _g(0, STAND.y, 1.7), _g(1.6, STAND.y - 3.4, 1.5), _g(0, STAND.y, 1.75), 5.0, 34.0]])
+	scene_end()
+	hud.fade(0.0, 1.6 if not autoplay else 0.05)
 	await _on_the_sand()
 	await _up_on_the_decks()
 	await _hector_at_the_stern()

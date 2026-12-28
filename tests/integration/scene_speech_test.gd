@@ -75,6 +75,25 @@ func test_a_hint_is_read_against_a_shade_of_its_own() -> void:
 	await frames(1)
 
 
+func test_the_title_of_an_episode_is_read_against_a_shade() -> void:
+	# (Gold letters over a sunlit hull could not be read.)
+	var h := _hud()
+	await tree.process_frame
+	for low: bool in [false, true]:
+		# Act
+		h.show_card("The House of the Dead", LONG, "The Odyssey - Book 11", low)
+		await tree.create_timer(1.9).timeout
+		# Assert
+		near(h._card_shade.modulate.a, 1.0, 0.01, "the shade is up with the words")
+		var shade := Rect2(h._card_shade.position, h._card_shade.size)
+		check(shade.position.y < h._book.position.y, "it reaches above the first line")
+		check(shade.end.y > h._subtitle.position.y + h._subtitle.get_line_height() * h._subtitle.get_line_count(), "and below the last")
+	await h.hide_card(0.1)
+	near(h._card_shade.modulate.a, 0.0, 0.01, "and it goes with them")
+	h.queue_free()
+	await frames(1)
+
+
 func test_a_scene_at_sea_is_not_seen_through_wet_eyes() -> void:
 	# Arrange
 	var lens := LensWater.new()

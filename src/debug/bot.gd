@@ -14,6 +14,10 @@ var _stuck: int = 0
 ## not close by, having lost one on the way to him.
 var _after: bool = false
 var _let_be: int = 0
+## What a player would see to be wrong with the picture now, and for how many
+## ticks on end it has been so.
+var _wrong: String = ""
+var _wrong_for: int = 0
 
 
 func _release() -> void:
@@ -28,7 +32,32 @@ func _look(p: Player, at: Vector3) -> void:
 		p.look_toward(at)
 
 
+## The bot sees nothing, and would fight a whole battle on a black screen: it
+## says so when the picture stays black, or when the man is the player's while
+## the letterbox stands or another's eyes are looked through.
+func _watch_the_picture() -> void:
+	var p := mission.player
+	var playing := p.control_enabled and p.is_alive() and not mission.can_skip()
+	var wrong := ""
+	if mission.ended:
+		pass
+	elif mission.hud.darkness() > 0.9:
+		wrong = "in the dark"
+	elif playing and mission.cinema.barred():
+		wrong = "behind the letterbox"
+	elif playing and get_viewport().get_camera_3d() != p.camera:
+		wrong = "not through his own eyes"
+	if wrong != "":
+		wrong = ("played " if playing else "a scene ") + wrong
+	_wrong_for = _wrong_for + 1 if wrong != "" and wrong == _wrong else 0
+	_wrong = wrong
+	# (A scene may stand in the dark for a line; a man in the player's hands not.)
+	if _wrong_for == (180 if playing else 480):
+		push_error("BOT SEES: %s, objective '%s', at %s" % [wrong, mission.hud.objective_text(), p.global_position.round()])
+
+
 func _physics_process(_delta: float) -> void:
+	_watch_the_picture()
 	var p := mission.player
 	if mission.ended or not p.is_alive() or not p.control_enabled:
 		_release()
