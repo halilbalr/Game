@@ -96,6 +96,30 @@ func test_no_sleeve_comes_through_a_shoulder_guard() -> void:
 		h.free()
 
 
+func test_no_rag_of_the_tunic_hangs_out_over_a_corslet_of_hide_or_linen() -> void:
+	# (The cloth in the pit of his arm came out through the hide, 6 cm below
+	# its edge, as he reached for a man's ear.)
+	for who: String in ["odysseus", "achaean", "trojan"]:
+		var man := _man(who)
+		var shape := Corslet.rings(man._mh, Corslet.OFF)
+		for hands: Array in [[Vector3(-0.2, 1.12, -0.38), Vector3(0.2, 1.12, -0.38)], [Vector3(-0.18, 1.4, -0.55), Vector3(0.18, 1.4, -0.55)], [Vector3(-0.3, 0.95, -0.25), Vector3(0.35, 1.65, -0.3)]]:
+			man.reach_l = man.to_global(hands[0])
+			man.reach_r = man.to_global(hands[1])
+			man.reach_weight = 1.0
+			for i in 12:
+				man._process(0.05)
+			var breast := man._spine.global_transform.affine_inverse()
+			var out := 0
+			for p in Humanoid.posed(man._cloth):
+				var here := breast * p
+				var off := Corslet._share(shape, here)
+				if here.y > 0.0 and here.y < Corslet.top(man._mh, here.x, here.z > 0.0) - 0.025 and off > 1.03 and off < 1.2:
+					out += 1
+			eq(out, 0, "%s, his hands at %s: cloth over his corslet" % [who, str(hands)])
+		man.queue_free()
+		await frames(1)
+
+
 func test_a_shoulder_guard_has_an_inside() -> void:
 	# With his arms lifted in prayer one looks into it, not out through it.
 	for id: String in BRONZE:

@@ -43,6 +43,26 @@ func _clear(st: Stage) -> void:
 	await frames(2)
 
 
+func test_a_spear_strikes_home_when_he_who_threw_it_is_gone() -> void:
+	# Arrange: one in the air, and its thrower taken away before it comes down.
+	var st := _stage(["xiphos"])
+	var foe := st.battle.spawn("suitor", Vector3(0, 0.1, -6.0), PI, {"aware": true, "hold": true, "engage_range": 0.0})
+	await frames(4)
+	var thrower := Node3D.new()
+	st.root.add_child(thrower)
+	st.battle.throw_spear(thrower, &"achaean", Vector3(0, 1.4, 0), Vector3(0, 1.0, -20.0), 200.0)
+	thrower.free()
+	# Act
+	await frames(40)
+	# Assert
+	check(not foe.is_alive(), "it kills the man it meets (health %.0f)" % foe.health)
+	var flying := 0
+	for s in tree.get_nodes_in_group(&"shafts"):
+		flying += 1 if not s.is_queued_for_deletion() and not (s as SpearProjectile)._stuck else 0
+	eq(flying, 0, "and is no longer in the air")
+	await _clear(st)
+
+
 func test_a_loosed_arrow_kills_a_man_twelve_metres_off() -> void:
 	# Arrange: a suitor, unarmoured, standing twelve metres ahead.
 	var st := _stage(["bow"])

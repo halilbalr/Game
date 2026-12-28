@@ -22,6 +22,10 @@ const PRESSED := 0.003
 ## Half the width of the bib, and over how much it runs down to the armholes.
 const BIB := 0.108
 const SCYE := 0.05
+## Under the arm the cloth goes in at its edge: how deep below that (m), and how
+## far off the trunk (as a share of it), the sleeve's pit is still tucked in.
+const PIT := 0.1
+const NEAR := 1.12
 ## The flaps: how many go round, and how long the short and the long ones are.
 const FLAPS := 15
 const SHORT := 0.105
@@ -74,6 +78,14 @@ static func hold(body: String, p: Vector3, arm: float) -> float:
 	var high := top(body, p.x, p.z > 0.0)
 	var free := smoothstep(0.25, 0.8, arm) * smoothstep(high - 0.1, high - 0.03, p.y)
 	return smoothstep(FOOT - 0.012, FOOT + 0.02, p.y) * smoothstep(high + 0.004, high - 0.026, p.y) * (1.0 - free)
+
+
+## Where the point [param p] of a sleeve is tucked in, over a trunk of
+## [param shape]: in the pit of the arm, no lower than the corslet's edge. Left
+## lower down it comes out through the hide as a rag when the arm is raised.
+static func tuck(body: String, shape: Array, p: Vector3) -> Vector3:
+	var edge := top(body, p.x, p.z > 0.0) - 0.006
+	return Vector3(p.x, edge, p.z) if p.y < edge and p.y > edge - PIT and _share(shape, p) < NEAR else p
 
 
 ## [param p] as the corslet lets it lie, held so [param firmly], over a trunk

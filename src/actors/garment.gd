@@ -285,7 +285,9 @@ static func mesh(key: String, without: Array[StringName] = []) -> ArrayMesh:
 			var arm := 0.0
 			for k in 4:
 				arm += weights[i * 4 + k] if bones[i * 4 + k] in arms else 0.0
-			var held := Corslet.hold(body, here, arm)
+			var tucked := Corslet.tuck(body, trunk, here) if arm > 0.15 else here
+			var held := Corslet.hold(body, here, arm) if tucked == here else 1.0
+			here = tucked
 			grip[i] = held
 			p[i] = spine + Corslet.press(trunk, here, held)
 			# (What it holds stays with the breast when an arm is raised.)

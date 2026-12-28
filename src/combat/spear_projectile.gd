@@ -60,7 +60,9 @@ func _physics_process(delta: float) -> void:
 	var query := PhysicsRayQueryParameters3D.create(from, to, 1)
 	var hit := space.intersect_ray(query)
 	if best != null and (hit.is_empty() or from.distance_to(hit["position"]) > from.distance_to(to) * best_t):
-		var result: Dictionary = best.receive_hit(thrower, damage, best_height, velocity.normalized(), "spear")
+		# (He who threw it may be dead and gone by now.)
+		var by: Node3D = thrower if is_instance_valid(thrower) else null
+		var result: Dictionary = best.receive_hit(by, damage, best_height, velocity.normalized(), "spear")
 		Sfx.strike(best.global_position + Vector3(0, best_height, 0), "spear", result)
 		if result.get("blocked", false) and not best is Player:
 			# The point glances off his shield (the hero's own makes its sparks).
