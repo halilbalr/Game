@@ -15,7 +15,7 @@ static func _ensure() -> void:
 	var m := ShaderMaterial.new()
 	m.shader = Mats.shader("blood_drop.gdshader")
 	_spray_mesh = QuadMesh.new()
-	_spray_mesh.size = Vector2(0.024, 0.024)
+	_spray_mesh.size = Vector2(0.013, 0.013)
 	_spray_mesh.material = m
 	_pool_material = ShaderMaterial.new()
 	_pool_material.shader = Mats.shader("blood_pool.gdshader")
@@ -93,7 +93,7 @@ static func spray(parent: Node, pos: Vector3, dir: Vector3, amount: float = 1.0)
 	pm.particle_flag_align_y = true
 	p.process_material = pm
 	p.draw_pass_1 = _spray_mesh
-	p.amount = maxi(int(34 * amount), 1)
+	p.amount = maxi(int((38 if Game.lite else 64) * amount), 1)
 	p.lifetime = 0.7
 	p.one_shot = true
 	p.explosiveness = 0.92

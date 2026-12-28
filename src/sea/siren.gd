@@ -336,30 +336,23 @@ static func tresses_mesh(head: AABB, hair: Color) -> ArrayMesh:
 
 
 ## A crag for a Siren to perch on: a pillar of weathered rock [param height]
-## tall over the ground it stands sunk in, flat enough on top for her feet,
-## streaked white down its sides where the birds sit (and she).
+## tall over the ground it stands sunk in, level enough on top for her feet,
+## with what has split off it round its foot. Drawn with the rock of the place
+## (its material_override).
 static func crag_mesh(height: float, seed_value: int) -> ArrayMesh:
-	var gb := GeoBuilder.new()
-	gb.chunk_size = 0.0
-	var ph := float(seed_value) * 1.7
-	var pos := func(u: float, v: float) -> Vector3:
-		var a := u * TAU
-		var lump := 1.0 + 0.16 * sin(a * 3.0 + ph) + 0.09 * sin(a * 7.0 + ph * 2.3 + v * 4.0) + 0.05 * sin(a * 13.0 + v * 9.0)
-		if v < 0.84:
-			var s := v / 0.84
-			# Wide at the foot, swelling a little, narrower under the top.
-			var r := lerpf(1.05, 0.66, s) + 0.1 * sin(s * PI)
-			return Vector3(cos(a) * r * lump, lerpf(-0.6, height, s), sin(a) * r * lump * 0.8)
-		var cap := (v - 0.84) / 0.16
-		var r := 0.66 * (1.0 - cap * cap)
-		return Vector3(cos(a) * r * lump, height + CROWN * sin(cap * PI * 0.5), sin(a) * r * lump * 0.8)
-	var tone := func(u: float, v: float) -> Color:
-		var rock := Color(0.4, 0.37, 0.33).darkened(0.3 * (1.0 - v))
-		var runs := sin(u * TAU * 7.0 + ph) * 0.5 + 0.5 + 0.3 * sin(u * TAU * 17.0 + ph)
-		var white := smoothstep(0.7, 0.95, runs) * smoothstep(0.25, 0.95, v) + smoothstep(0.86, 0.95, v)
-		return rock.lerp(Color(0.86, 0.84, 0.78), clampf(white, 0.0, 1.0) * 0.85)
-	Sculpt.grid(gb, &"tint", 16, 10, pos, tone, true, null)
-	return gb.build_mesh(Mats.all())
+	const SUNK := 0.6
+	var tall := (height + CROWN + SUNK) / (Boulder.crown(seed_value) + 0.5)
+	var parts := [Boulder.level(seed_value), Transform3D(Basis.from_scale(Vector3(2.5, tall, 2.1)), Vector3(0.0, tall * 0.5 - SUNK, 0.0))]
+	# What has split off it lies round its foot.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	for i in 6:
+		var a := TAU * (i + rng.randf_range(-0.3, 0.3)) / 6.0
+		var big := rng.randf_range(0.5, 1.3)
+		parts.append(Boulder.mesh(seed_value + i + 1))
+		parts.append(Transform3D(Basis(Vector3(rng.randf(), 1.0, rng.randf()).normalized(), rng.randf() * TAU) * Basis.from_scale(
+			Vector3(big, big * rng.randf_range(0.6, 1.0), big * 0.9)), Vector3(cos(a), 0.0, sin(a)) * rng.randf_range(1.15, 1.6) + Vector3.UP * big * 0.15))
+	return Boulder.joined(parts)
 
 
 ## A transform whose Y runs from [param from] along [param dir] (for a

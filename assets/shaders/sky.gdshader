@@ -49,7 +49,8 @@ float fbm(vec2 p) {
 	float s = 0.0;
 	for (int i = 0; i < 5; i++) {
 		s += a * vnoise(p);
-		p = p * 2.02 + vec2(11.3, 7.9);
+		// (Each finer layer turned, so that no grid shows through.)
+		p = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p * 2.02 + vec2(11.3, 7.9);
 		a *= 0.5;
 	}
 	return s;
@@ -74,6 +75,30 @@ float stars(vec3 dir, float t) {
 	return present * smoothstep(size, 0.0, d) * mix(0.22, 2.4, bright) * twinkle;
 }
 
+// The river of the sky: a faint band of unresolved stars. Its clouds are laid
+// out along the band and across it (radians), so that they are drawn out
+// nowhere; the seam of that map lies under the earth.
+vec3 river_of_stars(vec3 dir) {
+	vec3 axis = normalize(vec3(0.35, 0.5, 0.8));
+	vec3 top = normalize(vec3(0.0, 1.0, 0.0) - axis * axis.y);
+	float across = asin(clamp(dot(dir, axis), -1.0, 1.0));
+	if (abs(across) > 0.6) {
+		return vec3(0.0);
+	}
+	vec2 at = vec2(atan(dot(dir, cross(axis, top)), dot(dir, top)), across);
+	// It wanders, and is not equally wide all along.
+	vec2 bent = at + (vec2(fbm(at * 3.0 + 4.0), fbm(at * 3.0 + 31.0)) - 0.5) * 0.24;
+	float wide = 0.13 + 0.09 * vnoise(vec2(at.x * 1.7, 2.0));
+	float band = exp(-pow(abs(bent.y) / wide, 2.0));
+	float cloud = smoothstep(0.25, 0.85, fbm(bent * vec2(5.0, 8.0) + 9.0));
+	// Dark lanes run down the middle of it, as over any land without lamps.
+	float lane = smoothstep(0.42, 0.62, fbm(bent * vec2(4.0, 13.0) + 57.0)) * exp(-pow(abs(bent.y) / (wide * 0.55), 2.0));
+	// The nearest of its stars can almost be told apart.
+	float dust = 0.75 + 0.5 * vnoise(at * 210.0);
+	vec3 hue = mix(vec3(0.46, 0.56, 0.78), vec3(0.72, 0.62, 0.52), band * band * cloud);
+	return hue * band * (0.25 + 0.75 * cloud) * (1.0 - 0.75 * lane) * dust * 0.05;
+}
+
 void sky() {
 	vec3 dir = normalize(EYEDIR);
 	float h = dir.y;
@@ -94,13 +119,7 @@ void sky() {
 	if (star_intensity > 0.0 && h > -0.02) {
 		float fade = smoothstep(-0.02, 0.25, h);
 		col += vec3(0.85, 0.9, 1.0) * stars(dir, TIME) * star_intensity * fade;
-		// The river of the sky: a faint band of unresolved stars.
-		vec3 axis = normalize(vec3(0.35, 0.5, 0.8));
-		float band = exp(-pow(abs(dot(dir, axis)) * 5.0, 2.0));
-		float cloud = fbm(dir.xz * 6.0 + dir.y * 3.0);
-		// Dark lanes run down the middle of it, as over any land without lamps.
-		float lane = smoothstep(0.35, 0.65, fbm(dir.zx * 9.0 - dir.y * 7.0)) * exp(-pow(abs(dot(dir, axis)) * 13.0, 2.0));
-		col += vec3(0.5, 0.56, 0.7) * band * cloud * (1.0 - 0.7 * lane) * 0.075 * star_intensity * fade;
+		col += river_of_stars(dir) * star_intensity * smoothstep(0.03, 0.55, h);
 	}
 
 	float disk = 0.0;

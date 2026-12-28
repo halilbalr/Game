@@ -367,10 +367,18 @@ func _rite() -> void:
 	await speak("here")
 	scene_end()
 	mark("rite")
-	# At the edge of it.
-	_put_hero(_by_pit(0.0, 1.3), pit.global_position + Vector3(0.0, 0.2, 0.0))
-	await _work("dig", "Dig the pit", &"dig", _num("dig_seconds", 5.0), func(k: float) -> void: pit.dig(k))
+	# At the edge of it, down on one knee.
+	_put_hero(_by_pit(0.0, 0.72), pit.global_position + Vector3(0.0, 0.2, 0.0))
 	var hand := player.viewmodel
+	var thrusts := [0]
+	var throw_up := func(kind: StringName) -> void:
+		if kind == &"dig":
+			thrusts[0] += 1
+			pit.toss(1.0 if int(thrusts[0]) % 2 == 0 else -1.0)
+	hand.beat.connect(throw_up)
+	await _work("dig", "Dig the pit", &"dig", _num("dig_seconds", 5.0), func(k: float) -> void: pit.dig(k))
+	hand.beat.disconnect(throw_up)
+	_put_hero(_by_pit(0.0, 0.72), pit.global_position + Vector3(0.0, 0.2, 0.0))
 	var held := _num("pour_seconds", 2.6)
 	hand.pouring_onto = pit.global_position.y + 0.12
 	hand.pouring = Color(0.80, 0.72, 0.52)

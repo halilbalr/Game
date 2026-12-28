@@ -662,6 +662,9 @@ def bake(base, targets, body_cfg, kind, name):
     # the woven borders.
     at = cloth.pat
     hem = (cloth.rows - 1) * STEP - at[:, 1]
+    # (Under the arm the cuff's border turns with it, and does not run along the
+    # sleeve's lower seam: the distance goes on round the sleeve's corner.)
+    cuff = np.hypot(np.maximum(at[:, 1] - int(round(cut["deep"] / STEP)) * STEP, 0.0), np.maximum(lim - np.abs(at[:, 0]), 0.0))
     c = np.abs(at[:, 0]) / cut["neck"]
     neck = np.hypot(np.maximum(np.abs(at[:, 0]) - cut["neck"], 0.0), np.maximum(at[:, 1], 0.0))
     neck = np.where(c < 1.0, np.maximum(at[:, 1] - np.where(cloth.panel == 0, cut["drop"][0], cut["drop"][1]) * np.sqrt(np.clip(1 - c * c, 0, 1)), 0.0), neck)

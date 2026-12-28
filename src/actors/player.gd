@@ -1239,7 +1239,7 @@ func _physics_process(delta: float) -> void:
 		eye_target = float(Data.tune("cling.eye", 0.34)) if action == &"cling" else 0.62
 	elif hold_progress > 0.0 and focus != null and focus.action == &"dig":
 		# Down on one knee to it.
-		eye_target = minf(eye_target, 1.0)
+		eye_target = minf(eye_target, float(_cfg.get("dig_eye_height", 0.86)))
 	elif _doing() != &"" and _doing_t() < Handwork.contact(_doing()) + 0.25:
 		eye_target = minf(eye_target, Handwork.number(_doing(), "eye", eye_target))
 	_head.position.y = lerpf(_head.position.y, eye_target, 1.0 - exp(-12.0 * delta))

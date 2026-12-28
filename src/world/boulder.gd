@@ -21,6 +21,8 @@ const FACES := 13
 const EDGE := 22.0
 
 static var _made: Dictionary = {}
+## How high the crown of each level one lies (see [method level]).
+static var _crowns: Dictionary = {}
 
 
 ## The boulder number [param seed_value].
@@ -29,6 +31,40 @@ static func mesh(seed_value: int) -> ArrayMesh:
 	if not _made.has(which):
 		_made[which] = _split(which)
 	return _made[which]
+
+
+## The same, but with a level crown for someone to stand on, whose middle lies
+## [method crown] over the middle of the mesh.
+static func level(seed_value: int) -> ArrayMesh:
+	var which := SHAPES + posmod(seed_value, SHAPES)
+	if not _made.has(which):
+		_made[which] = _split(which)
+	return _made[which]
+
+
+## How high the crown of [method level] lies, in the mesh's own metre.
+static func crown(seed_value: int) -> float:
+	level(seed_value)
+	return _crowns[SHAPES + posmod(seed_value, SHAPES)]
+
+
+## Many boulders in one mesh: [param parts] holds a mesh and its transform,
+## in turn.
+static func joined(parts: Array) -> ArrayMesh:
+	var at := PackedVector3Array()
+	var normal := PackedVector3Array()
+	var index := PackedInt32Array()
+	for i in range(0, parts.size(), 2):
+		var arrays := (parts[i] as ArrayMesh).surface_get_arrays(0)
+		var xf: Transform3D = parts[i + 1]
+		var turn := xf.basis.inverse().transposed()
+		var from := at.size()
+		at.append_array(xf * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array))
+		for n: Vector3 in arrays[Mesh.ARRAY_NORMAL]:
+			normal.append((turn * n).normalized())
+		for k: int in arrays[Mesh.ARRAY_INDEX]:
+			index.append(from + k)
+	return _finished(at, normal, index)
 
 
 ## Stands boulders where [param xforms] say, every shape in turn, drawn with
@@ -45,6 +81,7 @@ static func pile(parent: Node3D, xforms: Array[Transform3D], node_name: String, 
 ## Forgets what was made (tests).
 static func reset() -> void:
 	_made.clear()
+	_crowns.clear()
 
 
 static func _split(which: int) -> ArrayMesh:
@@ -58,6 +95,9 @@ static func _split(which: int) -> ArrayMesh:
 		var flat := sqrt(1.0 - up * up)
 		var n := (Vector3(cos(a) * flat, up, sin(a) * flat) + Vector3(rng.randf_range(-0.3, 0.3), rng.randf_range(-0.3, 0.3), rng.randf_range(-0.3, 0.3))).normalized()
 		faces.append(Vector4(n.x, n.y, n.z, rng.randf_range(0.31, 0.5)))
+	var is_level := which >= SHAPES
+	if is_level:
+		faces.append(Vector4(0.0, 1.0, 0.0, 0.33))
 	var rough := FastNoiseLite.new()
 	rough.seed = 77 + which
 	rough.frequency = 1.7
@@ -70,7 +110,8 @@ static func _split(which: int) -> ArrayMesh:
 			if c > 0.05:
 				sum += pow(c / f.w, EDGE)
 		var r := pow(sum, -1.0 / EDGE)
-		return r * (1.0 + 0.11 * rough.get_noise_3dv(d * 1.3))
+		var worn := 0.11 * (1.0 - 0.8 * smoothstep(0.6, 0.95, d.y)) if is_level else 0.11
+		return r * (1.0 + worn * rough.get_noise_3dv(d * 1.3))
 	var ball := SphereMesh.new()
 	ball.radius = 1.0
 	ball.height = 2.0
@@ -80,9 +121,6 @@ static func _split(which: int) -> ArrayMesh:
 	var at: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var normal := PackedVector3Array()
 	normal.resize(at.size())
-	var tint := PackedColorArray()
-	tint.resize(at.size())
-	tint.fill(Color.WHITE)
 	var least := Vector3.INF
 	var most := -Vector3.INF
 	for i in at.size():
@@ -105,13 +143,22 @@ static func _split(which: int) -> ArrayMesh:
 	for i in at.size():
 		at[i] = (at[i] - middle) / size
 		normal[i] = (normal[i] * size).normalized()
+	if is_level:
+		_crowns[which] = ((reach.call(Vector3.UP) as float) - middle.y) / size.y
+	return _finished(at, normal, arrays[Mesh.ARRAY_INDEX])
+
+
+static func _finished(at: PackedVector3Array, normal: PackedVector3Array, index: PackedInt32Array) -> ArrayMesh:
+	var tint := PackedColorArray()
+	tint.resize(at.size())
+	tint.fill(Color.WHITE)
 	var made := ImporterMesh.new()
 	var out := []
 	out.resize(Mesh.ARRAY_MAX)
 	out[Mesh.ARRAY_VERTEX] = at
 	out[Mesh.ARRAY_NORMAL] = normal
 	out[Mesh.ARRAY_COLOR] = tint
-	out[Mesh.ARRAY_INDEX] = arrays[Mesh.ARRAY_INDEX]
+	out[Mesh.ARRAY_INDEX] = index
 	made.add_surface(Mesh.PRIMITIVE_TRIANGLES, out)
 	made.generate_lods(25.0, 60.0, [])
 	return made.get_mesh()

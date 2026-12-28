@@ -295,6 +295,8 @@ func _holds_his_mouth(anticlus: Soldier, spot: Vector3) -> void:
 	double.stand()
 	var me := double.figure
 	me.perform(&"stifle", man.mouth_anchor())
+	me.deed_t = Handwork.contact(&"stifle")
+	me.settle()
 	me.mood = &"grim"
 	man.mood = &"afraid"
 	man.reach_l = me.handhold(&"forearm_r")
@@ -303,9 +305,11 @@ func _holds_his_mouth(anticlus: Soldier, spot: Vector3) -> void:
 	var toward := ((anticlus.global_position - spot) * Vector3(1, 0, 1)).normalized()
 	var aside := toward.cross(Vector3.UP)
 	var face := man.head_position()
+	var his := me.head_position()
+	var middle := (face + his) * 0.5
 	await speak_over("held", [
-		pic(face - toward * 0.62 + aside * 0.95 + Vector3.UP * 0.12, face - toward * 0.1 - Vector3.UP * 0.04, face - toward * 0.55 + aside * 0.8 + Vector3.UP * 0.1, face - toward * 0.08 - Vector3.UP * 0.02, 3.4, 40.0, {"lit": man, "focus": 1.0}),
-		pic(face + toward * 0.25 + aside * 0.62 + Vector3.UP * 0.42, face - toward * 0.5 + Vector3.UP * 0.34, face + toward * 0.22 + aside * 0.58 + Vector3.UP * 0.42, face - toward * 0.5 + Vector3.UP * 0.36, 2.6, 44.0, {"lit": me, "focus": 1.0})])
+		pic(middle + aside * 1.15 - toward * 0.12 + Vector3.UP * 0.02, middle - Vector3.UP * 0.1, middle + aside * 1.0 - toward * 0.12 + Vector3.UP * 0.02, middle - Vector3.UP * 0.08, 3.4, 44.0, {"lit": man, "focus": 1.05}),
+		pic(his + toward * 0.3 + aside * 0.72 + Vector3.UP * 0.02, his - Vector3.UP * 0.02, his + toward * 0.26 + aside * 0.66 + Vector3.UP * 0.02, his, 2.6, 36.0, {"lit": me, "focus": 0.8})])
 
 
 func run() -> void:

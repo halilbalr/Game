@@ -93,8 +93,12 @@ static func sirens_shore(meadow: Island) -> Vector2:
 	return Vector2(x, meadow.height(x, SIRENS.y))
 
 
+var _meadow: Island
+
+
 func build_islands() -> void:
 	var meadow := sirens_meadow()
+	_meadow = meadow
 	# The Sirens' shore, kept clear of trees and scrub about their crags.
 	_shore = sirens_shore(meadow)
 	meadow.flats.append([Vector2(_shore.x - 3.0, SIRENS.y), 10.0, _shore.y])
@@ -492,6 +496,7 @@ func _place_sirens() -> void:
 		var crag := MeshInstance3D.new()
 		crag.name = "Crag%d" % k
 		crag.mesh = Siren.crag_mesh(height, 31 + k)
+		crag.material_override = _meadow.material
 		sea_world.add_child(crag)
 		crag.global_position = Vector3(x, g, z)
 		var her := Humanoid.new()

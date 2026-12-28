@@ -48,6 +48,7 @@ var _liquid_mat: StandardMaterial3D
 var _steam: CPUParticles3D
 var _grain: MultiMeshInstance3D
 var _is_blood: bool = false
+var _clods: CPUParticles3D
 var _soil: StandardMaterial3D
 ## What little light the place has gathers over the pit: hands at work there
 ## must be seen.
@@ -186,6 +187,42 @@ static func _earth_stuff() -> StandardMaterial3D:
 		m.uv1_triplanar = true
 		m.uv1_scale = Vector3.ONE * 0.9
 	return m
+
+
+## A thrust of the blade: clods thrown up out of the pit to its [param side]
+## (-1 or 1).
+func toss(side: float) -> void:
+	if _clods == null:
+		_clods = CPUParticles3D.new()
+		var lump := SphereMesh.new()
+		lump.radius = 0.02
+		lump.height = 0.03
+		lump.radial_segments = 6
+		lump.rings = 3
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.17, 0.12, 0.085)
+		m.roughness = 1.0
+		lump.material = m
+		_clods.mesh = lump
+		_clods.amount = 14 if Game.lite else 26
+		_clods.one_shot = true
+		_clods.explosiveness = 0.88
+		_clods.lifetime = 0.62
+		_clods.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		_clods.emission_sphere_radius = 0.09
+		_clods.spread = 26.0
+		_clods.initial_velocity_min = 1.2
+		_clods.initial_velocity_max = 2.7
+		_clods.scale_amount_min = 0.3
+		_clods.scale_amount_max = 1.5
+		_clods.angular_velocity_max = 400.0
+		_clods.angle_max = 360.0
+		_clods.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_clods.emitting = false
+		add_child(_clods)
+	_clods.position = Vector3(0.12 * side, lerpf(SWELL, FLOOR, maxf(dug, 0.0)) + 0.04, 0.1)
+	_clods.direction = Vector3(0.55 * side, 1.0, -0.1)
+	_clods.restart()
 
 
 ## The distance to the pit's square side in the direction [param a].

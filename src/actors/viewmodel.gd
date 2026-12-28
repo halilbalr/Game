@@ -167,7 +167,7 @@ const BROW_AT := Vector3(0.0, 0.095, 0.012)
 const BROW_OUT := Vector3(0.0, 0.45, -0.9)
 ## From the skin to the middle of an open hand laid on it.
 const PALM_DEPTH := 0.034
-const CONTACT_ACTS := [&"takedown", &"takedown_low", &"stifle"]
+const CONTACT_ACTS := [&"takedown", &"takedown_low", &"stifle", &"dig"]
 
 
 ## Figure materials the hero's own arms have no use for: he does not see his
@@ -307,13 +307,15 @@ func _take_up(kind: StringName) -> void:
 	var deed := Handwork.has(kind)
 	var touching := kind in CONTACT_ACTS or (deed and Handwork.says(kind, "touch"))
 	_touch_l.visible = touching
-	_touch_r.visible = touching and (deed or kind == &"stifle")
+	_touch_r.visible = touching and (deed or kind in [&"stifle", &"dig"])
 	_grip_r.visible = touching and not _touch_r.visible
 	_knife.visible = _grip_r.visible
 	_hand_l.visible = not touching
 	_hand_r.visible = not touching
 	if kind in [&"fire", &"stake"]:
 		_prop(&"stake").visible = true
+	elif kind == &"dig":
+		_prop(&"blade").visible = true
 	elif kind in [&"bowl", &"wax", &"bound", &"pour", &"sow"]:
 		_prop(kind).visible = true
 	elif kind == &"bow":
@@ -364,11 +366,19 @@ func _deed_pose() -> void:
 
 
 ## Work done with the weapon in the hand.
-const WITH_WEAPON: Array[StringName] = [&"chop", &"dig", &"cut"]
+const WITH_WEAPON: Array[StringName] = [&"chop", &"cut"]
 
 ## What the jug of &"pour" holds, and how high what it runs onto lies (world y).
 var pouring := Color(0.12, 0.012, 0.035)
 var pouring_onto: float = 0.0
+
+
+## How high the middle of the poured jug lies over its foot (m).
+const JUG_MIDDLE := 0.12
+## How high the unbroken ground stands over the anchor of &"dig" (m).
+const DIG_TOP := 0.32
+## From the fist to the point of the blade he digs with (m); -1 until it is known.
+var _blade_long: float = -1.0
 
 
 ## Emits [signal beat] once each time [param period] seconds of the work pass.
@@ -422,6 +432,9 @@ func _prop(kind: StringName) -> Node3D:
 			mesh = Gear.weapon_mesh(kind, materials_true(), "view_true")
 		&"sword", &"spear":
 			mesh = Gear.weapon_mesh(kind, mats, "view")
+		&"blade":
+			# His sword at its true depth: the earth hides what is driven into it.
+			mesh = Gear.weapon_mesh("sword", materials_true(), "view_true")
 		&"cuirass":
 			# The armour of the man it is taken from (see [member spoils]).
 			mesh = FigureMesh.torso(spoils, materials_true())
@@ -473,18 +486,10 @@ func _prop(kind: StringName) -> Node3D:
 		&"bowl":
 			carve_bowl(gb)
 		&"pour":
-			# A two-handled jug, its mouth toward -Z when it is tipped.
-			var clay := Color(0.55, 0.32, 0.19)
-			Sculpt.lathe(gb, &"tint", Transform3D.IDENTITY, PackedVector2Array([Vector2(0.0, -0.13), Vector2(0.045, -0.13),
-				Vector2(0.085, -0.05), Vector2(0.095, 0.02), Vector2(0.06, 0.09), Vector2(0.034, 0.125), Vector2(0.036, 0.16),
-				Vector2(0.05, 0.175), Vector2(0.042, 0.172), Vector2(0.026, 0.13), Vector2(0.0, 0.12)]), 16,
-				func(_u: float, v: float) -> Color: return Color(0.16, 0.10, 0.08) if (v > 0.36 and v < 0.41) or (v > 0.47 and v < 0.49) else clay)
-			for sx: float in [-1.0, 1.0]:
-				var ear := func(u: float, v: float) -> Vector3:
-					var a := lerpf(-1.25, 1.25, v)
-					var c := Vector3(sx * (0.048 + 0.052 * cos(a)), 0.09 + 0.055 * sin(a), 0.0)
-					return c + Vector3(sx * cos(a), sin(a), 0.0) * cos(u * TAU) * 0.008 + Vector3(0.0, 0.0, sin(u * TAU) * 0.012)
-				Sculpt.grid(gb, &"tint", 6, 9, ear, clay.darkened(0.15), true, null)
+			# The wine jug of the table, held by its one handle and under its foot.
+			var jug := _drawn_near(Pottery.jar("jug"))
+			jug.position.y = -JUG_MIDDLE
+			node.add_child(jug)
 			# What runs from it: thrown a little forward as it leaves the lip,
 			# drawn as it falls one metre and stretched to fit.
 			var run := MeshInstance3D.new()
@@ -611,6 +616,9 @@ func _act_pose(delta: float) -> void:
 	var er := Vector3(0.3, -0.62, 0.05)
 	var roll_l := 0.0
 	var roll_r := 0.0
+	# How his shoulders are turned to his eyes: with them, unless he only looks
+	# down at what his hands do.
+	var from := Basis.IDENTITY
 	var shown := true
 	match _shown:
 		&"helm":
@@ -688,16 +696,24 @@ func _act_pose(delta: float) -> void:
 			roll_l = -0.45
 			roll_r = -0.45
 		&"pour":
-			# Held out over the pit and tipped: it runs while Use is held.
+			# Held out over the pit and tipped to his left, so that he sees what
+			# runs from its lip: it runs while Use is held.
 			var tip := smoothstep(0.0, 0.16, progress) * (1.0 - smoothstep(0.93, 1.0, progress))
 			var jug: Node3D = _props[&"pour"]
-			jug.position = Vector3(0.05, -0.27, -0.50).lerp(Vector3(0.03, -0.11, -0.66), tip)
-			jug.rotation = Vector3(-0.1 - 1.72 * tip - 0.25 * progress, 0.12, 0.05 * sin(t * 2.1))
-			hr = jug.position + jug.basis * Vector3(0.105, 0.06, 0.02)
-			hl = jug.position + jug.basis * Vector3(-0.055, -0.10, 0.03)
-			er = Vector3(0.36, -0.46, -0.06)
-			el = Vector3(-0.30, -0.62, -0.02)
-			roll_r = 0.5
+			var level := _act_root.global_basis.inverse()
+			var up := (level * Vector3.UP).normalized()
+			var x := Vector3.RIGHT.slide(up).normalized()
+			var upright := Basis(x, up, x.cross(up))
+			jug.basis = upright * Basis(Vector3.BACK, 0.12 + 1.62 * tip + 0.28 * progress + 0.03 * sin(t * 2.1)) * Basis(Vector3.UP, 0.12)
+			jug.position = upright * Vector3(0.14, -0.48, -0.30).lerp(Vector3(0.09, -0.37, -0.36), tip)
+			# The right hand through its handle, which stands away from the lip;
+			# the left under its belly.
+			hr = jug.position + jug.basis * Vector3(0.112, 0.07, 0.0)
+			hl = jug.position + jug.basis * Vector3(-0.092, 0.0, 0.0)
+			er = upright * Vector3(0.40, -0.52, -0.18)
+			el = upright * Vector3(-0.16, -0.64, -0.24)
+			from = upright
+			roll_r = 0.2
 			roll_l = -0.9
 			body_pitch = -0.05 * tip
 			var run: Node3D = jug.get_node("Run")
@@ -705,12 +721,11 @@ func _act_pose(delta: float) -> void:
 			if run.visible:
 				var mat := (run as MeshInstance3D).mesh.surface_get_material(0) as StandardMaterial3D
 				mat.albedo_color = pouring
-				# Down to what it fills, whichever way he looks.
-				var up := (_act_root.global_basis.inverse() * Vector3.UP).normalized()
-				var lip := jug.transform * Vector3(0.0, 0.17, -0.036)
-				var x := Vector3.RIGHT.slide(up).normalized()
+				# Down to what it fills, whichever way he looks, thrown to the left.
+				var lip := jug.transform * Vector3(-0.044, 0.266 - JUG_MIDDLE, 0.0)
 				var fall := clampf((_act_root.global_transform * lip).y - pouring_onto, 0.05, 3.0)
-				run.transform = jug.transform.affine_inverse() * Transform3D(Basis(x * (1.0 + 0.15 * sin(t * 19.0)), up * fall, x.cross(up) * sqrt(fall)), lip)
+				var way := Basis(x.cross(up) * (1.0 + 0.15 * sin(t * 19.0)), up * fall, x * sqrt(fall) * 0.5)
+				run.transform = jug.transform.affine_inverse() * Transform3D(way, lip)
 				_every(2.4, &"pour")
 		&"sow":
 			# A handful from the bowl, cast out over the pit, and another.
@@ -752,6 +767,9 @@ func _act_pose(delta: float) -> void:
 			return
 		&"stifle":
 			_stifle_pose()
+			return
+		&"dig":
+			_dig_pose()
 			return
 		&"bow":
 			# Held out in the left hand, canted a little; the right draws the
@@ -797,6 +815,9 @@ func _act_pose(delta: float) -> void:
 	_hand_r.visible = shown
 	_aim(_hand_l, hl, el, roll_l)
 	_aim(_hand_r, hr, er, roll_r)
+	if from != Basis.IDENTITY:
+		_hand_l.aim_upper(from * SHOULDER_L)
+		_hand_r.aim_upper(from * SHOULDER_R)
 	var shut: Vector2 = CLOSING.get(_shown, Vector2.ONE)
 	if _shown == &"bound":
 		for i in 2:
@@ -1080,6 +1101,55 @@ func _takedown_pose() -> void:
 	body_pitch = -0.03 * jolt
 
 
+## How long one thrust into the earth takes (s): driven down, levered over,
+## drawn up; and at which shares of it.
+const DIG_BEAT := 1.15
+const DIG_IN := 0.3
+const DIG_OUT := 0.62
+
+
+## The sword turned about in both fists, its point driven down into the ground
+## at the anchor, here and there, and levered over: deeper as the work goes on.
+func _dig_pose() -> void:
+	var ph := fposmod(_act_t / DIG_BEAT, 1.0)
+	var up := 1.0 - pow(ph / DIG_IN, 3.0) if ph < DIG_IN else smoothstep(DIG_OUT, 0.97, ph)
+	var pry := sin(clampf((ph - DIG_IN) / (DIG_OUT + 0.1 - DIG_IN), 0.0, 1.0) * PI)
+	if is_instance_valid(_anchor) and _anchor.is_inside_tree():
+		_anchor_was = _anchor.global_transform
+	var at := _anchor_was.origin
+	var to_me := (global_position - at).slide(Vector3.UP).normalized()
+	var aside := Vector3.UP.cross(to_me)
+	# Each thrust beside the last.
+	var turn := floorf(_act_t / DIG_BEAT + 1.0 - DIG_OUT)
+	var side := sin(turn * 2.4)
+	var point := at + to_me * (0.17 + 0.07 * cos(turn * 1.7)) + aside * side * 0.13 \
+		+ Vector3.UP * (lerpf(DIG_TOP, DIG_TOP * 0.2, progress) - 0.09 + 0.2 * up)
+	# Leaning to him, over him as he bears down on it, and then pulled back.
+	var lean := 0.66 + 0.16 * up + 0.22 * pry
+	var stem := (Vector3.UP * cos(lean) + to_me * sin(lean) - aside * side * 0.12).normalized()
+	var blade: Node3D = _prop(&"blade")
+	if _blade_long < 0.0:
+		_blade_long = -(blade.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh.get_aabb().position.z
+	var into := global_transform.affine_inverse()
+	var hilt := into * (point + stem * _blade_long)
+	var along := (into.basis * stem).normalized()
+	blade.transform = Transform3D(Basis.looking_at(-along, (into.basis * to_me).normalized()), hilt)
+	for left: bool in [false, true]:
+		var out := -1.0 if left else 1.0
+		var hand := hilt + along * (0.088 if left else 0.0)
+		var back := Vector3(out * 0.75, 0.1, -0.65)
+		_reach_arm(_touch_l if left else _touch_r, SHOULDER_L if left else SHOULDER_R, hand, out,
+			func(f: HeroArm, h: Vector3, e: Vector3) -> void: _aim_shaft(f, h, e, back, along, 1.0))
+	_touch_l.close(GRIP)
+	_touch_r.close(GRIP)
+	if int(_act_t / DIG_BEAT + 1.0 - DIG_IN) > _beat_n:
+		_beat_n = int(_act_t / DIG_BEAT + 1.0 - DIG_IN)
+		_kick = 1.0
+		beat.emit(&"dig")
+	body_pitch = -0.05 * _kick - 0.02 * pry
+	body_push = 0.05 * (1.0 - up)
+
+
 ## Shows the given weapon in the right hand ("" for an empty hand).
 func set_weapon(id: String, long_spear: bool = false) -> void:
 	weapon_id = id
@@ -1286,8 +1356,6 @@ func update(delta: float, move_speed: float, look_delta: Vector2, crouched: bool
 	body_yaw = 0.0
 	body_roll = 0.0
 	body_push = 0.0
-	# To dig, the sword is turned about in his fist, point down.
-	_weapon.rotation.x = PI if _shown == &"dig" else 0.0
 	# Doing something with both hands: the weapon and shield are put by.
 	var acting := _shown != &"" and not _shown in WITH_WEAPON
 	_act_root.visible = acting
@@ -1378,22 +1446,6 @@ func update(delta: float, move_speed: float, look_delta: Vector2, crouched: bool
 			_kick = 1.0
 		body_pitch = -0.045 * _kick + 0.02 * k
 		body_push = 0.04 * k
-	elif _shown == &"dig":
-		# The blade driven down two-handed into the turf, and levered over.
-		_act_t += delta
-		var ph := fposmod(_act_t / 1.15, 1.0)
-		var up := smoothstep(0.55, 0.95, ph) if ph > 0.3 else 1.0 - pow(ph / 0.3, 3.0)
-		var pry := sin(clampf((ph - 0.3) / 0.35, 0.0, 1.0) * PI)
-		# The blade meets the ground at the same slant however far he looks down.
-		var bowed := asin(clampf(-_act_root.global_basis.z.normalized().y, -1.0, 1.0))
-		pos = Vector3(0.10, -0.15, -0.60).lerp(Vector3(0.15, 0.02, -0.47), up) + Vector3(0.05, -0.03, 0.05) * pry
-		turned = Quaternion.from_euler(Vector3(PI - clampf(1.3 + bowed, 0.35, 1.35) - 0.10 * up + 0.22 * pry, 0.22 + 0.25 * pry, -0.08 - 0.3 * pry))
-		if int((_act_t + 0.80) / 1.15) > _beat_n:
-			_beat_n = int((_act_t + 0.80) / 1.15)
-			_kick = 1.0
-			beat.emit(&"dig")
-		body_pitch = -0.05 * _kick - 0.02 * pry
-		body_push = 0.05 * (1.0 - up)
 	elif _shown == &"cut":
 		# One long stroke, drawn toward him.
 		_act_t += delta

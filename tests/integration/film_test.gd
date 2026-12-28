@@ -580,3 +580,26 @@ func test_the_camera_never_goes_under_the_sea() -> void:
 	check(lowest > 0.2, "%.2f m over the water at the least" % lowest)
 	SeaWorld.here = null
 	await _clear(st)
+
+
+## A view of a moment's own (the men about the stake, a swimmer's) that is
+## gone by the time the story's camera is done with the screen.
+func test_the_hero_has_his_eyes_back_when_the_view_he_had_is_gone() -> void:
+	for filmed: bool in [true, false]:
+		# Arrange
+		var st := _stage()
+		var hero: Camera3D = st.m.player.camera
+		st.m.cinema.set("home", hero)
+		var other := Camera3D.new()
+		st.m.cinema.get_parent().add_child(other)
+		other.make_current()
+		# Act: he loses it during a picture, or with none being shown.
+		if filmed:
+			st.m.cinema.sequence([{"from": Vector3(0, 2, 5), "to": Vector3(0, 2, 5), "look_from": Vector3.ZERO, "look_to": Vector3.ZERO,
+				"seconds": 2.0, "fov": 45.0}])
+		other.free()
+		st.m.cinema.cut()
+		await frames(3)
+		# Assert
+		check(tree.root.get_viewport().get_camera_3d() == hero, "%s: the hero sees again" % ("after a picture" if filmed else "with no picture"))
+		_clear(st)

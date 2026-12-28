@@ -20,7 +20,7 @@ void vertex() {
 	vec3 side = normalize(cross(along, normalize(-mid)));
 	// Long and thin, or short and fat; the smallest of them many.
 	float fat = mix(0.35, 1.0, own * own);
-	float drawn = mix(3.4, 1.3, own);
+	float drawn = mix(5.0, 1.8, own);
 	vec3 p = mid + (side * VERTEX.x * fat + along * VERTEX.y * fat * drawn) * size;
 	POSITION = PROJECTION_MATRIX * vec4(p, 1.0);
 	VERTEX = p;

@@ -261,6 +261,8 @@ func _bore_out_his_eye() -> void:
 	while not state["done"] and not _skipping and not autoplay:
 		await wait(0.1)
 	_filmed = false
+	if get_viewport().get_camera_3d() == crew.camera:
+		player.camera.make_current()
 	crew.queue_free()
 
 
@@ -1359,7 +1361,9 @@ func run() -> void:
 	g = giant.global_position
 	to_ship = (ship.global_position - g).slide(Vector3.UP).normalized()
 	giant.look_at(g + to_ship)
+	giant.end_deed()
 	giant.stance = &"pray"
+	giant.settle()
 	var face := giant.head_position()
 	var beside := to_ship.cross(Vector3.UP)
 	await speak_over("prayer", [
