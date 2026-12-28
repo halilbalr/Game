@@ -29,6 +29,7 @@ var _speech: Label
 ## A soft dark breath behind what is said while he plays, so that it reads
 ## against sky, sand and sunlit stone alike.
 var _speech_shade: TextureRect
+var _toast_shade: TextureRect
 ## Where speech stands out of a scene: the height of the screen it hangs
 ## from, and how far from it the name and the words are.
 var _speech_home: Array = [1.0, 0.0, 0.0]
@@ -151,8 +152,6 @@ func _init() -> void:
 		_speech.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 		_speech.position = Vector2(-640, -204)
 		_speech.size = Vector2(1280, 110)
-	_speech.add_theme_color_override("font_outline_color", Color(0.03, 0.025, 0.02, 0.75))
-	_speech.add_theme_constant_override("outline_size", 5)
 	_speech_shade = TextureRect.new()
 	var soft := GradientTexture2D.new()
 	soft.fill = GradientTexture2D.FILL_RADIAL
@@ -165,7 +164,9 @@ func _init() -> void:
 	_speech_shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_speech_shade.stretch_mode = TextureRect.STRETCH_SCALE
 	_speech_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_shade = _speech_shade.duplicate() as TextureRect
 	_root.add_child(_speech_shade)
+	_root.add_child(_toast_shade)
 	_root.add_child(_speaker)
 	_root.add_child(_speech)
 	_speech_home = [_speech.anchor_top, _speaker.offset_top, _speech.offset_top]
@@ -196,7 +197,7 @@ func _init() -> void:
 		_weapon.position = Vector2(-560, -84)
 	_root.add_child(_weapon)
 
-	_toast = Ui.label("", 19, Ui.GOLD, false)
+	_toast = Ui.label("", 21, Ui.PALE, false)
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if phone:
 		# The top of a phone screen belongs to speech: notices go between the thumbs.
@@ -210,6 +211,10 @@ func _init() -> void:
 		_toast.position = Vector2(-500, 150)
 		_toast.size = Vector2(1000, 28)
 	_root.add_child(_toast)
+	# Read against white rock and against the night alike.
+	for l: Label in [_objective, _objective_sub, _speech, _prompt, _weapon, _toast]:
+		l.add_theme_color_override("font_outline_color", Color(0.03, 0.025, 0.02, 0.75))
+		l.add_theme_constant_override("outline_size", 5)
 
 	_fade = ColorRect.new()
 	_fade.color = Color(0, 0, 0, 0)
@@ -584,15 +589,9 @@ func _process(delta: float) -> void:
 	_place_speech(bar)
 	_speaker.visible = _speech_left > 0.0
 	_speech.visible = _speech_left > 0.0
-	_speech_shade.visible = _speech.visible and bar <= 0.0
-	if _speech_shade.visible:
-		# About the words themselves, however many lines of them there are.
-		var tall := _speech.get_line_height() * _speech.get_line_count()
-		var wide := minf(_speech.get_theme_font("font").get_string_size(_speech.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
-			_speech.get_theme_font_size("font_size")).x, _speech.size.x)
-		_speech_shade.size = Vector2(wide * 1.3 + 120.0, tall * 2.0 + 60.0)
-		_speech_shade.position = _speech.position + Vector2(_speech.size.x * 0.5, tall * 0.5) - _speech_shade.size * 0.5
+	_shade(_speech_shade, _speech, _speech.visible and bar <= 0.0)
 	_toast.visible = _toast_left > 0.0 and not (mission != null and mission.cinema != null and mission.cinema.barred())
+	_shade(_toast_shade, _toast, _toast.visible)
 	_skip.visible = not Game.mobile and mission != null and mission.can_skip()
 	# No weapon name over a scene: it is gear, not the story.
 	_weapon.visible = bar <= 0.0 and not (mission != null and mission.can_skip())
@@ -619,6 +618,20 @@ func _process(delta: float) -> void:
 		else:
 			_prompt.text = ""
 	_bars.queue_redraw()
+
+
+## Lays [param shade] behind the words of [param said] themselves, however many
+## lines of them there are, while [param on].
+func _shade(shade: TextureRect, said: Label, on: bool) -> void:
+	shade.visible = on
+	if not on:
+		return
+	var tall := said.get_line_height() * said.get_line_count()
+	var wide := minf(said.get_theme_font("font").get_string_size(said.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+		said.get_theme_font_size("font_size")).x, said.size.x)
+	var low := said.size.y - tall * 0.5 if said.vertical_alignment == VERTICAL_ALIGNMENT_BOTTOM else tall * 0.5
+	shade.size = Vector2(wide * 1.3 + 120.0, tall * 2.0 + 60.0)
+	shade.position = said.position + Vector2(said.size.x * 0.5, low) - shade.size * 0.5
 
 
 func _draw_bars() -> void:

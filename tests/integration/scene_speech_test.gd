@@ -55,6 +55,26 @@ func test_out_of_a_scene_the_whole_speech_is_shown() -> void:
 	await frames(1)
 
 
+func test_a_hint_is_read_against_a_shade_of_its_own() -> void:
+	# (Gold on white rock could not be read.)
+	var h := _hud()
+	await tree.process_frame
+	# Act
+	h.toast("Keep under Scylla's cliff. If the whirlpool takes hold, row hard away from it.", 5.0)
+	await tree.process_frame
+	# Assert
+	check(h._toast.visible and h._toast_shade.visible, "the hint is up, and the shade behind it")
+	var words := Rect2(h._toast.position, Vector2(h._toast.size.x, h._toast.get_line_height()))
+	var shade := Rect2(h._toast_shade.position, h._toast_shade.size)
+	near(shade.get_center().x, words.get_center().x, 1.0)
+	check(shade.position.y < words.position.y and shade.end.y > words.end.y, "it reaches above the words and below them")
+	h.toast("", 0.0)
+	await tree.process_frame
+	check(not h._toast_shade.visible, "and it goes with them")
+	h.queue_free()
+	await frames(1)
+
+
 func test_a_scene_at_sea_is_not_seen_through_wet_eyes() -> void:
 	# Arrange
 	var lens := LensWater.new()
