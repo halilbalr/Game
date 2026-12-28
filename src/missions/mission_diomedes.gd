@@ -355,7 +355,8 @@ func _the_stone() -> void:
 	var take := add_interactable(s, text("stone_prompt"), 0.0, 3.2, 0.0, &"hurl_stone", stone)
 	# (From here on the stone is the one in his hands.)
 	take.begun.connect(func(_p: Node3D) -> void: stone.visible = false)
-	take.begun.connect(func(_p: Node3D) -> void: _eyes_on(a + up * 0.9, 1.75))
+	# His eyes go to the man when he has it up.
+	take.begun.connect(func(_p: Node3D) -> void: player.eyes_go(a + up * 0.9, 1.55))
 	objective("stone", take)
 	await used(take)
 	# Out of his hands.
@@ -391,13 +392,6 @@ func _the_stone() -> void:
 	Sfx.play_at(&"fall", a, -3.0)
 	Impact.dust(battle, a + up * 0.1, 0.8)
 	await wait(0.9)
-
-
-## His eyes go to [param at] when he has the stone up, [param after] seconds on.
-func _eyes_on(at: Vector3, after: float) -> void:
-	await wait(after)
-	if player.deed == &"hurl_stone":
-		player.look_toward(at)
 
 
 ## Those who fight between [param a] and [param b] go to the sides of it.

@@ -320,6 +320,14 @@ func triangle_count() -> int:
 	return total
 
 
+## Every corner held so far, three to a face.
+func corners() -> PackedVector3Array:
+	var at := PackedVector3Array()
+	for s: Surf in _surfaces.values():
+		at.append_array(s.v)
+	return at
+
+
 ## Bakes one ArrayMesh from everything added so far (ignores chunking).
 ## Used for props and characters that are instanced many times.
 func build_mesh(materials: Dictionary) -> ArrayMesh:

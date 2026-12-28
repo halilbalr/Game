@@ -1202,7 +1202,7 @@ func _chase(delta: float) -> void:
 	for r: Dictionary in _reachers:
 		_reach_for(r, him, here, delta, cfg)
 	player.pace = 1.0 - float(cfg.get("slow", 0.45)) * _cold
-	hud.set_meter("THE COLD", _cold)
+	hud.set_meter("THE COLD", _cold, Color(0.55, 0.78, 0.92))
 	if _cold >= 1.0:
 		if Game.args.has("god"):
 			_cold = 0.9
@@ -1334,7 +1334,7 @@ func _physics_process(delta: float) -> void:
 	if not _glimpses.is_empty():
 		_glimpse()
 	if watch != null and watch.on:
-		hud.set_meter("THE BLOOD", watch.blood)
+		hud.set_meter("THE BLOOD", watch.blood, Color(0.66, 0.12, 0.08), false)
 		if watch.blood < _num("unspilled_at", 0.75):
 			feat_fail("unspilled")
 		var s := watch.most_pressing()

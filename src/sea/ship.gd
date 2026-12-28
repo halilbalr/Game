@@ -498,20 +498,42 @@ static func _bow_spray() -> CPUParticles3D:
 	return p
 
 
-## Turn [param i] of the rope binding a man to the mast: a loop round the
-## mast and his body, from the shins up to the chest.
+## How a bound man is girt from chest to shins: the height of each bond above
+## his feet, half his width there with his arms at his sides, and how far his
+## front stands before his middle (m).
+const GIRTH := [[1.24, 0.262, 0.18], [1.05, 0.272, 0.185], [0.84, 0.285, 0.17], [0.6, 0.255, 0.14], [0.33, 0.2, 0.1]]
+## The mast's middle and its thickness where he stands against it (m).
+const MAST_AT := -1.0
+const MAST_THICK := 0.135
+
+
+## Bond [param i] of the rope that binds a man to the mast: two turns drawn
+## tight about the mast and his body, from the chest down to the shins.
 static func bond_mesh(i: int) -> ArrayMesh:
-	var gb := GeoBuilder.new()
-	gb.chunk_size = 0.0
-	var y: float = [1.35, 1.15, 0.95, 0.72, 0.45][i]
-	var centre := Vector3(0.0, y, -1.18)
-	var loop := func(u: float, v: float) -> Vector3:
-		var a := u * TAU
-		var ring := Vector3(cos(a) * 0.3, sin(a * 2.0 + float(i)) * 0.02, sin(a) * 0.36)
-		var out := Vector3(cos(a), 0.0, sin(a) * 1.2).normalized()
-		return centre + ring + out * cos(v * TAU) * 0.016 + Vector3(0, sin(v * TAU) * 0.016, 0)
-	Sculpt.grid(gb, &"hide", 24, 4, loop, Color(0.6, 0.5, 0.33), true, centre)
-	return gb.build_mesh(Mats.all_local())
+	var by: Array = GIRTH[i]
+	var thick := 0.015
+	var about := PackedVector2Array()
+	for k in 40:
+		var a := TAU * k / 40.0
+		# (A body is squarer than an oval.)
+		about.append(Vector2(signf(cos(a)) * pow(absf(cos(a)), 0.75) * (float(by[1]) + thick),
+			-1.36 + signf(sin(a)) * pow(absf(sin(a)), 0.75) * (float(by[2]) + thick)))
+		about.append(Vector2(cos(a), sin(a)) * (MAST_THICK + thick) + Vector2(0.0, MAST_AT))
+	# A rope drawn tight lies along the hull of all it goes round.
+	var hull := Geometry2D.convex_hull(about)
+	var from := 0
+	for k in hull.size():
+		if hull[k].y > hull[from].y:
+			from = k
+	var round_him := PackedVector3Array()
+	var turns := 2
+	for k in turns * (hull.size() - 1) + 1:
+		var p := hull[(from + k) % (hull.size() - 1)]
+		var on := float(k) / (hull.size() - 1)
+		round_him.append(Vector3(p.x, 0.14 + float(by[0]) + thick * 2.1 * (on - 1.0) + 0.012 * sin(on * TAU + i * 2.1), p.y))
+	var w := Shipwright.new()
+	w.rod(round_him, PackedFloat32Array([thick, thick]), 7, Color(Shipwright.HEMP.r, Shipwright.HEMP.g, Shipwright.HEMP.b, 0.0), 1.0, Shipwright.Stuff.ROPE)
+	return w.mesh()
 
 
 ## Where the sail lies at [param u] across and [param v] down it: bellied by

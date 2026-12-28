@@ -80,6 +80,9 @@ var deed_till: float = INF
 var _deed_told: bool = false
 ## Where the deed itself carries him (see [method hoist]).
 var _hoisted: Callable = Callable()
+## Where the deed itself turns his eyes, and from when (see [method eyes_go]).
+var _eyes_goal := Vector3.INF
+var _eyes_from: float = 0.0
 var kills: int = 0
 ## His prowess, and his day of glory when the meter fills (see Prowess and
 ## tuning.json "prowess"). The HUD shows it; the rules live in Prowess.
@@ -1540,6 +1543,7 @@ func perform(kind: StringName, at: Node3D = null, it: Interactable = null) -> vo
 	deed_t = -0.2
 	deed_till = INF
 	_hoisted = Callable()
+	_eyes_goal = Vector3.INF
 	_deed_at = at
 	_deed_use = it
 	_deed_told = false
@@ -1566,6 +1570,14 @@ func _run_deed(delta: float) -> void:
 		deed = &""
 		_deed_at = null
 		_hoisted = Callable()
+		_eyes_goal = Vector3.INF
+
+
+## Has the deed now begun turn his eyes to [param point], from
+## [param seconds] into it until it is done.
+func eyes_go(point: Vector3, seconds: float = 0.0) -> void:
+	_eyes_goal = point
+	_eyes_from = seconds
 
 
 ## Has the deed now begun carry him: he goes up a rope, or over a side.
@@ -1643,7 +1655,9 @@ func _process(delta: float) -> void:
 		viewmodel.progress = minf(_action_t, Handwork.contact(action)) if Handwork.has(action) else 0.0
 	# At work on something, the eyes settle on it.
 	var work: Variant = null
-	if deed != &"" and is_instance_valid(_deed_at) and not Handwork.says(deed, "free"):
+	if deed != &"" and _eyes_goal.is_finite() and deed_t >= _eyes_from:
+		work = _eyes_goal
+	elif deed != &"" and is_instance_valid(_deed_at) and not Handwork.says(deed, "free"):
 		if deed_t < Handwork.number(deed, "look", Handwork.contact(deed) + 0.2):
 			work = _deed_at.global_position
 		elif _hoisted.is_valid():

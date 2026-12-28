@@ -903,8 +903,12 @@ static func torso(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 	if fitted:
 		var sh: Array = look["fit"].get("shoulder", [0.205, 0.43, 0.0])
 		shoulder = Vector3(absf(float(sh[0])), float(sh[1]), float(sh[2]))
+	# What a cloak lies on: the cloth, or the corslet over it.
+	var under := str(look.get("draped", ""))
 	if not draped.is_empty() and armor in Corslet.KINDS:
 		Corslet.build(gb, str(look["body"]), str(look["draped"]), look)
+		under = "%s+%s" % [look["draped"], armor]
+		Garment.layer(under, str(look["draped"]), gb.corners(), Vector3(0.0, neckline - 0.16, 0.0))
 	match armor if draped.is_empty() or plated else "worn" if armor != "none" else "none":
 		"bronze", "bronze_gold":
 			# A bronze corslet of front and back plates, with wide shoulder
@@ -998,7 +1002,7 @@ static func torso(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 		var fold := func(u: float, v: float) -> Color:
 			return cc.darkened(0.1 + 0.16 * v + 0.1 * absf(sin((u - 0.5) * 16.0)))
 		if not draped.is_empty():
-			_mantle(gb, cc, str(look["draped"]), shoulder, neckline, 0.014 if armor in Corslet.KINDS else 0.0, StringName(str(look.get("pins", "gold"))))
+			_mantle(gb, cc, under, shoulder, neckline, StringName(str(look.get("pins", "gold"))))
 		else:
 			Sculpt.grid(gb, &"cloak", Sculpt._nb(14), Sculpt._nb(14 if from_collar else 10), fall, fold, false, Vector3(0, 0.1, 0))
 			var y0 := 0.66 if not fitted else 0.76
@@ -1015,11 +1019,12 @@ static func torso(look: Dictionary, mats: Dictionary) -> ArrayMesh:
 ## A cloak worn over a draped garment [param key]: laid over both shoulders,
 ## pinned to the cloth before each, and falling behind in folds that start at
 ## the pins.
-## ([param over] is how much further out than the cloth it lies, over straps.)
-static func _mantle(gb: GeoBuilder, dye: Color, key: String, shoulder: Vector3, neckline: float, over: float = 0.0, pins_of: StringName = &"gold") -> void:
+static func _mantle(gb: GeoBuilder, dye: Color, key: String, shoulder: Vector3, neckline: float, pins_of: StringName = &"gold") -> void:
 	var nu := Sculpt._nb(30)
 	var nv := Sculpt._nb(20)
 	var cols := nu + 1
+	# Clear of the cloth, or of the corslet over it.
+	var clear := Garment.beyond if key.contains("+") else Garment.over
 	var points := PackedVector3Array()
 	points.resize(cols * (nv + 1))
 	for j in nv + 1:
@@ -1040,7 +1045,7 @@ static func _mantle(gb: GeoBuilder, dye: Color, key: String, shoulder: Vector3, 
 		var fell := 0.0
 		while fell < 0.09:
 			var p := points[i] - Vector3(0.0, fell + 0.006, 0.0)
-			if Garment.over(key, p, 0.011 + over).distance_to(p) > 0.001:
+			if (clear.call(key, p, 0.007 if key.contains("+") else 0.011) as Vector3).distance_to(p) > 0.001:
 				break
 			fell += 0.006
 		for j in nv + 1:
@@ -1048,7 +1053,7 @@ static func _mantle(gb: GeoBuilder, dye: Color, key: String, shoulder: Vector3, 
 	# Laid on the cloth beneath, and evened, till it does both.
 	for round_ in 3:
 		for i in points.size():
-			points[i] = Garment.over(key, points[i], 0.013 + over)
+			points[i] = clear.call(key, points[i], 0.009 if key.contains("+") else 0.013)
 		var was := points.duplicate()
 		for j in range(1, nv):
 			for i in range(1, nu):
@@ -1072,6 +1077,8 @@ static func _mantle(gb: GeoBuilder, dye: Color, key: String, shoulder: Vector3, 
 			var p := points[j * cols + i]
 			var pleat := 0.006 * sin(atan2(off.y, off.x) * 9.0) * smoothstep(0.0, 0.25, off.length()) * held
 			points[j * cols + i] = pin + (p - pin) * lerpf(1.0, 0.2, held) + (p - Vector3(0.0, p.y, 0.02)).normalized() * pleat
+			if key.contains("+"):
+				points[j * cols + i] = clear.call(key, points[j * cols + i], 0.005)
 	var fall := func(u: float, v: float) -> Vector3:
 		return points[clampi(roundi(v * nv), 0, nv) * cols + clampi(roundi(u * nu), 0, nu)]
 	var fold := func(u: float, v: float) -> Color:

@@ -3687,7 +3687,8 @@ func lying_line() -> PackedVector3Array:
 ## Something of his that another's hand takes hold of, as a node that moves
 ## with it: &"mouth", &"crest" (over his brow), &"shoulder" (his right),
 ## &"breast", &"foot" (his right ankle), &"eye" (his right, or the one a Cyclops
-## has), or &"hands" (between them, where he holds them out).
+## has), &"ear_l" and &"ear_r", or &"hands" (between them, where he holds them
+## out).
 func handhold(part: StringName) -> Node3D:
 	if part == &"foot" and not _handholds.has(part):
 		# Where another man holds his right foot, at the ankle.
@@ -3697,6 +3698,11 @@ func handhold(part: StringName) -> Node3D:
 		_handholds[part] = ankle
 	if part == &"mouth":
 		return mouth_anchor()
+	if (part == &"ear_l" or part == &"ear_r") and not _handholds.has(part):
+		var ear := Marker3D.new()
+		mouth_anchor().get_parent().add_child(ear)
+		ear.position = mouth_anchor().position + Vector3(0.078 if part == &"ear_r" else -0.078, 0.055, 0.095)
+		_handholds[part] = ear
 	if part == &"eye" and not _handholds.has(part):
 		var pupil := Marker3D.new()
 		_head_mesh.add_child(pupil)

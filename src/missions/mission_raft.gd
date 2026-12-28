@@ -16,6 +16,8 @@ const CAVE_FLOOR := 9.6
 const SEAT := Vector2(21.0, 131.0)
 ## Where the raft is built, her bow to the water.
 const STOCKS := Vector2(3.0, 125.5)
+## How high (m) up a tree the axe goes in.
+const CUT_AT := 1.12
 ## The marked trees: where, what kind, how large.
 const MARKED := [[Vector2(-13.5, 107.0), "poplar", 1.15], [Vector2(-21.0, 100.5), "pine", 1.0], [Vector2(-5.5, 99.0), "poplar", 1.3]]
 
@@ -557,11 +559,9 @@ func _fell(i: int) -> void:
 	var chop := add_interactable(tree.global_position + Vector3(0.0, 1.15, 0.0), text("chop"), 0.0, 2.6, 0.0, &"fell")
 	chop.aim_cone = 0.6
 	hud.set_objective(str((data["objectives"] as Dictionary)["fell"]), chop, "%d of %d" % [i, _trees.size()])
-	var cut := MeshInstance3D.new()
-	cut.mesh = _notch()
-	cut.visible = false
-	tree.add_child(cut)
-	var from := tree.global_position
+	var stands := (tree.get_node("Tree") as MeshInstance3D)
+	var cut := Felling.new(stands, (CUT_AT - stands.position.y) / stands.scale.y)
+	var from := Vector3.BACK
 	var strokes := int(_num("chops", 4))
 	for n in strokes:
 		await used(chop)
@@ -569,10 +569,7 @@ func _fell(i: int) -> void:
 		off.y = 0.0
 		from = off.normalized() if off.length() > 0.1 else Vector3.BACK
 		# Pale wood laid bare, deeper at every stroke.
-		cut.visible = true
-		cut.position = Vector3(0.0, 1.12, 0.0) + from * 0.17
-		cut.rotation.y = atan2(from.x, from.z)
-		cut.scale = Vector3.ONE * lerpf(0.55, 1.15, float(n + 1) / strokes)
+		cut.bite(from, float(n + 1) / strokes)
 		_chips(tree.global_position + Vector3(0.0, 1.15, 0.0) + from * 0.3, from)
 		var shake := create_tween()
 		var axis := from.cross(Vector3.UP)
@@ -580,45 +577,35 @@ func _fell(i: int) -> void:
 			shake.tween_property(tree, "quaternion", Quaternion(axis, 0.012 * pow(-0.6, k)), 0.07)
 		shake.tween_property(tree, "quaternion", Quaternion.IDENTITY, 0.08)
 	chop.queue_free()
-	(tree.get_node("Trunk") as Node3D).queue_free()
+	# The stump stays where it stood, and is walked round.
+	var stump := cut.part()
+	sea_world.add_child(stump)
+	stump.global_transform = stands.global_transform
+	var trunk := tree.get_node("Trunk") as Node3D
+	trunk.reparent(stump)
+	var round := trunk.get_child(0) as CollisionShape3D
+	(round.shape as CylinderShape3D).height = CUT_AT
+	round.position.y = CUT_AT * 0.5
 	Sfx.play_at(&"timber", tree.global_position + Vector3(0, 3, 0), 3.0)
-	# Away from him, slow and then all at once, and a bounce on its boughs.
+	# Away from him over the last of the wood, slow and then all at once, and a
+	# bounce on its boughs.
 	var over := -from
 	var axis := Vector3.UP.cross(over).normalized()
+	var hinge := cut.hinge()
+	var stood := tree.global_transform
+	var lean := func(a: float) -> void:
+		var turn := Basis(axis, a)
+		tree.global_transform = Transform3D(turn * stood.basis, hinge + turn * (stood.origin - hinge))
 	var fall := create_tween()
-	var stands := (tree.get_node("Tree") as MeshInstance3D)
-	fall.tween_method(func(a: float) -> void: tree.quaternion = Quaternion(axis, a), 0.0, 1.42, 2.5 if not autoplay else 0.05) \
+	fall.tween_method(lean, 0.0, 1.5, 2.5 if not autoplay else 0.05) \
 		.set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_IN)
 	fall.tween_callback(func() -> void:
 		Sfx.play_at(&"fall", tree.global_position + over * 5.0, 5.0)
 		_dust(tree.global_position + over * 4.0)
 		stands.set_instance_shader_parameter("wind", 0.0))
-	fall.tween_method(func(a: float) -> void: tree.quaternion = Quaternion(axis, a), 1.42, 1.34, 0.22).set_ease(Tween.EASE_OUT)
-	fall.tween_method(func(a: float) -> void: tree.quaternion = Quaternion(axis, a), 1.34, 1.45, 0.3).set_ease(Tween.EASE_IN)
-	var stump := MeshInstance3D.new()
-	stump.mesh = _stump_mesh(0.27)
-	sea_world.add_child(stump)
-	stump.global_position = tree.global_position
+	fall.tween_method(lean, 1.5, 1.42, 0.22).set_ease(Tween.EASE_OUT)
+	fall.tween_method(lean, 1.42, 1.53, 0.3).set_ease(Tween.EASE_IN)
 	await wait(1.1)
-
-
-## The wedge the axe has cut, seen from the side it was cut from.
-static func _notch() -> Mesh:
-	var w := Shipwright.new()
-	var pale := Color(0.80, 0.62, 0.38, 0.0)
-	for k in 5:
-		var u := (k - 2) / 2.0
-		w.board(Transform3D(Basis(Vector3.RIGHT, 0.0), Vector3(0.0, u * 0.05, 0.03 - 0.02 * absf(u))), Vector3(0.36 - 0.04 * absf(u), 0.03, 0.14), pale)
-	return w.mesh()
-
-
-static func _stump_mesh(r: float) -> Mesh:
-	var w := Shipwright.new()
-	var bark := Color(0.20, 0.15, 0.11, 0.0)
-	var pale := Color(0.78, 0.60, 0.37, 0.0)
-	w.rod(PackedVector3Array([Vector3(0, -0.4, 0), Vector3(0, 0.1, 0), Vector3(0.01, 0.95, 0)]), PackedFloat32Array([r * 1.35, r * 1.1, r]), 14, bark)
-	w.rod(PackedVector3Array([Vector3(0.01, 0.93, 0), Vector3(0.01, 0.965, 0), Vector3(0.02, 1.03, 0.02)]), PackedFloat32Array([r * 0.96, r * 0.94, r * 0.4]), 14, pale)
-	return w.mesh()
 
 
 func _burst(at: Vector3, n: int, life: float, mesh: Mesh, way: Vector3, spread: float, speed: float, fall: float) -> CPUParticles3D:
@@ -1565,6 +1552,7 @@ func _ashore() -> void:
 	var bank := _g(BANK.x + 6.0, BANK.y - 6.6)
 	var cast := add_interactable(bank + Vector3(0.0, 1.1, 0.0), text("return_veil"), 0.0, 3.0, 0.0, &"cast_back")
 	cast.aim_cone = 3.2
+	cast.begun.connect(func(_p: Node3D) -> void: player.eyes_go(_g(OLIVES.x, OLIVES.y, 1.5)))
 	objective("veil", cast)
 	await used(cast)
 	cast.queue_free()
@@ -1858,4 +1846,4 @@ func _keep_the_bear(delta: float) -> void:
 			if not _told_lost:
 				_told_lost = true
 				speak("bear_lost")
-	hud.set_meter("THE BEAR ON THE LEFT" if right else "FIND THE BEAR", clampf(_kept / _num("bear_seconds", 26.0), 0.0, 1.0))
+	hud.set_meter("THE BEAR ON THE LEFT" if right else "FIND THE BEAR", clampf(_kept / _num("bear_seconds", 26.0), 0.0, 1.0), Ui.GOLD, false)

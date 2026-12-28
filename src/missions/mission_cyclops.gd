@@ -504,7 +504,9 @@ func _harden_and_hide() -> void:
 	var said := {"done": false}
 	_filmed = true
 	var side := from.normalized().cross(Vector3.UP)
-	film([pic(fire + side * 2.3 + from.normalized() * 0.5 + Vector3.UP * 0.75, fire + from.normalized() * 1.0 + Vector3.UP * 0.95, fire + side * 1.9 + from.normalized() * 0.3 + Vector3.UP * 0.7, fire + from.normalized() * 0.9 + Vector3.UP * 0.9, 4.0, 46.0, {"lit": double.figure}),
+	# (The fire he stands at lights him.)
+	lamp_share = 0.35
+	film([pic(fire + side * 2.4 + from.normalized() * 0.5 + Vector3.UP * 0.85, fire + from.normalized() * 1.0 + Vector3.UP * 1.08, fire + side * 2.1 + from.normalized() * 0.3 + Vector3.UP * 0.8, fire + from.normalized() * 0.95 + Vector3.UP * 1.06, 4.0, 47.0, {"lit": double.figure}),
 		pic(_cave_point(HIDDEN + Vector3(1.9, 1.1, 2.0)), _cave_point(HIDDEN + Vector3(0.0, 0.5, 0.0)), _cave_point(HIDDEN + Vector3(1.5, 0.95, 1.8)), _cave_point(HIDDEN + Vector3(0.0, 0.4, 0.0)), 4.6, 46.0, {"lit": double.figure})])
 	_speak_flag("hardened", said)
 	for i in 3:
@@ -512,6 +514,7 @@ func _harden_and_hide() -> void:
 		await wait(1.3)
 	turn.kill()
 	double.figure.end_deed()
+	lamp_share = 1.0
 	# On the floor by the wall, and the litter swept over it.
 	turner.global_position = _cave_point(HIDDEN + Vector3(0.0, 0.13, 0.0))
 	turner.rotation = Vector3(0.0, PI * 0.5, 0.0)

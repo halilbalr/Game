@@ -60,6 +60,10 @@ var _song_at := Vector3(SIRENS.x, 4.0, SIRENS.y)
 ## Their bearing from his eyes on the last physics frame (rad, about UP),
 ## so the pull on his eyes keeps up with the ship going past them.
 var _song_bearing := INF
+## The oars at the mast, counted from the bow, and the two who left them to
+## bind him.
+const BY_MAST := 4
+var _binders: Array[Humanoid] = []
 ## Where the Sirens sit on their shore: x, and the ground's height there.
 var _shore := Vector2.ZERO
 
@@ -286,37 +290,42 @@ func run() -> void:
 	wax.queue_free()
 	hud.set_objective("")
 	await hud.fade(1.0, 0.8 if not autoplay else 0.05)
+	scene_begin()
+	mark("wax")
+	var told := {"done": false}
+	await _stops_their_ears(told)
 	# To the mast: two of the crew bind him to it, turn on turn.
 	board(ship.mast_spot, false)
 	player.rotation.y = 0.0
 	ship.set_sail(false)
 	ship.max_speed = 3.2
 	ship.autopilot_to = Vector3(0.0, 0.0, -420.0)
-	var binders: Array[Humanoid] = []
-	for side: float in [-1.0, 1.0]:
-		# Either side of him, a little forward, working round him and the mast.
-		var at := Vector3(side * 0.75, 0.14, -1.7)
-		var h := ship.add_hand(at, atan2(at.x, at.z + 1.2), 40 + int(side))
-		h.stance = &"tie"
-		binders.append(h)
+	# His head up, his eyes ahead of her.
+	player.look_toward(player.eye_position() - ship.global_basis.z * 20.0)
+	_up_to_bind()
 	player.set_action(&"bound")
-	hud.fade(0.0, 0.8 if not autoplay else 0.05)
-	scene_begin()
-	# The turns of rope go on while the story is told.
-	var tie := func() -> void:
-		for i in 5:
-			await wait(0.9)
-			ship.show_bonds(i + 1)
-			Sfx.play(&"rope", -6.0)
-	tie.call()
+	hud.fade(0.0, 0.5 if not autoplay else 0.05)
 	mark("tying")
-	await speak("wax")
-	await wait(0.5)
-	ship.show_bonds(5)
-	# Their work done, they go to the benches left empty and take up the oars.
+	# From before him, a little from each side: the turns of rope go on while
+	# the story is told.
+	var deck := ship.helm.get_parent() as Node3D
+	var by_mast := func(x: float, y: float, z: float) -> Vector3: return deck.global_transform * (ship.mast_spot.position + Vector3(x, y, z))
+	film([pic(by_mast.call(0.5, 2.0, -2.75), by_mast.call(0.0, 1.12, 0.0), by_mast.call(0.32, 1.9, -2.4), by_mast.call(0.0, 1.15, 0.0), 4.2, 44.0, {"aboard": ship.helm, "lit": hero_figure()}),
+		pic(by_mast.call(-0.42, 1.62, -1.55), by_mast.call(0.0, 1.42, 0.0), by_mast.call(-0.3, 1.66, -1.3), by_mast.call(0.0, 1.5, 0.0), 3.4, 38.0, {"aboard": ship.helm, "lit": hero_figure()})])
+	for i in 5:
+		await wait(0.9)
+		ship.show_bonds(i + 1)
+		Sfx.play(&"rope", -6.0)
+	if autoplay:
+		await speak("wax")
+	else:
+		await until(func() -> bool: return told["done"], 0.05)
+	_filmed = false
+	await wait(0.8)
+	# Their work done, they sit down to their oars again.
 	await hud.fade(1.0, 0.4 if not autoplay else 0.05)
-	ship.man_station(binders[0], 1)
-	ship.man_station(binders[1], Ship.OARS_A_SIDE + 1)
+	_back_to_their_oars()
+	cut()
 	hud.fade(0.0, 0.5 if not autoplay else 0.05)
 	# Far out on the still water: the ship crawling past, and the Sirens'
 	# meadow green in the sun, the heaps of bones unseen on it.
@@ -353,7 +362,16 @@ func run() -> void:
 			player._shake = 0.6
 			player.action_drive = 1.0
 			await speak("struggle")
-			await speak("tighter")
+			# "Perimedes and Eurylochus rose" (12.195).
+			_up_to_bind()
+			var tighter := {"done": false}
+			_speak_flag("tighter", tighter)
+			for turn in 3:
+				Sfx.play(&"rope", -6.0)
+				ship.show_bonds(3 + turn)
+				await wait(1.1)
+			await until(func() -> bool: return tighter["done"], 0.05)
+			_back_to_their_oars()
 			_longing = 0.3
 	_resisting = false
 	_sing(false)
@@ -661,3 +679,72 @@ func _scylla_until(scylla: Scylla, at: float) -> void:
 			Engine.time_scale = 1.0
 			scylla.speed = 12.0
 		await get_tree().process_frame
+
+
+## The two who sit on either side of the mast rise from their oars and bind him
+## to it: Perimedes and Eurylochus (12.195).
+func _up_to_bind() -> void:
+	for side: float in [-1.0, 1.0]:
+		var h := _man_at(side, Ship.station_z(BY_MAST) - 0.55)
+		ship.release_rower(h)
+		h.stance = &"tie"
+		h.position = Vector3(side * 0.75, 0.14, -1.7)
+		h.rotation = Vector3(0.0, atan2(h.position.x, h.position.z + 1.2), 0.0)
+		_binders.append(h)
+
+
+func _back_to_their_oars() -> void:
+	for h in _binders:
+		ship.man_station(h, BY_MAST + (0 if h.position.x < 0.0 else Ship.OARS_A_SIDE))
+	_binders.clear()
+
+
+## He goes down the benches and presses wax into their ears, one after another
+## (12.177), while the story tells it ([param told] is "done" when it has).
+func _stops_their_ears(told: Dictionary) -> void:
+	if autoplay or _skipping:
+		told["done"] = true
+		return
+	var deck := ship.helm.get_parent() as Node3D
+	# Himself, away from the tiller (his own view of the helm is put by).
+	player.set_action(&"")
+	var him := Humanoid.new()
+	deck.add_child(him)
+	him.setup("odysseus", Data.characters["outfits"]["odysseus"], 0, "")
+	him.watching = false
+	him.mood = &"grim"
+	_filmed = true
+	_speak_flag("wax", told)
+	for side: float in [1.0, -1.0]:
+		var man := _man_at(side, 1.15 if side > 0.0 else 2.6)
+		var ear := man.handhold(&"ear_r" if side > 0.0 else &"ear_l")
+		var at := deck.to_local(ear.global_position)
+		# Before him, on the side of the gangway, clear of his oar.
+		var out := Vector3(-side * 0.66, 0.0, 0.75).normalized() * Handwork.number(&"stop_ear", "near")
+		him.position = Vector3(at.x + out.x, 0.14, at.z + out.z)
+		him.rotation.y = atan2(out.x, out.z)
+		him.settle()
+		man.mood = &"grim"
+		var pellet := MeshInstance3D.new()
+		pellet.mesh = Tools.mesh(&"pellet")
+		deck.add_child(pellet)
+		# The first over his shoulder, the second to his face.
+		var off := Vector3(-side * 1.0, 0.42, -1.0) if side > 0.0 else Vector3(side * 0.5, 0.26, 1.15)
+		var from := deck.global_transform * (at + off)
+		var close := deck.global_transform * (at + off * 0.74)
+		film([pic(from, ear.global_position + Vector3(0.0, 0.05, 0.0), close, ear.global_position + Vector3(0.0, 0.02, 0.0), Handwork.seconds(&"stop_ear") + 0.4, 40.0, {"aboard": man, "lit": man})])
+		hud.fade(0.0, 0.3)
+		await act_out(him, &"stop_ear", ear, pellet)
+		him.end_deed()
+		# (It stays where he pressed it.)
+		pellet.reparent(ear)
+	him.queue_free()
+
+
+## The oarsman on [param side] who sits nearest [param z] along the ship.
+func _man_at(side: float, z: float) -> Humanoid:
+	var best: Humanoid = ship.rowers[0]
+	for h: Humanoid in ship.rowers:
+		if h.position.x * side > 0.0 and (best.position.x * side < 0.0 or absf(h.position.z - z) < absf(best.position.z - z)):
+			best = h
+	return best

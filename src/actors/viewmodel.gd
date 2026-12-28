@@ -442,7 +442,7 @@ func _prop(kind: StringName) -> Node3D:
 			mesh = Gear.weapon_mesh("sword", materials_true(), "view_true")
 		&"cuirass":
 			# The armour of the man it is taken from (see [member spoils]).
-			mesh = FigureMesh.torso(spoils, materials_true())
+			mesh = FigureMesh.torso(spoils if not spoils.is_empty() else _look, materials_true())
 		&"brand":
 			# A billet of pitch pine, alight at the end: gripped a hand from its
 			# foot, it lies along -Z as every shaft does.

@@ -41,6 +41,8 @@ static func mesh(kind: StringName) -> ArrayMesh:
 				_made[key] = _stone()
 			&"stake":
 				_made[key] = _stake()
+			&"pellet":
+				_made[key] = _pellet()
 			&"leaves":
 				_made[key] = _armful(90, 0.19, 0.12)
 			&"heap":
@@ -127,6 +129,16 @@ static func _peg() -> ArrayMesh:
 
 
 ## The stone Diomedes throws, two hands' width across.
+static func _pellet() -> ArrayMesh:
+	var gb := GeoBuilder.new()
+	gb.chunk_size = 0.0
+	Sculpt.grid(gb, &"tint", 10, 8, func(u: float, v: float) -> Vector3:
+		var th := PI * v
+		return Vector3(sin(th) * cos(u * TAU), -cos(th), sin(th) * sin(u * TAU)) * 0.013 * (1.0 + 0.2 * sin(u * TAU * 2.0) * sin(th)),
+		Color(0.6, 0.43, 0.19), true)
+	return gb.build_mesh(Mats.all_local())
+
+
 static func _stone() -> ArrayMesh:
 	var whole: Mesh = Boulder.mesh(3)
 	var skin: Material = Mats.all_local()[&"limestone"]

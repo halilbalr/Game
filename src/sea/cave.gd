@@ -116,8 +116,13 @@ func build(rock_material: Material) -> void:
 	within.set_shader_parameter("detail_scale", Game.detail())
 	if Mats.photo_wanted():
 		Mats.apply_photo(within, {"cliff": Mats.ISLAND_PHOTO["cliff"]})
+	# Whey lies in the dark of its pail: the sky does not light it in here.
+	var whey := StandardMaterial3D.new()
+	whey.albedo_color = Color(0.86, 0.83, 0.7)
+	whey.roughness = 0.35
+	whey.disable_ambient_light = true
 	var stuffs := Mats.all().duplicate()
-	stuffs.merge({&"island": rock_material, &"rock": within, &"hide": Mats.get_mat(&"figure"), &"tint": Mats.get_mat(&"figure")}, true)
+	stuffs.merge({&"whey": whey, &"island": rock_material, &"rock": within, &"hide": Mats.get_mat(&"figure"), &"tint": Mats.get_mat(&"figure")}, true)
 	gb.commit(self, stuffs)
 	_fallen()
 	rams_spot = Vector3(-2.2, 0.0, R * 0.55)
@@ -391,7 +396,7 @@ func _dress(gb: GeoBuilder) -> void:
 		gb.cylinder(&"wood", p, 0.26, 0.3, 0.42, 14, Color(0.62, 0.55, 0.45), false, false)
 		for y: float in [0.07, 0.31]:
 			gb.cylinder(&"hide", p + Vector3(0, y, 0), 0.272 + y * 0.095, 0.275 + y * 0.095, 0.035, 14, Color(0.3, 0.22, 0.14), false, false)
-		gb.cylinder(&"tint", p + Vector3(0, 0.36, 0), 0.27, 0.27, 0.01, 10, Color(0.9, 0.88, 0.78), false, true)
+		gb.cylinder(&"whey", p + Vector3(0, 0.36, 0), 0.285, 0.285, 0.01, 20, Color.WHITE, false, true)
 	# Bones of his suppers, thrown down by the hearth on the side away from
 	# the door (the scene's camera sits low on the other side).
 	for i in 9:

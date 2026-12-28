@@ -85,3 +85,44 @@ func test_plate_and_plain_cloth_are_as_they_were() -> void:
 	check(plain._cloth != null and plain._flaps == null, "a man without armour has no flaps")
 	plate.free()
 	plain.free()
+
+
+func test_a_cloak_lies_over_the_corslet_and_its_straps() -> void:
+	# Arrange: of all he has on his trunk, only the cloak falls to his knees.
+	for id: String in WHO:
+		var h := _man(id)
+		if not h.look["cloak"] is Array:
+			h.free()
+			continue
+		var trunk := FigureMesh.torso(h.look, {})
+		var cloak := PackedVector3Array()
+		var worn := PackedVector3Array()
+		for i in trunk.get_surface_count():
+			var at: PackedVector3Array = trunk.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+			var low := 0.0
+			for p in at:
+				low = minf(low, p.y)
+			if low < -0.3:
+				for k: int in trunk.surface_get_arrays(i)[Mesh.ARRAY_INDEX]:
+					cloak.append(at[k])
+			else:
+				worn.append_array(at)
+		check(cloak.size() > 300, "%s: a cloak of %d corners" % [id, cloak.size()])
+		# Act: what of the armour has the cloak on its inner side.
+		var middle := Vector3(0.0, float(h.look["fit"]["neckline"]) - 0.16, 0.0)
+		var through := 0
+		var behind := 0
+		for p in worn:
+			if p.z < 0.03 or p.y < 0.1:
+				continue
+			behind += 1
+			var inward := (middle - p).normalized()
+			for k in range(0, cloak.size(), 3):
+				var hit: Variant = Geometry3D.segment_intersects_triangle(p + inward * 0.001, p + inward * 0.05, cloak[k], cloak[k + 1], cloak[k + 2])
+				if hit != null:
+					through += 1
+					break
+		# Assert
+		check(behind > 100, "%s: %d points of the armour behind" % [id, behind])
+		eq(through, 0, "%s: points of it that come through the cloak" % id)
+		h.free()

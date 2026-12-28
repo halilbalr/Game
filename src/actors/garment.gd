@@ -216,7 +216,9 @@ static func mesh(key: String, without: Array[StringName] = []) -> ArrayMesh:
 	return _meshes[id]
 
 
-## Points of each garment's cloth by the 4 cm cell they lie in, for [method over].
+## Points of each garment's cloth by the cell of so many metres they lie in,
+## for [method over].
+const CELL := 0.04
 static var _cells: Dictionary = {}
 
 
@@ -224,6 +226,86 @@ static var _cells: Dictionary = {}
 ## lies at least [param off] metres outside the cloth: for what is worn over it.
 static func over(key: String, p: Vector3, off: float = 0.012) -> Vector3:
 	return _clear_of(key, p, off, 1.0)
+
+
+## Puts what is worn over garment [param key] under the name [param outer]:
+## its corners [param at], three to a face (from the spine's joint). A cloak
+## laid over it lies beyond both (see [method beyond]).
+static func layer(outer: String, key: String, at: PackedVector3Array, middle: Vector3) -> void:
+	if _reach.has(outer):
+		return
+	var reach := PackedFloat32Array()
+	reach.resize(ROUND * DOWN)
+	var put := func(p: Vector3) -> void:
+		var bin := _bin(p - middle)
+		var i := posmod(roundi(bin.x), ROUND) + clampi(roundi(bin.y), 0, DOWN - 1) * ROUND
+		reach[i] = maxf(reach[i], (p - middle).length())
+	for i in range(0, at.size() - 2, 3):
+		var mid := (at[i] + at[i + 1] + at[i + 2]) / 3.0
+		for k in 3:
+			put.call(at[i + k])
+			put.call((at[i + k] + at[i + (k + 1) % 3]) * 0.5)
+		put.call(mid)
+	over(key, Vector3.ZERO)
+	for patch: Array in (_cells[key] as Dictionary).values():
+		put.call(patch[0])
+	# As far as the furthest beside it, then evened: cloth spans what is hollow.
+	for wide in 2:
+		var was := reach.duplicate()
+		for y in DOWN:
+			for x in ROUND:
+				var most := 0.0
+				var sum := 0.0
+				for dy in range(-1, 2):
+					for dx in range(-1, 2):
+						var there := was[posmod(x + dx, ROUND) + clampi(y + dy, 0, DOWN - 1) * ROUND]
+						most = maxf(most, there)
+						sum += there / 9.0
+				reach[x + y * ROUND] = most if wide == 0 else maxf(sum, was[x + y * ROUND])
+	_reach[outer] = [middle, reach]
+
+
+## How finely the way out from a man's middle is told apart, round him and
+## from above him down, and how far it is to the outside of all he wears.
+const ROUND := 60
+const DOWN := 30
+static var _reach: Dictionary = {}
+
+
+static func _bin(way: Vector3) -> Vector2:
+	return Vector2(atan2(way.x, way.z) / TAU * ROUND, acos(clampf(way.y / maxf(way.length(), 1e-4), -1.0, 1.0)) / PI * (DOWN - 1))
+
+
+## [param p], moved out from his middle till it lies [param off] metres beyond
+## all that is worn by the name [param outer] (see [method layer]).
+static func beyond(outer: String, p: Vector3, off: float) -> Vector3:
+	var middle: Vector3 = _reach[outer][0]
+	var reach: PackedFloat32Array = _reach[outer][1]
+	var bin := _bin(p - middle)
+	var x := floori(bin.x)
+	var y := mini(floori(bin.y), DOWN - 2)
+	var row := func(at: int) -> float:
+		return lerpf(reach[posmod(x, ROUND) + at * ROUND], reach[posmod(x + 1, ROUND) + at * ROUND], bin.x - x)
+	var far := lerpf(row.call(y), row.call(y + 1), bin.y - y) + off
+	var way := p - middle
+	return p if way.length() >= far else middle + way.normalized() * far
+
+
+## The mean point and normal of [param at] and [param out] in each 4 cm cell.
+static func _patches(at: PackedVector3Array, out: PackedVector3Array) -> Dictionary:
+	var made := {}
+	for i in at.size():
+		var cell := Vector3i((at[i] / CELL).floor())
+		if not made.has(cell):
+			made[cell] = [Vector3.ZERO, Vector3.ZERO, 0]
+		var sum: Array = made[cell]
+		sum[0] += at[i]
+		sum[1] += out[i]
+		sum[2] += 1
+	for cell: Vector3i in made:
+		var sum: Array = made[cell]
+		made[cell] = [sum[0] / float(sum[2]), (sum[1] as Vector3).normalized()]
+	return made
 
 
 ## [param p] (from the spine's joint), moved in under garment [param key] so
@@ -235,9 +317,9 @@ static func under(key: String, p: Vector3, off: float = 0.012) -> Vector3:
 ## [param p] moved [param off] metres clear of the cloth on one [param side]
 ## of it: 1 outside, -1 inside.
 static func _clear_of(key: String, p: Vector3, off: float, side: float) -> Vector3:
-	const CELL := 0.04
 	if not _cells.has(key):
-		var made := {}
+		var at := PackedVector3Array()
+		var out := PackedVector3Array()
 		var spine := MHBody.joint(str(info(key)["body"]), "spine")
 		var arrays := mesh(key).surface_get_arrays(0)
 		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -254,18 +336,9 @@ static func _clear_of(key: String, p: Vector3, off: float, side: float) -> Vecto
 					arm += weights[i * 4 + k]
 			if arm > 0.45:
 				continue
-			var at := verts[i] - spine
-			var cell := Vector3i((at / CELL).floor())
-			if not made.has(cell):
-				made[cell] = [Vector3.ZERO, Vector3.ZERO, 0]
-			var sum: Array = made[cell]
-			sum[0] += at
-			sum[1] += norms[i]
-			sum[2] += 1
-		for cell: Vector3i in made:
-			var sum: Array = made[cell]
-			made[cell] = [sum[0] / float(sum[2]), (sum[1] as Vector3).normalized()]
-		_cells[key] = made
+			at.append(verts[i] - spine)
+			out.append(norms[i])
+		_cells[key] = _patches(at, out)
 	var cells: Dictionary = _cells[key]
 	for pass_ in 3:
 		var at_cell := Vector3i((p / CELL).floor())
@@ -316,5 +389,6 @@ static func material(look: Dictionary) -> ShaderMaterial:
 static func reset() -> void:
 	_meshes.clear()
 	_cells.clear()
+	_reach.clear()
 	_skins.clear()
 	_mats.clear()

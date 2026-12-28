@@ -163,8 +163,8 @@ func shot(from: Vector3, look_from: Vector3, to: Vector3, look_to: Vector3, seco
 ## the last until the next speaker or the scene's end. Each is a shot of
 ## [method Coverage.frame] with "seconds", and may name the figure its look
 ## follows ("follow"), the one the camera goes with ("carry"; "tight" when it
-## must not lag, for an arrow in flight), and a
-## "pivot" to swing round.
+## must not lag, for an arrow in flight), one whose ship or raft the camera
+## stands on ("aboard", where it goes with nobody), and a "pivot" to swing round.
 func sequence(pictures: Array) -> void:
 	if pictures.is_empty():
 		return
@@ -178,7 +178,7 @@ func sequence(pictures: Array) -> void:
 
 ## Notes in [param picture] where those it goes with stand now.
 static func _stand_from(picture: Dictionary) -> void:
-	for who: String in ["carry", "follow"]:
+	for who: String in ["carry", "follow", "aboard"]:
 		var node: Variant = picture.get(who)
 		picture[who + "_at"] = (node as Node3D).global_position if is_instance_valid(node) else Vector3.ZERO
 		if is_instance_valid(node) and not picture.has("deck"):

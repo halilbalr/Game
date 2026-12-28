@@ -11,9 +11,13 @@ var _skip: Label
 var _card_tween: Tween
 var _meter: float = -1.0
 var _meter_label: String = ""
+var _meter_tint: Color = SONG
+var _meter_bad: bool = true
 var _root: Control
 ## Lines of a speech shown at a time while a scene is filmed.
 const SCENE_LINES := 2
+## The colour of the Sirens' song in its meter.
+const SONG := Color(0.75, 0.6, 0.85)
 
 var _bars: Control
 var _objective: Label
@@ -403,10 +407,14 @@ func set_stealth(visible_now: bool, detection: float = 0.0, alarm_left: float = 
 	_alarm_total = alarm_total
 
 
-## Shows a named bar at the top of the screen, 0 to 1 ([param value] < 0 hides it).
-func set_meter(label: String, value: float) -> void:
+## Shows a named bar at the top of the screen, 0 to 1 ([param value] < 0 hides
+## it), in [param tint]; one that is bad for him ([param bad]) reddens as it
+## fills.
+func set_meter(label: String, value: float, tint: Color = SONG, bad: bool = true) -> void:
 	_meter_label = label
 	_meter = value
+	_meter_tint = tint
+	_meter_bad = bad
 
 
 ## Names a great enemy at the top of the screen (null to clear).
@@ -641,8 +649,7 @@ func _draw_bars() -> void:
 		var pts := PackedVector2Array([sp + Vector2(0, -9), sp + Vector2(8, 0), sp + Vector2(0, 9), sp + Vector2(-8, 0)])
 		_bars.draw_colored_polygon(pts, Color(0.86, 0.68, 0.36, 0.9))
 		_bars.draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[3], pts[0]]), Color(0, 0, 0, 0.7), 1.5)
-		_bars.draw_string(Ui.sans(), sp + Vector2(-40, 30), "%d m" % int(dist), HORIZONTAL_ALIGNMENT_CENTER, 80, Ui.fs(16),
-			Color(0.93, 0.89, 0.80, 0.9))
+		_word(Ui.sans(), sp + Vector2(-40, 30), "%d m" % int(dist), 80, 16, Color(0.93, 0.89, 0.80, 0.9))
 	# Watchman's eye.
 	if _stealth_visible and player.is_alive():
 		var c := Vector2(vp.x * 0.5, 64.0)
@@ -662,7 +669,7 @@ func _draw_bars() -> void:
 			word = "SILENCE HIM"
 		elif open > 0.45:
 			word = "SUSPECTED"
-		_bars.draw_string(Ui.display(), c + Vector2(-100, 42), word, HORIZONTAL_ALIGNMENT_CENTER, 200, 16, col)
+		_word(Ui.display(), c + Vector2(-100, 42), word, 200, 16, col)
 		if _alarm >= 0.0:
 			var bw := 220.0
 			_bars.draw_rect(Rect2(c.x - bw * 0.5, c.y + 52, bw, 6), Color(0, 0, 0, 0.6))
@@ -672,16 +679,23 @@ func _draw_bars() -> void:
 		var bw := 420.0
 		var bx := vp.x * 0.5 - bw * 0.5
 		var by := 54.0
-		_bars.draw_string(Ui.display(), Vector2(bx, by - 8), _meter_label, HORIZONTAL_ALIGNMENT_CENTER, bw, 20, Ui.GOLD)
+		_word(Ui.display(), Vector2(bx, by - 8), _meter_label, bw, 20, Ui.GOLD)
 		_bars.draw_rect(Rect2(bx - 2, by, bw + 4, 12), Color(0, 0, 0, 0.6))
-		_bars.draw_rect(Rect2(bx, by + 2, bw * clampf(_meter, 0.0, 1.0), 8), Color(0.75, 0.6, 0.85).lerp(Ui.BLOOD.lightened(0.2), _meter))
+		_bars.draw_rect(Rect2(bx, by + 2, bw * clampf(_meter, 0.0, 1.0), 8), _meter_tint.lerp(Ui.BLOOD.lightened(0.2), _meter) if _meter_bad else _meter_tint)
 		_bars.draw_rect(Rect2(bx - 2, by, bw + 4, 12), Ui.BRONZE, false, 1.5)
 	# A great enemy's name and strength.
 	if _boss != null and is_instance_valid(_boss) and _boss.is_alive() and not in_scene:
 		var bw := 520.0
 		var bx := vp.x * 0.5 - bw * 0.5
 		var by := 112.0 if _stealth_visible else 54.0
-		_bars.draw_string(Ui.display(), Vector2(bx, by - 8), _boss.display_name.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, bw, 22, Ui.GOLD)
+		_word(Ui.display(), Vector2(bx, by - 8), _boss.display_name.to_upper(), bw, 22, Ui.GOLD)
 		_bars.draw_rect(Rect2(bx - 2, by, bw + 4, 12), Color(0, 0, 0, 0.6))
 		_bars.draw_rect(Rect2(bx, by + 2, bw * clampf(_boss.health / _boss.max_health, 0.0, 1.0), 8), Color(0.62, 0.10, 0.07))
 		_bars.draw_rect(Rect2(bx - 2, by, bw + 4, 12), Ui.BRONZE, false, 1.5)
+
+
+## Writes [param word] over the world, centred in [param wide] from
+## [param at], with a dark edge so that it reads on any ground.
+func _word(font: Font, at: Vector2, word: String, wide: float, size: int, color: Color) -> void:
+	_bars.draw_string_outline(font, at, word, HORIZONTAL_ALIGNMENT_CENTER, wide, Ui.fs(size), 6, Color(0, 0, 0, 0.75 * color.a))
+	_bars.draw_string(font, at, word, HORIZONTAL_ALIGNMENT_CENTER, wide, Ui.fs(size), color)
