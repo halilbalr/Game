@@ -25,6 +25,8 @@ instance uniform vec4 stain : instance_index(1) = vec4(0.0);
 
 // The eight strips lie side by side on 1024 pixels, 768 from root to tip.
 const vec2 PICTURE = vec2(1024.0, 768.0);
+// How light (linear) hair is where it begins to count as fair, and where it does.
+const vec2 FAIR = vec2(0.06, 0.24);
 
 varying vec3 lp;
 varying vec3 v_along;
@@ -80,7 +82,10 @@ void fragment() {
 	v_own = s.b;
 	v_seen = seen;
 	v_round = n;
-	col *= mix(0.35, 1.0, seen);
+	// Light goes on from strand to strand in fair hair, so that it is not
+	// black in its hollows as dark hair is.
+	float fair = smoothstep(FAIR.x, FAIR.y, dot(lin(hair_tint), vec3(0.4, 0.45, 0.15)));
+	col *= mix(mix(0.35, 0.72, fair), 1.0, seen);
 	if (stain.w > 0.0) {
 		float runs = n3(lp * 70.0);
 		col = mix(col, vec3(0.05, 0.004, 0.003), smoothstep(0.0, 0.2, runs - 0.35 - 0.4 * distance(lp, stain.xyz) / max(stain.w, 0.001)));
@@ -89,7 +94,7 @@ void fragment() {
 	ALBEDO = OUTPUT_IS_SRGB ? pow(max(col, vec3(0.0)), vec3(1.0 / 2.2)) : col;
 	ROUGHNESS = 0.62;
 	SPECULAR = 0.12;
-	AO = mix(0.25, 1.0, seen);
+	AO = mix(mix(0.25, 0.7, fair), 1.0, seen);
 	AO_LIGHT_AFFECT = 0.55;
 }
 

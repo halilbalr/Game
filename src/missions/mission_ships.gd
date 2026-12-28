@@ -698,13 +698,7 @@ func bot_post() -> Vector3:
 				if it.global_position.distance_to(player.global_position) < by.distance_to(player.global_position):
 					by = it.global_position
 			return _g(by.x, by.z)
-		# Fallen outside them: to the foot of the nearer plank, and up it.
-		var side := 1.0 if player.global_position.x > 0.0 else -1.0
-		var foot := _foot(side)
-		var off := player.global_position - foot
-		if absf(off.z) < 0.8 and off.x * side > -5.5 and off.x * side < 2.4 and (off.x * side > -0.6 or off.y > 0.0):
-			return deck(1 + int(side), 0.0, 3.0)
-		return foot + Vector3(side * 1.4, 0.0, 0.0)
+		return by_the_plank(player.global_position)
 	for i in fleet.size():
 		if fleet[i].heat > 0.2:
 			return deck(i, 0.0, 7.0)
@@ -719,6 +713,27 @@ func bot_post() -> Vector3:
 			var i: int = b["ship"]
 			best = deck(i, clampf(SPOTS[b["spot"]] - fleet[i].global_position.x, -1.1, 1.1), 7.6)
 	return best
+
+
+## Where to go next from [param at], on the sand outside the ships, to come up
+## on the decks: to the foot of the nearer plank, and up it.
+func by_the_plank(at: Vector3) -> Vector3:
+	var side := 1.0 if at.x > 0.0 else -1.0
+	var foot := _foot(side)
+	var off := at - foot
+	var out := off.x * side
+	# (Already a step up it, where it is a hand over the sand: foot is given a
+	# little above that.)
+	if absf(off.z) < 0.8 and out > -5.5 and out < 2.4 and (out > -0.5 or off.y > -0.22):
+		return deck(1 + int(side), 0.0, 3.0)
+	if out < 0.9 and absf(off.z) < 2.6:
+		# Under the plank, or close beside it: out along the ship's side first,
+		# since it comes down to the sand before him.
+		var clear := signf(off.z) if off.z != 0.0 else -1.0
+		if absf(off.z) < 1.7:
+			return Vector3(at.x, foot.y, foot.z + clear * 2.4)
+		return foot + Vector3(side * 1.6, 0.0, clear * 2.2)
+	return foot + Vector3(side * 1.4, 0.0, 0.0)
 
 
 ## The nearest way back to the decks: a rope over a side, or a plank's foot.
@@ -1107,7 +1122,7 @@ func _achilles_sees() -> void:
 	if not autoplay:
 		var said := {"done": false}
 		film([pic(at - toward * 3.4 + side * 1.5 + up * 1.9, at + toward * 40.0 + up * 3.0, at - toward * 2.7 + side * 1.1 + up * 1.85, at + toward * 40.0 + up * 3.2, 5.0, 38.0),
-			pic(at + toward * 2.3 + side * 0.9 + up * 1.35, at + up * 1.3, at + toward * 1.9 + side * 0.7 + up * 1.4, at + up * 1.35, 3.6, 36.0)])
+			pic(at + toward * 2.95 + side * 1.1 + up * 1.4, at + up * 1.36, at + toward * 2.6 + side * 0.9 + up * 1.45, at + up * 1.42, 3.6, 36.0)])
 		_filmed = true
 		_speak_flag("thigh", said)
 		await wait(5.2)
@@ -1119,7 +1134,8 @@ func _achilles_sees() -> void:
 		portrait(&"over", achilles, 4.0, 1.0, patroclus),
 		portrait(&"close", achilles, 4.0, 1.0, patroclus),
 		portrait(&"close", patroclus, 2.2, -1.0, achilles),
-		pic(at - toward * 5.0 + up * 2.4, at + toward * 40.0 + up * 3.0, at - toward * 8.0 + up * 5.0, at + toward * 40.0 + up * 4.0, 4.0, 40.0)])
+		# (The two of them before what they look at, down to the knee.)
+		pic(at - toward * 4.4 - side * 0.7 + up * 1.75, at + toward * 40.0 + up * 1.2, at - toward * 7.4 - side * 0.7 + up * 2.5, at + toward * 40.0 + up * 1.4, 4.0, 40.0)])
 	scene_end()
 	await hud.fade(1.0, 1.6 if not autoplay else 0.02)
 

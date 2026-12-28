@@ -154,3 +154,41 @@ func test_he_who_falls_between_two_hulls_climbs_up_by_a_rope() -> void:
 	left.queue_free()
 	middle.queue_free()
 	await frames(1)
+
+
+func test_he_who_falls_outside_the_ships_finds_his_way_up_the_plank() -> void:
+	# Arrange: men on the sand under either plank, beside it and far from it.
+	var m: SeaMission = MissionShips.new()
+	m.sea_world = SeaWorld.new()
+	tree.root.add_child(m.sea_world)
+	m.sea_world.setup("day")
+	m.build_islands()
+	var men: Array = []
+	for side: float in [-1.0, 1.0]:
+		for off: Vector2 in [Vector2(2.6, 0.0), Vector2(2.6, 0.9), Vector2(3.4, -0.6), Vector2(3.0, 2.2), Vector2(4.0, -5.0), Vector2(9.0, 3.0)]:
+			var man := _walker()
+			m.sea_world.add_child(man)
+			var at := Vector3(side * (MissionShips.APART + off.x), 0.0, MissionShips.SHIP_Z - 3.0 + off.y)
+			at.y = m.sea_world.ground_height(at.x, at.z) + 0.1
+			man.global_position = at
+			men.append([man, at])
+	# Act: each goes where he is told until he is aboard, a quarter of a minute.
+	var y: float = m.fleet[1].position.y + FightingShip.DECK_Y
+	for i in 900:
+		await tree.physics_frame
+		for one: Array in men:
+			var man: CharacterBody3D = one[0]
+			if man.global_position.y > y - 0.3 and absf(man.global_position.x) < MissionShips.APART + 1.5:
+				continue
+			var way: Vector3 = m.by_the_plank(man.global_position) - man.global_position
+			way.y = 0.0
+			way = way.limit_length(1.0) * 3.2
+			man.velocity = Vector3(way.x, man.velocity.y - 0.3, way.z)
+			man.move_and_slide()
+	# Assert
+	for one: Array in men:
+		var at: Vector3 = (one[0] as Node3D).global_position
+		check(at.y > y - 0.3 and absf(at.x) < MissionShips.APART + 1.5, "from %s he comes to %s" % [one[1], at])
+	m.sea_world.queue_free()
+	m.free()
+	await frames(2)

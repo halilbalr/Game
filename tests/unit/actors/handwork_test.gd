@@ -122,6 +122,12 @@ func test_working_hands_hold_nothing_else() -> void:
 	check(not h._shield.visible, "the shield stays on an arm that lifts the helmet off")
 	h.end_deed()
 	check(h._weapon.visible and h._shield.visible, "he has lost his arms")
+	# With the shield on his back, both his hands are free and it hangs there.
+	h.slung = true
+	h.perform(&"hold_post", null, null)
+	check(h._shield.visible, "the shield on his back is gone while he works")
+	h.end_deed()
+	check(h._shield.visible, "the shield on his back is gone after")
 	h.free()
 
 

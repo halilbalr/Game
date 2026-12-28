@@ -3924,7 +3924,8 @@ func perform(kind: StringName, at: Node3D = null, thing: Node3D = null) -> float
 	if _hand_free == Vector2i.ZERO:
 		_hand_free = Vector2i(1 if _weapon.visible else 0, 1 if _shield != null and _shield.visible else 0) + Vector2i(2, 2)
 	_weapon.visible = false
-	if _shield != null and not Handwork.says(kind, "one"):
+	# (A shield slung on his back is in no hand.)
+	if _shield != null and not slung and not Handwork.says(kind, "one"):
 		_shield.visible = false
 	_run_deed(_scratch, 0.0)
 	return Handwork.seconds(kind)
