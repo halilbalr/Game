@@ -134,3 +134,21 @@ func test_the_door_stone_rolls_aside_and_back() -> void:
 	check(cave.stone.position.x > shut.x + Cave.DOOR_W, "it is out of the doorway: %s" % cave.stone.position)
 	cave.queue_free()
 	await frames(1)
+
+
+## Rock laid through the world, as the mountains' is, swims over a stone that
+## is moved: the door stone and the crags he throws carry their own.
+func test_a_stone_that_is_moved_takes_its_rock_with_it() -> void:
+	var cave := Cave.new()
+	tree.root.add_child(cave)
+	cave.build(Mats.get_mat(&"figure"))
+	var cyclops: Node3D = (load("res://src/missions/mission_cyclops.gd") as GDScript).new()
+	var crag: MeshInstance3D = cyclops.call("_crag", Vector3(3.0, 0.0, 4.0))
+	var drawn: Array = cave.stone.find_children("*", "MeshInstance3D", true, false)
+	check(not drawn.is_empty(), "the door stone is there to be seen")
+	for mi: MeshInstance3D in drawn + [crag]:
+		var mat := (mi.material_override if mi.material_override != null else mi.mesh.surface_get_material(0)) as ShaderMaterial
+		check(mat != null and mat.shader.resource_path.ends_with("loose_rock.gdshader"), "%s is drawn in its own frame" % mi.name)
+	cyclops.free()
+	cave.queue_free()
+	await frames(1)

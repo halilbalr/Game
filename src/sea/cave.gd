@@ -162,7 +162,9 @@ func build(rock_material: Material) -> void:
 	(stone as AnimatableBody3D).sync_to_physics = false
 	var holder := stone
 	var tmp := Node3D.new()
-	sgb.commit(tmp, {&"island": rock_material})
+	# (Its rock is its own and goes with it: laid through the world, as the
+	# mountain's is, it would swim over the stone as it rolls.)
+	sgb.commit(tmp, {&"island": Mats.get_mat(&"loose_rock")})
 	for c in tmp.get_children():
 		if c is StaticBody3D:
 			for shape in c.get_children():

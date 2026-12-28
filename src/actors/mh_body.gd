@@ -28,6 +28,14 @@ const SKINS := DIR + "skins/"
 ## heavy man's, and shaped ones).
 const BROWS := {"infant": 1, "man_a": 2, "man_b": 0, "man_c": 3, "man_d": 0, "old_man": 0, "woman_a": 1, "woman_b": 3, "old_woman": 1}
 
+## How far the inner ends of the brows are lifted from where they are drawn, on
+## a face at rest (mm): a woman's fine ones and the shaped ones are drawn so
+## steep that a quiet face, and a grieving one, looked angry.
+const BROW_REST := {"infant": 2.0, "man_a": 0.8, "man_c": 1.6, "woman_a": 2.4, "woman_b": 3.2, "old_woman": 2.6}
+## How far a feeling draws them up beyond that, or down, over the bone (mm).
+const BROW_UP := 2.6
+const BROW_DOWN := 1.4
+
 ## The small child's body: given only to an outfit that names it.
 const INFANT := "infant"
 
@@ -912,6 +920,7 @@ static func material(body: String, skin_col: Color, hair: Color, iris := Color(0
 		var brow := Vector4.ZERO
 		brow[int(BROWS.get(body, 0))] = 1.0
 		m.set_shader_parameter("brow_pick", brow)
+		m.set_shader_parameter("brow_lift", brow_lift(body, 0.0))
 		m.set_shader_parameter("ao_strength", float(Data.tune("bodies.ao_strength", 0.85)))
 		m.set_shader_parameter("ao_light", float(Data.tune("bodies.ao_light", 0.35)))
 		m.set_shader_parameter("scatter", float(Data.tune("bodies.scatter", 1.0)))
@@ -936,6 +945,12 @@ static func material(body: String, skin_col: Color, hair: Color, iris := Color(0
 		m.set_shader_parameter("worn_low", Vector4(0.45, 0.0, 0.3, 0.4) * years)
 		_mats[key] = m
 	return _mats[key]
+
+
+## How far the inner ends of [param body]'s brows are lifted (mm) when he
+## feels [param inner] (see [constant FaceExpression.BROW_INNER]).
+static func brow_lift(body: String, inner: float) -> float:
+	return float(BROW_REST.get(body, 0.0)) + (BROW_UP if inner > 0.0 else BROW_DOWN) * inner
 
 
 ## The middle of the right eye of [param body], in its head's space.

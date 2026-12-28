@@ -158,9 +158,12 @@ func _lay_plank(xf: Transform3D, long: float, wide: float, cleats: bool, rise: f
 	body.collision_mask = 0
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(wide, 0.14, long + 0.5)
+	# (Longer than it looks at its foot, to come up on it from the sand; but not
+	# at its head, where it would stand up over the deck as a sill, and he who
+	# would go down by it be stopped there.)
+	box.size = Vector3(wide, 0.14, long + (0.5 if rise == 0.0 else 0.25))
 	cs.shape = box
-	cs.position.y = -0.07
+	cs.position = Vector3(0.0, -0.07, 0.0 if rise == 0.0 else 0.125)
 	body.add_child(cs)
 	if rise != 0.0:
 		for side: float in [-1.0, 1.0]:

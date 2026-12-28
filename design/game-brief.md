@@ -101,7 +101,9 @@ system (`src/sea/`); the Bow is played in the hall on Ithaca.
     gullies (`cliffs`);
   - rocks standing out of the sea (`stacks`);
   - cypress and pine among the oak, olive and fig. The cave of Polyphemus is a separate rock shell
-  with a door stone that rolls aside.
+  with a door stone that rolls aside. A stone that is moved (that one, and the
+  crags he throws) is drawn in its own frame (`loose_rock.gdshader`), so its
+  rock goes with it.
 - **Gods felt, not seen** holds at sea, but the monsters are shown. Homer
   never says what the Sirens look like; they are drawn as later Greek art
   draws them, women with a bird's wings and tail and a hawk's feet, perched
@@ -362,7 +364,8 @@ Achilles, who sees the smoke and sends Patroclus.
 
 - **The decks.** Three ships lie drawn up side by side (`FightingShip`, drawn
   by `Shipwright.fighting`), decked over aft and joined by planks. Railed
-  gangplanks lead up on the outer sides; a knotted rope hangs over every inner
+  gangplanks lead up on the outer sides, and end flush with the deck, so that
+  they are walked down as easily as up; a knotted rope hangs over every inner
   side, and he who has fallen between two hulls climbs it hand over hand (the
   deed "climb_rope", `Player.hoist`).
 - **The sea pike** is twenty-two cubits in the poem (15.677-678). It is the
@@ -891,7 +894,8 @@ under the clothes and not drawn.
   the upper arm points and does not wring when the arm turns. For arms held
   out before him each garment is let fall a second time; what the cloth did
   then is kept as a shape for either side and blended in as the arm comes
-  forward (`Garment.pose_reach`), so no skin shows at the shoulder. What it writes
+  forward (`Garment.pose_reach`), so no skin shows at the shoulder, and the
+  bake keeps the sleeve outside the arm all the way there. What it writes
   (`assets/bodies/clothes.bin`, 3.5 MB for nine garments and three veils) is one skinned mesh
   a garment, shared by everyone of that body; the dye, the woven border at
   hem, cuffs and neck, the shade in the folds and the threads are painted by
@@ -1548,7 +1552,11 @@ moved by the shader as below. Folds deepen across the forehead, between the
 brows, beside the mouth and over the nose as the face makes them. A beard
 goes with its jaw. Grief, pain and fear shake the chin and brows a little,
 and strong grief brings tears (Andromache, Penelope). "Moved" is joy and
-grief at once, with the eyes full (Eurycleia, *Odyssey* 19.471-472).
+grief at once, with the eyes full (Eurycleia, *Odyssey* 19.471-472). The
+brows are drawn on the skin, and their inner ends slide over the bone beyond
+what the shape does, up in sorrow and down in anger (`MHBody.brow_lift`); a
+woman's lie higher at rest than MakeHuman drew them, for a quiet face looked
+angry. Corners drawn down give way when the mouth is open to speak.
 
 `figure.gdshader` moves the face from them, on the face's own copy of its
 materials:

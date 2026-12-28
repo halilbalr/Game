@@ -62,6 +62,9 @@ SLEEVE_FADES = 1.0
 # The arms stretched out before him, for which the cloth is let fall a second
 # time (see Garment.reach): how far up from hanging, and out to the side (rad).
 REACH, REACH_OUT = 1.3, 0.2
+# How far off an arm its sleeve is kept, hanging and on its way there (metres):
+# the arm may be turned within it.
+ARM_OFF = 0.006
 # The skirts' bones (see Skirts in src/actors/skirts.gd): eight round the hips
 # and eight at the knees, from the front (0) toward his left.
 AROUND = 8
@@ -751,6 +754,35 @@ def brought_back(y, n, arms, j):
     return np.einsum("nij,nj->ni", back, at), unit(m)
 
 
+class Sleeves:
+    """What of the cloth is sleeve ([share], 0 to 1), and the arms in it."""
+
+    def __init__(self, skin, share, pairs):
+        self.share, self.pairs = share, pairs
+        p, n, _ = skin.surface(skin.g)
+        arm = (skin.shares.max(axis=1)[skin.tris[skin.at]] * skin.bary).sum(axis=1) > 0.75
+        self.p, self.n, self.tree = p[arm], n[arm], cKDTree(p[arm])
+
+    def clear(self, x, off=ARM_OFF):
+        """[x] put at least [off] outside the arms, and what is by it drawn
+        along a little, so that nothing tears."""
+        for k in range(4):
+            near, at = self.tree.query(x)
+            d = ((x - self.p[at]) * self.n[at]).sum(axis=1)
+            push = self.n[at] * (np.where(near < 0.05, np.maximum(off - d, 0.0), 0.0) * self.share)[:, None]
+            x = x + (spread(push, self.pairs, 2, 0.4) if k < 2 else push)
+        return x
+
+    def clear_on_the_way(self, x, out):
+        """What is added to the cloth [x] as an arm rises, [out], so that at no
+        time on the way there does the arm come through the sleeve."""
+        for _ in range(3):
+            for t in (0.3, 0.6, 1.0):
+                at = x + out * t
+                out = out + (self.clear(at) - at) / t * 0.8
+        return out
+
+
 def one(job):
     """One garment, in a process of its own."""
     root, name, kind = job
@@ -810,6 +842,10 @@ def bake(base, targets, body_cfg, kind, name):
     lim = max(abs(p[2]) for p in cloth.pts) * STEP
     cuff = np.where(cloth.pat[:, 1] <= cut["deep"] + 1e-6, lim - np.abs(cloth.pat[:, 0]), 9.0)
     x = even_cuffs(x, tris, cuff, within=cut.get("cuff_even", 0.055))
+    far = np.abs(cloth.pat[:, 0])
+    sleeves = Sleeves(skin, smooth((far - shoulder * 0.9) / 0.05) * (1.0 - smooth((cloth.pat[:, 1] - cut["deep"] * 0.9) / 0.05)), pairs)
+    if kind != "smock":
+        x = sleeves.clear(x)
     n = bb.normals_of(x, tris)
     centre = np.array([0.0, x[:, 1].mean(), j["spine"][2]])
     if ((x - centre) * n)[:, [0, 2]].sum() < 0:
@@ -824,7 +860,7 @@ def bake(base, targets, body_cfg, kind, name):
         out = brought_back(y, bb.normals_of(y, tris), arms, j)
         # (Not at the belt, nor under it.)
         k = smooth((cloth.belt_row * STEP - 0.03 - cloth.pat[:, 1]) / 0.12)[:, None]
-        out = ((out[0] - x) * k, unit(n + (out[1] - n) * k))
+        out = (sleeves.clear_on_the_way(x, (out[0] - x) * k), unit(n + (out[1] - n) * k))
     # Paint: how near an edge (the hem, a cuff, the neck) each point lies, for
     # the woven borders.
     at = cloth.pat

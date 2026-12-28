@@ -28,6 +28,9 @@ uniform vec3 hair_tint = vec3(0.1, 0.07, 0.05);
 uniform vec3 iris_tint = vec3(0.34, 0.2, 0.1);
 // Which of the four pictures of brows are his, and how full.
 uniform vec4 brow_pick = vec4(1.0, 0.0, 0.0, 0.0);
+// How much higher than in the picture their inner ends lie (mm): the face at
+// rest, and more as sorrow draws them up (see MHBody.brow_lift).
+uniform float brow_lift = 0.0;
 // How much hair the skin itself shows: the roots of a head of hair, and a
 // beard's (its shadow on a shaven man is a little of it).
 uniform float scalp_hair = 1.0;
@@ -87,6 +90,7 @@ const vec2 SKIN_SIZE = vec2(1536.0, 1376.0);
 const vec2 FOLD_SIZE = vec2(256.0, 512.0);
 const float PORE_TILE = 30.0;
 const vec4 BROW_BOX = vec4(0.0, 0.140625, 0.75, 0.234375);
+const float BROW_HIGH = 45.0; // the box's height, mm
 // Where on the plane of the face two sets of folds that share a channel part.
 const vec4 PART = vec4(0.26, 0.53, 0.755, 0.151);
 // The iris: how far round the ball it reaches (radians), the pupil's share of
@@ -269,6 +273,7 @@ void fragment() {
 		// (Its slopes are taken before the branch, where they are known.)
 		vec2 bx = dFdx(on_brow);
 		vec2 by = dFdy(on_brow);
+		on_brow.y += brow_lift / BROW_HIGH * clamp((0.58 - on_brow.x) / 0.45, 0.0, 1.1);
 		if (front > 0.0 && on_brow.y > 0.0 && on_brow.y < 1.0 && on_brow.x < 1.0) {
 			brow = clamp(dot(textureGrad(brows_map, on_brow, bx, by), brow_pick) * 1.25, 0.0, 1.0) * front;
 			col = mix(col, hair * 0.9 + 0.004, brow * 0.94);

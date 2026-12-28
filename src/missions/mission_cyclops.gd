@@ -1478,7 +1478,7 @@ func _crag(near: Vector3) -> MeshInstance3D:
 	var rock := MeshInstance3D.new()
 	# (Closed all round: it is seen from beneath as he holds it over his head.)
 	rock.mesh = Boulder.mesh(int(absf(near.x + near.z)) % 5)
-	rock.material_override = Mats.all_local()[&"limestone"]
+	rock.material_override = Mats.get_mat(&"loose_rock")
 	# (Whatever its shape was: a block, not a slab.)
 	rock.scale = Vector3(1.0, 0.8, 0.8) * CRAG / rock.mesh.get_aabb().size.maxf(0.1)
 	add_child(rock)

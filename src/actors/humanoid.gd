@@ -3088,15 +3088,16 @@ func _shape_mh_face() -> void:
 	w[MHBody.S_PRESS] = maxf(f[FaceExpression.PRESS] * (1.0 - talk), said[Viseme.PRESS])
 	# Puckered lips pull the corners in, whatever he feels.
 	w[MHBody.S_SMILE] = maxf(f[FaceExpression.SMILE], 0.0) * (1.0 - 0.5 * said[Viseme.ROUND])
-	w[MHBody.S_FROWN] = maxf(-f[FaceExpression.SMILE], 0.0)
+	# (Corners drawn down over open lips bare the lower teeth: a snarl.)
+	w[MHBody.S_FROWN] = maxf(-f[FaceExpression.SMILE], 0.0) * (1.0 - 0.6 * talk)
 	w[MHBody.S_CHIN] = f[FaceExpression.CHIN] * (1.0 - 0.6 * talk)
 	w[MHBody.S_SNEER] = f[FaceExpression.SNEER]
 	w[MHBody.S_FLARE] = f[FaceExpression.FLARE]
 	w[MHBody.S_GRIMACE] = f[FaceExpression.GRIMACE]
 	w[MHBody.S_BROWS_UP] = maxf(f[FaceExpression.BROW_RAISE], 0.0)
-	w[MHBody.S_BROWS_INNER] = maxf(f[FaceExpression.BROW_INNER], 0.0)
+	w[MHBody.S_BROWS_INNER] = maxf(f[FaceExpression.BROW_INNER], 0.0) * 1.3
 	w[MHBody.S_BROWS_DOWN] = clampf(maxf(-f[FaceExpression.BROW_RAISE], 0.0) + 0.7 * maxf(-f[FaceExpression.BROW_INNER], 0.0)
-		+ 0.5 * f[FaceExpression.BROW_KNIT], 0.0, 1.0)
+		+ 0.5 * f[FaceExpression.BROW_KNIT] * (1.0 - clampf(f[FaceExpression.BROW_INNER], 0.0, 1.0)), 0.0, 1.0)
 	var skew := f[FaceExpression.SKEW]
 	w[MHBody.S_BROW_L if skew > 0.0 else MHBody.S_BROW_R] = 0.6 * absf(skew)
 	w[MHBody.S_SMIRK_L if skew > 0.0 else MHBody.S_SMIRK_R] = 0.5 * absf(skew) * (1.0 if f[FaceExpression.SMILE] > -0.1 else 0.0)
@@ -3127,6 +3128,7 @@ func _shape_mh_face() -> void:
 			_folds_sent = folds
 			_jaw_mats[0].set_shader_parameter("creases", folds)
 			_jaw_mats[0].set_shader_parameter("creases_low", FaceActing.creases_low(f))
+			_jaw_mats[0].set_shader_parameter("brow_lift", MHBody.brow_lift(look["body"], f[FaceExpression.BROW_INNER]))
 
 
 var _scratch_shapes := PackedFloat32Array()

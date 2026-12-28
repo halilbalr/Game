@@ -78,6 +78,57 @@ func test_the_way_up_to_the_decks_goes_by_the_foot_of_the_plank() -> void:
 	m.free()
 	await frames(2)
 
+func test_the_planks_are_walked_down_as_well_as_up() -> void:
+	# Arrange: the strand, and bodies as broad and as nimble as the hero's, at
+	# the head and at the foot of either plank.
+	var m: SeaMission = MissionShips.new()
+	m.sea_world = SeaWorld.new()
+	tree.root.add_child(m.sea_world)
+	m.sea_world.setup("day")
+	m.build_islands()
+	var y: float = m.fleet[1].position.y + FightingShip.DECK_Y
+	var walkers: Array = []
+	for side: float in [-1.0, 1.0]:
+		for across: float in [-0.6, 0.0, 0.6]:
+			var deck := Vector3(side * MissionShips.APART, y + 0.05, MissionShips.SHIP_Z - 3.0 + across)
+			var sand := Vector3(side * (MissionShips.APART + 8.4), 0.0, deck.z)
+			sand.y = m.sea_world.ground_height(sand.x, sand.z) + 0.1
+			for way: Array in [["down", deck, sand], ["up", sand, deck]]:
+				var man := _walker()
+				m.sea_world.add_child(man)
+				man.global_position = way[1]
+				walkers.append([man, way[0], way[2], signf(way[2].x - way[1].x), way[1]])
+	# Act: they walk straight on, and do not jump.
+	for i in 240:
+		await tree.physics_frame
+		for w: Array in walkers:
+			var man: CharacterBody3D = w[0]
+			man.velocity = Vector3(w[3] * 3.0, man.velocity.y - 0.3, 0.0)
+			man.move_and_slide()
+	# Assert
+	for w: Array in walkers:
+		var at: Vector3 = (w[0] as Node3D).global_position
+		check((at.x - (w[2] as Vector3).x) * float(w[3]) > -0.4, "%s the plank from %s he comes to %s" % [w[1], w[4], at])
+	m.sea_world.queue_free()
+	m.free()
+	await frames(2)
+
+
+## A body like the hero's (see Player), that nothing but the world stops.
+func _walker() -> CharacterBody3D:
+	var man := CharacterBody3D.new()
+	var round_him := CollisionShape3D.new()
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.34
+	shape.height = 1.76
+	round_him.shape = shape
+	round_him.position.y = 0.88
+	man.add_child(round_him)
+	man.floor_snap_length = 0.45
+	man.floor_max_angle = deg_to_rad(50.0)
+	man.collision_layer = 0
+	man.collision_mask = 1
+	return man
 
 
 func test_he_who_falls_between_two_hulls_climbs_up_by_a_rope() -> void:

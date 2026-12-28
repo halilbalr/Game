@@ -237,3 +237,47 @@ func test_a_seated_man_keeps_his_seat_whatever_his_hands_do() -> void:
 			check(gone > 0.3, "one who stands goes nearer (%.2f m)" % gone)
 		root.queue_free()
 		await frames(1)
+
+
+func test_his_arms_hang_from_his_shoulders_in_every_deed() -> void:
+	# A hand turned further than its arm can follow throws the elbow out, and
+	# the upper arm ends in the air before his eyes.
+	var cam := Camera3D.new()
+	tree.root.add_child(cam)
+	cam.position = Vector3(0.0, 1.6, 0.0)
+	var vm := Viewmodel.new()
+	cam.add_child(vm)
+	vm.setup(Humanoid.resolve_look("odysseus", Data.characters["outfits"]["odysseus"], 0))
+	var anchor := Node3D.new()
+	tree.root.add_child(anchor)
+	await frames(1)
+	# (The skin is drawn out some way to the shoulder; and where he takes hold
+	# of another man, how he stands to him is the scene's.)
+	var drawn_out := 0.4
+	for kind: StringName in Handwork.all():
+		if Handwork.prop(kind) == &"":
+			continue
+		anchor.position = vm.global_position + Vector3(0.0, -0.55, -Handwork.number(kind, "near", 0.5))
+		anchor.rotation.y = PI * 0.5 if Handwork.says(kind, "turned") else 0.0
+		vm._shown = kind
+		vm._anchor = anchor
+		var touch := Handwork.says(kind, "touch")
+		for side: String in ["l", "r"]:
+			var left := side == "l"
+			var arm: HeroArm = (vm._touch_l if left else vm._touch_r) if touch else (vm._hand_l if left else vm._hand_r)
+			var off := 0.0
+			var when := 0.0
+			for i in 49:
+				vm.progress = minf(Handwork.seconds(kind), 6.0) * i / 48.0
+				vm._beat_n = 99
+				vm._deed_pose()
+				if not arm.visible:
+					break
+				var elbow := arm.transform * arm.wrist + arm.transform.basis.y * Viewmodel.LOWER
+				var gap := elbow.distance_to(Viewmodel.SHOULDER_L if left else Viewmodel.SHOULDER_R) - Viewmodel.UPPER
+				if gap > off:
+					off = gap
+					when = vm.progress
+			check(off < drawn_out, "%s: his %s arm ends %.2f m from his shoulder (%.2f s)" % [kind, "left" if left else "right", off, when])
+	anchor.free()
+	cam.free()

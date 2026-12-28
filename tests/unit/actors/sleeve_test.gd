@@ -80,7 +80,8 @@ func test_a_sleeve_does_not_twist_with_the_arm() -> void:
 
 ## Drawn after the arm by the bones alone, the cloth before the shoulder went in
 ## under the skin when he held his hands out, and the sleeve gaped: from before
-## him its inside was seen (see [constant Garment.REACH]).
+## him its inside was seen (see [constant Garment.REACH]). (Into the end of a
+## sleeve that points at one, past the arm in it, one may look.)
 func test_no_sleeve_gapes_when_he_holds_out_his_hands() -> void:
 	for who: String in ["odysseus_raft", "priam", "andromache", "eurycleia"]:
 		var man := Humanoid.new()
@@ -95,6 +96,10 @@ func test_no_sleeve_gapes_when_he_holds_out_his_hands() -> void:
 				man._process(0.05)
 			var at := Humanoid.posed(man._cloth)
 			var index: PackedInt32Array = man._cloth.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX]
+			var edge: PackedVector2Array = man._cloth.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
+			var skins: Array = []
+			for s in man._skin.mesh.get_surface_count():
+				skins.append([Humanoid.posed(man._skin, s), man._skin.mesh.surface_get_arrays(s)[Mesh.ARRAY_INDEX]])
 			for left: bool in [true, false]:
 				var shoulder := (man._arm_l if left else man._arm_r).global_position
 				var gapes := 0
@@ -104,22 +109,26 @@ func test_no_sleeve_gapes_when_he_holds_out_his_hands() -> void:
 						# In from before him, beside the breast and below the shoulder.
 						var x := shoulder.x + (0.09 - 0.022 * i) * (1.0 if left else -1.0)
 						var y := shoulder.y - 0.05 - 0.028 * k
-						match _side_seen(at, index, Vector2(x, y)):
-							1:
-								seen += 1
-							-1:
-								gapes += 1
+						var cloth := _side_seen(at, index, Vector2(x, y))
+						if cloth.x > 0.0:
+							seen += 1
+						elif cloth.x < 0.0 and cloth.y < shoulder.z and edge[int(cloth.z)].y > 0.07 and not skins.any(func(part: Array) -> bool:
+								var skin := _side_seen(part[0], part[1], Vector2(x, y))
+								return skin.x > 0.0 and skin.y < cloth.y):
+							gapes += 1
 				check(seen > 15, "%s, hands %s: his breast is under cloth (%d)" % [who, how, seen])
 				check(gapes <= 3, "%s, hands %s: at %d of 42 places by his %s shoulder the inside of the cloth is seen" % [who, how, gapes, "left" if left else "right"])
 		man.queue_free()
 		await frames(1)
 
 
-## Which side of the cloth is met first at [param at] from before him: 1 its
-## outside, -1 its inside, 0 when there is none there.
-func _side_seen(points: PackedVector3Array, index: PackedInt32Array, at: Vector2) -> int:
+## Which side of the cloth is met first at [param at] from before him (1 its
+## outside, -1 its inside, 0 when there is none there), how far in, and one of
+## the points there.
+func _side_seen(points: PackedVector3Array, index: PackedInt32Array, at: Vector2) -> Vector3:
 	var nearest := INF
 	var side := 0
+	var point := 0
 	for t in range(0, index.size(), 3):
 		var a := points[index[t]]
 		if absf(a.x - at.x) > 0.04 or absf(a.y - at.y) > 0.04:
@@ -129,6 +138,78 @@ func _side_seen(points: PackedVector3Array, index: PackedInt32Array, at: Vector2
 		var hit: Variant = Geometry3D.ray_intersects_triangle(Vector3(at.x, at.y, -3.0), Vector3.BACK, a, b, c)
 		if hit is Vector3 and (hit as Vector3).z < nearest:
 			nearest = (hit as Vector3).z
+			point = index[t]
 			# (A front face's corners go clockwise.)
 			side = 1 if (b - a).cross(c - a).z > 0.0 else -1
-	return side
+	return Vector3(side, nearest, point)
+
+
+## Halfway up, as in nearly everything one says with one's hands, the front of
+## the cuff lay under the skin of the arm, which showed through it in rags.
+func test_no_arm_comes_through_its_sleeve_in_a_gesture() -> void:
+	for who: String in ["odysseus_raft", "achilles_hut", "priam", "andromache", "ino", "eurycleia"]:
+		var man := Humanoid.new()
+		tree.root.add_child(man)
+		man.setup(who, Data.characters["outfits"][who], 0, "")
+		man.settle()
+		man.set_process(false)
+		for how: StringName in [&"offer", &"spread", &"plead", &"open"]:
+			var made: Array = Gesture.MADE[how]
+			man._cur.arm_r = made[0]
+			man._cur.fore_r = made[1]
+			man._cur.arm_l = made[2]
+			man._cur.fore_l = made[3]
+			man._apply(man._cur)
+			man._sync_bones()
+			for left: bool in [true, false]:
+				var under := _under_the_skin(man, left)
+				check(under <= 0.15, "%s, %s: %d%% of his %s cuff is under his skin" % [who, how, roundi(under * 100.0), "left" if left else "right"])
+		man.queue_free()
+		await frames(1)
+
+
+## How much of a sleeve's end lies nearer the middle of the arm than the arm's
+## own skin does there.
+func _under_the_skin(man: Humanoid, left: bool) -> float:
+	var arm := man._arm_l if left else man._arm_r
+	var fore := man._fore_l if left else man._fore_r
+	var way := (fore.global_position - arm.global_position).normalized()
+	var side := way.cross(Vector3(0.3, 0.2, 1.0)).normalized()
+	var frame := Transform3D(Basis(side, way, side.cross(way)), arm.global_position).affine_inverse()
+	# The skin, by its place along the arm and round it: how far out it is.
+	var skin := {}
+	var bone := man._skel.find_bone("arm_l" if left else "arm_r")
+	for s in man._skin.mesh.get_surface_count():
+		var arrays := man._skin.mesh.surface_get_arrays(s)
+		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		var shares: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		var at := Humanoid.posed(man._skin, s)
+		var each := bones.size() / at.size()
+		for i in at.size():
+			var own := 0.0
+			for k in each:
+				if bones[i * each + k] == bone:
+					own += shares[i * each + k]
+			if own > 0.7:
+				var p := frame * at[i]
+				var cell := _cell(p)
+				skin[cell] = maxf(float(skin.get(cell, 0.0)), Vector2(p.x, p.z).length())
+	var cloth := man._cloth.mesh.surface_get_arrays(0)
+	var edge: PackedVector2Array = cloth[Mesh.ARRAY_TEX_UV2]
+	var from_middle: PackedFloat32Array = cloth[Mesh.ARRAY_CUSTOM0]
+	var points := Humanoid.posed(man._cloth)
+	var all := 0
+	var under := 0
+	for i in points.size():
+		if edge[i].y < 0.05 and (from_middle[i * 4] < 0.0) == left:
+			var p := frame * points[i]
+			if skin.has(_cell(p)):
+				all += 1
+				if Vector2(p.x, p.z).length() < float(skin[_cell(p)]) - 0.0005:
+					under += 1
+	check(all > 30, "a sleeve is there to be looked at (%d)" % all)
+	return under / maxf(all, 1.0)
+
+
+func _cell(p: Vector3) -> Vector2i:
+	return Vector2i(floori(p.y / 0.012), floori(atan2(p.z, p.x) / TAU * 24.0))

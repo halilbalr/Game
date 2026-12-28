@@ -109,3 +109,26 @@ func test_anger_folds_the_brows_and_fear_the_forehead() -> void:
 	check(angry.y > 0.6 and angry.x < 0.1, "two lines between the brows, a smooth forehead")
 	check(afraid.x > 0.6, "lines across the forehead")
 	eq(still, Vector4.ZERO, "none on a face at rest")
+
+
+## In sorrow the brows go up at their inner ends and are not drawn down: with
+## them knit and lowered the women's faces looked furious as they grieved.
+func test_grief_does_not_look_like_anger() -> void:
+	for who: String in ["ino", "anticleia", "andromache", "priam"]:
+		var one := Humanoid.new()
+		tree.root.add_child(one)
+		one.setup(who, Data.characters["outfits"][who], 0, "")
+		one.set_process(false)
+		var seen := {}
+		for mood: StringName in [&"sad", &"moved", &"angry"]:
+			one._face = FaceExpression.preset(mood)
+			one._shape_mouth()
+			seen[mood] = [one._mh_sent[MHBody.S_BROWS_DOWN], float(one._jaw_mats[0].get_shader_parameter("brow_lift"))]
+		var body: String = one.look["body"]
+		for mood: StringName in [&"sad", &"moved"]:
+			check(seen[mood][0] < 0.1, "%s, %s: the brows are not drawn down (%.2f)" % [who, mood, seen[mood][0]])
+			check(seen[mood][1] > MHBody.brow_lift(body, 0.0) + 1.5, "%s, %s: their inner ends go up (%.1f mm)" % [who, mood, seen[mood][1]])
+		check(seen[&"angry"][0] > 0.6, "%s, angry: they are drawn down (%.2f)" % [who, seen[&"angry"][0]])
+		check(seen[&"angry"][1] < MHBody.brow_lift(body, 0.0) - 0.8, "%s, angry: their inner ends with them (%.1f mm)" % [who, seen[&"angry"][1]])
+		one.queue_free()
+		await frames(1)

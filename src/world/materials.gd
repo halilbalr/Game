@@ -32,6 +32,7 @@ const PHOTO := {
 	&"wood_pale": {"photo": ["timber", 0.0]},
 	&"wood_red": {"photo": ["timber", 0.0]},
 	&"wood_door": {"photo": ["timber", 0.0]},
+	&"loose_rock": {"cliff": ["cliff", 6.0]},
 	&"ground": {"grass": ["grass", 0.0], "earth": ["earth", 0.0], "scree": ["scree", 0.0]},
 }
 ## The islands' sets (island.gdshader): grass on the slopes, limestone
@@ -222,6 +223,8 @@ static func _build() -> void:
 	_sooty.clear()
 	# Citadel ashlar: large pale limestone blocks.
 	_lib[&"limestone"] = _shader("stone_wall.gdshader")
+	# Undressed: a stone that is rolled or thrown.
+	_lib[&"loose_rock"] = _shader("loose_rock.gdshader")
 	# Finer dressed stone for the great houses, palace and temple.
 	_lib[&"ashlar"] = _shader("stone_wall.gdshader", {
 		"block_size": Vector2(0.62, 0.31), "base_color": Color(0.80, 0.75, 0.63),
